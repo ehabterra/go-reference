@@ -20,19 +20,24 @@ import fanInClosesTooEarly from './fan-in-closes-too-early';
 // Registry for the challenge hub. Order within a tier is the order below;
 // tiers themselves are ordered by DIFFICULTY_ORDER. Roughly: state first,
 // then goroutine lifecycle, then channel ownership and shutdown.
-// Fold the Arabic copy in beside the English. Hotspot notes and step
-// titles/whys are positional, so a mismatched length would silently pair the
-// wrong Arabic with the wrong line — bail loudly instead.
-// scripts/check-challenges.mjs asserts the same thing at build time.
+// Fold the Arabic copy in beside the English.
+//
+// Hotspot notes and step titles/whys are positional, so a length mismatch would
+// silently pair the wrong Arabic with the wrong line — that one corrupts the
+// content, so it throws. The wider completeness checks live in
+// `scripts/check-challenges.mjs`, deliberately outside the deploy build: a
+// translation lint should never be able to take the site down.
 function withArabic(c: RaceChallengeDef): RaceChallengeDef {
   const a = CHALLENGES_AR[c.id];
   if (!a) return c;
+
   if (a.hotspots.length !== c.hotspots.length || a.steps.length !== c.steps.length) {
     throw new Error(
       `Arabic copy for "${c.id}" is out of sync: ${a.hotspots.length}/${a.steps.length} ` +
         `translations for ${c.hotspots.length}/${c.steps.length} hotspots/steps.`
     );
   }
+
   return {
     ...c,
     nameAr: a.name,
