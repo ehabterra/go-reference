@@ -35,6 +35,10 @@ const canon = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 const HARNESS_MARK = '// ---- test harness: do not edit below this line ----';
 
+// Generous ceiling: a 100-trial run is a few seconds, deadlock detection is
+// faster still. This exists to bound a hung request, not to police slow ones.
+const RUN_TIMEOUT_MS = 45_000;
+
 type Props = RaceChallengeDef & { harnessMark?: string };
 
 export default function RaceChallenge({
@@ -75,16 +79,24 @@ export default function RaceChallenge({
   const [flash, setFlash] = useState<Set<number>>(new Set());
   const [showFix, setShowFix] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const [fails, setFails] = useState(0);
   const [solved, setSolved] = useState(false);
   const [mounted, setMounted] = useState(false);
   const flashTimer = useRef<number | undefined>(undefined);
+  // A run is only allowed to write state if it is still the current one.
+  // Reset and Apply change `src` under an in-flight request, and without this
+  // the stale reply would overwrite the verdict — including calling
+  // recordSolved() for code the reader is no longer looking at.
+  const runId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     // Mount even if the grammar fails — highlightGo degrades to plain text.
     loadGo().then(() => setMounted(true)).catch(() => setMounted(true));
     if (isSolved(id)) setSolved(true);
-    return () => window.clearTimeout(flashTimer.current);
+    return () => {
+      window.clearTimeout(flashTimer.current);
+      abortRef.current?.abort();
+    };
   }, [id]);
 
   // Hotspots describe the bug *as shipped*, so they'd go stale the moment the
@@ -131,13 +143,24 @@ export default function RaceChallenge({
     setSolved(true);
   }
 
-  async function post(body: string) {
+  async function post(body: string, signal: AbortSignal) {
     const res = await fetch('/api/run', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code: body }),
+      signal,
     });
     return res.json();
+  }
+
+  // Abandon whatever is in flight: bump the token so its reply is ignored, drop
+  // the connection, and re-enable Run. Without the re-enable, a request nobody
+  // is waiting for any more would leave the button disabled until a reload.
+  function abandonRun() {
+    runId.current++;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setRunning(false);
   }
 
   function flashLines(before: string, after: string) {
@@ -158,6 +181,7 @@ export default function RaceChallenge({
   function applyStep(i: number) {
     const step = steps[i];
     if (!src.includes(step.find)) return;
+    abandonRun();
     const next = src.replace(step.find, step.replace);
     flashLines(src, next);
     setSrc(next);
@@ -172,21 +196,27 @@ export default function RaceChallenge({
       setOut(t.harnessEdited);
       return;
     }
+    // Claim this run, and bound it: a hung compile would otherwise leave the
+    // button disabled on "Compiling…" forever, with a reload the only way out.
+    const myRun = ++runId.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), RUN_TIMEOUT_MS);
+
     setRunning(true);
     setStatus('idle');
     setOut(t.compiling);
     try {
-      const data = await post(src);
+      const data = await post(src, controller.signal);
+      if (myRun !== runId.current) return; // src moved on — this verdict is stale
       const vet = (data.vetErrors || '').trim();
       if (data.errors) {
         setStatus('err');
         setOut(data.errors);
-        setFails((f) => f + 1);
       } else if (vet) {
         // Vet is deterministic where the race is not — never pass past it.
         setStatus('err');
         setOut(`${t.vetFlagged}\n\n${vet}`);
-        setFails((f) => f + 1);
       } else if (normalize(data.output || '') === normalize(expected)) {
         setStatus('pass');
         setOut(normalize(data.output || ''));
@@ -194,19 +224,25 @@ export default function RaceChallenge({
       } else {
         setStatus('fail');
         setOut(data.output || t.noOutput);
-        setFails((f) => f + 1);
         setShowFix(true); // struggling — offer the guided fix unprompted
       }
       setRan(true);
     } catch {
+      if (myRun !== runId.current) return; // abandoned on purpose, not a failure
       setStatus('err');
-      setOut(t.unreachable);
+      setOut(controller.signal.aborted ? t.timedOut : t.unreachable);
     } finally {
-      setRunning(false);
+      window.clearTimeout(timer);
+      // Only the current run owns the button; a stale one must not re-enable it.
+      if (myRun === runId.current) {
+        setRunning(false);
+        abortRef.current = null;
+      }
     }
   }
 
   function reset() {
+    abandonRun();
     setSrc(initial);
     setStatus('idle');
     setOut('');

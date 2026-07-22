@@ -26,17 +26,29 @@ export default function ChallengeBrowser() {
     // RaceChallenge fires dp:chal on solve; storage covers other tabs.
     window.addEventListener('dp:chal', sync);
     window.addEventListener('storage', sync);
-    // Deep links (/concurrency/challenges/#lock-order-deadlock) open one directly.
+    // The hash is the single source of truth for which challenge is open, so
+    // this derives state rather than only setting it: no hash (or an unknown
+    // one) closes the challenge, which is what makes Back work. popstate is
+    // listened to as well as hashchange because pushState-created entries are
+    // traversed via popstate.
     const fromHash = () => {
-      const id = decodeURIComponent(location.hash.replace(/^#/, ''));
-      if (id && CHALLENGES.some((c) => c.id === id)) setOpenId(id);
+      const raw = location.hash.replace(/^#/, '');
+      let id = raw;
+      try {
+        id = raw ? decodeURIComponent(raw) : '';
+      } catch {
+        // malformed escape (e.g. "#%") — treat it as no match rather than throw
+      }
+      setOpenId(CHALLENGES.some((c) => c.id === id) ? id : null);
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
+    window.addEventListener('popstate', fromHash);
     return () => {
       window.removeEventListener('dp:chal', sync);
       window.removeEventListener('storage', sync);
       window.removeEventListener('hashchange', fromHash);
+      window.removeEventListener('popstate', fromHash);
     };
   }, []);
 
@@ -58,7 +70,10 @@ export default function ChallengeBrowser() {
 
   function openChallenge(id: string) {
     setOpenId(id);
-    history.replaceState(null, '', `#${id}`);
+    // pushState, not replaceState: opening a challenge is a navigation, so Back
+    // should return to the list. Keep pathname and query — replaceState('#id')
+    // would have dropped any query string.
+    history.pushState(null, '', `${location.pathname}${location.search}#${encodeURIComponent(id)}`);
     // Let the challenge paint before scrolling to it.
     requestAnimationFrame(() => {
       document.getElementById('dp-challenge-open')?.scrollIntoView({ block: 'start' });
@@ -67,7 +82,7 @@ export default function ChallengeBrowser() {
 
   function closeChallenge() {
     setOpenId(null);
-    history.replaceState(null, '', location.pathname);
+    history.pushState(null, '', `${location.pathname}${location.search}`);
   }
 
   if (open) {
