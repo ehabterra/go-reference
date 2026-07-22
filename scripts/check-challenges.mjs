@@ -21,6 +21,15 @@ const { CHALLENGES } = await import(pathToFileURL(resolve(root, 'src/challenges/
 const TEXT = ['name', 'concept', 'blurb', 'brief', 'observe', 'hint', 'ruleTitle', 'rule'];
 const ARABIC = /[؀-ۿ]/;
 
+// Every translated field must actually contain Arabic, so an English string
+// pasted into an *Ar slot is caught rather than silently shipped.
+//
+// `concept` is deliberately excluded: it holds a single term, and the house
+// style keeps Go terms in Latin script, so `conceptAr: 'WaitGroup'` is correct
+// and identical to the English on purpose. Everywhere else, prose that is
+// byte-identical to the English is an untranslated copy.
+const MUST_BE_ARABIC = TEXT.filter((f) => f !== 'concept');
+
 let bad = 0;
 const fail = (id, msg) => { bad++; console.error(`  ✗ ${id}: ${msg}`); };
 
@@ -45,7 +54,22 @@ for (const c of CHALLENGES) {
     if (ARABIC.test(s.find) || ARABIC.test(s.replace)) fail(c.id, 'Arabic in a step find/replace pattern');
   }
   // ...and the prose must actually be translated, not an English copy.
-  if (c.nameAr && !ARABIC.test(c.nameAr)) fail(c.id, 'nameAr contains no Arabic characters');
+  for (const f of MUST_BE_ARABIC) {
+    const ar = c[`${f}Ar`];
+    if (!ar) continue;
+    if (!ARABIC.test(ar)) fail(c.id, `${f}Ar contains no Arabic characters`);
+    else if (ar === c[f]) fail(c.id, `${f}Ar is identical to the English`);
+  }
+  (c.checklistAr ?? []).forEach((v, i) => {
+    if (!ARABIC.test(v)) fail(c.id, `checklistAr[${i}] contains no Arabic characters`);
+  });
+  c.hotspots.forEach((h, i) => {
+    if (h.noteAr && !ARABIC.test(h.noteAr)) fail(c.id, `hotspot ${i + 1} noteAr contains no Arabic`);
+  });
+  c.steps.forEach((s, i) => {
+    if (s.titleAr && !ARABIC.test(s.titleAr)) fail(c.id, `step ${i + 1} titleAr contains no Arabic`);
+    if (s.whyAr && !ARABIC.test(s.whyAr)) fail(c.id, `step ${i + 1} whyAr contains no Arabic`);
+  });
 }
 
 if (bad) {

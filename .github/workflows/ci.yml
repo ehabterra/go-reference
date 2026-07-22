@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          # Match the version the Cloudflare deploy uses, so anything that would
+          # break the deploy breaks the PR first.
+          node-version: 22.16.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The same command the deploy runs. #41 exists because a build-time
+      # failure was only discovered after merge.
+      - run: pnpm build
+
+      # Arabic challenge copy: complete, positionally aligned, and kept out of
+      # the Go source the grader compares byte-for-byte.
+      - run: pnpm check:challenges
