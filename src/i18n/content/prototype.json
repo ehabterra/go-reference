@@ -1,63 +1,246 @@
 [
-  " <span>📄 تشبيه</span> ",
-  "هل تحتاج عشرة عقود متشابهة؟ أنت لا تُعيد كتابة كلٍّ منها من صفحة فارغة — بل تنسخ نموذجًا مملوءًا وتُغيّر الاسم وبندًا واحدًا. الـ Prototype هو تلك الناسخة: ابدأ من كائن مُهيَّأ وعدّل النسخة.",
-  "المشكلة",
-  "أحيانًا يكون بناء كائن من الصفر مكلفًا أو شائكًا — كثير من التهيئة، وحقول محسوبة، وموارد مُحمَّلة. إن كان لديك بالفعل واحدٌ مُهيَّأ بالطريقة التي تريدها، فمن الأسرع والأبسط أن <strong>تستنسخه</strong> وتُعدّل النسخة. أما المأزق في Go: فالنسخ الساذج يتشارك slices الأصل و maps والمؤشّرات (pointers).",
-  "البنية",
-  "أسلوب Go الاصطلاحي — استنساخ عميق (Clone)",
-  "ليس في Go نسخ عميق مدمج. <code>cp := *c</code> ينسخ حقول القيمة لكنه <strong>يتشارك</strong> الـ slices و maps، لذا يجب على <code>Clone</code> أن يُضاعفها. عدّل و<strong>شغّل</strong> — ولاحظ بقاء الأساس سليمًا:",
-  " <span>⚠️ فخ النسخ السطحي (shallow-copy)</span> ",
-  "تجاوز مضاعفة الـ slice/map وستحصل على علّة تبدو كأنها فعلٌ شبحيٌّ عن بُعد:",
-  "نسخة <code>*c</code> العادية آمنة فقط حين يكون كل حقل في ذاته نوع قيمة (لا slices ولا maps ولا مؤشّرات ولا channels).",
-  "سجلّ الـ prototype",
-  "رفيقٌ كلاسيكيّ لـ Prototype هو <strong>سجلّ</strong> من النماذج الجاهزة تستنسخها بالمفتاح — factory منتجاته نسخٌ من نماذج مُهيّأة. وكل <code>Spawn</code> يُعيد نسخةً مستقلّة، فيستطيع المُستدعون التعديل بحرّية بينما يبقى النموذج المخزَّن سليمًا:",
-  "في المكتبة القياسية",
-  "تُعطيك Go بدائيّات الاستنساخ مباشرةً (Go 1.21+):",
-  "<strong><code>slices.Clone(s)</code></strong> — ينسخ عناصر الـ slice إلى مصفوفة خلفية جديدة.",
-  "<strong><code>maps.Clone(m)</code></strong> — نسخ سطحي لـ map.",
-  "<strong><code>bytes.Clone(b)</code></strong> — ينسخ شريحة بايتات.",
-  "للنسخ العميق العشوائي، تعمل دورةُ marshal-ثم-unmarshal عبر <code>gob</code>/<code>json</code>، لكنها بطيئة وتُسقِط الحقول غير المُصدَّرة والدوال — وعادةً ما يكون <code>Clone</code> الصريح أفضل.",
-  "المزالق",
-  " <span>⚠️ الاستنساخات العميقة تزداد عمقًا</span> ",
-  "لو حمل <code>Config</code> شريحة من المؤشّرات، لنسخ <code>slices.Clone</code> المؤشّرات لا ما تُشير إليه — فتظل النسخة تتشارك تلك الكائنات المتداخلة. الاستنساخ العميق تعاودي (recursive)، وكلما عمُق المخطط زاد احتمال الخطأ. وحين يظهر ذلك الألم، فكّر في جعل القيمة <strong>ثابتة (immutable)</strong> بدلًا من ذلك، كي تكون المشاركة آمنة ولا حاجة إلى استنساخ.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "يكون إنشاء كائن مكلفًا، ولديك بالفعل واحدٌ مُهيَّأ بالكامل لنسخه.",
-  "تريد التقاط لقطة لحالة كائن حيّ والتفرّع منها.",
-  "تحتفظ بسجلّ من النماذج (prototypes) المبنية مسبقًا لاستنساخها عند الطلب.",
-  "⛔ أعِد التفكير عندما",
-  "يكون الكائن رخيصًا وبسيط الإنشاء — فأنشئه فحسب.",
-  "يكون الاستنساخ العميق عرضةً للخطأ بالنسبة للنوع (كثير من المراجع المتداخلة)؛ ففضّل القيم الثابتة (immutable).",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>في Go، ماذا يفعل `cp := *c` حين يحوي الـ struct حقل slice؟</span> ",
-  " <span>نسخ سطحي — فـ cp و c يتشاركان المصفوفة الخلفية نفسها لتلك الـ slice</span> ",
-  " <span>نسخ عميق كامل</span> ",
-  " <span>يفشل في التصريف (compile)</span> ",
-  " <span>ينسخ الـ slice فقط</span> ",
-  " <span>إسناد الـ struct ينسخ قيم الحقول، لكن حقل الـ slice مجرد ترويسة (ptr، len، cap) — فيُشير الـ struct-ان كلاهما إلى المصفوفة الأساسية نفسها حتى تنسخها صراحةً.</span> ",
-  " 2.\n<span>كيف تجعل Clone صحيحًا للـ slices و maps؟</span> ",
-  " <span>خصّص جديدةً وانسخ العناصر (أو استعمل slices.Clone / maps.Clone)</span> ",
-  " <span>لا شيء — فالإسناد يتولى ذلك</span> ",
-  " <span>علّمها كـ const</span> ",
-  " <span>استعمل goroutine</span> ",
-  " <span>يجب مضاعفة حقول النوع المرجعي يدويًا (append([]T(nil), s...)، أو map جديدة بإدخالات منسوخة) أو عبر slices.Clone/maps.Clone، وإلا فستتشارك النسخ حالةً قابلة للتغيير.</span> ",
-  " 3.\n<span>متى يكون الـ Prototype أجدى ما يكون؟</span> ",
-  " <span>حين يكون الإنشاء مكلفًا أو حين تريد التفرّع من نسخة مُهيَّأة</span> ",
-  " <span>حين لا يكون للكائن أي حقول</span> ",
-  " <span>حين تحتاج نسخة واحدة بالضبط</span> ",
-  " <span>دائمًا، ولكل نوع</span> ",
-  " <span>يثمر الاستنساخ حين يكون البناء من الصفر مكلفًا أو حين تريد نسخةً من كائن مُهيَّأ مسبقًا لتعديلها باستقلال.</span> ",
-  " 4.\n<span>ما هو سجلّ الـ prototype؟</span> ",
-  " <span>خريطة من نسخ prototype مُهيّأة مسبقًا تستنسخها عند الطلب بمفتاح — كائنات جديدة دون تسمية الأنواع الـ concrete</span> ",
-  " <span>إعداد عامّ singleton</span> ",
-  " <span>قائمة بكل الأنواع في البرنامج</span> ",
-  " <span>مجمّع من الـ goroutines</span> ",
-  " <span>احتفظ بـ map[string]*T من النماذج المُهيّأة بالكامل؛ ويطلب المُستدعون واحدًا بالاسم فيحصلون على Clone جديد. إنه factory 'منتجاته' نسخٌ من نماذج مخزَّنة — مفيد لتفريخ كيانات الألعاب أو قوالب المستندات أو الإعدادات الافتراضية.</span> ",
-  " 5.\n<span>هل يعطيك slices.Clone(s) نسخة عميقة حين يكون s من نوع []*Node؟</span> ",
-  " <span>لا — ينسخ المؤشّرات، فتظلّ النسخة تتشارك الـ Nodes المُشار إليها</span> ",
-  " <span>نعم، ينسخ كل شيء نسخًا عميقًا تعاوديًّا</span> ",
-  " <span>ينهار على شرائح المؤشّرات</span> ",
-  " <span>فقط براية خاصّة</span> ",
-  " <span>slices.Clone يُكرّر المصفوفة الداعمة مستوًى واحدًا. ولشريحة من المؤشّرات (أو structs تحوي مراجع)، تبقى العناصر مشتركة — فالنسخ العميق الحقيقيّ يعني استنساخ ما يشير إليه كل مؤشّر تعاوديًّا، ولهذا يصير النسخ العميق معرّضًا للخطأ بسرعة.</span> "
+ {
+  "en": "📄 Analogy",
+  "ar": " <span>📄 تشبيه</span> "
+ },
+ {
+  "en": "Need ten similar contracts? You don’t retype each from a blank page — you photocopy a filled-in template and change the name and a clause. Prototype is that photocopier: start from a configured object and tweak the copy.",
+  "ar": "هل تحتاج عشرة عقود متشابهة؟ أنت لا تُعيد كتابة كلٍّ منها من صفحة فارغة — بل تنسخ نموذجًا مملوءًا وتُغيّر الاسم وبندًا واحدًا. الـ Prototype هو تلك الناسخة: ابدأ من كائن مُهيَّأ وعدّل النسخة."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "Sometimes building an object from scratch is expensive or fiddly — lots of setup, computed fields, loaded resources. If you already have one configured the way you want, it’s faster and simpler to clone it and adjust the copy. The catch in Go: a naive copy shares the original’s slices, maps, and pointers.",
+  "ar": "أحيانًا يكون بناء كائن من الصفر مكلفًا أو شائكًا — كثير من التهيئة، وحقول محسوبة، وموارد مُحمَّلة. إن كان لديك بالفعل واحدٌ مُهيَّأ بالطريقة التي تريدها، فمن الأسرع والأبسط أن <strong>تستنسخه</strong> وتُعدّل النسخة. أما المأزق في Go: فالنسخ الساذج يتشارك slices الأصل و maps والمؤشّرات (pointers)."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go — a deep Clone",
+  "ar": "أسلوب Go الاصطلاحي — استنساخ عميق (Clone)"
+ },
+ {
+  "en": "Go has no built-in deep copy. cp := *c copies value fields but shares slices and maps, so Clone must duplicate them. Edit and Run — notice the base stays untouched:",
+  "ar": "ليس في Go نسخ عميق مدمج. <code>cp := *c</code> ينسخ حقول القيمة لكنه <strong>يتشارك</strong> الـ slices و maps، لذا يجب على <code>Clone</code> أن يُضاعفها. عدّل و<strong>شغّل</strong> — ولاحظ بقاء الأساس سليمًا:"
+ },
+ {
+  "en": "⚠️ The shallow-copy trap",
+  "ar": " <span>⚠️ فخ النسخ السطحي (shallow-copy)</span> "
+ },
+ {
+  "en": "Skip the slice/map duplication and you get a bug that looks like spooky action at a distance:",
+  "ar": "تجاوز مضاعفة الـ slice/map وستحصل على علّة تبدو كأنها فعلٌ شبحيٌّ عن بُعد:"
+ },
+ {
+  "en": "A plain *c copy is only safe when every field is itself a value type (no slices, maps, pointers, channels).",
+  "ar": "نسخة <code>*c</code> العادية آمنة فقط حين يكون كل حقل في ذاته نوع قيمة (لا slices ولا maps ولا مؤشّرات ولا channels)."
+ },
+ {
+  "en": "The prototype registry",
+  "ar": "سجلّ الـ prototype"
+ },
+ {
+  "en": "A classic companion to Prototype is a registry of ready-made exemplars you clone by key — a factory whose products are copies of configured instances. Each Spawn hands back an independent clone, so callers can tweak freely while the stored prototype stays pristine:",
+  "ar": "رفيقٌ كلاسيكيّ لـ Prototype هو <strong>سجلّ</strong> من النماذج الجاهزة تستنسخها بالمفتاح — factory منتجاته نسخٌ من نماذج مُهيّأة. وكل <code>Spawn</code> يُعيد نسخةً مستقلّة، فيستطيع المُستدعون التعديل بحرّية بينما يبقى النموذج المخزَّن سليمًا:"
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "Go gives you the cloning primitives directly (Go 1.21+):",
+  "ar": "تُعطيك Go بدائيّات الاستنساخ مباشرةً (Go 1.21+):"
+ },
+ {
+  "en": "slices.Clone(s) — copy a slice’s elements into a new backing array.",
+  "ar": "<strong><code>slices.Clone(s)</code></strong> — ينسخ عناصر الـ slice إلى مصفوفة خلفية جديدة."
+ },
+ {
+  "en": "maps.Clone(m) — shallow-copy a map.",
+  "ar": "<strong><code>maps.Clone(m)</code></strong> — نسخ سطحي لـ map."
+ },
+ {
+  "en": "bytes.Clone(b) — copy a byte slice.",
+  "ar": "<strong><code>bytes.Clone(b)</code></strong> — ينسخ شريحة بايتات."
+ },
+ {
+  "en": "For arbitrary deep copies, a gob/json marshal-then-unmarshal round-trip works but is slow and drops unexported fields and functions — explicit Clone is usually better.",
+  "ar": "للنسخ العميق العشوائي، تعمل دورةُ marshal-ثم-unmarshal عبر <code>gob</code>/<code>json</code>، لكنها بطيئة وتُسقِط الحقول غير المُصدَّرة والدوال — وعادةً ما يكون <code>Clone</code> الصريح أفضل."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Deep clones get deep",
+  "ar": " <span>⚠️ الاستنساخات العميقة تزداد عمقًا</span> "
+ },
+ {
+  "en": "If Config held a slice of pointers, slices.Clone would copy the pointers, not what they point to — the clone would still share those nested objects. Deep cloning is recursive, and the deeper the graph, the more error-prone. When that pain shows up, consider making the value immutable instead, so sharing is safe and no clone is needed.",
+  "ar": "لو حمل <code>Config</code> شريحة من المؤشّرات، لنسخ <code>slices.Clone</code> المؤشّرات لا ما تُشير إليه — فتظل النسخة تتشارك تلك الكائنات المتداخلة. الاستنساخ العميق تعاودي (recursive)، وكلما عمُق المخطط زاد احتمال الخطأ. وحين يظهر ذلك الألم، فكّر في جعل القيمة <strong>ثابتة (immutable)</strong> بدلًا من ذلك، كي تكون المشاركة آمنة ولا حاجة إلى استنساخ."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "Constructing an object is expensive, and you already have a fully-configured one to copy.",
+  "ar": "يكون إنشاء كائن مكلفًا، ولديك بالفعل واحدٌ مُهيَّأ بالكامل لنسخه."
+ },
+ {
+  "en": "You want to snapshot a live object's state and branch from it.",
+  "ar": "تريد التقاط لقطة لحالة كائن حيّ والتفرّع منها."
+ },
+ {
+  "en": "You keep a registry of pre-built prototypes to clone on demand.",
+  "ar": "تحتفظ بسجلّ من النماذج (prototypes) المبنية مسبقًا لاستنساخها عند الطلب."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعِد التفكير عندما"
+ },
+ {
+  "en": "The object is cheap and simple to construct — just construct it.",
+  "ar": "يكون الكائن رخيصًا وبسيط الإنشاء — فأنشئه فحسب."
+ },
+ {
+  "en": "Deep cloning is error-prone for the type (lots of nested references); prefer immutable values.",
+  "ar": "يكون الاستنساخ العميق عرضةً للخطأ بالنسبة للنوع (كثير من المراجع المتداخلة)؛ ففضّل القيم الثابتة (immutable)."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.In Go, what does `cp := *c` do when the struct has a slice field?",
+  "ar": " 1.\n<span>في Go، ماذا يفعل `cp := *c` حين يحوي الـ struct حقل slice؟</span> "
+ },
+ {
+  "en": "A shallow copy — cp and c share the same backing array for that slice",
+  "ar": " <span>نسخ سطحي — فـ cp و c يتشاركان المصفوفة الخلفية نفسها لتلك الـ slice</span> "
+ },
+ {
+  "en": "A full deep copy",
+  "ar": " <span>نسخ عميق كامل</span> "
+ },
+ {
+  "en": "It fails to compile",
+  "ar": " <span>يفشل في التصريف (compile)</span> "
+ },
+ {
+  "en": "It copies only the slice",
+  "ar": " <span>ينسخ الـ slice فقط</span> "
+ },
+ {
+  "en": "Struct assignment copies field values, but a slice field is just a header (ptr, len, cap) — so both structs point at the same underlying array until you copy it explicitly.",
+  "ar": " <span>إسناد الـ struct ينسخ قيم الحقول، لكن حقل الـ slice مجرد ترويسة (ptr، len، cap) — فيُشير الـ struct-ان كلاهما إلى المصفوفة الأساسية نفسها حتى تنسخها صراحةً.</span> "
+ },
+ {
+  "en": "2.How do you make Clone correct for slices and maps?",
+  "ar": " 2.\n<span>كيف تجعل Clone صحيحًا للـ slices و maps؟</span> "
+ },
+ {
+  "en": "Allocate new ones and copy the elements (or use slices.Clone / maps.Clone)",
+  "ar": " <span>خصّص جديدةً وانسخ العناصر (أو استعمل slices.Clone / maps.Clone)</span> "
+ },
+ {
+  "en": "Nothing — assignment handles it",
+  "ar": " <span>لا شيء — فالإسناد يتولى ذلك</span> "
+ },
+ {
+  "en": "Mark them as const",
+  "ar": " <span>علّمها كـ const</span> "
+ },
+ {
+  "en": "Use a goroutine",
+  "ar": " <span>استعمل goroutine</span> "
+ },
+ {
+  "en": "Reference-type fields must be duplicated by hand (append([]T(nil), s...), a fresh map with copied entries) or via slices.Clone/maps.Clone, or clones will share mutable state.",
+  "ar": " <span>يجب مضاعفة حقول النوع المرجعي يدويًا (append([]T(nil), s...)، أو map جديدة بإدخالات منسوخة) أو عبر slices.Clone/maps.Clone، وإلا فستتشارك النسخ حالةً قابلة للتغيير.</span> "
+ },
+ {
+  "en": "3.When is Prototype most worthwhile?",
+  "ar": " 3.\n<span>متى يكون الـ Prototype أجدى ما يكون؟</span> "
+ },
+ {
+  "en": "When construction is expensive or you want to branch from a configured instance",
+  "ar": " <span>حين يكون الإنشاء مكلفًا أو حين تريد التفرّع من نسخة مُهيَّأة</span> "
+ },
+ {
+  "en": "When the object has no fields",
+  "ar": " <span>حين لا يكون للكائن أي حقول</span> "
+ },
+ {
+  "en": "When you need exactly one instance",
+  "ar": " <span>حين تحتاج نسخة واحدة بالضبط</span> "
+ },
+ {
+  "en": "Always, for every type",
+  "ar": " <span>دائمًا، ولكل نوع</span> "
+ },
+ {
+  "en": "Cloning pays off when building from scratch is costly or when you want a copy of an already-set-up object to tweak independently.",
+  "ar": " <span>يثمر الاستنساخ حين يكون البناء من الصفر مكلفًا أو حين تريد نسخةً من كائن مُهيَّأ مسبقًا لتعديلها باستقلال.</span> "
+ },
+ {
+  "en": "4.What is a prototype registry?",
+  "ar": " 4.\n<span>ما هو سجلّ الـ prototype؟</span> "
+ },
+ {
+  "en": "A map of pre-configured prototype instances you Clone on demand by key — new objects without naming concrete types",
+  "ar": " <span>خريطة من نسخ prototype مُهيّأة مسبقًا تستنسخها عند الطلب بمفتاح — كائنات جديدة دون تسمية الأنواع الـ concrete</span> "
+ },
+ {
+  "en": "A global singleton config",
+  "ar": " <span>إعداد عامّ singleton</span> "
+ },
+ {
+  "en": "A list of all types in the program",
+  "ar": " <span>قائمة بكل الأنواع في البرنامج</span> "
+ },
+ {
+  "en": "A pool of goroutines",
+  "ar": " <span>مجمّع من الـ goroutines</span> "
+ },
+ {
+  "en": "Keep a map[string]*T of fully-set-up prototypes; callers ask for one by name and get a fresh Clone. It's a factory whose 'products' are clones of stored exemplars — handy for spawning game entities, document templates, or default configs.",
+  "ar": " <span>احتفظ بـ map[string]*T من النماذج المُهيّأة بالكامل؛ ويطلب المُستدعون واحدًا بالاسم فيحصلون على Clone جديد. إنه factory 'منتجاته' نسخٌ من نماذج مخزَّنة — مفيد لتفريخ كيانات الألعاب أو قوالب المستندات أو الإعدادات الافتراضية.</span> "
+ },
+ {
+  "en": "5.Does slices.Clone(s) give you a deep copy when s is a []*Node?",
+  "ar": " 5.\n<span>هل يعطيك slices.Clone(s) نسخة عميقة حين يكون s من نوع []*Node؟</span> "
+ },
+ {
+  "en": "No — it copies the pointers, so the clone still shares the pointed-to Nodes",
+  "ar": " <span>لا — ينسخ المؤشّرات، فتظلّ النسخة تتشارك الـ Nodes المُشار إليها</span> "
+ },
+ {
+  "en": "Yes, it recursively deep-copies everything",
+  "ar": " <span>نعم، ينسخ كل شيء نسخًا عميقًا تعاوديًّا</span> "
+ },
+ {
+  "en": "It panics on pointer slices",
+  "ar": " <span>ينهار على شرائح المؤشّرات</span> "
+ },
+ {
+  "en": "Only with a special flag",
+  "ar": " <span>فقط براية خاصّة</span> "
+ },
+ {
+  "en": "slices.Clone duplicates the backing array one level deep. For a slice of pointers (or structs containing references), the elements are still shared — true deep copy means recursively cloning what each pointer references, which is why deep cloning gets error-prone fast.",
+  "ar": " <span>slices.Clone يُكرّر المصفوفة الداعمة مستوًى واحدًا. ولشريحة من المؤشّرات (أو structs تحوي مراجع)، تبقى العناصر مشتركة — فالنسخ العميق الحقيقيّ يعني استنساخ ما يشير إليه كل مؤشّر تعاوديًّا، ولهذا يصير النسخ العميق معرّضًا للخطأ بسرعة.</span> "
+ }
 ]

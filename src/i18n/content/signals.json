@@ -1,55 +1,214 @@
 [
-  "<span>🔔 تشبيه تقريبي</span>",
-  "الإشارة هي ربتة نظام التشغيل على كتف برنامجك. بعض الربتات طلبات مهذّبة — «أرجوك اختم واخرج» (SIGTERM)، «ضغط المستخدم Ctrl-C» (SIGINT) — ويمكنك اختيار كيف تستجيب: أنهِ الطلب الجاري، اطرد السجلّات، أغلق الاتصالات، <em>ثم</em> ارحل. لكن ربتتين ليستا طلبًا بل أمرين تفرضهما النواة مهما كان: SIGKILL («رحلت، الآن») وSIGSTOP («تجمّد»). وبرمجيّات الأنظمة الجيّدة تنصت للربتات المهذّبة كي لا تُقتَل تقريبًا أبدًا.",
-  "الإشارات كاستقبالات channel",
-  "الإشارة إخطار <strong>غير متزامن</strong> من النواة. ومعالجة الأحداث غير المتزامنة بأمان صعبة في معظم اللغات (أنت في سياق معالِج مقيَّد). وحيلة Go: <strong>حوّل الإشارات إلى إرسالات channel</strong> عبر <code>os/signal</code>، فتعالجها في كود عاديّ.",
-  "هذا يعمل هنا ويُسلّم إشارةً <strong>حقيقية</strong> — الـ goroutine ترسل لعمليتنا SIGTERM عبر <code>syscall.Kill</code> (نداء <code>kill(2)</code>)، تمامًا كما يفعل kill &lt;pid&gt; أو منسّق. (مهلة select تحرس من أي صندوق رمليّ يمنع الإشارة الذاتية.)",
-  "منطق المعالِج — الاستقبال على القناة، ثم التنظيف — متطابق سواء جاءت الإشارة من <code>syscall.Kill</code>، أو Ctrl-C طرفيّة، أو SIGTERM من منسّق.",
-  "الإغلاق الآمن، بالطريقة الحديثة",
-  "في الخدمات الحقيقية نادرًا ما تدير القناة بنفسك — <strong><code>signal.NotifyContext</code></strong> يمنحك context يُلغى عند أول إشارة، تسلّمه مباشرةً إلى <code>Shutdown</code> الخاصّ بخادمك:",
-  "ذلك هو النمط النموذجيّ: التقط الإشارة ← توقّف عن قبول عمل جديد ← صرّف العمل الجاري بموعد نهائيّ ← اخرج. وهو يقترن مباشرةً بـ <a href=\"/patterns/context-cancellation/\">إلغاء context</a>.",
-  "الإشارات الشائعة",
-  "يمكنك أيضًا <strong>تجاهل</strong> إشارة (<code>signal.Ignore</code>) أو <strong>التوقّف عن التقاط</strong> واحدة (<code>signal.Reset</code>/<code>signal.Stop</code>)، مثلًا لاستعادة سلوك Ctrl-C الافتراضيّ بعد مقطع حرِج.",
-  "<span>🐹 SIGTERM هو عقد إغلاقك مع المنصّة</span>",
-  "Kubernetes وsystemd وDocker ومعظم مديري العمليّات يرسلون <strong>SIGTERM</strong> أولًا ولا يصعّدون إلى <strong>SIGKILL</strong> إلا بعد مهلة سماح (30 ثانية افتراضيًّا في k8s). فأهمّ إشارة منفردة لمعالجتها هي SIGTERM: التقطها، توقّف عن قبول الطلبات الجديدة، أنهِ ما هو جارٍ، واخرج <em>قبل</em> أن تنفد مهلة السماح. والخدمة التي تتجاهل SIGTERM تُقتَل بـ SIGKILL في وسط طلب — اتصالات مقطوعة، ملفّات نصف-مكتوبة (ولهذا تهمّ <a href=\"/systems/temp-and-atomic-writes/\">الكتابات الذرّية</a>). عالِج SIGTERM فتتحكّم في إغلاقك.",
-  "<span>⚠️ خزّن القناة؛ لا تستطيع التقاط SIGKILL</span>",
-  "أمران واجبان. <strong>خزّن قناة الإشارة</strong> (<code>make(chan os.Signal, 1)</code>) — <code>signal.Notify</code> يرسل بلا حجب، فقناة غير مخزَّنة بلا مستقبِل منتظِر تُسقِط الإشارة بصمت. و<strong>لا تستطيع التقاط SIGKILL أو SIGSTOP</strong> — لا قدر من المعالجة ينجّيك من <code>kill -9</code>، فلا تعتمد أبدًا على تشغيل تنظيف عليهما؛ بل اجعل حالتك على القرص آمنة ضدّ الأعطال. وأخيرًا، <em>معالِجات</em> الإشارات تعمل بالتزامن مع كل شيء، فالعمل الذي تُجريه عند الاستقبال يجب أن يكون آمنًا للتزامن.",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — إرسال الإشارات إلى العمليّات الابنة.",
-  "<a href=\"/systems/scheduling-and-watching/\">الجدولة والمراقبة</a> — الآليّة الأخرى لـ «التفاعل مع الأحداث».",
-  "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — ما يتّصل به <code>NotifyContext</code>.",
-  "<a href=\"/web/\">الإغلاق الآمن (الويب)</a> — تطبيق هذا على خادم HTTP.",
-  "التالي: برامج تستيقظ على مؤقّت أو تغيّر ملفّ — <a href=\"/systems/scheduling-and-watching/\">الجدولة والمراقبة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هي إشارة نظام التشغيل؟</span> ",
-  " <span>إخطار غير متزامن تسلّمه النواة لعملية — مثلًا SIGINT من Ctrl-C، وSIGTERM لطلب التوقّف، وSIGKILL للقتل القسريّ</span> ",
-  " <span>حزمة شبكة</span> ",
-  " <span>رسالة سجلّ</span> ",
-  " <span>channel في Go</span> ",
-  " <span>الإشارات هي طريقة نظام التشغيل لنكز عملية جارية خارج النطاق: Ctrl-C يرسل SIGINT، و`kill` يرسل SIGTERM، وخطأ تجزئة يرفع SIGSEGV. وتستطيع العملية التقاط معظمها وتقرّر كيف تتفاعل — عدا SIGKILL وSIGSTOP، اللذين لا يُلتقطان.</span> ",
-  " 2.\n<span>كيف تستقبل الإشارات في Go؟</span> ",
-  " <span>signal.Notify(ch, sigs...) يُحوّل الإشارات المسمّاة إلى قناة تستقبل منها</span> ",
-  " <span>سجّل رِدّ نداء بـ signal.Handle</span> ",
-  " <span>استطلِع os.LastSignal()</span> ",
-  " <span>تجاوز دالة main</span> ",
-  " <span>تحوّل Go الإشارات غير المتزامنة إلى إرسالات channel: أنشئ chan os.Signal مخزَّنًا، استدعِ signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)، ثم `sig := &lt;-ch`. وهذا يُدخِل الإشارات في نموذج select/channel العاديّ بدل معالِجات غير متزامنة غير آمنة.</span> ",
-  " 3.\n<span>أي إشارات لا تستطيع عملية التقاطها أو تجاهلها؟</span> ",
-  " <span>SIGKILL وSIGSTOP — النواة تفرضهما دائمًا</span> ",
-  " <span>SIGINT وSIGTERM</span> ",
-  " <span>SIGHUP وSIGUSR1</span> ",
-  " <span>لا شيء؛ كل الإشارات قابلة للالتقاط</span> ",
-  " <span>SIGKILL (إنهاء قسريّ) وSIGSTOP (تعليق قسريّ) غير قابلين للالتقاط أو التجاهل بالتصميم — إنهما ملاذ نظام التشغيل الأخير. ولهذا ينصت الإغلاق الآمن لـ SIGTERM/SIGINT: فـ SIGKILL لا يمنحك فرصة للتنظيف.</span> ",
-  " 4.\n<span>ما الطريقة الحديثة الاصطلاحية لربط الإغلاق بـ context؟</span> ",
-  " <span>signal.NotifyContext(ctx, sigs...) يُعيد context يُلغى حين تصل إشارة</span> ",
-  " <span>ضع قناة الإشارة في متغيّر عامّ</span> ",
-  " <span>استدعِ context.Cancel() من معالِج إشارة</span> ",
-  " <span>غير ممكن</span> ",
-  " <span>signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM) (Go 1.16+) يمنح context يُلغى عند أول إشارة مطابِقة. تمرّره إلى Shutdown(ctx) الخاصّ بخادمك فينفكّ كل ما اتّصل بـ ctx.Done() — أنظف توصيل للإغلاق الآمن.</span> ",
-  " 5.\n<span>لماذا يجب أن تكون قناة الإشارة مخزَّنة (سعة ≥ 1)؟</span> ",
-  " <span>signal.Notify لا يحجب الإرسال أبدًا؛ فإن كانت القناة ممتلئة/غير مخزَّنة بلا مستقبِل جاهز، تُسقَط الإشارة</span> ",
-  " <span>التخزين يجعلها أسرع</span> ",
-  " <span>القنوات غير المخزَّنة لا تحمل os.Signal</span> ",
-  " <span>ليس مطلوبًا</span> ",
-  " <span>الـ runtime يسلّم الإشارات بإرسال بلا حجب. فإن لم يكن لقناتك مخزن ولم تكن متوقّفًا على استقبال في تلك اللحظة، فُقِد الإخطار. ومخزن بسعة 1 يضمن أن إشارة تصل قبل أن تبلغ `&lt;-ch` ما زالت تُلتقَط.</span> "
+ {
+  "en": "🔔 Analogy",
+  "ar": "<span>🔔 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A signal is the OS tapping your program on the shoulder. Some taps are polite requests — “please wrap up and exit” (SIGTERM), “the user pressed Ctrl-C” (SIGINT) — and you can choose how to respond: finish the in-flight request, flush logs, close connections, then leave. Two taps, though, aren’t requests but commands the kernel enforces no matter what: SIGKILL (“you’re gone, now”) and SIGSTOP (“freeze”). Good systems software listens for the polite taps so it almost never has to be killed.",
+  "ar": "الإشارة هي ربتة نظام التشغيل على كتف برنامجك. بعض الربتات طلبات مهذّبة — «أرجوك اختم واخرج» (SIGTERM)، «ضغط المستخدم Ctrl-C» (SIGINT) — ويمكنك اختيار كيف تستجيب: أنهِ الطلب الجاري، اطرد السجلّات، أغلق الاتصالات، <em>ثم</em> ارحل. لكن ربتتين ليستا طلبًا بل أمرين تفرضهما النواة مهما كان: SIGKILL («رحلت، الآن») وSIGSTOP («تجمّد»). وبرمجيّات الأنظمة الجيّدة تنصت للربتات المهذّبة كي لا تُقتَل تقريبًا أبدًا."
+ },
+ {
+  "en": "Signals as channel receives",
+  "ar": "الإشارات كاستقبالات channel"
+ },
+ {
+  "en": "A signal is an asynchronous notification from the kernel. Handling async events safely is hard in most languages (you’re in a restricted handler context). Go’s trick: turn signals into channel sends with os/signal, so you handle them in ordinary code.",
+  "ar": "الإشارة إخطار <strong>غير متزامن</strong> من النواة. ومعالجة الأحداث غير المتزامنة بأمان صعبة في معظم اللغات (أنت في سياق معالِج مقيَّد). وحيلة Go: <strong>حوّل الإشارات إلى إرسالات channel</strong> عبر <code>os/signal</code>، فتعالجها في كود عاديّ."
+ },
+ {
+  "en": "This runs here and delivers a real signal — the goroutine sends our own process SIGTERM via syscall.Kill (the kill(2) syscall), exactly as kill <pid> or an orchestrator would. (A select timeout guards against any sandbox that blocks self-signalling.)",
+  "ar": "هذا يعمل هنا ويُسلّم إشارةً <strong>حقيقية</strong> — الـ goroutine ترسل لعمليتنا SIGTERM عبر <code>syscall.Kill</code> (نداء <code>kill(2)</code>)، تمامًا كما يفعل kill &lt;pid&gt; أو منسّق. (مهلة select تحرس من أي صندوق رمليّ يمنع الإشارة الذاتية.)"
+ },
+ {
+  "en": "The handler logic — receive on the channel, then clean up — is identical whether the signal comes from syscall.Kill, a terminal Ctrl-C, or an orchestrator’s SIGTERM.",
+  "ar": "منطق المعالِج — الاستقبال على القناة، ثم التنظيف — متطابق سواء جاءت الإشارة من <code>syscall.Kill</code>، أو Ctrl-C طرفيّة، أو SIGTERM من منسّق."
+ },
+ {
+  "en": "Graceful shutdown, the modern way",
+  "ar": "الإغلاق الآمن، بالطريقة الحديثة"
+ },
+ {
+  "en": "In real services you rarely manage the channel yourself — signal.NotifyContext gives you a context that cancels on the first signal, which you hand straight to your server’s Shutdown:",
+  "ar": "في الخدمات الحقيقية نادرًا ما تدير القناة بنفسك — <strong><code>signal.NotifyContext</code></strong> يمنحك context يُلغى عند أول إشارة، تسلّمه مباشرةً إلى <code>Shutdown</code> الخاصّ بخادمك:"
+ },
+ {
+  "en": "That’s the canonical pattern: catch the signal → stop accepting new work → drain in-flight work with a deadline → exit. It pairs directly with context cancellation.",
+  "ar": "ذلك هو النمط النموذجيّ: التقط الإشارة ← توقّف عن قبول عمل جديد ← صرّف العمل الجاري بموعد نهائيّ ← اخرج. وهو يقترن مباشرةً بـ <a href=\"/patterns/context-cancellation/\">إلغاء context</a>."
+ },
+ {
+  "en": "Common signals",
+  "ar": "الإشارات الشائعة"
+ },
+ {
+  "en": "You can also ignore a signal (signal.Ignore) or stop catching one (signal.Reset/signal.Stop), e.g. to restore default Ctrl-C behavior after a critical section.",
+  "ar": "يمكنك أيضًا <strong>تجاهل</strong> إشارة (<code>signal.Ignore</code>) أو <strong>التوقّف عن التقاط</strong> واحدة (<code>signal.Reset</code>/<code>signal.Stop</code>)، مثلًا لاستعادة سلوك Ctrl-C الافتراضيّ بعد مقطع حرِج."
+ },
+ {
+  "en": "🐹 SIGTERM is your shutdown contract with the platform",
+  "ar": "<span>🐹 SIGTERM هو عقد إغلاقك مع المنصّة</span>"
+ },
+ {
+  "en": "Kubernetes, systemd, Docker, and most process managers send SIGTERM first and only escalate to SIGKILL after a grace period (30s by default in k8s). So the single most valuable signal to handle is SIGTERM: catch it, stop accepting new requests, finish what’s in flight, and exit before the grace period runs out. A service that ignores SIGTERM gets SIGKILLed mid-request — dropped connections, half-written files (which is why atomic writes matter). Handle SIGTERM and you control your own shutdown.",
+  "ar": "Kubernetes وsystemd وDocker ومعظم مديري العمليّات يرسلون <strong>SIGTERM</strong> أولًا ولا يصعّدون إلى <strong>SIGKILL</strong> إلا بعد مهلة سماح (30 ثانية افتراضيًّا في k8s). فأهمّ إشارة منفردة لمعالجتها هي SIGTERM: التقطها، توقّف عن قبول الطلبات الجديدة، أنهِ ما هو جارٍ، واخرج <em>قبل</em> أن تنفد مهلة السماح. والخدمة التي تتجاهل SIGTERM تُقتَل بـ SIGKILL في وسط طلب — اتصالات مقطوعة، ملفّات نصف-مكتوبة (ولهذا تهمّ <a href=\"/systems/temp-and-atomic-writes/\">الكتابات الذرّية</a>). عالِج SIGTERM فتتحكّم في إغلاقك."
+ },
+ {
+  "en": "⚠️ Buffer the channel; you can't catch SIGKILL",
+  "ar": "<span>⚠️ خزّن القناة؛ لا تستطيع التقاط SIGKILL</span>"
+ },
+ {
+  "en": "Two musts. Buffer the signal channel (make(chan os.Signal, 1)) — signal.Notify sends non-blocking, so an unbuffered channel with no waiting receiver silently drops the signal. And you cannot catch SIGKILL or SIGSTOP — no amount of handling saves you from kill -9, so never rely on cleanup running on those; make your on-disk state crash-safe instead. Finally, signal handlers run concurrently with everything else, so the work you do on receiving one must be goroutine-safe.",
+  "ar": "أمران واجبان. <strong>خزّن قناة الإشارة</strong> (<code>make(chan os.Signal, 1)</code>) — <code>signal.Notify</code> يرسل بلا حجب، فقناة غير مخزَّنة بلا مستقبِل منتظِر تُسقِط الإشارة بصمت. و<strong>لا تستطيع التقاط SIGKILL أو SIGSTOP</strong> — لا قدر من المعالجة ينجّيك من <code>kill -9</code>، فلا تعتمد أبدًا على تشغيل تنظيف عليهما؛ بل اجعل حالتك على القرص آمنة ضدّ الأعطال. وأخيرًا، <em>معالِجات</em> الإشارات تعمل بالتزامن مع كل شيء، فالعمل الذي تُجريه عند الاستقبال يجب أن يكون آمنًا للتزامن."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "processes & exec — sending signals to child processes.",
+  "ar": "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — إرسال الإشارات إلى العمليّات الابنة."
+ },
+ {
+  "en": "scheduling & watching — the other “react to events” mechanism.",
+  "ar": "<a href=\"/systems/scheduling-and-watching/\">الجدولة والمراقبة</a> — الآليّة الأخرى لـ «التفاعل مع الأحداث»."
+ },
+ {
+  "en": "context & cancellation (patterns) — what NotifyContext plugs into.",
+  "ar": "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — ما يتّصل به <code>NotifyContext</code>."
+ },
+ {
+  "en": "graceful shutdown (web) — applying this to an HTTP server.",
+  "ar": "<a href=\"/web/\">الإغلاق الآمن (الويب)</a> — تطبيق هذا على خادم HTTP."
+ },
+ {
+  "en": "Next: programs that wake on a timer or a file change — scheduling & watching.",
+  "ar": "التالي: برامج تستيقظ على مؤقّت أو تغيّر ملفّ — <a href=\"/systems/scheduling-and-watching/\">الجدولة والمراقبة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is an OS signal?",
+  "ar": " 1.\n<span>ما هي إشارة نظام التشغيل؟</span> "
+ },
+ {
+  "en": "An asynchronous notification the kernel delivers to a process — e.g. SIGINT from Ctrl-C, SIGTERM to ask it to stop, SIGKILL to force-kill",
+  "ar": " <span>إخطار غير متزامن تسلّمه النواة لعملية — مثلًا SIGINT من Ctrl-C، وSIGTERM لطلب التوقّف، وSIGKILL للقتل القسريّ</span> "
+ },
+ {
+  "en": "A network packet",
+  "ar": " <span>حزمة شبكة</span> "
+ },
+ {
+  "en": "A log message",
+  "ar": " <span>رسالة سجلّ</span> "
+ },
+ {
+  "en": "A Go channel",
+  "ar": " <span>channel في Go</span> "
+ },
+ {
+  "en": "Signals are the OS's way of poking a running process out-of-band: Ctrl-C sends SIGINT, `kill` sends SIGTERM, a segfault raises SIGSEGV. The process can catch most of them and decide how to react — except SIGKILL and SIGSTOP, which can't be caught.",
+  "ar": " <span>الإشارات هي طريقة نظام التشغيل لنكز عملية جارية خارج النطاق: Ctrl-C يرسل SIGINT، و`kill` يرسل SIGTERM، وخطأ تجزئة يرفع SIGSEGV. وتستطيع العملية التقاط معظمها وتقرّر كيف تتفاعل — عدا SIGKILL وSIGSTOP، اللذين لا يُلتقطان.</span> "
+ },
+ {
+  "en": "2.How do you receive signals in Go?",
+  "ar": " 2.\n<span>كيف تستقبل الإشارات في Go؟</span> "
+ },
+ {
+  "en": "signal.Notify(ch, sigs...) relays the named signals onto a channel you receive from",
+  "ar": " <span>signal.Notify(ch, sigs...) يُحوّل الإشارات المسمّاة إلى قناة تستقبل منها</span> "
+ },
+ {
+  "en": "Register a callback with signal.Handle",
+  "ar": " <span>سجّل رِدّ نداء بـ signal.Handle</span> "
+ },
+ {
+  "en": "Poll os.LastSignal()",
+  "ar": " <span>استطلِع os.LastSignal()</span> "
+ },
+ {
+  "en": "Override the main function",
+  "ar": " <span>تجاوز دالة main</span> "
+ },
+ {
+  "en": "Go turns async signals into channel sends: make a buffered chan os.Signal, call signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM), then `sig := <-ch`. This fits signals into the normal select/channel model instead of unsafe async handlers.",
+  "ar": " <span>تحوّل Go الإشارات غير المتزامنة إلى إرسالات channel: أنشئ chan os.Signal مخزَّنًا، استدعِ signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)، ثم `sig := &lt;-ch`. وهذا يُدخِل الإشارات في نموذج select/channel العاديّ بدل معالِجات غير متزامنة غير آمنة.</span> "
+ },
+ {
+  "en": "3.Which signals can a process NOT catch or ignore?",
+  "ar": " 3.\n<span>أي إشارات لا تستطيع عملية التقاطها أو تجاهلها؟</span> "
+ },
+ {
+  "en": "SIGKILL and SIGSTOP — the kernel always enforces them",
+  "ar": " <span>SIGKILL وSIGSTOP — النواة تفرضهما دائمًا</span> "
+ },
+ {
+  "en": "SIGINT and SIGTERM",
+  "ar": " <span>SIGINT وSIGTERM</span> "
+ },
+ {
+  "en": "SIGHUP and SIGUSR1",
+  "ar": " <span>SIGHUP وSIGUSR1</span> "
+ },
+ {
+  "en": "None; all signals are catchable",
+  "ar": " <span>لا شيء؛ كل الإشارات قابلة للالتقاط</span> "
+ },
+ {
+  "en": "SIGKILL (force terminate) and SIGSTOP (force suspend) are uncatchable and unignorable by design — they're the OS's last resort. That's why graceful shutdown listens for SIGTERM/SIGINT: SIGKILL gives you no chance to clean up.",
+  "ar": " <span>SIGKILL (إنهاء قسريّ) وSIGSTOP (تعليق قسريّ) غير قابلين للالتقاط أو التجاهل بالتصميم — إنهما ملاذ نظام التشغيل الأخير. ولهذا ينصت الإغلاق الآمن لـ SIGTERM/SIGINT: فـ SIGKILL لا يمنحك فرصة للتنظيف.</span> "
+ },
+ {
+  "en": "4.What's the idiomatic modern way to tie shutdown to a context?",
+  "ar": " 4.\n<span>ما الطريقة الحديثة الاصطلاحية لربط الإغلاق بـ context؟</span> "
+ },
+ {
+  "en": "signal.NotifyContext(ctx, sigs...) returns a context that's cancelled when a signal arrives",
+  "ar": " <span>signal.NotifyContext(ctx, sigs...) يُعيد context يُلغى حين تصل إشارة</span> "
+ },
+ {
+  "en": "Put the signal channel in a global variable",
+  "ar": " <span>ضع قناة الإشارة في متغيّر عامّ</span> "
+ },
+ {
+  "en": "Call context.Cancel() from a signal handler",
+  "ar": " <span>استدعِ context.Cancel() من معالِج إشارة</span> "
+ },
+ {
+  "en": "It's not possible",
+  "ar": " <span>غير ممكن</span> "
+ },
+ {
+  "en": "signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM) (Go 1.16+) gives a context that cancels on the first matching signal. You pass it to your server's Shutdown(ctx) and everything wired to ctx.Done() unwinds — the cleanest graceful-shutdown wiring.",
+  "ar": " <span>signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM) (Go 1.16+) يمنح context يُلغى عند أول إشارة مطابِقة. تمرّره إلى Shutdown(ctx) الخاصّ بخادمك فينفكّ كل ما اتّصل بـ ctx.Done() — أنظف توصيل للإغلاق الآمن.</span> "
+ },
+ {
+  "en": "5.Why must the signal channel be buffered (capacity ≥ 1)?",
+  "ar": " 5.\n<span>لماذا يجب أن تكون قناة الإشارة مخزَّنة (سعة ≥ 1)؟</span> "
+ },
+ {
+  "en": "signal.Notify never blocks sending; if the channel is full/unbuffered with no ready receiver, the signal is dropped",
+  "ar": " <span>signal.Notify لا يحجب الإرسال أبدًا؛ فإن كانت القناة ممتلئة/غير مخزَّنة بلا مستقبِل جاهز، تُسقَط الإشارة</span> "
+ },
+ {
+  "en": "Buffering makes it faster",
+  "ar": " <span>التخزين يجعلها أسرع</span> "
+ },
+ {
+  "en": "Unbuffered channels can't carry os.Signal",
+  "ar": " <span>القنوات غير المخزَّنة لا تحمل os.Signal</span> "
+ },
+ {
+  "en": "It isn't required",
+  "ar": " <span>ليس مطلوبًا</span> "
+ },
+ {
+  "en": "The runtime delivers signals with a non-blocking send. If your channel has no buffer and you're not parked on a receive at that instant, the notification is lost. A buffer of 1 ensures a signal arriving before you reach `<-ch` is still captured.",
+  "ar": " <span>الـ runtime يسلّم الإشارات بإرسال بلا حجب. فإن لم يكن لقناتك مخزن ولم تكن متوقّفًا على استقبال في تلك اللحظة، فُقِد الإخطار. ومخزن بسعة 1 يضمن أن إشارة تصل قبل أن تبلغ `&lt;-ch` ما زالت تُلتقَط.</span> "
+ }
 ]

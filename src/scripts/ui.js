@@ -1,6 +1,8 @@
 /* Modern UI behaviors: reading bar, nav-on-scroll, scroll reveal,
    mobile menu, code-copy, and a ⌘K command-palette search. No deps. */
 
+import { collectProseBlocks, blockKey } from '../i18n/blocks.js';
+
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- nav on scroll + reading progress ---------- */
@@ -302,29 +304,26 @@ function initSearch() {
 }
 
 /* ---------- language toggle (EN / عربي) — language-file driven ---------- */
-// Collect the translatable prose blocks of a content page, in document order.
-// MUST stay identical to the build-time extractor (scripts/extract-i18n.mjs).
-function i18nBlocks() {
-  const body = document.querySelector('.dp-article__body');
-  if (!body) return [];
-  return Array.from(body.querySelectorAll('h2,h3,h4,p,li,.dp-opt')).filter(
-    (el) =>
-      !el.closest('pre, .dp-mermaid, .dp-pg, .dp-grid, .dp-pager, table') &&
-      !el.classList.contains('dp-card__intent') &&
-      (el.textContent || '').trim().length > 0,
-  );
-}
-
 function initLang() {
   const btn = document.querySelector('[data-dp-lang]');
   const root = document.documentElement;
   let dict = {};
   const src = document.getElementById('dp-i18n');
   if (src) { try { dict = JSON.parse(src.textContent || '{}'); } catch {} }
-  let content = [];
+  let content = {};
   const csrc = document.getElementById('dp-content-ar');
-  if (csrc) { try { content = JSON.parse(csrc.textContent || '[]'); } catch {} }
-  let blocks = null;
+  if (csrc) { try { content = JSON.parse(csrc.textContent || '{}'); } catch {} }
+
+  // Snapshot the prose blocks while the DOM is still the server-rendered
+  // English: each one records its original markup and the key its translation
+  // is filed under. Keying by content (not by position, as this used to do)
+  // is what keeps a translation attached to its own paragraph when the page
+  // gains or loses a block — see src/i18n/blocks.js.
+  const blocks = Object.keys(content).length ? collectProseBlocks(document.querySelector('.dp-article__body')) : [];
+  blocks.forEach((el) => {
+    el.dataset.enHtml = el.innerHTML;
+    el.dataset.blockKey = blockKey(el.textContent || '');
+  });
 
   function apply(lang) {
     const ar = lang === 'ar';
@@ -338,14 +337,10 @@ function initLang() {
       const t = dict[n.getAttribute('data-i18n-html')];
       n.innerHTML = ar && t ? t : n.dataset.enHtml;
     });
-    if (content.length) {
-      if (!blocks) blocks = i18nBlocks();
-      blocks.forEach((el, i) => {
-        if (el.dataset.enHtml == null) el.dataset.enHtml = el.innerHTML;
-        const t = content[i];
-        el.innerHTML = ar && t ? t : el.dataset.enHtml;
-      });
-    }
+    blocks.forEach((el) => {
+      const t = content[el.dataset.blockKey];
+      el.innerHTML = ar && t ? t : el.dataset.enHtml;
+    });
     root.dataset.lang = lang;
     root.dir = ar ? 'rtl' : 'ltr';
     if (btn) btn.textContent = ar ? 'EN' : 'عربي';
@@ -365,10 +360,9 @@ function initLang() {
 
 /* ---------- randomize quiz answer order ----------
    Authoring puts the correct option first; without shuffling, "the first is
-   always right" becomes a giveaway. We shuffle the .dp-opt buttons within each
-   question AFTER initLang() has cached its i18n `blocks` (which track elements
-   by reference, not DOM position) — so the EN/AR positional translation mapping
-   stays correct, and data-correct moves with each button. */
+   always right" becomes a giveaway. Moving the .dp-opt buttons is safe for the
+   translations — each block is matched by the hash of its own English text, not
+   by its position — and data-correct travels with each button. */
 function initQuizShuffle() {
   document.querySelectorAll('.dp-q').forEach((q) => {
     const opts = Array.from(q.querySelectorAll('.dp-opt'));

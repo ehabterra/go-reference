@@ -1,58 +1,226 @@
 [
-  "<span>🔬 تشبيه</span>",
-  "المقاييس علامات المريض الحيوية — حرارة مرتفعة، نبض سريع. والتتبّع الفرز الذي يقول «المشكلة في الصدر». والتحليل (profile) صورة الرنين: يُظهِر النسيج المُلتهب بالضبط. حين تقول اللوحة «بطيء» ويقول التتبّع «هذه الخدمة»، التحليل هو كيف ترى <em>أي دالة، أي تخصيص، أي goroutine محجوبة</em> هي الجاني — الدقة التي لا تعطيها أداة أخرى.",
-  "التحليلات الأربعة",
-  "للـ Go تحليل مدمج في وقت التشغيل — بلا وكيل، بلا إعادة بناء. كل تحليل يجيب «لماذا» مختلفة:",
-  "<strong>المعالج (CPU)</strong> — يأخذ عيّنات أين يُنفق البرنامج وقت المعالج ← رسم لهب للدوال الساخنة.",
-  "<strong>الكومة (Heap)</strong> — يُسنِد التخصيصات لمواقع الاستدعاء ← اعثر على ضغط التخصيص/الـ GC والتسريبات.",
-  "<strong>الـ Goroutine</strong> — لقطة لمكدّس كل goroutine ← ارصد التسريبات (العدد يتزايد فقط) والجمود.",
-  "<strong>الحجب / الـ Mutex</strong> — أين تنتظر الـ goroutines على channels/أقفال ← التنازع.",
-  "شاهِده: لقطة صحّة رخيصة لوقت التشغيل",
-  "لا تحتاج مُحلِّلًا يعمل لقراءة الأساسيّات — <code>runtime</code> يكشف عدد الـ goroutines وإحصاءات التخصيص حيًّا. هذا يعمل هنا ويطبع حقائق ثابتة (قيم منطقية/فروق، فهو حتميّ):",
-  "في الإنتاج تكشف المُحلِّل الحقيقيّ. استيراد <code>net/http/pprof</code> يسجّل نقاطًا تسحب منها التحليلات (مُسيَّج — يحتاج خادمًا):",
-  "<code>go tool pprof</code> يُظهِر عندها أعلى الدوال ورسوم الاستدعاء ورسوم اللهب. <a href=\"/stdlib/profiling-pprof/\">صفحة pprof في مسار المكتبة القياسية</a> تغطّي سير التحليل بعمق.",
-  "التحليل المستمرّ",
-  "تحليل لمرّة واحدة يلتقط مشكلةً تطاردها أصلًا. والتحليل <strong>المستمرّ</strong> (Pyroscope، Parca، مُحلِّلات Grafana/Datadog) يكشط نقاط pprof بدورة عمل منخفضة ويخزّن التحليلات عبر الزمن — فتقارن «قبل وبعد نشر»، وتجد انحدارًا بطيئًا، وتحلّل حادثة <em>بعد</em> حدوثها. إنه مكافئ التحليل للمقاييس الدائمة.",
-  "<span>🐹 مُحلِّل Go قوّة خارقة — الجأ إليه قبل التخمين</span>",
-  "عمل الأداء بلا تحليل تخمين. وpprof المدمج في Go استثنائيّ: صفر اعتمادية، عبء منخفض، وقادر على تحديد بقع المعالج الساخنة، ومصادر التخصيص، وتسريبات الـ goroutine، وتنازع الأقفال برسوم لهب. السير: <a href=\"/cloud/metrics-with-prometheus/\">مقياس</a> ينبّه، <a href=\"/cloud/distributed-tracing/\">تتبّع</a> يُموضِع الخدمة، ثم <strong>تحليل</strong> يجد الدالة. اقرِن تحليل الكومة بـ <code>go test -bench -benchmem</code> لقطع التخصيصات (انظر <a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات</a>)، وتحليل الـ goroutine بـ <a href=\"/concurrency/goroutines/\">قواعد التسريب</a>.",
-  "<span>⚠️ لا تكشف /debug/pprof للعالم</span>",
-  "استيراد <code>net/http/pprof</code> يسجّل معالِجاته على <strong>ServeMux الافتراضيّ</strong> — فإن استخدم خادمك العامّ <code>http.DefaultServeMux</code>، فقد نشرت للتوّ <code>/debug/pprof/</code> للإنترنت، مسرّبًا تخطيط الذاكرة ومكدّسات الـ goroutine وبنية المصدر لأي أحد (ومتيحًا له إطلاق تحليلات معالج مكلِفة كحجب خدمة صغير). اربط pprof بمُصغٍ منفصل داخليّ فقط (أو mux غير افتراضيّ خلف مصادقة)، وأبقِه خارج المسار العامّ. المُحلِّل لك ولأداة تحليلك المستمرّ — لا للمهاجمين.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof (المكتبة القياسية)</a> — سير تحليل <code>go tool pprof</code>.",
-  "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات (التزامن)</a> — تقليل التخصيصات التي يجدها تحليل الكومة.",
-  "<a href=\"/concurrency/goroutines/\">Goroutines</a> — التسريبات التي يلتقطها تحليل الـ goroutine.",
-  "<a href=\"/cloud/metrics-with-prometheus/\">المقاييس بـ Prometheus</a> — التنبيه الذي يرسلك للتحليل.",
-  "التالي: فكّ اقتران الخدمات بالرسائل اللامتزامنة — <a href=\"/cloud/message-queues/\">طوابير الرسائل</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>حين تُظهِر المقاييس أن خدمةً بطيئة أو تستخدم ذاكرة كثيرة جدًّا، ماذا يضيف التحليل؟</span> ",
-  " <span>يشير إلى الدوال/مسارات الاستدعاء الدقيقة المستهلكة للمعالج أو المخصِّصة للذاكرة — 'أين في الكود'، وهو ما لا تُظهِره المقاييس والتتبّعات</span> ",
-  " <span>يعيد تشغيل الخدمة</span> ",
-  " <span>يوسّع النُسَخ تلقائيًّا</span> ",
-  " <span>يعمّي الكومة</span> ",
-  " <span>المقاييس تقول 'كُمون p99 عالٍ'؛ والتتبّع يقول 'خدمة orders هي القفزة البطيئة'. والتحليل يقول 'json.Marshal في formatOrder هو 60% من المعالج' أو 'هذه العازِلات 2 غيغابايت كومة حيّة'. التحليل هو العرض داخل-العملية على مستوى الدالة الذي يحوّل 'إنه بطيء' إلى 'حسّن هذا السطر'.</span> ",
-  " 2.\n<span>ماذا تعطيك حزمة net/http/pprof في Go؟</span> ",
-  " <span>نقاط HTTP (/debug/pprof/...) تقدّم تحليلات حيّة للمعالج والكومة والـ goroutine والحجب والـ mutex تحلّلها بـ `go tool pprof`</span> ",
-  " <span>خادم HTTP أسرع</span> ",
-  " <span>إصلاحات أداء تلقائية</span> ",
-  " <span>بديل للمقاييس</span> ",
-  " <span>استيراد net/http/pprof يسجّل معالِجات تحت /debug/pprof/ على الـ mux الافتراضيّ. تستطيع سحب تحليل معالج بـ 30 ثانية، ولقطة كومة، وتفريغ goroutine، إلخ، ثم تصويرها (رسوم لهب، أعلى الدوال) بـ `go tool pprof`. إنه مدمج في المكتبة القياسية — بلا وكيل — لكن يجب أن تحمي النقاط في الإنتاج.</span> ",
-  " 3.\n<span>تحليل goroutine يُظهِر العدد يتسلّق باطّراد ولا ينخفض أبدًا. ماذا يشير ذلك؟</span> ",
-  " <span>تسريب goroutine — الـ goroutines محجوبة إلى الأبد (مثلًا على channel أو طلب بلا مهلة) ولا تعود أبدًا، مُحتجِزة الذاكرة</span> ",
-  " <span>تزامن صحّيّ</span> ",
-  " <span>الـ GC يعمل جيدًا</span> ",
-  " <span>المعالج عاطل</span> ",
-  " <span>عدد goroutine يصعد رتيبًا توقيع التسريب الكلاسيكيّ: الـ goroutines تحجب إلى الأبد (على channel لا يستقبل، انتظار غير مقيَّد، طلب بلا مهلة context) ولا تعود، فلا تُجمَع كمهملات أبدًا وتتراكم — مُستنزِفةً الذاكرة في النهاية. ومكدّسات تحليل الـ goroutine تُظهِر بالضبط أين هي عالقة. انظر goroutines/التسريبات.</span> ",
-  " 4.\n<span>أي تحليل يجد التخصيص المفرط للذاكرة؟</span> ",
-  " <span>تحليل الكومة (الذاكرة) — يُظهِر أي مواقع استدعاء تخصّص أكثر، مُرشِدًا لتقليل التخصيصات وضغط الـ GC</span> ",
-  " <span>تحليل المعالج فقط</span> ",
-  " <span>تحليل الحجب</span> ",
-  " <span>لا يوجد تحليل ذاكرة في Go</span> ",
-  " <span>تحليل الكومة يُسنِد التخصيصات الحيّة (والإجمالية) للدوال التي صنعتها. ومع قياسات `-benchmem`، إنه كيف تقطع ضغط التخصيص/الـ GC: اعثر على موقع الاستدعاء الساخن المخصِّص، ثم أبقِ القيم على المكدّس، خصّص الشرائح مسبقًا، أو أعِد استخدام العازِلات بـ sync.Pool. وتحليلا المعالج والحجب/الـ mutex يستهدفان عُنُق زجاجة مختلفة.</span> ",
-  " 5.\n<span>ما التحذير الرئيس عند كشف pprof في الإنتاج؟</span> ",
-  " <span>نقاط /debug/pprof تسرّب الدواخل وتحليل المعالج يضيف عبئًا — احمها (منفذ منفصل، مصادقة، داخليّ فقط) ولا تكشفها علنًا</span> ",
-  " <span>pprof يحذف بياناتك</span> ",
-  " <span>يعمل في الاختبارات فقط</span> ",
-  " <span>يتطلّب تعطيل الـ GC</span> ",
-  " <span>نقاط pprof تكشف بنية الكود والذاكرة ومكدّسات الـ goroutine (مفيدة لمهاجم) وتحليل المعالج يفرض بعض العبء أثناء عمله. لا تكشف /debug/pprof على المُصغي العامّ: اربطه بمنفذ داخليّ منفصل، اطلب مصادقة، أو بوّبه خلف شبكة العنقود. وأدوات التحليل المستمرّ (Pyroscope، Parca، مُحلِّلات سحابية) تكشطه بأمان بدورة عمل منخفضة.</span> "
+ {
+  "en": "🔬 Analogy",
+  "ar": "<span>🔬 تشبيه</span>"
+ },
+ {
+  "en": "Metrics are the patient’s vital signs — temperature high, pulse fast. A trace is the triage that says “the problem is in the chest.” A profile is the MRI: it shows the exact tissue that’s inflamed. When the dashboard says “slow” and the trace says “this service,” profiling is how you see which function, which allocation, which blocked goroutine is the culprit — the resolution no other tool gives you.",
+  "ar": "المقاييس علامات المريض الحيوية — حرارة مرتفعة، نبض سريع. والتتبّع الفرز الذي يقول «المشكلة في الصدر». والتحليل (profile) صورة الرنين: يُظهِر النسيج المُلتهب بالضبط. حين تقول اللوحة «بطيء» ويقول التتبّع «هذه الخدمة»، التحليل هو كيف ترى <em>أي دالة، أي تخصيص، أي goroutine محجوبة</em> هي الجاني — الدقة التي لا تعطيها أداة أخرى."
+ },
+ {
+  "en": "The four profiles",
+  "ar": "التحليلات الأربعة"
+ },
+ {
+  "en": "Go has profiling built into the runtime — no agent, no rebuild. Each profile answers a different “why”:",
+  "ar": "للـ Go تحليل مدمج في وقت التشغيل — بلا وكيل، بلا إعادة بناء. كل تحليل يجيب «لماذا» مختلفة:"
+ },
+ {
+  "en": "CPU — samples where the program spends CPU time → flame graph of hot functions.",
+  "ar": "<strong>المعالج (CPU)</strong> — يأخذ عيّنات أين يُنفق البرنامج وقت المعالج ← رسم لهب للدوال الساخنة."
+ },
+ {
+  "en": "Heap — attributes allocations to call sites → find allocation/GC pressure and leaks.",
+  "ar": "<strong>الكومة (Heap)</strong> — يُسنِد التخصيصات لمواقع الاستدعاء ← اعثر على ضغط التخصيص/الـ GC والتسريبات."
+ },
+ {
+  "en": "Goroutine — a snapshot of every goroutine’s stack → spot leaks (count only grows) and deadlocks.",
+  "ar": "<strong>الـ Goroutine</strong> — لقطة لمكدّس كل goroutine ← ارصد التسريبات (العدد يتزايد فقط) والجمود."
+ },
+ {
+  "en": "Block / Mutex — where goroutines wait on channels/locks → contention.",
+  "ar": "<strong>الحجب / الـ Mutex</strong> — أين تنتظر الـ goroutines على channels/أقفال ← التنازع."
+ },
+ {
+  "en": "See it: a cheap runtime health snapshot",
+  "ar": "شاهِده: لقطة صحّة رخيصة لوقت التشغيل"
+ },
+ {
+  "en": "You don’t need a profiler running to read the basics — runtime exposes goroutine count and allocation stats live. This runs here and prints stable facts (booleans/deltas, so it’s deterministic):",
+  "ar": "لا تحتاج مُحلِّلًا يعمل لقراءة الأساسيّات — <code>runtime</code> يكشف عدد الـ goroutines وإحصاءات التخصيص حيًّا. هذا يعمل هنا ويطبع حقائق ثابتة (قيم منطقية/فروق، فهو حتميّ):"
+ },
+ {
+  "en": "In production you expose the real profiler. Importing net/http/pprof registers endpoints you pull profiles from (fenced — needs a server):",
+  "ar": "في الإنتاج تكشف المُحلِّل الحقيقيّ. استيراد <code>net/http/pprof</code> يسجّل نقاطًا تسحب منها التحليلات (مُسيَّج — يحتاج خادمًا):"
+ },
+ {
+  "en": "go tool pprof then shows top functions, call graphs, and flame graphs. The pprof page in the stdlib track covers the analysis workflow in depth.",
+  "ar": "<code>go tool pprof</code> يُظهِر عندها أعلى الدوال ورسوم الاستدعاء ورسوم اللهب. <a href=\"/stdlib/profiling-pprof/\">صفحة pprof في مسار المكتبة القياسية</a> تغطّي سير التحليل بعمق."
+ },
+ {
+  "en": "Continuous profiling",
+  "ar": "التحليل المستمرّ"
+ },
+ {
+  "en": "A one-off profile catches a problem you’re already chasing. Continuous profiling (Pyroscope, Parca, Grafana/Datadog profilers) scrapes the pprof endpoints on a low duty cycle and stores profiles over time — so you can compare “before vs after a deploy,” find a slow regression, and profile an incident after it happened. It’s the profiling equivalent of always-on metrics.",
+  "ar": "تحليل لمرّة واحدة يلتقط مشكلةً تطاردها أصلًا. والتحليل <strong>المستمرّ</strong> (Pyroscope، Parca، مُحلِّلات Grafana/Datadog) يكشط نقاط pprof بدورة عمل منخفضة ويخزّن التحليلات عبر الزمن — فتقارن «قبل وبعد نشر»، وتجد انحدارًا بطيئًا، وتحلّل حادثة <em>بعد</em> حدوثها. إنه مكافئ التحليل للمقاييس الدائمة."
+ },
+ {
+  "en": "🐹 Go's profiler is a superpower — reach for it before guessing",
+  "ar": "<span>🐹 مُحلِّل Go قوّة خارقة — الجأ إليه قبل التخمين</span>"
+ },
+ {
+  "en": "Performance work without a profile is guessing. Go’s built-in pprof is exceptional: zero-dependency, low-overhead, and able to pinpoint CPU hot spots, allocation sources, goroutine leaks, and lock contention with flame graphs. The workflow: a metric alerts, a trace localizes the service, then a profile finds the function. Pair the heap profile with go test -bench=. -benchmem to cut allocations (see GC & stacks), and the goroutine profile with the leak rules.",
+  "ar": "عمل الأداء بلا تحليل تخمين. وpprof المدمج في Go استثنائيّ: صفر اعتمادية، عبء منخفض، وقادر على تحديد بقع المعالج الساخنة، ومصادر التخصيص، وتسريبات الـ goroutine، وتنازع الأقفال برسوم لهب. السير: <a href=\"/cloud/metrics-with-prometheus/\">مقياس</a> ينبّه، <a href=\"/cloud/distributed-tracing/\">تتبّع</a> يُموضِع الخدمة، ثم <strong>تحليل</strong> يجد الدالة. اقرِن تحليل الكومة بـ <code>go test -bench -benchmem</code> لقطع التخصيصات (انظر <a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات</a>)، وتحليل الـ goroutine بـ <a href=\"/concurrency/goroutines/\">قواعد التسريب</a>."
+ },
+ {
+  "en": "⚠️ Don't expose /debug/pprof to the world",
+  "ar": "<span>⚠️ لا تكشف /debug/pprof للعالم</span>"
+ },
+ {
+  "en": "Importing net/http/pprof registers its handlers on the default ServeMux — so if your public server uses http.DefaultServeMux, you’ve just published /debug/pprof/ to the internet, leaking memory layout, goroutine stacks, and source structure to anyone (and letting them trigger expensive CPU profiles as a mini-DoS). Bind pprof to a separate, internal-only listener (or a non-default mux behind auth), and keep it off the public route. The profiler is for you and your continuous-profiling tool — not for attackers.",
+  "ar": "استيراد <code>net/http/pprof</code> يسجّل معالِجاته على <strong>ServeMux الافتراضيّ</strong> — فإن استخدم خادمك العامّ <code>http.DefaultServeMux</code>، فقد نشرت للتوّ <code>/debug/pprof/</code> للإنترنت، مسرّبًا تخطيط الذاكرة ومكدّسات الـ goroutine وبنية المصدر لأي أحد (ومتيحًا له إطلاق تحليلات معالج مكلِفة كحجب خدمة صغير). اربط pprof بمُصغٍ منفصل داخليّ فقط (أو mux غير افتراضيّ خلف مصادقة)، وأبقِه خارج المسار العامّ. المُحلِّل لك ولأداة تحليلك المستمرّ — لا للمهاجمين."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Profiling with pprof (stdlib) — the go tool pprof analysis workflow.",
+  "ar": "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof (المكتبة القياسية)</a> — سير تحليل <code>go tool pprof</code>."
+ },
+ {
+  "en": "GC & stacks (concurrency) — reducing the allocations the heap profile finds.",
+  "ar": "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات (التزامن)</a> — تقليل التخصيصات التي يجدها تحليل الكومة."
+ },
+ {
+  "en": "Goroutines — the leaks the goroutine profile catches.",
+  "ar": "<a href=\"/concurrency/goroutines/\">Goroutines</a> — التسريبات التي يلتقطها تحليل الـ goroutine."
+ },
+ {
+  "en": "Metrics with Prometheus — the alert that sends you to profile.",
+  "ar": "<a href=\"/cloud/metrics-with-prometheus/\">المقاييس بـ Prometheus</a> — التنبيه الذي يرسلك للتحليل."
+ },
+ {
+  "en": "Next: decoupling services with asynchronous messaging — message queues.",
+  "ar": "التالي: فكّ اقتران الخدمات بالرسائل اللامتزامنة — <a href=\"/cloud/message-queues/\">طوابير الرسائل</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.When metrics show a service is slow or using too much memory, what does profiling add?",
+  "ar": " 1.\n<span>حين تُظهِر المقاييس أن خدمةً بطيئة أو تستخدم ذاكرة كثيرة جدًّا، ماذا يضيف التحليل؟</span> "
+ },
+ {
+  "en": "It points to the exact functions/call paths consuming CPU or allocating memory — the 'where in the code', which metrics and traces don't show",
+  "ar": " <span>يشير إلى الدوال/مسارات الاستدعاء الدقيقة المستهلكة للمعالج أو المخصِّصة للذاكرة — 'أين في الكود'، وهو ما لا تُظهِره المقاييس والتتبّعات</span> "
+ },
+ {
+  "en": "It restarts the service",
+  "ar": " <span>يعيد تشغيل الخدمة</span> "
+ },
+ {
+  "en": "It scales up the replicas automatically",
+  "ar": " <span>يوسّع النُسَخ تلقائيًّا</span> "
+ },
+ {
+  "en": "It encrypts the heap",
+  "ar": " <span>يعمّي الكومة</span> "
+ },
+ {
+  "en": "Metrics say 'p99 latency is high'; a trace says 'the orders service is the slow hop'. A profile says 'json.Marshal in formatOrder is 60% of CPU' or 'these buffers are 2 GB of live heap'. Profiling is the within-process, function-level view that turns 'it's slow' into 'optimize this line'.",
+  "ar": " <span>المقاييس تقول 'كُمون p99 عالٍ'؛ والتتبّع يقول 'خدمة orders هي القفزة البطيئة'. والتحليل يقول 'json.Marshal في formatOrder هو 60% من المعالج' أو 'هذه العازِلات 2 غيغابايت كومة حيّة'. التحليل هو العرض داخل-العملية على مستوى الدالة الذي يحوّل 'إنه بطيء' إلى 'حسّن هذا السطر'.</span> "
+ },
+ {
+  "en": "2.What does Go's net/http/pprof package give you?",
+  "ar": " 2.\n<span>ماذا تعطيك حزمة net/http/pprof في Go؟</span> "
+ },
+ {
+  "en": "HTTP endpoints (/debug/pprof/...) that serve live CPU, heap, goroutine, block, and mutex profiles you analyze with `go tool pprof`",
+  "ar": " <span>نقاط HTTP (/debug/pprof/...) تقدّم تحليلات حيّة للمعالج والكومة والـ goroutine والحجب والـ mutex تحلّلها بـ `go tool pprof`</span> "
+ },
+ {
+  "en": "A faster HTTP server",
+  "ar": " <span>خادم HTTP أسرع</span> "
+ },
+ {
+  "en": "Automatic performance fixes",
+  "ar": " <span>إصلاحات أداء تلقائية</span> "
+ },
+ {
+  "en": "A replacement for metrics",
+  "ar": " <span>بديل للمقاييس</span> "
+ },
+ {
+  "en": "Importing net/http/pprof registers handlers under /debug/pprof/ on the default mux. You can pull a 30-second CPU profile, a heap snapshot, a goroutine dump, etc., then visualize them (flame graphs, top functions) with `go tool pprof`. It's built into the stdlib — no agent needed — though you must protect the endpoints in production.",
+  "ar": " <span>استيراد net/http/pprof يسجّل معالِجات تحت /debug/pprof/ على الـ mux الافتراضيّ. تستطيع سحب تحليل معالج بـ 30 ثانية، ولقطة كومة، وتفريغ goroutine، إلخ، ثم تصويرها (رسوم لهب، أعلى الدوال) بـ `go tool pprof`. إنه مدمج في المكتبة القياسية — بلا وكيل — لكن يجب أن تحمي النقاط في الإنتاج.</span> "
+ },
+ {
+  "en": "3.A goroutine profile shows the count climbing steadily and never dropping. What does that indicate?",
+  "ar": " 3.\n<span>تحليل goroutine يُظهِر العدد يتسلّق باطّراد ولا ينخفض أبدًا. ماذا يشير ذلك؟</span> "
+ },
+ {
+  "en": "A goroutine leak — goroutines are blocked forever (e.g. on a channel or a request with no timeout) and never returning, holding memory",
+  "ar": " <span>تسريب goroutine — الـ goroutines محجوبة إلى الأبد (مثلًا على channel أو طلب بلا مهلة) ولا تعود أبدًا، مُحتجِزة الذاكرة</span> "
+ },
+ {
+  "en": "Healthy concurrency",
+  "ar": " <span>تزامن صحّيّ</span> "
+ },
+ {
+  "en": "The GC is working well",
+  "ar": " <span>الـ GC يعمل جيدًا</span> "
+ },
+ {
+  "en": "The CPU is idle",
+  "ar": " <span>المعالج عاطل</span> "
+ },
+ {
+  "en": "A monotonically rising goroutine count is the classic leak signature: goroutines block forever (on a channel that never receives, an unbounded wait, a request with no context timeout) and never return, so they're never garbage-collected and they pile up — eventually exhausting memory. The goroutine profile's stacks show exactly where they're stuck. See goroutines/leaks.",
+  "ar": " <span>عدد goroutine يصعد رتيبًا توقيع التسريب الكلاسيكيّ: الـ goroutines تحجب إلى الأبد (على channel لا يستقبل، انتظار غير مقيَّد، طلب بلا مهلة context) ولا تعود، فلا تُجمَع كمهملات أبدًا وتتراكم — مُستنزِفةً الذاكرة في النهاية. ومكدّسات تحليل الـ goroutine تُظهِر بالضبط أين هي عالقة. انظر goroutines/التسريبات.</span> "
+ },
+ {
+  "en": "4.Which profile finds excessive memory allocation?",
+  "ar": " 4.\n<span>أي تحليل يجد التخصيص المفرط للذاكرة؟</span> "
+ },
+ {
+  "en": "The heap (memory) profile — it shows which call sites allocate the most, guiding you to reduce allocations and GC pressure",
+  "ar": " <span>تحليل الكومة (الذاكرة) — يُظهِر أي مواقع استدعاء تخصّص أكثر، مُرشِدًا لتقليل التخصيصات وضغط الـ GC</span> "
+ },
+ {
+  "en": "The CPU profile only",
+  "ar": " <span>تحليل المعالج فقط</span> "
+ },
+ {
+  "en": "The block profile",
+  "ar": " <span>تحليل الحجب</span> "
+ },
+ {
+  "en": "There is no memory profile in Go",
+  "ar": " <span>لا يوجد تحليل ذاكرة في Go</span> "
+ },
+ {
+  "en": "The heap profile attributes live (and total) allocations to the functions that made them. Combined with `-benchmem` benchmarks, it's how you cut allocation/GC pressure: find the hot allocating call site, then keep values on the stack, preallocate slices, or reuse buffers with sync.Pool. CPU and block/mutex profiles target different bottlenecks.",
+  "ar": " <span>تحليل الكومة يُسنِد التخصيصات الحيّة (والإجمالية) للدوال التي صنعتها. ومع قياسات `-benchmem`، إنه كيف تقطع ضغط التخصيص/الـ GC: اعثر على موقع الاستدعاء الساخن المخصِّص، ثم أبقِ القيم على المكدّس، خصّص الشرائح مسبقًا، أو أعِد استخدام العازِلات بـ sync.Pool. وتحليلا المعالج والحجب/الـ mutex يستهدفان عُنُق زجاجة مختلفة.</span> "
+ },
+ {
+  "en": "5.What is the main caution when exposing pprof in production?",
+  "ar": " 5.\n<span>ما التحذير الرئيس عند كشف pprof في الإنتاج؟</span> "
+ },
+ {
+  "en": "The /debug/pprof endpoints leak internals and a CPU profile adds overhead — protect them (separate port, auth, internal-only) and don't expose them publicly",
+  "ar": " <span>نقاط /debug/pprof تسرّب الدواخل وتحليل المعالج يضيف عبئًا — احمها (منفذ منفصل، مصادقة، داخليّ فقط) ولا تكشفها علنًا</span> "
+ },
+ {
+  "en": "pprof deletes your data",
+  "ar": " <span>pprof يحذف بياناتك</span> "
+ },
+ {
+  "en": "It only works in tests",
+  "ar": " <span>يعمل في الاختبارات فقط</span> "
+ },
+ {
+  "en": "It requires disabling the GC",
+  "ar": " <span>يتطلّب تعطيل الـ GC</span> "
+ },
+ {
+  "en": "pprof endpoints reveal code structure, memory, and goroutine stacks (useful to an attacker) and a CPU profile imposes some overhead while running. Don't expose /debug/pprof on the public listener: bind it to a separate internal port, require auth, or gate it behind the cluster network. Continuous-profiling tools (Pyroscope, Parca, cloud profilers) scrape it safely on a low duty cycle.",
+  "ar": " <span>نقاط pprof تكشف بنية الكود والذاكرة ومكدّسات الـ goroutine (مفيدة لمهاجم) وتحليل المعالج يفرض بعض العبء أثناء عمله. لا تكشف /debug/pprof على المُصغي العامّ: اربطه بمنفذ داخليّ منفصل، اطلب مصادقة، أو بوّبه خلف شبكة العنقود. وأدوات التحليل المستمرّ (Pyroscope، Parca، مُحلِّلات سحابية) تكشطه بأمان بدورة عمل منخفضة.</span> "
+ }
 ]

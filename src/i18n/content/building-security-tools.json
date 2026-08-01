@@ -1,60 +1,234 @@
 [
-  "<span>🧰 تشبيه</span>",
-  "العُدّة الميدانية الجيدة ليست أداةً عملاقة واحدة — بل هيكل بأجزاء قابلة للتبديل: المقبض نفسه يأخذ رأس ماسح، ورأس fuzzer، ورأس استطلاع. أداة الأمن المبنية جيدًا في Go كذلك: هيكل قابل لإعادة الاستخدام — تزامن مقيَّد، وتحديد معدّل، وتسجيل مُهيكل، وحارس نطاق — تُسقِط فيه الاستطلاع المحدّد. اضبط الهيكل مرّةً واحدة، وكل أداة تكتبها بعدها هي الاستطلاع غالبًا.",
-  "بناء الإصدار",
-  "الميزة الأبرز هي البناء نفسه. أمر واحد يُنتج ملفًّا ثنائيًّا صغيرًا سكونيًّا محمولًا:",
-  "<code>CGO_ENABLED=0</code> — بلا C، فالملفّ سكونيّ ويُصرَّف عابرًا بنظافة.",
-  "<code>-ldflags='-s -w'</code> — أسقِط جدول الرموز ومعلومات DWARF للتنقيح؛ ملفّ أصغر ملحوظًا.",
-  "<code>-trimpath</code> — جرّد مسارات نظام ملفّاتك المحلية من الملفّ (خصوصية وقابلية لإعادة الإنتاج).",
-  "تشريح أداة",
-  "معظم الماسحات وأدوات الاستطلاع تتشارك الشكل نفسه. ابنِه مرّةً وأعِد استخدامه:",
-  "الجزء الوحيد الذي يتغيّر بين ماسح منافذ، ومُعدِّد نطاقات فرعية، وfuzzer ويب هو <strong>الاستطلاع</strong>. وكل ما عداه — تزامن مقيَّد، وتحديد معدّل، وفحوص نطاق، وتسجيل — بنية تحتية مشتركة.",
-  "شاهِده: هيكل الماسح القابل لإعادة الاستخدام",
-  "مجمع عمال ثابت يستنزف قناة مهام، و<a href=\"/concurrency/rate-limiting/\">محدِّد معدّل</a> (ticker هنا) يحدّ الوتيرة، وتعود النتائج مُرتَّبة حتميًّا. بدّل جسم <code>probe</code> فتحصل على أداة مختلفة. هذا يعمل هنا — «الاستطلاع» مُحاكى كي يعمل بلا شبكة:",
-  "ذلك مجمع-العمال-مع-محدِّد-المعدّل هو العمود الفقري لكل ماسح في هذا المسار. <a href=\"/security/port-scanning/\">صفحة فحص المنافذ</a> تملأ <code>probe</code> حقيقيًّا؛ و<a href=\"/patterns/worker-pool/\">مجمع العمال</a> و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> يغطّيان النمط بتعمّق.",
-  "تضمين الأصول وتسجيل الأفعال",
-  "لمستان أخيرتان تجعلان الأداة جاهزة للميدان:",
-  "<code>go:embed</code> يبقي وعد الإسقاط-والتشغيل: قوائم الكلمات، وقوالب الحمولات، أو شهادة CA مثبّتة تسافر <em>داخل</em> الملفّ. وللعمل المُصرَّح به، سجّل كل فعل بـ <a href=\"/stdlib/structured-logging/\"><code>slog</code></a> بصيغة JSON كي يكون لديك سجلّ مختوم بالوقت وقابل للاستعلام لتقرير المهمّة:",
-  "<span>🐹 قيّد كل ما يلمس الشبكة</span>",
-  "خطأ المبتدئ الأول هو التوزيع غير المقيَّد: <code>go probe(t)</code> عارٍ داخل حلقة <code>for … range targets</code> على 50,000 هدف يفتح 50,000 مقبس دفعةً واحدة، ويستنزف واصفات الملفّات، وقد يُسقِط الهدف. قيّد التزامن دائمًا بمجمع عمال ثابت <em>و</em>حُدّ الطلبات/الثانية. الأداة المهذّبة أداة محترِفة — وواحدة لن تتسبّب عرَضًا بحجب الخدمة نفسه الذي تمنعه قواعد اشتباكك.",
-  "<span>⚠️ الإضافات (plugins) وcgo وضريبة الملفّ السكونيّ</span>",
-  "اللجوء إلى حزمة <code>plugin</code> لجعل أداة قابلة للتوسيع له كلف خفية: تتطلّب cgo (فتخسر الملفّ السكونيّ)، وتعمل على Linux/macOS فقط، وتستلزم بناء الإضافة والمضيف بـ <em>نفس</em> إصدار سلسلة أدوات Go ومجموعة الاعتماديات بالضبط — وعدم التطابق يُصيب بـ panic عند التحميل. لمعظم الأدوات يكون محرّك سكربتات مُضمَّن (Lua، Starlark) أو بروتوكول إضافات قائم على العمليّات الفرعية أكثر محمولية. الجأ إلى <code>plugin</code> فقط حين تتحكّم بخطّ البناء كله.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — الهيكل أعلاه باستطلاع حقيقيّ.",
-  "<a href=\"/patterns/worker-pool/\">مجمع العمال</a> و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — العمود الفقري للتزامن.",
-  "<a href=\"/stdlib/structured-logging/\">التسجيل المُهيكل</a> — slog لسجلّات أفعال قابلة للتدقيق.",
-  "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — إبقاء مفاتيح الواجهات البرمجية خارج الملفّ والمستودع.",
-  "التالي: الأداة الأولى النموذجية — <a href=\"/security/port-scanning/\">فحص المنافذ</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف تُنتج ملفًّا ثنائيًّا صغيرًا سكونيًّا مُصرَّفًا عابرًا للإصدار؟</span> ",
-  " <span>CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags='-s -w' -trimpath</span> ",
-  " <span>go build --static --strip --cross</span> ",
-  " <span>يجب أن تُصرّف على نظام تشغيل الهدف بسلسلة أدوات C</span> ",
-  " <span>go run مع الراية -release</span> ",
-  " <span>CGO_ENABLED=0 يجعله سكونيًّا؛ وGOOS/GOARCH يختاران الهدف؛ و`-ldflags='-s -w'` يجرّد جدول الرموز ومعلومات DWARF (ملفّ أصغر)؛ و`-trimpath` يزيل مسارات نظام الملفّات المحلية من الملفّ. أمر واحد، أي منصّة، بلا سلسلة أدوات C.</span> ",
-  " 2.\n<span>ما الشكل الصحيح للتزامن لماسح يستطلع آلاف الأهداف؟</span> ",
-  " <span>مجمع عمال ثابت يقرأ من قناة مهام، فيكون التزامن مقيَّدًا والشبكة غير مُثقَلة</span> ",
-  " <span>goroutine لكل هدف بلا حدّ — أطلِق 50,000 دفعةً واحدة</span> ",
-  " <span>goroutine واحدة تفعلها تسلسليًّا</span> ",
-  " <span>تعاود، استدعاء لكل منفذ</span> ",
-  " <span>`go probe(t)` غير المقيَّد لـ 50 ألف هدف يفتح 50 ألف مقبس دفعةً واحدة — تستنزف واصفات الملفّات، وتُحدَّد بمعدّل أو تُحجَب، وقد تحجب خدمة الهدف. مجمع عمال ثابت (N goroutine تسحب من قناة مهام) يقيّد العمل في الجوّ؛ اقرنه بمحدِّد معدّل للتحكّم في الطلبات/الثانية.</span> ",
-  " 3.\n<span>لماذا تُضمِّن قوائم الكلمات أو القوالب بـ go:embed بدل قراءتها من القرص؟</span> ",
-  " <span>كي تبقى الأداة ملفًّا ثنائيًّا واحدًا قائمًا بذاته بلا ملفّات خارجية تشحنها أو تفقدها</span> ",
-  " <span>لأن ملفّات القرص دائمًا أبطأ</span> ",
-  " <span>go:embed يعمّي الملفّات</span> ",
-  " <span>إنها الطريقة الوحيدة لقراءة ملفّ في Go</span> ",
-  " <span>go:embed يخبز الأصول (قوائم الكلمات، قوالب الحمولات، شهادة CA) في الملفّ وقت الترجمة. وتبقى قوّة الإسقاط-والتشغيل سليمة — ملفّ واحد، بلا 'أين قائمة الكلمات؟' على الهدف. استخدم ملفّات حقيقية فقط حين تكون البيانات من المستخدم أو أكبر من أن تُضمَّن.</span> ",
-  " 4.\n<span>لماذا تحتاج أداة أمن إلى تسجيل مُهيكل لأفعالها؟</span> ",
-  " <span>لتقرير المهمّة ودفاعك أنت — سجلّ قابل للتدقيق لما فعلته بالضبط، ومتى، ولأي مضيف</span> ",
-  " <span>لجعل الأداة تبدو محترِفة</span> ",
-  " <span>التسجيل يجعل الفحوص أسرع</span> ",
-  " <span>مطلوب من مترجِم Go</span> ",
-  " <span>في الاختبار المُصرَّح به يجب أن تكون قادرًا على إثبات ما فعلته وما لم تفعله. السجلّات المُهيكلة (slog، JSON) تعطي أثرًا مختومًا بالوقت وقابلًا للاستعلام لكل فعل — أساسيّ لتقرير العميل، ولفضّ التعارض مع الفريق الأزرق، ولحمايتك إن انكسر شيء أثناء النافذة.</span> ",
-  " 5.\n<span>ماذا تتيح حزمة `plugin` في Go لأداة، وما المأخذ؟</span> ",
-  " <span>تحميل وحدات .so مُصرَّفة وقت التشغيل للتوسيع — لكنها لـ Linux/macOS فقط، وتتطلّب إصدارات Go متطابقة، وتكسر البناء السكونيّ (تحتاج cgo)</span> ",
-  " <span>تشغيل كود غير موثوق في صندوق رمليّ مثاليّ</span> ",
-  " <span>كتابة الإضافات بأي لغة</span> ",
-  " <span>لا شيء — Go ليس فيها دعم إضافات</span> ",
-  " <span>`plugin` يحمّل ملفّات .so المبنية بـ -buildmode=plugin، مُمكِّنًا أدوات معيارية. والمآخذ حقيقية: تحتاج cgo (لا ملفّ سكونيّ)، وتعمل على Linux/macOS فقط، ويجب بناء الإضافة والمضيف بنفس إصدار Go والاعتماديات بالضبط. كثير من الأدوات تفضّل محرّك سكربتات مُضمَّن (Lua، Starlark) أو إضافات بعمليّات فرعية بدلًا من ذلك.</span> "
+ {
+  "en": "🧰 Analogy",
+  "ar": "<span>🧰 تشبيه</span>"
+ },
+ {
+  "en": "A good field kit isn’t one giant gadget — it’s a frame with interchangeable parts: the same handle takes a scanner head, a fuzzer head, a recon head. A well-built Go security tool is the same: a reusable skeleton — bounded concurrency, rate limiting, structured logging, a scope guard — into which you drop the specific probe. Get the frame right once and every tool you write afterward is mostly the probe.",
+  "ar": "العُدّة الميدانية الجيدة ليست أداةً عملاقة واحدة — بل هيكل بأجزاء قابلة للتبديل: المقبض نفسه يأخذ رأس ماسح، ورأس fuzzer، ورأس استطلاع. أداة الأمن المبنية جيدًا في Go كذلك: هيكل قابل لإعادة الاستخدام — تزامن مقيَّد، وتحديد معدّل، وتسجيل مُهيكل، وحارس نطاق — تُسقِط فيه الاستطلاع المحدّد. اضبط الهيكل مرّةً واحدة، وكل أداة تكتبها بعدها هي الاستطلاع غالبًا."
+ },
+ {
+  "en": "The release build",
+  "ar": "بناء الإصدار"
+ },
+ {
+  "en": "The headline feature is the build itself. One command produces a small, static, portable binary:",
+  "ar": "الميزة الأبرز هي البناء نفسه. أمر واحد يُنتج ملفًّا ثنائيًّا صغيرًا سكونيًّا محمولًا:"
+ },
+ {
+  "en": "CGO_ENABLED=0 — no C, so the binary is static and cross-compiles cleanly.",
+  "ar": "<code>CGO_ENABLED=0</code> — بلا C، فالملفّ سكونيّ ويُصرَّف عابرًا بنظافة."
+ },
+ {
+  "en": "-ldflags='-s -w' — drop the symbol table and DWARF debug info; a noticeably smaller binary.",
+  "ar": "<code>-ldflags='-s -w'</code> — أسقِط جدول الرموز ومعلومات DWARF للتنقيح؛ ملفّ أصغر ملحوظًا."
+ },
+ {
+  "en": "-trimpath — strip your local filesystem paths out of the binary (privacy and reproducibility).",
+  "ar": "<code>-trimpath</code> — جرّد مسارات نظام ملفّاتك المحلية من الملفّ (خصوصية وقابلية لإعادة الإنتاج)."
+ },
+ {
+  "en": "The anatomy of a tool",
+  "ar": "تشريح أداة"
+ },
+ {
+  "en": "Most scanners and recon tools share the same shape. Build it once and reuse it:",
+  "ar": "معظم الماسحات وأدوات الاستطلاع تتشارك الشكل نفسه. ابنِه مرّةً وأعِد استخدامه:"
+ },
+ {
+  "en": "The only part that changes between a port scanner, a subdomain enumerator, and a web fuzzer is the probe. Everything else — bounded concurrency, rate limiting, scope checks, logging — is shared infrastructure.",
+  "ar": "الجزء الوحيد الذي يتغيّر بين ماسح منافذ، ومُعدِّد نطاقات فرعية، وfuzzer ويب هو <strong>الاستطلاع</strong>. وكل ما عداه — تزامن مقيَّد، وتحديد معدّل، وفحوص نطاق، وتسجيل — بنية تحتية مشتركة."
+ },
+ {
+  "en": "See it: the reusable scanner skeleton",
+  "ar": "شاهِده: هيكل الماسح القابل لإعادة الاستخدام"
+ },
+ {
+  "en": "A fixed worker pool drains a jobs channel, a rate limiter (a ticker here) caps the pace, and results come back deterministically sorted. Swap the body of probe and you have a different tool. This runs here — the “probe” is simulated so it works without a network:",
+  "ar": "مجمع عمال ثابت يستنزف قناة مهام، و<a href=\"/concurrency/rate-limiting/\">محدِّد معدّل</a> (ticker هنا) يحدّ الوتيرة، وتعود النتائج مُرتَّبة حتميًّا. بدّل جسم <code>probe</code> فتحصل على أداة مختلفة. هذا يعمل هنا — «الاستطلاع» مُحاكى كي يعمل بلا شبكة:"
+ },
+ {
+  "en": "That worker-pool-plus-rate-limiter is the backbone of every scanner in this track. The port scanning page fills in a real probe; worker pool and rate limiting cover the pattern in depth.",
+  "ar": "ذلك مجمع-العمال-مع-محدِّد-المعدّل هو العمود الفقري لكل ماسح في هذا المسار. <a href=\"/security/port-scanning/\">صفحة فحص المنافذ</a> تملأ <code>probe</code> حقيقيًّا؛ و<a href=\"/patterns/worker-pool/\">مجمع العمال</a> و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> يغطّيان النمط بتعمّق."
+ },
+ {
+  "en": "Embedding assets and logging actions",
+  "ar": "تضمين الأصول وتسجيل الأفعال"
+ },
+ {
+  "en": "Two finishing touches make a tool field-ready:",
+  "ar": "لمستان أخيرتان تجعلان الأداة جاهزة للميدان:"
+ },
+ {
+  "en": "go:embed keeps the drop-and-run promise: wordlists, payload templates, or a pinned CA certificate travel inside the binary. And for authorized work, log every action with slog in JSON so you have a timestamped, queryable record for the engagement report:",
+  "ar": "<code>go:embed</code> يبقي وعد الإسقاط-والتشغيل: قوائم الكلمات، وقوالب الحمولات، أو شهادة CA مثبّتة تسافر <em>داخل</em> الملفّ. وللعمل المُصرَّح به، سجّل كل فعل بـ <a href=\"/stdlib/structured-logging/\"><code>slog</code></a> بصيغة JSON كي يكون لديك سجلّ مختوم بالوقت وقابل للاستعلام لتقرير المهمّة:"
+ },
+ {
+  "en": "🐹 Bound everything that touches the network",
+  "ar": "<span>🐹 قيّد كل ما يلمس الشبكة</span>"
+ },
+ {
+  "en": "The number-one beginner mistake is unbounded fan-out: a bare go probe(t) inside a for … range targets loop over 50,000 targets opens 50,000 sockets at once, exhausts file descriptors, and may knock the target over. Always cap concurrency with a fixed worker pool and rate-limit requests/second. A polite tool is a professional tool — and one that won’t accidentally cause the very denial-of-service your rules of engagement forbid.",
+  "ar": "خطأ المبتدئ الأول هو التوزيع غير المقيَّد: <code>go probe(t)</code> عارٍ داخل حلقة <code>for … range targets</code> على 50,000 هدف يفتح 50,000 مقبس دفعةً واحدة، ويستنزف واصفات الملفّات، وقد يُسقِط الهدف. قيّد التزامن دائمًا بمجمع عمال ثابت <em>و</em>حُدّ الطلبات/الثانية. الأداة المهذّبة أداة محترِفة — وواحدة لن تتسبّب عرَضًا بحجب الخدمة نفسه الذي تمنعه قواعد اشتباكك."
+ },
+ {
+  "en": "⚠️ Plugins, cgo, and the static-binary tax",
+  "ar": "<span>⚠️ الإضافات (plugins) وcgo وضريبة الملفّ السكونيّ</span>"
+ },
+ {
+  "en": "Reaching for the plugin package to make a tool extensible has hidden costs: it requires cgo (so you lose the static binary), works only on Linux/macOS, and demands the plugin and host be built with the exact same Go toolchain version and dependency set — a mismatch panics at load time. For most tools an embedded scripting engine (Lua, Starlark) or a subprocess-based plugin protocol is more portable. Reach for plugin only when you control the whole build pipeline.",
+  "ar": "اللجوء إلى حزمة <code>plugin</code> لجعل أداة قابلة للتوسيع له كلف خفية: تتطلّب cgo (فتخسر الملفّ السكونيّ)، وتعمل على Linux/macOS فقط، وتستلزم بناء الإضافة والمضيف بـ <em>نفس</em> إصدار سلسلة أدوات Go ومجموعة الاعتماديات بالضبط — وعدم التطابق يُصيب بـ panic عند التحميل. لمعظم الأدوات يكون محرّك سكربتات مُضمَّن (Lua، Starlark) أو بروتوكول إضافات قائم على العمليّات الفرعية أكثر محمولية. الجأ إلى <code>plugin</code> فقط حين تتحكّم بخطّ البناء كله."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Port scanning — the skeleton above with a real probe.",
+  "ar": "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — الهيكل أعلاه باستطلاع حقيقيّ."
+ },
+ {
+  "en": "Worker pool & rate limiting — the concurrency backbone.",
+  "ar": "<a href=\"/patterns/worker-pool/\">مجمع العمال</a> و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — العمود الفقري للتزامن."
+ },
+ {
+  "en": "Structured logging — slog for auditable action logs.",
+  "ar": "<a href=\"/stdlib/structured-logging/\">التسجيل المُهيكل</a> — slog لسجلّات أفعال قابلة للتدقيق."
+ },
+ {
+  "en": "Secrets management — keeping API keys out of the binary and the repo.",
+  "ar": "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — إبقاء مفاتيح الواجهات البرمجية خارج الملفّ والمستودع."
+ },
+ {
+  "en": "Next: the canonical first tool — port scanning.",
+  "ar": "التالي: الأداة الأولى النموذجية — <a href=\"/security/port-scanning/\">فحص المنافذ</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How do you produce a small, static, cross-compiled release binary?",
+  "ar": " 1.\n<span>كيف تُنتج ملفًّا ثنائيًّا صغيرًا سكونيًّا مُصرَّفًا عابرًا للإصدار؟</span> "
+ },
+ {
+  "en": "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags='-s -w' -trimpath",
+  "ar": " <span>CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags='-s -w' -trimpath</span> "
+ },
+ {
+  "en": "go build --static --strip --cross",
+  "ar": " <span>go build --static --strip --cross</span> "
+ },
+ {
+  "en": "You must compile on the target OS with a C toolchain",
+  "ar": " <span>يجب أن تُصرّف على نظام تشغيل الهدف بسلسلة أدوات C</span> "
+ },
+ {
+  "en": "go run with the -release flag",
+  "ar": " <span>go run مع الراية -release</span> "
+ },
+ {
+  "en": "CGO_ENABLED=0 makes it static; GOOS/GOARCH pick the target; `-ldflags='-s -w'` strips the symbol table and DWARF debug info (smaller binary); `-trimpath` removes local filesystem paths from the binary. One command, any platform, no C toolchain.",
+  "ar": " <span>CGO_ENABLED=0 يجعله سكونيًّا؛ وGOOS/GOARCH يختاران الهدف؛ و`-ldflags='-s -w'` يجرّد جدول الرموز ومعلومات DWARF (ملفّ أصغر)؛ و`-trimpath` يزيل مسارات نظام الملفّات المحلية من الملفّ. أمر واحد، أي منصّة، بلا سلسلة أدوات C.</span> "
+ },
+ {
+  "en": "2.What is the right concurrency shape for a scanner that probes thousands of targets?",
+  "ar": " 2.\n<span>ما الشكل الصحيح للتزامن لماسح يستطلع آلاف الأهداف؟</span> "
+ },
+ {
+  "en": "A fixed worker pool reading from a jobs channel, so concurrency is bounded and the network isn't overwhelmed",
+  "ar": " <span>مجمع عمال ثابت يقرأ من قناة مهام، فيكون التزامن مقيَّدًا والشبكة غير مُثقَلة</span> "
+ },
+ {
+  "en": "One goroutine per target with no limit — spawn 50,000 at once",
+  "ar": " <span>goroutine لكل هدف بلا حدّ — أطلِق 50,000 دفعةً واحدة</span> "
+ },
+ {
+  "en": "A single goroutine doing them sequentially",
+  "ar": " <span>goroutine واحدة تفعلها تسلسليًّا</span> "
+ },
+ {
+  "en": "Recursion, one call per port",
+  "ar": " <span>تعاود، استدعاء لكل منفذ</span> "
+ },
+ {
+  "en": "Unbounded `go probe(t)` for 50k targets opens 50k sockets at once — you exhaust file descriptors, get rate-limited or blocked, and may DoS the target. A fixed worker pool (N goroutines pulling from a jobs channel) caps in-flight work; pair it with a rate limiter to control requests/second.",
+  "ar": " <span>`go probe(t)` غير المقيَّد لـ 50 ألف هدف يفتح 50 ألف مقبس دفعةً واحدة — تستنزف واصفات الملفّات، وتُحدَّد بمعدّل أو تُحجَب، وقد تحجب خدمة الهدف. مجمع عمال ثابت (N goroutine تسحب من قناة مهام) يقيّد العمل في الجوّ؛ اقرنه بمحدِّد معدّل للتحكّم في الطلبات/الثانية.</span> "
+ },
+ {
+  "en": "3.Why embed wordlists or templates with go:embed instead of reading them from disk?",
+  "ar": " 3.\n<span>لماذا تُضمِّن قوائم الكلمات أو القوالب بـ go:embed بدل قراءتها من القرص؟</span> "
+ },
+ {
+  "en": "So the tool stays a single self-contained binary with no external files to ship or lose",
+  "ar": " <span>كي تبقى الأداة ملفًّا ثنائيًّا واحدًا قائمًا بذاته بلا ملفّات خارجية تشحنها أو تفقدها</span> "
+ },
+ {
+  "en": "Because disk files are always slower",
+  "ar": " <span>لأن ملفّات القرص دائمًا أبطأ</span> "
+ },
+ {
+  "en": "go:embed encrypts the files",
+  "ar": " <span>go:embed يعمّي الملفّات</span> "
+ },
+ {
+  "en": "It is the only way to read a file in Go",
+  "ar": " <span>إنها الطريقة الوحيدة لقراءة ملفّ في Go</span> "
+ },
+ {
+  "en": "go:embed bakes assets (wordlists, payload templates, a CA cert) into the binary at compile time. The drop-and-run superpower stays intact — one file, no 'where's the wordlist?' on the target. Use real files only when the data must be user-supplied or too large to embed.",
+  "ar": " <span>go:embed يخبز الأصول (قوائم الكلمات، قوالب الحمولات، شهادة CA) في الملفّ وقت الترجمة. وتبقى قوّة الإسقاط-والتشغيل سليمة — ملفّ واحد، بلا 'أين قائمة الكلمات؟' على الهدف. استخدم ملفّات حقيقية فقط حين تكون البيانات من المستخدم أو أكبر من أن تُضمَّن.</span> "
+ },
+ {
+  "en": "4.Why does a security tool need structured logging of its own actions?",
+  "ar": " 4.\n<span>لماذا تحتاج أداة أمن إلى تسجيل مُهيكل لأفعالها؟</span> "
+ },
+ {
+  "en": "For the engagement report and your own defense — an auditable record of exactly what you did, when, and to which host",
+  "ar": " <span>لتقرير المهمّة ودفاعك أنت — سجلّ قابل للتدقيق لما فعلته بالضبط، ومتى، ولأي مضيف</span> "
+ },
+ {
+  "en": "To make the tool look professional",
+  "ar": " <span>لجعل الأداة تبدو محترِفة</span> "
+ },
+ {
+  "en": "Logging makes scans faster",
+  "ar": " <span>التسجيل يجعل الفحوص أسرع</span> "
+ },
+ {
+  "en": "It is required by the Go compiler",
+  "ar": " <span>مطلوب من مترجِم Go</span> "
+ },
+ {
+  "en": "In authorized testing you must be able to prove what you did and didn't do. Structured logs (slog, JSON) give a timestamped, queryable trail of every action — essential for the client report, for de-conflicting with the blue team, and for protecting yourself if something breaks during the window.",
+  "ar": " <span>في الاختبار المُصرَّح به يجب أن تكون قادرًا على إثبات ما فعلته وما لم تفعله. السجلّات المُهيكلة (slog، JSON) تعطي أثرًا مختومًا بالوقت وقابلًا للاستعلام لكل فعل — أساسيّ لتقرير العميل، ولفضّ التعارض مع الفريق الأزرق، ولحمايتك إن انكسر شيء أثناء النافذة.</span> "
+ },
+ {
+  "en": "5.What does Go's `plugin` package let a tool do, and what's the catch?",
+  "ar": " 5.\n<span>ماذا تتيح حزمة `plugin` في Go لأداة، وما المأخذ؟</span> "
+ },
+ {
+  "en": "Load compiled .so modules at runtime for extensibility — but it's Linux/macOS only, requires matching Go versions, and breaks static builds (needs cgo)",
+  "ar": " <span>تحميل وحدات .so مُصرَّفة وقت التشغيل للتوسيع — لكنها لـ Linux/macOS فقط، وتتطلّب إصدارات Go متطابقة، وتكسر البناء السكونيّ (تحتاج cgo)</span> "
+ },
+ {
+  "en": "Run untrusted code in a perfect sandbox",
+  "ar": " <span>تشغيل كود غير موثوق في صندوق رمليّ مثاليّ</span> "
+ },
+ {
+  "en": "Write plugins in any language",
+  "ar": " <span>كتابة الإضافات بأي لغة</span> "
+ },
+ {
+  "en": "Nothing — Go has no plugin support",
+  "ar": " <span>لا شيء — Go ليس فيها دعم إضافات</span> "
+ },
+ {
+  "en": "`plugin` loads .so files built with -buildmode=plugin, enabling modular tools. The catches are real: it needs cgo (no static binary), only works on Linux/macOS, and the plugin and host must be built with the exact same Go version and dependencies. Many tools prefer an embedded scripting engine (Lua, Starlark) or subprocess plugins instead.",
+  "ar": " <span>`plugin` يحمّل ملفّات .so المبنية بـ -buildmode=plugin، مُمكِّنًا أدوات معيارية. والمآخذ حقيقية: تحتاج cgo (لا ملفّ سكونيّ)، وتعمل على Linux/macOS فقط، ويجب بناء الإضافة والمضيف بنفس إصدار Go والاعتماديات بالضبط. كثير من الأدوات تفضّل محرّك سكربتات مُضمَّن (Lua، Starlark) أو إضافات بعمليّات فرعية بدلًا من ذلك.</span> "
+ }
 ]

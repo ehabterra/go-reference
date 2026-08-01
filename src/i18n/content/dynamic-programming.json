@@ -1,57 +1,222 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخيّل صعود درج وأنت تُسأل مرّة بعد مرّة: «كم طريقة للوصول إلى الدرجة 7؟». المتسلّق النسّاء يعيد اشتقاق الجواب من الصفر كل مرّة، مُعيدًا عدّ الدرجات الأدنى نفسها مرارًا. والمتسلّق صاحب الدفتر يكتب جواب كل درجة مرّة ثم يقرؤه لاحقًا. والبرمجة الديناميكية هي الدفتر: حُلّ كل مسألة فرعية مرّة، تذكّرها، وأعِد استعمالها.",
-  "ما الذي يجعل مشكلةً مشكلةَ برمجة ديناميكية",
-  "تنطبق البرمجة الديناميكية حين تجتمع في المشكلة خاصّتان معًا:",
-  "<strong>مسائل فرعية متداخلة</strong> — المسألة الأصغر نفسها تظهر مرّات كثيرة. حُلّها مرّة، خبّئ الجواب، فيصير كل ظهور لاحق بحثًا مجّانيًا.",
-  "<strong>بنية فرعية مثلى</strong> — الحلّ الأمثل للكلّ يُبنى من الحلول المثلى لأجزائه. وذلك يتيح دمج أجوبة المسائل الفرعية بدل البحث في الفضاء كله.",
-  "حين تصدق الخاصّتان تحصل على التدرّج الكلاسيكيّ: <strong>التعاود الساذج</strong> يعيد حلّ المسائل الفرعية فينفجر (غالبًا <code>O(2ⁿ)</code>)، ثم <strong>الحفظ (memoization)</strong> (من الأعلى للأسفل) يخبّئ النتائج، ثم <strong>الجدولة (tabulation)</strong> (من الأسفل للأعلى) تملأ جدولًا بترتيب التبعيّة. والأخيران عادةً <code>O(n)</code> أو <code>O(n·m)</code>.",
-  "العقد الحمراء عمل مُعاد حسابه — <code>fib(3)</code> و<code>fib(2)</code> يظهران مرّة بعد مرّة. وذلك التكرار بالضبط ما يمحوه الحفظ.",
-  "فيبوناتشي بثلاث طرق",
-  "<code>fib(n) = fib(n-1) + fib(n-2)</code> هو المثال النموذجيّ لأن النسخة الساذجة تعيد حلّ الاستدعاءات نفسها بوضوح. والملعب أدناه يُجري الطرق الثلاث ويعدّ كم مرّة يستدعي كلٌّ فعليًا <code>fib</code>، فترى انهيار <code>O(2ⁿ)</code> ← <code>O(n)</code> مباشرةً:",
-  "أعداد الاستدعاءات تروي القصّة كلها: الساذج يُجري أكثر من مليونَي استدعاء لـ <code>fib(30)</code>، بينما الحفظ يُجري نحو ستّين. الجواب نفسه، والكلفة مختلفة جذريًا.",
-  "كلاسيكيّ ثانٍ: صرف العملة (أقلّ عدد قطع)",
-  "فيبوناتشي يُظهر الآليّة؛ وصرف العملة يُظهر <em>القوّة</em>. أُعطيت فئات عملات ومبلغًا هدفًا، فأوجِد <strong>أقلّ عدد قطع</strong> يجمعه. والمسألة الفرعية هي «أقلّ قطع للمبلغ <code>a</code>»، وهي متداخلة بشدّة — مبالغ كثيرة تعتمد على المبالغ الأصغر نفسها.",
-  "من الأسفل للأعلى، <code>dp[a]</code> = أقلّ قطع لصنع المبلغ <code>a</code>. ابدأ بـ <code>dp[0] = 0</code> وابنِ صاعدًا: لكل مبلغ، جرّب كل قطعة وخذ الأفضل.",
-  "للقطع <code>[1, 3, 4]</code> والمبلغ <code>6</code>، تعيد الـ DP <strong>2</strong> (<code>3 + 3</code>). أما الطمّاع «خذ أكبر قطعة تناسب» فيخطف <code>4</code> ثم <code>1 + 1</code>، أي <strong>3</strong> قطع — خطأ. والـ DP دقيقة لأنها تنظر في كل قطعة لكل مبلغ بدل الالتزام مبكرًا. وذلك التباين مع <a href=\"/dsa/greedy/\">الخوارزميات الطمّاعة</a> هو الخلاصة المفتاحية: الطمّاع أسرع لكنه صحيح فقط لأنظمة عملات خاصّة؛ والـ DP تجد دائمًا الأدنى الحقيقيّ.",
-  "<span>⚠️ عرّف الحالة وحالة الأساس قبل أن تكتب حلقة</span>",
-  "معظم عِلل الـ DP عِلل حالة، لا عِلل حلقة. ثبّت ثلاثة أمور أولًا: <strong>ماذا يعني <code>dp[i]</code></strong> (جملة دقيقة — «أقلّ قطع للمبلغ i»)، و<strong>العَودية (recurrence)</strong> (كيف يُبنى <code>dp[i]</code> من المُدخلات الأصغر)، و<strong>حالة الأساس</strong> (<code>dp[0] = 0</code>). وهيّئ المُدخلات «المستحيلة» بقيمة حارسة (عدد كبير للتصغير، لا <code>0</code>، وإلا خلطت «غير قابل للوصول» بـ«مجّانيّ»). اضبط ذلك فتكاد الحلقات تكتب نفسها.",
-  "اطّلع أيضًا",
-  "<a href=\"/dsa/recursion-and-backtracking/\">التعاود والتراجع</a> — نقطة البدء الأُسّية التي تُحسّنها الـ DP.",
-  "<a href=\"/dsa/greedy/\">الطمّاعة</a> — أسرع، لكن صحيحة فقط حين تكون الاختيارات المحلّية مثلى عالميًا.",
-  "<a href=\"/dsa/big-o/\">Big-O</a> — انهيار O(2ⁿ) ← O(n) الذي يشتريه الحفظ.",
-  "<a href=\"/dsa/union-find/\">union-find</a> — البنية وراء Kruskal، قريبة طمّاعة من مسائل الـ DP.",
-  "التالي: حين يكون الاختيار الأمثل محلّيًا <em>كافيًا</em> — <a href=\"/dsa/greedy/\">الخوارزميات الطمّاعة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>أي خاصّتين يجب أن تحملهما المشكلة لتنطبق البرمجة الديناميكية؟</span> ",
-  " <span>مسائل فرعية متداخلة وبنية فرعية مثلى</span> ",
-  " <span>مُدخل مفروز ودالة مقارنة</span> ",
-  " <span>شجرة متوازنة وخريطة hash</span> ",
-  " <span>مساحة ثابتة وبلا تعاود</span> ",
-  "<span>تحتاج الـ DP مسائل فرعية متداخلة (المسألة الأصغر نفسها تُحلّ مرّات كثيرة، فيُجدي التخبئة) وبنية فرعية مثلى (الجواب الأمثل يُبنى من الأجوبة المثلى للمسائل الفرعية).</span>",
-  " 2.\n<span>فيبوناتشي التعاوديّ الساذج هو O(2ⁿ). فيمَ يحوّله إضافة الحفظ؟</span> ",
-  " <span>O(n) — كل مسألة فرعية fib(0)..fib(n) تُحسَب مرّة وتُعاد</span> ",
-  " <span>O(log n)</span> ",
-  " <span>ما زال O(2ⁿ)، فالحفظ يوفّر المساحة فقط</span> ",
-  " <span>O(n²)</span> ",
-  "<span>هناك n+1 مسألة فرعية متمايزة فقط. والحفظ يحسب كلًّا مرّة ويعيد القيمة المخبّأة بعدها، فينهار الشجرة الأُسّية إلى n خطوة خطّية.</span>",
-  " 3.\n<span>لماذا تفشل استراتيجية الطمّاع 'خذ أكبر قطعة' في صرف العملة بقطع كـ [1, 3, 4] لصنع 6، بينما تنجح الـ DP؟</span> ",
-  " <span>الطمّاع يلتزم بـ 4 ثم يحتاج 1+1 (3 قطع)؛ والـ DP تستكشف كل الخيارات وتجد 3+3 (قطعتان)</span> ",
-  " <span>الطمّاع أبطأ من الـ DP لهذا المُدخل</span> ",
-  " <span>الـ DP تعمل فقط حين تُفرَز القطع</span> ",
-  " <span>الطمّاع يستعمل ذاكرة أكثر من الـ DP</span> ",
-  "<span>الاختيار الأمثل محلّيًا (أكبر قطعة تناسب) ليس دائمًا أمثل عالميًا. والـ DP تنظر في كل قطعة لكل مبلغ، فتجد الأدنى الحقيقيّ 3+3=2.</span>",
-  " 4.\n<span>الحفظ (من الأعلى للأسفل) مقابل الجدولة (من الأسفل للأعلى) — ما الفرق؟</span> ",
-  " <span>من الأعلى للأسفل: تعاود + مخبأ، يحسب فقط الحالات المطلوبة فعلًا (بكسل). من الأسفل للأعلى: جدول تكراريّ يُملأ بترتيب التبعيّة، بلا تعاود ولا مكدّس استدعاء</span> ",
-  " <span>يعطيان أجوبة مختلفة</span> ",
-  " <span>الجدولة دائمًا أُسّية</span> ",
-  " <span>الحفظ لا يستطيع استعمال slice</span> ",
-  "<span>كلاهما يخبّئ أجوبة المسائل الفرعية؛ ويختلفان في الاتّجاه. الحفظ يبقي الشكل التعاوديّ الطبيعيّ ويحلّ فقط الحالات التي يبلغها (جيّد حين تبقى حالات كثيرة غير مستعمَلة)، لكنه يستهلك عمق المكدّس. والجدولة تتكرّر من حالات الأساس صعودًا متجنّبةً التعاود — غالبًا أسرع وأسهل لتحسين المساحة.</span>",
-  " 5.\n<span>كيف تُختزَل مساحة فيبوناتشي من O(n) إلى O(1)؟</span> ",
-  " <span>أبقِ الحالتين الأخيرتين فقط في متغيّرين متدحرجين بدل جدول dp كله</span> ",
-  " <span>استعمل دالة hash أسرع</span> ",
-  " <span>التحوّل إلى التعاود</span> ",
-  " <span>لا يمكن — الـ DP تحتاج دائمًا الجدول الكامل</span> ",
-  "<span>‏<code>dp[i]</code> يعتمد فقط على <code>dp[i-1]</code> و<code>dp[i-2]</code>، فلا تحتاج أبدًا المُدخلات الأقدم — متغيّران (prev، curr) يكفيان، فتهبط مساحة O(n) إلى O(1). وحيلة 'المصفوفة المتدحرجة' هذه تعمّم: أبقِ من الصفوف/الحالات السابقة بقدر ما تشير إليه العَودية فقط.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Imagine climbing a staircase and being asked, over and over, “how many ways to reach step 7?” A forgetful climber re-derives the answer from scratch every single time, re-counting the same lower steps again and again. A climber with a notebook writes each step’s answer down once and just reads it back later. Dynamic programming is the notebook: solve each subproblem one time, remember it, and reuse it.",
+  "ar": "تخيّل صعود درج وأنت تُسأل مرّة بعد مرّة: «كم طريقة للوصول إلى الدرجة 7؟». المتسلّق النسّاء يعيد اشتقاق الجواب من الصفر كل مرّة، مُعيدًا عدّ الدرجات الأدنى نفسها مرارًا. والمتسلّق صاحب الدفتر يكتب جواب كل درجة مرّة ثم يقرؤه لاحقًا. والبرمجة الديناميكية هي الدفتر: حُلّ كل مسألة فرعية مرّة، تذكّرها، وأعِد استعمالها."
+ },
+ {
+  "en": "What makes a problem a DP problem",
+  "ar": "ما الذي يجعل مشكلةً مشكلةَ برمجة ديناميكية"
+ },
+ {
+  "en": "Dynamic programming applies when a problem has two properties at once:",
+  "ar": "تنطبق البرمجة الديناميكية حين تجتمع في المشكلة خاصّتان معًا:"
+ },
+ {
+  "en": "Overlapping subproblems — the same smaller problem shows up many times. Solve it once, cache the answer, and every later occurrence is a free lookup.",
+  "ar": "<strong>مسائل فرعية متداخلة</strong> — المسألة الأصغر نفسها تظهر مرّات كثيرة. حُلّها مرّة، خبّئ الجواب، فيصير كل ظهور لاحق بحثًا مجّانيًا."
+ },
+ {
+  "en": "Optimal substructure — an optimal solution to the whole is built from optimal solutions to its parts. That lets you combine subproblem answers instead of searching the entire space.",
+  "ar": "<strong>بنية فرعية مثلى</strong> — الحلّ الأمثل للكلّ يُبنى من الحلول المثلى لأجزائه. وذلك يتيح دمج أجوبة المسائل الفرعية بدل البحث في الفضاء كله."
+ },
+ {
+  "en": "When both hold, you get the classic progression: naive recursion re-solves subproblems and explodes (often O(2ⁿ)), then memoization (top-down) caches results, then tabulation (bottom-up) fills a table in dependency order. The last two are usually O(n) or O(n·m).",
+  "ar": "حين تصدق الخاصّتان تحصل على التدرّج الكلاسيكيّ: <strong>التعاود الساذج</strong> يعيد حلّ المسائل الفرعية فينفجر (غالبًا <code>O(2ⁿ)</code>)، ثم <strong>الحفظ (memoization)</strong> (من الأعلى للأسفل) يخبّئ النتائج، ثم <strong>الجدولة (tabulation)</strong> (من الأسفل للأعلى) تملأ جدولًا بترتيب التبعيّة. والأخيران عادةً <code>O(n)</code> أو <code>O(n·m)</code>."
+ },
+ {
+  "en": "The red nodes are recomputed work — fib(3) and fib(2) appear again and again. That repetition is exactly what memoization erases.",
+  "ar": "العقد الحمراء عمل مُعاد حسابه — <code>fib(3)</code> و<code>fib(2)</code> يظهران مرّة بعد مرّة. وذلك التكرار بالضبط ما يمحوه الحفظ."
+ },
+ {
+  "en": "Fibonacci three ways",
+  "ar": "فيبوناتشي بثلاث طرق"
+ },
+ {
+  "en": "fib(n) = fib(n-1) + fib(n-2) is the canonical example because the naive version visibly re-solves the same calls. The playground below runs all three approaches and counts how many times each actually calls into fib, so you can see the O(2ⁿ) → O(n) collapse directly:",
+  "ar": "<code>fib(n) = fib(n-1) + fib(n-2)</code> هو المثال النموذجيّ لأن النسخة الساذجة تعيد حلّ الاستدعاءات نفسها بوضوح. والملعب أدناه يُجري الطرق الثلاث ويعدّ كم مرّة يستدعي كلٌّ فعليًا <code>fib</code>، فترى انهيار <code>O(2ⁿ)</code> ← <code>O(n)</code> مباشرةً:"
+ },
+ {
+  "en": "The call counts tell the whole story: naive makes over two million calls for fib(30), while memoization makes about sixty. Same answer, wildly different cost.",
+  "ar": "أعداد الاستدعاءات تروي القصّة كلها: الساذج يُجري أكثر من مليونَي استدعاء لـ <code>fib(30)</code>، بينما الحفظ يُجري نحو ستّين. الجواب نفسه، والكلفة مختلفة جذريًا."
+ },
+ {
+  "en": "A second classic: coin change (minimum coins)",
+  "ar": "كلاسيكيّ ثانٍ: صرف العملة (أقلّ عدد قطع)"
+ },
+ {
+  "en": "Fibonacci shows the mechanics; coin change shows the power. Given coin denominations and a target amount, find the fewest coins that sum to it. The subproblem is “min coins for amount a”, and it overlaps heavily — many amounts depend on the same smaller amounts.",
+  "ar": "فيبوناتشي يُظهر الآليّة؛ وصرف العملة يُظهر <em>القوّة</em>. أُعطيت فئات عملات ومبلغًا هدفًا، فأوجِد <strong>أقلّ عدد قطع</strong> يجمعه. والمسألة الفرعية هي «أقلّ قطع للمبلغ <code>a</code>»، وهي متداخلة بشدّة — مبالغ كثيرة تعتمد على المبالغ الأصغر نفسها."
+ },
+ {
+  "en": "Bottom-up, dp[a] = minimum coins to make amount a. Start with dp[0] = 0 and build up: for each amount, try every coin and take the best.",
+  "ar": "من الأسفل للأعلى، <code>dp[a]</code> = أقلّ قطع لصنع المبلغ <code>a</code>. ابدأ بـ <code>dp[0] = 0</code> وابنِ صاعدًا: لكل مبلغ، جرّب كل قطعة وخذ الأفضل."
+ },
+ {
+  "en": "For coins [1, 3, 4] and amount 6, DP returns 2 (3 + 3). A greedy “take the largest coin that fits” would grab 4, then 1 + 1, for 3 coins — wrong. DP is exact because it considers every coin for every amount instead of committing early. That contrast with greedy algorithms is the key takeaway: greedy is faster but only correct for special coin systems; DP always finds the true minimum.",
+  "ar": "للقطع <code>[1, 3, 4]</code> والمبلغ <code>6</code>، تعيد الـ DP <strong>2</strong> (<code>3 + 3</code>). أما الطمّاع «خذ أكبر قطعة تناسب» فيخطف <code>4</code> ثم <code>1 + 1</code>، أي <strong>3</strong> قطع — خطأ. والـ DP دقيقة لأنها تنظر في كل قطعة لكل مبلغ بدل الالتزام مبكرًا. وذلك التباين مع <a href=\"/dsa/greedy/\">الخوارزميات الطمّاعة</a> هو الخلاصة المفتاحية: الطمّاع أسرع لكنه صحيح فقط لأنظمة عملات خاصّة؛ والـ DP تجد دائمًا الأدنى الحقيقيّ."
+ },
+ {
+  "en": "⚠️ Define the state and base case before you write a loop",
+  "ar": "<span>⚠️ عرّف الحالة وحالة الأساس قبل أن تكتب حلقة</span>"
+ },
+ {
+  "en": "Most DP bugs are state bugs, not loop bugs. Pin down three things first: what dp[i] means (a precise sentence — “min coins for amount i”), the recurrence (how dp[i] is built from smaller entries), and the base case (dp[0] = 0). Initialize “impossible” entries to a sentinel (a large number for minimization, not 0, or you’ll mistake “unreachable” for “free”). Get those right and the loops almost write themselves.",
+  "ar": "معظم عِلل الـ DP عِلل حالة، لا عِلل حلقة. ثبّت ثلاثة أمور أولًا: <strong>ماذا يعني <code>dp[i]</code></strong> (جملة دقيقة — «أقلّ قطع للمبلغ i»)، و<strong>العَودية (recurrence)</strong> (كيف يُبنى <code>dp[i]</code> من المُدخلات الأصغر)، و<strong>حالة الأساس</strong> (<code>dp[0] = 0</code>). وهيّئ المُدخلات «المستحيلة» بقيمة حارسة (عدد كبير للتصغير، لا <code>0</code>، وإلا خلطت «غير قابل للوصول» بـ«مجّانيّ»). اضبط ذلك فتكاد الحلقات تكتب نفسها."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "recursion & backtracking — the exponential starting point DP optimizes.",
+  "ar": "<a href=\"/dsa/recursion-and-backtracking/\">التعاود والتراجع</a> — نقطة البدء الأُسّية التي تُحسّنها الـ DP."
+ },
+ {
+  "en": "greedy — faster, but only correct when local choices are globally optimal.",
+  "ar": "<a href=\"/dsa/greedy/\">الطمّاعة</a> — أسرع، لكن صحيحة فقط حين تكون الاختيارات المحلّية مثلى عالميًا."
+ },
+ {
+  "en": "Big-O — the O(2ⁿ) → O(n) collapse memoization buys.",
+  "ar": "<a href=\"/dsa/big-o/\">Big-O</a> — انهيار O(2ⁿ) ← O(n) الذي يشتريه الحفظ."
+ },
+ {
+  "en": "union-find — the structure behind Kruskal, a greedy cousin of DP problems.",
+  "ar": "<a href=\"/dsa/union-find/\">union-find</a> — البنية وراء Kruskal، قريبة طمّاعة من مسائل الـ DP."
+ },
+ {
+  "en": "Next: when the locally optimal choice is enough — greedy algorithms.",
+  "ar": "التالي: حين يكون الاختيار الأمثل محلّيًا <em>كافيًا</em> — <a href=\"/dsa/greedy/\">الخوارزميات الطمّاعة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What two properties must a problem have for dynamic programming to apply?",
+  "ar": " 1.\n<span>أي خاصّتين يجب أن تحملهما المشكلة لتنطبق البرمجة الديناميكية؟</span> "
+ },
+ {
+  "en": "Overlapping subproblems and optimal substructure",
+  "ar": " <span>مسائل فرعية متداخلة وبنية فرعية مثلى</span> "
+ },
+ {
+  "en": "Sorted input and a comparison function",
+  "ar": " <span>مُدخل مفروز ودالة مقارنة</span> "
+ },
+ {
+  "en": "A balanced tree and a hash map",
+  "ar": " <span>شجرة متوازنة وخريطة hash</span> "
+ },
+ {
+  "en": "Constant space and no recursion",
+  "ar": " <span>مساحة ثابتة وبلا تعاود</span> "
+ },
+ {
+  "en": "DP needs overlapping subproblems (the same smaller problem is solved many times, so caching pays off) and optimal substructure (an optimal answer is built from optimal answers to subproblems).",
+  "ar": "<span>تحتاج الـ DP مسائل فرعية متداخلة (المسألة الأصغر نفسها تُحلّ مرّات كثيرة، فيُجدي التخبئة) وبنية فرعية مثلى (الجواب الأمثل يُبنى من الأجوبة المثلى للمسائل الفرعية).</span>"
+ },
+ {
+  "en": "2.Naive recursive Fibonacci is O(2ⁿ). What does adding memoization make it?",
+  "ar": " 2.\n<span>فيبوناتشي التعاوديّ الساذج هو O(2ⁿ). فيمَ يحوّله إضافة الحفظ؟</span> "
+ },
+ {
+  "en": "O(n) — each subproblem fib(0)..fib(n) is computed once and reused",
+  "ar": " <span>O(n) — كل مسألة فرعية fib(0)..fib(n) تُحسَب مرّة وتُعاد</span> "
+ },
+ {
+  "en": "O(log n)",
+  "ar": " <span>O(log n)</span> "
+ },
+ {
+  "en": "Still O(2ⁿ), memoization only saves space",
+  "ar": " <span>ما زال O(2ⁿ)، فالحفظ يوفّر المساحة فقط</span> "
+ },
+ {
+  "en": "O(n²)",
+  "ar": " <span>O(n²)</span> "
+ },
+ {
+  "en": "There are only n+1 distinct subproblems. Memoization computes each once and returns the cached value thereafter, collapsing the exponential tree into n linear steps.",
+  "ar": "<span>هناك n+1 مسألة فرعية متمايزة فقط. والحفظ يحسب كلًّا مرّة ويعيد القيمة المخبّأة بعدها، فينهار الشجرة الأُسّية إلى n خطوة خطّية.</span>"
+ },
+ {
+  "en": "3.Why does a greedy 'take the biggest coin' strategy fail for coin change with coins like [1, 3, 4] making 6, while DP succeeds?",
+  "ar": " 3.\n<span>لماذا تفشل استراتيجية الطمّاع 'خذ أكبر قطعة' في صرف العملة بقطع كـ [1, 3, 4] لصنع 6، بينما تنجح الـ DP؟</span> "
+ },
+ {
+  "en": "Greedy commits to 4 then needs 1+1 (3 coins); DP explores all options and finds 3+3 (2 coins)",
+  "ar": " <span>الطمّاع يلتزم بـ 4 ثم يحتاج 1+1 (3 قطع)؛ والـ DP تستكشف كل الخيارات وتجد 3+3 (قطعتان)</span> "
+ },
+ {
+  "en": "Greedy is slower than DP for this input",
+  "ar": " <span>الطمّاع أبطأ من الـ DP لهذا المُدخل</span> "
+ },
+ {
+  "en": "DP only works when the coins are sorted",
+  "ar": " <span>الـ DP تعمل فقط حين تُفرَز القطع</span> "
+ },
+ {
+  "en": "Greedy uses more memory than DP",
+  "ar": " <span>الطمّاع يستعمل ذاكرة أكثر من الـ DP</span> "
+ },
+ {
+  "en": "A locally optimal choice (the largest coin that fits) is not always globally optimal. DP considers every coin for every amount, so it finds the true minimum 3+3=2.",
+  "ar": "<span>الاختيار الأمثل محلّيًا (أكبر قطعة تناسب) ليس دائمًا أمثل عالميًا. والـ DP تنظر في كل قطعة لكل مبلغ، فتجد الأدنى الحقيقيّ 3+3=2.</span>"
+ },
+ {
+  "en": "4.Memoization (top-down) vs tabulation (bottom-up) — what's the difference?",
+  "ar": " 4.\n<span>الحفظ (من الأعلى للأسفل) مقابل الجدولة (من الأسفل للأعلى) — ما الفرق؟</span> "
+ },
+ {
+  "en": "Top-down: recursion + a cache, computing only the states actually needed (lazily). Bottom-up: an iterative table filled in dependency order, no recursion or call stack",
+  "ar": " <span>من الأعلى للأسفل: تعاود + مخبأ، يحسب فقط الحالات المطلوبة فعلًا (بكسل). من الأسفل للأعلى: جدول تكراريّ يُملأ بترتيب التبعيّة، بلا تعاود ولا مكدّس استدعاء</span> "
+ },
+ {
+  "en": "They give different answers",
+  "ar": " <span>يعطيان أجوبة مختلفة</span> "
+ },
+ {
+  "en": "Tabulation is always exponential",
+  "ar": " <span>الجدولة دائمًا أُسّية</span> "
+ },
+ {
+  "en": "Memoization can't use a slice",
+  "ar": " <span>الحفظ لا يستطيع استعمال slice</span> "
+ },
+ {
+  "en": "Both cache subproblem answers; they differ in direction. Memoization keeps the natural recursive shape and only solves states it reaches (good when many states are unused), but uses stack depth. Tabulation iterates from base cases up, avoiding recursion — often faster and easier to space-optimize.",
+  "ar": "<span>كلاهما يخبّئ أجوبة المسائل الفرعية؛ ويختلفان في الاتّجاه. الحفظ يبقي الشكل التعاوديّ الطبيعيّ ويحلّ فقط الحالات التي يبلغها (جيّد حين تبقى حالات كثيرة غير مستعمَلة)، لكنه يستهلك عمق المكدّس. والجدولة تتكرّر من حالات الأساس صعودًا متجنّبةً التعاود — غالبًا أسرع وأسهل لتحسين المساحة.</span>"
+ },
+ {
+  "en": "5.How is Fibonacci reduced from O(n) space to O(1)?",
+  "ar": " 5.\n<span>كيف تُختزَل مساحة فيبوناتشي من O(n) إلى O(1)؟</span> "
+ },
+ {
+  "en": "Keep only the last two states in two rolling variables instead of the whole dp table",
+  "ar": " <span>أبقِ الحالتين الأخيرتين فقط في متغيّرين متدحرجين بدل جدول dp كله</span> "
+ },
+ {
+  "en": "Use a faster hash function",
+  "ar": " <span>استعمل دالة hash أسرع</span> "
+ },
+ {
+  "en": "Switch to recursion",
+  "ar": " <span>التحوّل إلى التعاود</span> "
+ },
+ {
+  "en": "It can't be — DP always needs the full table",
+  "ar": " <span>لا يمكن — الـ DP تحتاج دائمًا الجدول الكامل</span> "
+ },
+ {
+  "en": "dp[i] only depends on dp[i-1] and dp[i-2], so you never need the older entries — two variables (prev, curr) suffice, dropping O(n) space to O(1). This 'rolling array' trick generalizes: keep only as many previous rows/states as the recurrence references.",
+  "ar": "<span>‏<code>dp[i]</code> يعتمد فقط على <code>dp[i-1]</code> و<code>dp[i-2]</code>، فلا تحتاج أبدًا المُدخلات الأقدم — متغيّران (prev، curr) يكفيان، فتهبط مساحة O(n) إلى O(1). وحيلة 'المصفوفة المتدحرجة' هذه تعمّم: أبقِ من الصفوف/الحالات السابقة بقدر ما تشير إليه العَودية فقط.</span>"
+ }
 ]

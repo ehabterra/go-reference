@@ -1,1 +1,214 @@
-["<span>📮 تشبيه تقريبي</span>","<a href=\"/web/polling/\">الـ Polling</a> هو أن تتّصل بمكتب البريد كل ساعة لتسأل إن كان طردٌ قد وصل. أمّا الـ <strong>webhook</strong> فهو الترتيب المعاكس: تُعطي المُرسِل عنوانك، فيطرق بابك في اللحظة التي يصبح فيها الطرد جاهزًا. والمأزق أن أيًّا كان يستطيع الطرق — لذا قبل أن تستلم الطرد تتحقّق من هوية الساعي (الـ <strong>توقيع</strong>)، ولأنه سيطرق ثانيةً إن لم تُجِب بسرعة، فإنك تستلمه وتقول «وصلني» فورًا، ثم تفتحه لاحقًا.","ما هو الـ webhook","الـ webhook هو <strong>طلب HTTP POST وارد</strong> تُرسله خدمة خارجية <em>إليك</em> عند وقوع حدث — Stripe عند دفعة، وGitHub عند push، وSlack عند رسالة. فبينما يجعل الـ polling العميل يسأل مرارًا، يقلب الـ webhook التحكّم: المزوّد يدفع البيانات، من خادم إلى خادم، دون إبقاء أي اتصال مفتوحًا بينهما.","هذا يجعل استقبال الـ webhook <em>غالبًا</em> مجرّد <a href=\"/web/http-server/\">معالِج HTTP</a>. الجزء المثير للاهتمام هو كل ما يحيط به — إثبات من أرسله، وعدم معالجته مرّتين، والردّ بسرعة كافية.","استقباله بأمان","اقرأ <strong>جسم الطلب الخام</strong>، وأعد حساب الـ HMAC على تلك البايتات بالضبط باستخدام السرّ المشترك، وقارِن في زمن ثابت. عندئذٍ فقط يصبح الطلب جديرًا بالثقة بما يكفي للتصرّف بناءً عليه.","<span>تحقّق من البايتات، لا من البنية</span>","وقّع وتحقّق على <strong>جسم الطلب الخام</strong> قبل <code>json.Unmarshal</code>. فإن فككت الترميز أوّلًا ثم أعدت ترميزه للتحقّق من التوقيع، فإن ترتيب المفاتيح والمسافات يغيّران البايتات فيفشل كل توقيع. اقرأ الجسم مرّة واحدة (<code>io.ReadAll</code>)، تحقّق، <em>ثم</em> حلّل — وحُدّ من حجمه بـ <code>http.MaxBytesReader</code> كي لا يستنزف طلب POST ضخم الذاكرة.","عدم التكرار (Idempotency): لا تُعالِج مرّتين","تسليم الـ webhook هو <strong>مرّة واحدة على الأقل (at-least-once)</strong>. فإن كان ردّك <code>200</code> بطيئًا أو ضاع أو لم يتأكّد المزوّد أنك استلمته، يُرسِل الحدث نفسه ثانيةً. كل حدث يحمل معرّفًا فريدًا — سجّل ما عالجته وتخطَّ التكرارات:","بدون هذا، فإن <code>payment.succeeded</code> المُعاد إرساله يشحن الطلب مرّتين. مفتاح إزالة التكرار هو معرّف الحدث الخاصّ بالمزوّد، لا معرّفك أنت — انظر <a href=\"/cloud/the-outbox-pattern/\">نمط الـ outbox</a> للفكرة نفسها في جهة الإرسال.","أكّد بسرعة، واعمل لاحقًا","يفرض المزوّدون مهلات تسليم قصيرة (بضع ثوانٍ غالبًا). فإن شغّلت العمل الحقيقيّ ضمن المعالِج وتجاوزت المهلة، يضع المزوّد علامة فشلٍ على التسليم ويُعيد المحاولة — فتؤدّي العمل <em>مرّتين</em> وتبدو رغم ذلك معطّلًا. تحقّق، واحفظ أو أدخِل في طابور، وأرجِع <code>2xx</code>، ثم عالِج خارج المسار:","القاعدة العامّة: الـ <code>2xx</code> تعني <strong>«قبلتُ هذا بشكل دائم»</strong>، لا «أنهيتُه». أرجِع <code>5xx</code> فقط حين تريد أن يُعيد المزوّد المحاولة؛ وأرجِع <code>4xx</code> (دون إعادة محاولة) لتوقيع خاطئ أو حمولة لن تقبلها أبدًا.","أيّ آليّة؟","تنضمّ الـ webhooks إلى عائلة «كيف تصل البيانات من هناك إلى هنا». وهي الأداة الصحيحة حين يملك الطرف <em>الآخر</em> الأحداثَ ويكون الاتجاه من خادم إلى خادم:","الجهة الأخرى: إرسالها","تسليم الـ webhooks بموثوقيّة مشكلةٌ قائمة بذاتها، وهي تعيش في <a href=\"/cloud/why-cloud-native/\">مسار السحابة</a> لأنها الآليّة نفسها التي يستعملها أيّ نظام أحداث: أصدِر عبر <a href=\"/cloud/the-outbox-pattern/\">الـ outbox المعامَلاتيّ</a> كي لا يضيع تسليمٌ عند تعطّل، وادفع المحاولات عبر <a href=\"/cloud/message-queues/\">طابور رسائل</a> مع تجمّع عمّال (worker pool)، ولُفّ كل محاولة بـ <a href=\"/cloud/resilience-patterns/\">أنماط الصمود</a> — تراجع أُسّيّ بتشويش، وحدّ أقصى للمحاولات، وطابور رسائل ميتة (dead-letter) لما لا ينجح أبدًا. ووقّع كل حمولة كي يتمكّن مستقبِلوك من إجراء التحقّق أعلاه بالضبط.","<span>🐹 قائمة تحقّق للمستقبِل</span>","مستقبِل جاهز للإنتاج: <strong>اقرأ الجسم الخام</strong> (محدودًا بـ <code>MaxBytesReader</code>) ← <strong>تحقّق من الـ HMAC</strong> بـ <code>hmac.Equal</code> ← ارفض <strong>طابعًا زمنيًّا</strong> قديمًا أو مستقبليًّا (حماية من إعادة التشغيل) ← <strong>أزِل التكرار</strong> بمعرّف الحدث ← <strong>أكّد بـ 2xx</strong> ← عالِج <strong>لا تزامنيًّا</strong>. أبقِ السرّ خارج المستودع، ودوِّره بقبول سرّين صالحين خلال نافذة التداخل.","اطّلع أيضًا","<a href=\"/web/polling/\">Polling</a> — الترتيب العكسيّ، حين تملك <em>أنت</em> السؤال.","<a href=\"/web/web-security/\">أمن الويب</a> — المقارنة في زمن ثابت وقناة التوقيت الجانبيّة بتعمّق.","<a href=\"/web/http-server/\">خادم HTTP</a> — المعالِج الذي تُبنى عليه نقطة نهايتك.","<a href=\"/cloud/the-outbox-pattern/\">نمط الـ outbox</a> · <a href=\"/cloud/message-queues/\">طوابير الرسائل</a> · <a href=\"/cloud/resilience-patterns/\">أنماط الصمود</a> — جهة التسليم، حين تكون أنت المزوّد.","التالي: صِيَغ النقل تحت كل ذلك — <a href=\"/web/rpc-and-serialization/\">RPC &amp; Serialization</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>لماذا نتحقّق من توقيع الـ webhook بدل الوثوق بالطلب فحسب؟</span> "," <span>نقطة نهايتك عامّة، فيستطيع أيٌّ كان إرسال POST إليها — وتوقيع HMAC على الجسم الخام يُثبت أن الطلب جاء من المزوّد الذي يملك السرّ المشترك</span> "," <span>التواقيع تضغط الحمولة</span> "," <span>يتيح لك تخطّي TLS</span> "," <span>يضمن تسليمًا مرّة واحدة بالضبط</span> ","<span>عنوان الـ webhook مجرّد نقطة نهاية HTTP على الإنترنت المفتوح؛ ولا شيء يمنع طرفًا ثالثًا من تزوير الأحداث. يوقّع المزوّد البايتات الخام بسرّ مشترك (HMAC-SHA256)؛ وأنت تعيد حسابه وتقارن. لا توقيع = لا ثقة.</span>"," 2.\n<span>لماذا نقارن التواقيع بـ hmac.Equal بدل ==؟</span> "," <span>تعود == فور اختلاف بايتين، فتُسرّب معلومات توقيت تتيح لمهاجم استرداد التوقيع بايتًا بايتًا؛ بينما تقارن hmac.Equal في زمن ثابت</span> "," <span>== لا تعمل على السلاسل النصّية</span> "," <span>hmac.Equal أسرع</span> "," <span>== تُحدِث panic عند اختلاف الأطوال</span> ","<span>المقارنة العاديّة تتوقّف عند أوّل بايت مختلف، فيكشف زمن الاستجابة كم بايتًا في البداية تطابَق — قناة توقيت جانبيّة. أمّا hmac.Equal (التي تُغلّف crypto/subtle.ConstantTimeCompare) فتمسح الطول الكامل دائمًا.</span>"," 3.\n<span>لماذا يجب أن يكون معالِج الـ webhook عديم التأثّر بالتكرار (idempotent)؟</span> "," <span>يُعيد المزوّدون المحاولة عند أيّ ردّ غير 2xx أو مهلة، والشبكات تُكرّر، فقد يصل الحدث نفسه أكثر من مرّة — أزِل التكرار بمعرّف الحدث الفريد</span> "," <span>لأن HTTP يمنع طلبات POST المكرّرة</span> "," <span>لأن معالِجات Go تعمل بالتوازي</span> "," <span>ليس كذلك — يُرسِل المزوّدون كل حدث مرّة واحدة بالضبط</span> ","<span>تسليم الـ webhook مرّة واحدة على الأقل. فإن كان ردّك 200 بطيئًا أو ضاع، يُعيد المزوّد الإرسال. سجّل كل معرّف حدث عالجته وتخطَّ التكرارات، كي لا يُحصِّل 'payment.succeeded' مكرَّرٌ المبلغَ مرّتين.</span>"," 4.\n<span>لماذا نؤكّد بـ 200 فورًا ونؤدّي العمل الحقيقيّ بعد ذلك؟</span> "," <span>يفرض المزوّدون مهلات تسليم قصيرة ويُعيدون المحاولة إن كنت بطيئًا؛ أكّد بسرعة، ثم عالِج الحدث خارج المسار (طابور/goroutine)</span> "," <span>لأنك لا تستطيع قراءة الجسم والردّ في المعالِج نفسه</span> "," <span>لأن 200 يجب أن تُرسَل قبل قراءة الجسم</span> "," <span>لتفادي إعادة تفاوض TLS</span> ","<span>إن شغّلت مهمّة بطيئة ضمن المعالِج، فقد تتجاوز مهلة المزوّد — فيستسلم، ويضع علامة فشل على التسليم، ويُعيد المحاولة، فتؤدّي العمل مرّتين. تحقّق، احفظ/أدخِل في طابور، أرجِع 2xx، ثم عالِج لا تزامنيًّا.</span>"]
+[
+ {
+  "en": "📮 Analogy",
+  "ar": "<span>📮 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Polling is calling the post office every hour to ask if a parcel arrived. A webhook is the opposite arrangement: you give the sender your address, and they knock on your door the moment it’s ready. The catch is that anyone can knock — so before you accept the parcel you check the courier’s ID (the signature), and because they’ll knock again if you don’t answer quickly, you take it, say “got it” right away, and unpack it later.",
+  "ar": "<a href=\"/web/polling/\">الـ Polling</a> هو أن تتّصل بمكتب البريد كل ساعة لتسأل إن كان طردٌ قد وصل. أمّا الـ <strong>webhook</strong> فهو الترتيب المعاكس: تُعطي المُرسِل عنوانك، فيطرق بابك في اللحظة التي يصبح فيها الطرد جاهزًا. والمأزق أن أيًّا كان يستطيع الطرق — لذا قبل أن تستلم الطرد تتحقّق من هوية الساعي (الـ <strong>توقيع</strong>)، ولأنه سيطرق ثانيةً إن لم تُجِب بسرعة، فإنك تستلمه وتقول «وصلني» فورًا، ثم تفتحه لاحقًا."
+ },
+ {
+  "en": "What a webhook is",
+  "ar": "ما هو الـ webhook"
+ },
+ {
+  "en": "A webhook is an inbound HTTP POST that an external service sends you when an event happens — Stripe on a payment, GitHub on a push, Slack on a message. Where polling has the client repeatedly ask, a webhook flips control: the provider pushes, server-to-server, with no connection held open in between.",
+  "ar": "الـ webhook هو <strong>طلب HTTP POST وارد</strong> تُرسله خدمة خارجية <em>إليك</em> عند وقوع حدث — Stripe عند دفعة، وGitHub عند push، وSlack عند رسالة. فبينما يجعل الـ polling العميل يسأل مرارًا، يقلب الـ webhook التحكّم: المزوّد يدفع البيانات، من خادم إلى خادم، دون إبقاء أي اتصال مفتوحًا بينهما."
+ },
+ {
+  "en": "That makes receiving a webhook mostly just an HTTP handler. The interesting part is everything around it — proving who sent it, not processing it twice, and answering fast enough.",
+  "ar": "هذا يجعل استقبال الـ webhook <em>غالبًا</em> مجرّد <a href=\"/web/http-server/\">معالِج HTTP</a>. الجزء المثير للاهتمام هو كل ما يحيط به — إثبات من أرسله، وعدم معالجته مرّتين، والردّ بسرعة كافية."
+ },
+ {
+  "en": "Receiving one safely",
+  "ar": "استقباله بأمان"
+ },
+ {
+  "en": "Read the raw body, recompute the HMAC over those exact bytes with the shared secret, and compare in constant time. Only then is the request trustworthy enough to act on.",
+  "ar": "اقرأ <strong>جسم الطلب الخام</strong>، وأعد حساب الـ HMAC على تلك البايتات بالضبط باستخدام السرّ المشترك، وقارِن في زمن ثابت. عندئذٍ فقط يصبح الطلب جديرًا بالثقة بما يكفي للتصرّف بناءً عليه."
+ },
+ {
+  "en": "Verify the bytes, not the struct",
+  "ar": "<span>تحقّق من البايتات، لا من البنية</span>"
+ },
+ {
+  "en": "Sign and verify over the raw request body, before json.Unmarshal. If you decode first and re-encode to check the signature, key ordering and whitespace change the bytes and every signature fails. Read the body once (io.ReadAll), verify, then parse — and cap it with http.MaxBytesReader so a giant POST can’t exhaust memory.",
+  "ar": "وقّع وتحقّق على <strong>جسم الطلب الخام</strong> قبل <code>json.Unmarshal</code>. فإن فككت الترميز أوّلًا ثم أعدت ترميزه للتحقّق من التوقيع، فإن ترتيب المفاتيح والمسافات يغيّران البايتات فيفشل كل توقيع. اقرأ الجسم مرّة واحدة (<code>io.ReadAll</code>)، تحقّق، <em>ثم</em> حلّل — وحُدّ من حجمه بـ <code>http.MaxBytesReader</code> كي لا يستنزف طلب POST ضخم الذاكرة."
+ },
+ {
+  "en": "Idempotency: don’t process twice",
+  "ar": "عدم التكرار (Idempotency): لا تُعالِج مرّتين"
+ },
+ {
+  "en": "Webhook delivery is at-least-once. If your 200 is slow, lost, or the provider isn’t sure you got it, it sends the same event again. Every event carries a unique id — record the ones you’ve handled and skip repeats:",
+  "ar": "تسليم الـ webhook هو <strong>مرّة واحدة على الأقل (at-least-once)</strong>. فإن كان ردّك <code>200</code> بطيئًا أو ضاع أو لم يتأكّد المزوّد أنك استلمته، يُرسِل الحدث نفسه ثانيةً. كل حدث يحمل معرّفًا فريدًا — سجّل ما عالجته وتخطَّ التكرارات:"
+ },
+ {
+  "en": "Without this, a retried payment.succeeded ships the order twice. The dedupe key is the provider’s event id, not your own — see the outbox pattern for the same idea on the sending side.",
+  "ar": "بدون هذا، فإن <code>payment.succeeded</code> المُعاد إرساله يشحن الطلب مرّتين. مفتاح إزالة التكرار هو معرّف الحدث الخاصّ بالمزوّد، لا معرّفك أنت — انظر <a href=\"/cloud/the-outbox-pattern/\">نمط الـ outbox</a> للفكرة نفسها في جهة الإرسال."
+ },
+ {
+  "en": "Ack fast, work later",
+  "ar": "أكّد بسرعة، واعمل لاحقًا"
+ },
+ {
+  "en": "Providers enforce short delivery timeouts (often a few seconds). If you run the real job inline and overrun, the provider marks the delivery failed and retries — so you do the work twice and still look down. Verify, persist or enqueue, return 2xx, then process out of band:",
+  "ar": "يفرض المزوّدون مهلات تسليم قصيرة (بضع ثوانٍ غالبًا). فإن شغّلت العمل الحقيقيّ ضمن المعالِج وتجاوزت المهلة، يضع المزوّد علامة فشلٍ على التسليم ويُعيد المحاولة — فتؤدّي العمل <em>مرّتين</em> وتبدو رغم ذلك معطّلًا. تحقّق، واحفظ أو أدخِل في طابور، وأرجِع <code>2xx</code>، ثم عالِج خارج المسار:"
+ },
+ {
+  "en": "The rule of thumb: a 2xx means “I durably accepted this”, not “I finished it.” Return 5xx only when you want the provider to retry; return 4xx (without retrying) for a bad signature or a payload you’ll never accept.",
+  "ar": "القاعدة العامّة: الـ <code>2xx</code> تعني <strong>«قبلتُ هذا بشكل دائم»</strong>، لا «أنهيتُه». أرجِع <code>5xx</code> فقط حين تريد أن يُعيد المزوّد المحاولة؛ وأرجِع <code>4xx</code> (دون إعادة محاولة) لتوقيع خاطئ أو حمولة لن تقبلها أبدًا."
+ },
+ {
+  "en": "Which mechanism?",
+  "ar": "أيّ آليّة؟"
+ },
+ {
+  "en": "Webhooks join the family of “how does data get from there to here.” They’re the right tool when the other party owns the events and the direction is server-to-server:",
+  "ar": "تنضمّ الـ webhooks إلى عائلة «كيف تصل البيانات من هناك إلى هنا». وهي الأداة الصحيحة حين يملك الطرف <em>الآخر</em> الأحداثَ ويكون الاتجاه من خادم إلى خادم:"
+ },
+ {
+  "en": "The other side: sending them",
+  "ar": "الجهة الأخرى: إرسالها"
+ },
+ {
+  "en": "Delivering webhooks reliably is its own problem, and it lives in the cloud track because it’s the same machinery as any event system: emit through the transactional outbox so a delivery is never lost on a crash, push attempts through a message queue with a worker pool, and wrap each attempt in resilience patterns — exponential backoff with jitter, a retry cap, and a dead-letter queue for the ones that never succeed. Sign every payload so your receivers can do exactly the verification above.",
+  "ar": "تسليم الـ webhooks بموثوقيّة مشكلةٌ قائمة بذاتها، وهي تعيش في <a href=\"/cloud/why-cloud-native/\">مسار السحابة</a> لأنها الآليّة نفسها التي يستعملها أيّ نظام أحداث: أصدِر عبر <a href=\"/cloud/the-outbox-pattern/\">الـ outbox المعامَلاتيّ</a> كي لا يضيع تسليمٌ عند تعطّل، وادفع المحاولات عبر <a href=\"/cloud/message-queues/\">طابور رسائل</a> مع تجمّع عمّال (worker pool)، ولُفّ كل محاولة بـ <a href=\"/cloud/resilience-patterns/\">أنماط الصمود</a> — تراجع أُسّيّ بتشويش، وحدّ أقصى للمحاولات، وطابور رسائل ميتة (dead-letter) لما لا ينجح أبدًا. ووقّع كل حمولة كي يتمكّن مستقبِلوك من إجراء التحقّق أعلاه بالضبط."
+ },
+ {
+  "en": "🐹 Receiver checklist",
+  "ar": "<span>🐹 قائمة تحقّق للمستقبِل</span>"
+ },
+ {
+  "en": "A production-ready receiver: read the raw body (capped with MaxBytesReader) → verify the HMAC with hmac.Equal → reject a stale or future timestamp (replay protection) → dedupe by event id → ack 2xx → process asynchronously. Keep the secret out of the repo, and rotate it by accepting two valid secrets during the overlap window.",
+  "ar": "مستقبِل جاهز للإنتاج: <strong>اقرأ الجسم الخام</strong> (محدودًا بـ <code>MaxBytesReader</code>) ← <strong>تحقّق من الـ HMAC</strong> بـ <code>hmac.Equal</code> ← ارفض <strong>طابعًا زمنيًّا</strong> قديمًا أو مستقبليًّا (حماية من إعادة التشغيل) ← <strong>أزِل التكرار</strong> بمعرّف الحدث ← <strong>أكّد بـ 2xx</strong> ← عالِج <strong>لا تزامنيًّا</strong>. أبقِ السرّ خارج المستودع، ودوِّره بقبول سرّين صالحين خلال نافذة التداخل."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Polling — the inverse arrangement, when you own the asking.",
+  "ar": "<a href=\"/web/polling/\">Polling</a> — الترتيب العكسيّ، حين تملك <em>أنت</em> السؤال."
+ },
+ {
+  "en": "Web security — constant-time comparison and the timing side-channel in depth.",
+  "ar": "<a href=\"/web/web-security/\">أمن الويب</a> — المقارنة في زمن ثابت وقناة التوقيت الجانبيّة بتعمّق."
+ },
+ {
+  "en": "HTTP server — the handler your endpoint is built on.",
+  "ar": "<a href=\"/web/http-server/\">خادم HTTP</a> — المعالِج الذي تُبنى عليه نقطة نهايتك."
+ },
+ {
+  "en": "The outbox pattern · message queues · resilience patterns — the delivery side, for when you’re the provider.",
+  "ar": "<a href=\"/cloud/the-outbox-pattern/\">نمط الـ outbox</a> · <a href=\"/cloud/message-queues/\">طوابير الرسائل</a> · <a href=\"/cloud/resilience-patterns/\">أنماط الصمود</a> — جهة التسليم، حين تكون أنت المزوّد."
+ },
+ {
+  "en": "Next: the wire formats underneath it all — RPC & Serialization.",
+  "ar": "التالي: صِيَغ النقل تحت كل ذلك — <a href=\"/web/rpc-and-serialization/\">RPC &amp; Serialization</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why verify a webhook's signature instead of just trusting the request?",
+  "ar": " 1.\n<span>لماذا نتحقّق من توقيع الـ webhook بدل الوثوق بالطلب فحسب؟</span> "
+ },
+ {
+  "en": "Your endpoint is public, so anyone can POST to it — an HMAC signature over the raw body proves the request came from the provider holding the shared secret",
+  "ar": " <span>نقطة نهايتك عامّة، فيستطيع أيٌّ كان إرسال POST إليها — وتوقيع HMAC على الجسم الخام يُثبت أن الطلب جاء من المزوّد الذي يملك السرّ المشترك</span> "
+ },
+ {
+  "en": "Signatures compress the payload",
+  "ar": " <span>التواقيع تضغط الحمولة</span> "
+ },
+ {
+  "en": "It lets you skip TLS",
+  "ar": " <span>يتيح لك تخطّي TLS</span> "
+ },
+ {
+  "en": "It guarantees exactly-once delivery",
+  "ar": " <span>يضمن تسليمًا مرّة واحدة بالضبط</span> "
+ },
+ {
+  "en": "A webhook URL is just an HTTP endpoint on the open internet; nothing stops a third party from forging events. The provider signs the raw bytes with a shared secret (HMAC-SHA256); you recompute it and compare. No signature = no trust.",
+  "ar": "<span>عنوان الـ webhook مجرّد نقطة نهاية HTTP على الإنترنت المفتوح؛ ولا شيء يمنع طرفًا ثالثًا من تزوير الأحداث. يوقّع المزوّد البايتات الخام بسرّ مشترك (HMAC-SHA256)؛ وأنت تعيد حسابه وتقارن. لا توقيع = لا ثقة.</span>"
+ },
+ {
+  "en": "2.Why compare signatures with hmac.Equal rather than ==?",
+  "ar": " 2.\n<span>لماذا نقارن التواقيع بـ hmac.Equal بدل ==؟</span> "
+ },
+ {
+  "en": "== returns as soon as two bytes differ, leaking timing info that lets an attacker recover the signature byte-by-byte; hmac.Equal compares in constant time",
+  "ar": " <span>تعود == فور اختلاف بايتين، فتُسرّب معلومات توقيت تتيح لمهاجم استرداد التوقيع بايتًا بايتًا؛ بينما تقارن hmac.Equal في زمن ثابت</span> "
+ },
+ {
+  "en": "== doesn't work on strings",
+  "ar": " <span>== لا تعمل على السلاسل النصّية</span> "
+ },
+ {
+  "en": "hmac.Equal is faster",
+  "ar": " <span>hmac.Equal أسرع</span> "
+ },
+ {
+  "en": "== panics on different lengths",
+  "ar": " <span>== تُحدِث panic عند اختلاف الأطوال</span> "
+ },
+ {
+  "en": "A normal comparison short-circuits on the first differing byte, so response time reveals how many leading bytes matched — a timing side-channel. hmac.Equal (which wraps crypto/subtle.ConstantTimeCompare) always scans the full length.",
+  "ar": "<span>المقارنة العاديّة تتوقّف عند أوّل بايت مختلف، فيكشف زمن الاستجابة كم بايتًا في البداية تطابَق — قناة توقيت جانبيّة. أمّا hmac.Equal (التي تُغلّف crypto/subtle.ConstantTimeCompare) فتمسح الطول الكامل دائمًا.</span>"
+ },
+ {
+  "en": "3.Why must a webhook handler be idempotent?",
+  "ar": " 3.\n<span>لماذا يجب أن يكون معالِج الـ webhook عديم التأثّر بالتكرار (idempotent)؟</span> "
+ },
+ {
+  "en": "Providers retry on any non-2xx or timeout, and networks duplicate, so the same event can arrive more than once — dedupe by the event's unique id",
+  "ar": " <span>يُعيد المزوّدون المحاولة عند أيّ ردّ غير 2xx أو مهلة، والشبكات تُكرّر، فقد يصل الحدث نفسه أكثر من مرّة — أزِل التكرار بمعرّف الحدث الفريد</span> "
+ },
+ {
+  "en": "Because HTTP forbids duplicate POSTs",
+  "ar": " <span>لأن HTTP يمنع طلبات POST المكرّرة</span> "
+ },
+ {
+  "en": "Because Go handlers run concurrently",
+  "ar": " <span>لأن معالِجات Go تعمل بالتوازي</span> "
+ },
+ {
+  "en": "It isn't — providers send each event exactly once",
+  "ar": " <span>ليس كذلك — يُرسِل المزوّدون كل حدث مرّة واحدة بالضبط</span> "
+ },
+ {
+  "en": "Webhook delivery is at-least-once. If your 200 is slow or lost, the provider re-sends. Record each event id you've processed and skip repeats, so a duplicate 'payment.succeeded' doesn't charge twice.",
+  "ar": "<span>تسليم الـ webhook مرّة واحدة على الأقل. فإن كان ردّك 200 بطيئًا أو ضاع، يُعيد المزوّد الإرسال. سجّل كل معرّف حدث عالجته وتخطَّ التكرارات، كي لا يُحصِّل 'payment.succeeded' مكرَّرٌ المبلغَ مرّتين.</span>"
+ },
+ {
+  "en": "4.Why acknowledge with 200 immediately and do the real work afterward?",
+  "ar": " 4.\n<span>لماذا نؤكّد بـ 200 فورًا ونؤدّي العمل الحقيقيّ بعد ذلك؟</span> "
+ },
+ {
+  "en": "Providers enforce short delivery timeouts and retry if you're slow; ack fast, then process the event out of band (queue/goroutine)",
+  "ar": " <span>يفرض المزوّدون مهلات تسليم قصيرة ويُعيدون المحاولة إن كنت بطيئًا؛ أكّد بسرعة، ثم عالِج الحدث خارج المسار (طابور/goroutine)</span> "
+ },
+ {
+  "en": "Because you can't read the body and respond in the same handler",
+  "ar": " <span>لأنك لا تستطيع قراءة الجسم والردّ في المعالِج نفسه</span> "
+ },
+ {
+  "en": "Because 200 must be sent before reading the body",
+  "ar": " <span>لأن 200 يجب أن تُرسَل قبل قراءة الجسم</span> "
+ },
+ {
+  "en": "To avoid TLS renegotiation",
+  "ar": " <span>لتفادي إعادة تفاوض TLS</span> "
+ },
+ {
+  "en": "If you run a slow job inline, you risk blowing the provider's timeout — it gives up, marks delivery failed, and retries, so you do the work twice. Verify, persist/enqueue, return 2xx, then process asynchronously.",
+  "ar": "<span>إن شغّلت مهمّة بطيئة ضمن المعالِج، فقد تتجاوز مهلة المزوّد — فيستسلم، ويضع علامة فشل على التسليم، ويُعيد المحاولة، فتؤدّي العمل مرّتين. تحقّق، احفظ/أدخِل في طابور، أرجِع 2xx، ثم عالِج لا تزامنيًّا.</span>"
+ }
+]

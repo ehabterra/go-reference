@@ -1,58 +1,226 @@
 [
-  "<span>⏱️ تشبيه تقريبي</span>",
-  "الـ benchmark <strong>ساعة إيقاف بحيلة معايرة</strong>. فاللفّة الواحدة أسرع من أن تُقاس بأمانة، لذا يشغّل اللفّة مرارًا وتكرارًا — <code>b.N</code> مرّة — حتى يصير المجموع طويلًا بما يكفي للوثوق به، ثم يقسم عائدًا إلى رقم لكل لفّة. أضِف <code>-benchmem</code> فيزن أيضًا <strong>المخلّفات</strong> التي تُسقِطها كل لفّة على الأرض: البايتات والتخصيصات التي على جامع المهملات كنسها.",
-  "كتابة benchmark",
-  "الـ benchmark هو <code>func BenchmarkXxx(b *testing.B)</code> يشغّل الكود قيد الاختبار <code>b.N</code> مرّة. ويختار الإطار <code>b.N</code>:",
-  "شغّل بـ <code>-bench</code> (تعبير نمطيّ؛ <code>.</code> تعني الكلّ) و<code>-benchmem</code> لتضمين إحصاءات التخصيص:",
-  "اقرأ كل سطر هكذا: الاسم (مع <code>-8</code> = GOMAXPROCS)، وعدد التكرارات المُشغَّلة، ثم المقاييس:",
-  "<strong>ns/op</strong> — نانوثانية لكل عملية. الـ Builder أسرع بنحو 130× هنا.",
-  "<strong>B/op</strong> — بايتات مُخصَّصة لكل عملية. و<code>+=</code> يخصّص سلسلة جديدة في كل خطوة.",
-  "<strong>allocs/op</strong> — عدد تخصيصات الكومة لكل عملية. الأقلّ أكثر استقرارًا تحت الـ GC.",
-  "الإعداد، والتخصيصات، والدقّة",
-  "إن أجريت إعدادًا مكلِفًا قبل الحلقة، استدعِ <code>b.ResetTimer()</code> كي لا يُحتسَب. ويفرض <code>b.ReportAllocs()</code> إحصاءات التخصيص لـ benchmark واحد حتى بلا راية <code>-benchmem</code>:",
-  "يمكنك تشغيل <em>النهجين نفسيهما</em> هنا في <code>main</code> للتأكّد من أنهما يُنتجان السلسلة المتطابقة — والـ benchmark أعلاه يقيس فقط كم يكلّف كلٌّ للوصول إليها:",
-  "<span>⚠️ امنع المُصرِّف من حذف عملك تحسينًا</span>",
-  "إن لم تُستعمَل نتيجة benchmark قط، فقد <strong>يحذف المُصرِّف الكود كليًّا</strong>، فلا تقيس شيئًا. أسنِد النتيجة إلى <code>var sink</code> على مستوى الحزمة (أو استهلكها بطريقة أخرى) كي لا يُحذَف العمل. وأيضًا: قِس على آلة هادئة، وتجاهل التشغيلة الأولى الصاخبة، وقارن التشغيلات بـ <code>benchstat</code> لا بتأمّل أرقام مفردة — فـ <code>ns/op</code> يتذبذب بين التشغيلات.",
-  "الحلقة الحديثة: b.Loop (Go 1.24+)",
-  "أضافت Go 1.24 <strong><code>for b.Loop()</code></strong> كحلقة benchmark مفضّلة. تقيس المنطقة المُكرَّرة فقط، وتشغّل أي إعداد قبلها مرّة واحدة بالضبط، و— الأهمّ — تمنع المُصرِّف من حذف الجسم أو مُدخلاته تحسينًا، مما يقتل عطب «الـ benchmark لم يقِس شيئًا» الكلاسيكيّ:",
-  "صيغة <code>for i := 0; i &lt; b.N; i++</code> لا تزال تعمل في كل مكان وهي ما ستراه في الكود الأقدم؛ فضّل <code>b.Loop()</code> على Go 1.24+.",
-  "مقارنة التشغيلات",
-  "الـ <code>ns/op</code> المفرد صاخب. خُذ عدّة عيّنات وقارن بـ <code>benchstat</code>:",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a> — حين يكون الـ benchmark بطيئًا، يُظهِر pprof <em>أين</em> يذهب الوقت.",
-  "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — تتشارك الـ benchmarks ملفّ <code>_test.go</code> ومُشغِّل <code>go test</code>.",
-  "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — نتيجة <code>+=</code> مقابل <code>Builder</code> التي تقيسها هذه الصفحة.",
-  "التالي: الأوامر التي تربط كل ذلك معًا — <a href=\"/stdlib/go-toolchain/\">سلسلة أدوات Go</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا يكرّر الـ benchmark بـ for i := 0; i &lt; b.N; i++ بدلًا من عدد ثابت؟</span> ",
-  " <span>يضبط الإطار b.N صعودًا حتى تدوم التشغيلة طويلًا بما يكفي للقياس الموثوق، ثم يُبلِغ بالكلفة لكل عملية</span> ",
-  " <span>b.N دائمًا 1000000</span> ",
-  " <span>b.N هو عدد أنوية المعالج</span> ",
-  " <span>يشغّل الجسم مرّة واحدة بالضبط</span> ",
-  "<span>يشغّل go test الـ benchmark مرارًا، رافعًا b.N (1، ثم أكثر) حتى يصير الزمن الكلّي كبيرًا بما يكفي للقياس بدقّة. ثم يقسم الزمن الكلّي على b.N ليُبلِغ بـ ns/op، فتكون النتيجة مستقرّة بغضّ النظر عن سرعة تكرار واحد.</span>",
-  " 2.\n<span>ماذا يخبرك B/op و allocs/op؟</span> ",
-  " <span>متوسّط البايتات المُخصَّصة وعدد تخصيصات الكومة لكل عملية — والأقلّ يعني ضغطًا أقلّ على الـ GC</span> ",
-  " <span>البايتات والتخصيصات لملفّ الاختبار كلّه</span> ",
-  " <span>أنوية المعالج والخيوط المُستعمَلة</span> ",
-  " <span>عرض النطاق والحزم المُرسَلة</span> ",
-  "<span>مع -benchmem (أو b.ReportAllocs)، يُظهِر كل سطر B/op (بايتات مُخصَّصة لكل عملية) و allocs/op (تخصيصات كومة لكل عملية). والتخصيصات الأقلّ تعني عادةً عمل جامع مهملات أقلّ وكودًا أسرع وأكثر استقرارًا — وغالبًا ما يكون المكسب الأكبر من ns/op الخام.</span>",
-  " 3.\n<span>متى تحتاج b.ResetTimer()؟</span> ",
-  " <span>بعد إعداد مكلِف لمرّة واحدة، كي لا تُحتسَب كلفة الإعداد في الحلقة المُقاسة</span> ",
-  " <span>بعد كل تكرار للحلقة</span> ",
-  " <span>لجعل الـ benchmark يعمل أطول</span> ",
-  " <span>أبدًا — إنها مهجورة</span> ",
-  "<span>إن بنيت تجهيزة كبيرة قبل الحلقة، استدعِ b.ResetTimer() قبل for i := 0; i &lt; b.N; i++ مباشرةً كي يبدأ المؤقّت من جديد ويُقاس العمل داخل الحلقة فقط. وهناك أيضًا b.StopTimer/b.StartTimer لاستثناء الإعداد لكل تكرار.</span>",
-  " 4.\n<span>ما الذي تحسّنه صيغة b.Loop() في Go 1.24 (for b.Loop() { ... }) على for i := 0; i &lt; b.N; i++؟</span> ",
-  " <span>تشغّل الجسم عددًا مضبوطًا من المرّات وتمنع المُصرِّف من حذف العمل تحسينًا أو رفع الإعداد، فهي أمتن</span> ",
-  " <span>تجعل الـ benchmarks تعمل بالتوازي</span> ",
-  " <span>تُغني عن go test</span> ",
-  " <span>تعمل فقط لـ benchmarks التخصيص</span> ",
-  "<span>for b.Loop() { ... } (Go 1.24+) يستبدل حلقة b.N اليدوية: يقيس المنطقة المُكرَّرة فقط، ويشغّل الإعداد قبلها مرّة، ويمنع المُصرِّف من حذف جسم الحلقة أو مُدخلاتها — مُصلِحًا مزلق 'حذف الكود الميت التهم الـ benchmark' الكلاسيكيّ.</span>",
-  " 5.\n<span>لماذا تقارن تشغيلات الـ benchmark بـ benchstat و -count بدلًا من قراءة رقم واحد؟</span> ",
-  " <span>يتذبذب ns/op من تشغيلة لأخرى؛ ويعطي -count=N عدّة عيّنات ويُبلِغ benchstat بالمتوسّط وبما إذا كان الفرق ذا دلالة إحصائية</span> ",
-  " <span>benchstat يجعل الكود أسرع</span> ",
-  " <span>-count يضبط b.N مباشرةً</span> ",
-  " <span>التشغيلة الواحدة دقيقة دائمًا</span> ",
-  "<span>الـ microbenchmarks صاخبة. شغّل go test -bench=. -count=10 لجمع عيّنات، احفظ القديم والجديد، ثم يطبع benchstat old.txt new.txt المتوسّطات والتباين وحكم الدلالة — كي لا تطارد الضوضاء كأنها انحدار حقيقيّ.</span>"
+ {
+  "en": "⏱️ Analogy",
+  "ar": "<span>⏱️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A benchmark is a stopwatch with a calibration trick. One lap is too quick to time honestly, so it runs the lap over and over — b.N times — until the total is long enough to trust, then divides back out to a per-lap figure. Add -benchmem and it also weighs the litter each lap drops on the floor: bytes and allocations the garbage collector must sweep up.",
+  "ar": "الـ benchmark <strong>ساعة إيقاف بحيلة معايرة</strong>. فاللفّة الواحدة أسرع من أن تُقاس بأمانة، لذا يشغّل اللفّة مرارًا وتكرارًا — <code>b.N</code> مرّة — حتى يصير المجموع طويلًا بما يكفي للوثوق به، ثم يقسم عائدًا إلى رقم لكل لفّة. أضِف <code>-benchmem</code> فيزن أيضًا <strong>المخلّفات</strong> التي تُسقِطها كل لفّة على الأرض: البايتات والتخصيصات التي على جامع المهملات كنسها."
+ },
+ {
+  "en": "Writing a benchmark",
+  "ar": "كتابة benchmark"
+ },
+ {
+  "en": "A benchmark is func BenchmarkXxx(b *testing.B) that runs the code under test b.N times. The framework picks b.N:",
+  "ar": "الـ benchmark هو <code>func BenchmarkXxx(b *testing.B)</code> يشغّل الكود قيد الاختبار <code>b.N</code> مرّة. ويختار الإطار <code>b.N</code>:"
+ },
+ {
+  "en": "Run with -bench (a regexp; . means all) and -benchmem to include allocation stats:",
+  "ar": "شغّل بـ <code>-bench</code> (تعبير نمطيّ؛ <code>.</code> تعني الكلّ) و<code>-benchmem</code> لتضمين إحصاءات التخصيص:"
+ },
+ {
+  "en": "Read each line as: name (with -8 = GOMAXPROCS), iterations run, then the metrics:",
+  "ar": "اقرأ كل سطر هكذا: الاسم (مع <code>-8</code> = GOMAXPROCS)، وعدد التكرارات المُشغَّلة، ثم المقاييس:"
+ },
+ {
+  "en": "ns/op — nanoseconds per operation. Builder is ~130× faster here.",
+  "ar": "<strong>ns/op</strong> — نانوثانية لكل عملية. الـ Builder أسرع بنحو 130× هنا."
+ },
+ {
+  "en": "B/op — bytes allocated per operation. += allocates a new string every step.",
+  "ar": "<strong>B/op</strong> — بايتات مُخصَّصة لكل عملية. و<code>+=</code> يخصّص سلسلة جديدة في كل خطوة."
+ },
+ {
+  "en": "allocs/op — number of heap allocations per operation. Fewer is steadier under GC.",
+  "ar": "<strong>allocs/op</strong> — عدد تخصيصات الكومة لكل عملية. الأقلّ أكثر استقرارًا تحت الـ GC."
+ },
+ {
+  "en": "Setup, allocs, and accuracy",
+  "ar": "الإعداد، والتخصيصات، والدقّة"
+ },
+ {
+  "en": "If you do expensive setup before the loop, call b.ResetTimer() so it isn’t counted. b.ReportAllocs() forces allocation stats for one benchmark even without the -benchmem flag:",
+  "ar": "إن أجريت إعدادًا مكلِفًا قبل الحلقة، استدعِ <code>b.ResetTimer()</code> كي لا يُحتسَب. ويفرض <code>b.ReportAllocs()</code> إحصاءات التخصيص لـ benchmark واحد حتى بلا راية <code>-benchmem</code>:"
+ },
+ {
+  "en": "You can run the same two approaches here in main to confirm they produce the identical string — the benchmark above just measures how much each one costs to get there:",
+  "ar": "يمكنك تشغيل <em>النهجين نفسيهما</em> هنا في <code>main</code> للتأكّد من أنهما يُنتجان السلسلة المتطابقة — والـ benchmark أعلاه يقيس فقط كم يكلّف كلٌّ للوصول إليها:"
+ },
+ {
+  "en": "⚠️ Stop the compiler from optimizing your work away",
+  "ar": "<span>⚠️ امنع المُصرِّف من حذف عملك تحسينًا</span>"
+ },
+ {
+  "en": "If a benchmark’s result is never used, the compiler may delete the code entirely, and you’ll measure nothing. Assign the result to a package-level var sink (or otherwise consume it) so the work can’t be eliminated. Also: benchmark on a quiet machine, ignore the first noisy run, and compare runs with benchstat rather than eyeballing single numbers — ns/op jitters between runs.",
+  "ar": "إن لم تُستعمَل نتيجة benchmark قط، فقد <strong>يحذف المُصرِّف الكود كليًّا</strong>، فلا تقيس شيئًا. أسنِد النتيجة إلى <code>var sink</code> على مستوى الحزمة (أو استهلكها بطريقة أخرى) كي لا يُحذَف العمل. وأيضًا: قِس على آلة هادئة، وتجاهل التشغيلة الأولى الصاخبة، وقارن التشغيلات بـ <code>benchstat</code> لا بتأمّل أرقام مفردة — فـ <code>ns/op</code> يتذبذب بين التشغيلات."
+ },
+ {
+  "en": "The modern loop: b.Loop (Go 1.24+)",
+  "ar": "الحلقة الحديثة: b.Loop (Go 1.24+)"
+ },
+ {
+  "en": "Go 1.24 added for b.Loop() as the preferred benchmark loop. It times only the looped region, runs any setup before it exactly once, and — crucially — stops the compiler from optimizing away the body or its inputs, which kills the classic “my benchmark measured nothing” bug:",
+  "ar": "أضافت Go 1.24 <strong><code>for b.Loop()</code></strong> كحلقة benchmark مفضّلة. تقيس المنطقة المُكرَّرة فقط، وتشغّل أي إعداد قبلها مرّة واحدة بالضبط، و— الأهمّ — تمنع المُصرِّف من حذف الجسم أو مُدخلاته تحسينًا، مما يقتل عطب «الـ benchmark لم يقِس شيئًا» الكلاسيكيّ:"
+ },
+ {
+  "en": "The for i := 0; i < b.N; i++ form still works everywhere and is what you’ll see in older code; prefer b.Loop() on Go 1.24+.",
+  "ar": "صيغة <code>for i := 0; i &lt; b.N; i++</code> لا تزال تعمل في كل مكان وهي ما ستراه في الكود الأقدم؛ فضّل <code>b.Loop()</code> على Go 1.24+."
+ },
+ {
+  "en": "Comparing runs",
+  "ar": "مقارنة التشغيلات"
+ },
+ {
+  "en": "A single ns/op is noisy. Take several samples and compare with benchstat:",
+  "ar": "الـ <code>ns/op</code> المفرد صاخب. خُذ عدّة عيّنات وقارن بـ <code>benchstat</code>:"
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "profiling with pprof — when a benchmark is slow, pprof shows where the time goes.",
+  "ar": "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a> — حين يكون الـ benchmark بطيئًا، يُظهِر pprof <em>أين</em> يذهب الوقت."
+ },
+ {
+  "en": "testing basics — benchmarks share the _test.go file and go test runner.",
+  "ar": "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — تتشارك الـ benchmarks ملفّ <code>_test.go</code> ومُشغِّل <code>go test</code>."
+ },
+ {
+  "en": "strings & bytes — the += vs Builder result this page measures.",
+  "ar": "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — نتيجة <code>+=</code> مقابل <code>Builder</code> التي تقيسها هذه الصفحة."
+ },
+ {
+  "en": "Next: the commands that tie it all together — the Go toolchain.",
+  "ar": "التالي: الأوامر التي تربط كل ذلك معًا — <a href=\"/stdlib/go-toolchain/\">سلسلة أدوات Go</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why does a benchmark loop for i := 0; i < b.N; i++ instead of a fixed count?",
+  "ar": " 1.\n<span>لماذا يكرّر الـ benchmark بـ for i := 0; i &lt; b.N; i++ بدلًا من عدد ثابت؟</span> "
+ },
+ {
+  "en": "The framework tunes b.N up until the run lasts long enough to time reliably, then reports per-operation cost",
+  "ar": " <span>يضبط الإطار b.N صعودًا حتى تدوم التشغيلة طويلًا بما يكفي للقياس الموثوق، ثم يُبلِغ بالكلفة لكل عملية</span> "
+ },
+ {
+  "en": "b.N is always 1000000",
+  "ar": " <span>b.N دائمًا 1000000</span> "
+ },
+ {
+  "en": "b.N is the number of CPU cores",
+  "ar": " <span>b.N هو عدد أنوية المعالج</span> "
+ },
+ {
+  "en": "It runs the body exactly once",
+  "ar": " <span>يشغّل الجسم مرّة واحدة بالضبط</span> "
+ },
+ {
+  "en": "go test runs the benchmark repeatedly, increasing b.N (1, then more) until the total time is large enough to measure accurately. It then divides total time by b.N to report ns/op, so the result is stable regardless of how fast one iteration is.",
+  "ar": "<span>يشغّل go test الـ benchmark مرارًا، رافعًا b.N (1، ثم أكثر) حتى يصير الزمن الكلّي كبيرًا بما يكفي للقياس بدقّة. ثم يقسم الزمن الكلّي على b.N ليُبلِغ بـ ns/op، فتكون النتيجة مستقرّة بغضّ النظر عن سرعة تكرار واحد.</span>"
+ },
+ {
+  "en": "2.What do B/op and allocs/op tell you?",
+  "ar": " 2.\n<span>ماذا يخبرك B/op و allocs/op؟</span> "
+ },
+ {
+  "en": "Average bytes allocated and number of heap allocations per operation — lower means less GC pressure",
+  "ar": " <span>متوسّط البايتات المُخصَّصة وعدد تخصيصات الكومة لكل عملية — والأقلّ يعني ضغطًا أقلّ على الـ GC</span> "
+ },
+ {
+  "en": "Bytes and allocations for the whole test binary",
+  "ar": " <span>البايتات والتخصيصات لملفّ الاختبار كلّه</span> "
+ },
+ {
+  "en": "CPU cores and threads used",
+  "ar": " <span>أنوية المعالج والخيوط المُستعمَلة</span> "
+ },
+ {
+  "en": "Bandwidth and packets sent",
+  "ar": " <span>عرض النطاق والحزم المُرسَلة</span> "
+ },
+ {
+  "en": "With -benchmem (or b.ReportAllocs), each line shows B/op (bytes allocated per op) and allocs/op (heap allocations per op). Fewer allocations usually means less garbage-collector work and faster, steadier code — often the bigger win over raw ns/op.",
+  "ar": "<span>مع -benchmem (أو b.ReportAllocs)، يُظهِر كل سطر B/op (بايتات مُخصَّصة لكل عملية) و allocs/op (تخصيصات كومة لكل عملية). والتخصيصات الأقلّ تعني عادةً عمل جامع مهملات أقلّ وكودًا أسرع وأكثر استقرارًا — وغالبًا ما يكون المكسب الأكبر من ns/op الخام.</span>"
+ },
+ {
+  "en": "3.When do you need b.ResetTimer()?",
+  "ar": " 3.\n<span>متى تحتاج b.ResetTimer()؟</span> "
+ },
+ {
+  "en": "After expensive one-time setup, so the setup cost isn't counted in the measured loop",
+  "ar": " <span>بعد إعداد مكلِف لمرّة واحدة، كي لا تُحتسَب كلفة الإعداد في الحلقة المُقاسة</span> "
+ },
+ {
+  "en": "After every iteration of the loop",
+  "ar": " <span>بعد كل تكرار للحلقة</span> "
+ },
+ {
+  "en": "To make the benchmark run longer",
+  "ar": " <span>لجعل الـ benchmark يعمل أطول</span> "
+ },
+ {
+  "en": "Never — it's deprecated",
+  "ar": " <span>أبدًا — إنها مهجورة</span> "
+ },
+ {
+  "en": "If you build a big fixture before the loop, call b.ResetTimer() right before for i := 0; i < b.N; i++ so the timer starts fresh and only the work inside the loop is measured. There's also b.StopTimer/b.StartTimer to exclude per-iteration setup.",
+  "ar": "<span>إن بنيت تجهيزة كبيرة قبل الحلقة، استدعِ b.ResetTimer() قبل for i := 0; i &lt; b.N; i++ مباشرةً كي يبدأ المؤقّت من جديد ويُقاس العمل داخل الحلقة فقط. وهناك أيضًا b.StopTimer/b.StartTimer لاستثناء الإعداد لكل تكرار.</span>"
+ },
+ {
+  "en": "4.What does the Go 1.24 b.Loop() form (for b.Loop() { ... }) improve over for i := 0; i < b.N; i++?",
+  "ar": " 4.\n<span>ما الذي تحسّنه صيغة b.Loop() في Go 1.24 (for b.Loop() { ... }) على for i := 0; i &lt; b.N; i++؟</span> "
+ },
+ {
+  "en": "It runs the body a tuned number of times AND keeps the compiler from optimizing the work away or hoisting setup, so it's more robust",
+  "ar": " <span>تشغّل الجسم عددًا مضبوطًا من المرّات وتمنع المُصرِّف من حذف العمل تحسينًا أو رفع الإعداد، فهي أمتن</span> "
+ },
+ {
+  "en": "It makes benchmarks run in parallel",
+  "ar": " <span>تجعل الـ benchmarks تعمل بالتوازي</span> "
+ },
+ {
+  "en": "It removes the need for go test",
+  "ar": " <span>تُغني عن go test</span> "
+ },
+ {
+  "en": "It only works for allocation benchmarks",
+  "ar": " <span>تعمل فقط لـ benchmarks التخصيص</span> "
+ },
+ {
+  "en": "for b.Loop() { ... } (Go 1.24+) replaces the manual b.N loop: it times only the looped region, runs setup before it once, and prevents the compiler from eliminating the loop body or its inputs — fixing the classic 'dead-code elimination ate my benchmark' trap.",
+  "ar": "<span>for b.Loop() { ... } (Go 1.24+) يستبدل حلقة b.N اليدوية: يقيس المنطقة المُكرَّرة فقط، ويشغّل الإعداد قبلها مرّة، ويمنع المُصرِّف من حذف جسم الحلقة أو مُدخلاتها — مُصلِحًا مزلق 'حذف الكود الميت التهم الـ benchmark' الكلاسيكيّ.</span>"
+ },
+ {
+  "en": "5.Why compare benchmark runs with benchstat and -count instead of reading one number?",
+  "ar": " 5.\n<span>لماذا تقارن تشغيلات الـ benchmark بـ benchstat و -count بدلًا من قراءة رقم واحد؟</span> "
+ },
+ {
+  "en": "ns/op jitters run to run; -count=N gives multiple samples and benchstat reports the mean plus whether the difference is statistically significant",
+  "ar": " <span>يتذبذب ns/op من تشغيلة لأخرى؛ ويعطي -count=N عدّة عيّنات ويُبلِغ benchstat بالمتوسّط وبما إذا كان الفرق ذا دلالة إحصائية</span> "
+ },
+ {
+  "en": "benchstat makes the code faster",
+  "ar": " <span>benchstat يجعل الكود أسرع</span> "
+ },
+ {
+  "en": "-count sets b.N directly",
+  "ar": " <span>-count يضبط b.N مباشرةً</span> "
+ },
+ {
+  "en": "A single run is always exact",
+  "ar": " <span>التشغيلة الواحدة دقيقة دائمًا</span> "
+ },
+ {
+  "en": "Microbenchmarks are noisy. Run go test -bench=. -count=10 to collect samples, save old and new, then benchstat old.txt new.txt prints means, variance, and a significance verdict — so you don't chase noise as if it were a real regression.",
+  "ar": "<span>الـ microbenchmarks صاخبة. شغّل go test -bench=. -count=10 لجمع عيّنات، احفظ القديم والجديد، ثم يطبع benchstat old.txt new.txt المتوسّطات والتباين وحكم الدلالة — كي لا تطارد الضوضاء كأنها انحدار حقيقيّ.</span>"
+ }
 ]

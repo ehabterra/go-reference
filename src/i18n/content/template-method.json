@@ -1,65 +1,254 @@
 [
-  " <span>🍵 تشبيه</span> ",
-  "إعداد مشروب ساخن يتبع وصفةً ثابتة: اغلِ الماء، انقع المكوّن، اسكبه في الكوب، أضِف الإضافات. لا يختلف الشاي عن القهوة إلا في <em>كيفية</em> النقع و<em>ماهية</em> الإضافات — أما الخطوات وترتيبها فلا يتغيران أبدًا. وTemplate Method هي بطاقة الوصفة تلك: الهيكل ثابت، وخطوتان متروكتان فارغتين ليملأهما كل مشروب.",
-  "المشكلة",
-  "إرسال رمز مرور لمرة واحدة هو الرقصة نفسها دائمًا: توليد الرمز، وتخزينه مؤقتًا، وبناء الرسالة، وإرسال إشعار. ولا يختلف بين <strong>SMS</strong> و<strong>email</strong> سوى خطوتين أو ثلاث. وإن نسخت التسلسل بأكمله إلى كل قناة، انحرف الترتيب المشترك وتسرّبت العيوب. تكتب Template Method التسلسل <strong>مرة واحدة</strong> وتدع كل قناة تزوّد فقط الخطوات المتغيرة.",
-  "البنية",
-  "أسلوب Go المثالي",
-  "لا تملك Go صنفًا أساسيًا مجرّدًا، لذا تعيش \"the template method\" على struct <strong>يحمل واجهةً للخطوات المتغيرة</strong> — وهو تصميم على نمط <code>OTP</code>/<code>iOTP</code>. ويستدعي التسلسل الثابت تلك الواجهة. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 نكهتان في Go — خطّافات بواجهة أو بدوال</span> ",
-  "تضمّن إحدى النسخ القاعدة <code>OTP</code> في كل قناة؛ أما حقن الخطوات بوصفها حقل واجهة (أعلاه) فهو الصورة الأنظف. ولأجل خطوة أو خطوتين متغيرتين فحسب، يمكنك تجاوز الواجهة كليًّا وتمرير الخطوات بوصفها <strong>حقول function</strong> على الـ struct — النمط نفسه بطقوس أقل. وفي كلتا الحالتين يبقى التدفق الثابت في مكان واحد.",
-  "مبدأ هوليوود والخطّافات (hooks)",
-  "Template Method هو عكس التحكّم في أنقى صوره — <strong>مبدأ هوليوود</strong>: <em>'لا تتّصل بنا، نحن سنتّصل بك.'</em> أنت لا تكتب الخوارزمية وتستدعي مساعدات؛ بل الهيكل يدير العرض ويستدعي <em>نزولًا</em> إلى خطواتك في اللحظات المناسبة. وهكذا تعمل بالضبط <code>sort.Sort</code> (يستدعي Less/Swap لديك) و<code>go test</code> (يستدعي TestXxx لديك).",
-  "ويميّز الكتاب أيضًا نوعين من الخطوة:",
-  "<strong>خطوات مجرّدة</strong> — إلزامية؛ يجب أن يوفّرها كل صنف (<code>brew</code>، <code>addCondiments</code>).",
-  "<strong>خطّافات</strong> — خطوات <em>اختيارية</em> بقيمة افتراضية (غالبًا عملية فارغة أو <code>true</code>)، يتجاوزها صنفٌ فقط إن اهتمّ (<code>customerWantsCondiments() bool</code>).",
-  "في Go تحصل على الخطّافات بثمن زهيد عبر <strong>حقول الدوال</strong>: الخطوات الإلزامية دوالٌّ يضبطها كل مشروب، بينما الخطّاف دالة تتخلّف إلى <code>nil</code> ويعامل الهيكل <code>nil</code> كالجواب الافتراضيّ. عدّل ثم <strong>Run</strong> — القهوة السوداء تتجاوز الخطّاف لتخطّي الإضافات، والشاي يتركه غير مضبوط فيحصل على الافتراضيّ:",
-  "الهيكل (<code>Prepare</code>) يبقى في مكان واحد ويملك الترتيب؛ والخطوات المجرّدة حقول دوال إلزامية؛ والخطّاف خطوة اختيارية يستشيرها الهيكل لكن يجوز للأصناف تجاهلها.",
-  "في المكتبة القياسية",
-  "<strong><code>sort.Sort</code></strong> — خوارزمية الفرز هي الهيكل الثابت؛ ودوال <code>Len</code>/<code>Less</code>/<code>Swap</code> لديك هي الخطوات المتغيرة.",
-  "<strong>تنفيذ <code>text/template</code></strong> — حلقة عرض ثابتة تستدعي دوالك وبياناتك.",
-  "<strong><code>testing</code></strong> — تدفّق مشغّل الاختبار setup ← run ← teardown مع جسم <code>TestXxx</code> لديك بوصفه الخطوة المتغيرة.",
-  "المزالق",
-  " <span>⚠️ انتبه إلى الخط الفاصل مع Strategy</span> ",
-  "إن وجدت نفسك تترك للمستدعين استبدال <em>الإجراء بأكمله</em>، فقد انجرفت إلى <a href=\"/patterns/strategy/\">Strategy</a>. إن قيمة Template Method في أنها <strong>تملك التدفق</strong> ولا تفتح سوى ثغرات محددة. وإن لم يكن هناك هيكل ثابت ذو معنى، فلا تفرض واحدًا.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "تشترك عدة صور في الإجراء العام نفسه لكنها تختلف في بضع خطوات (OTP بـ SMS مقابل email، أو شاي مقابل قهوة).",
-  "تريد كتابة التسلسل الثابت مرة واحدة وضمان ترتيبه.",
-  "تريد أن تتيح للمستدعين تخصيص خطوات محددة دون المساس بالتنسيق العام.",
-  "⛔ فكّر مرتين حين",
-  "لا توجد سوى صورة واحدة — فلا يوجد هيكل يستحق التجريد.",
-  "لا تشترك الخطوات حقًّا في ترتيب ثابت؛ فـ Strategy أو الدوال البسيطة أنسب.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا تثبّت Template Method، وماذا تغيّر؟</span> ",
-  " <span>تثبّت هيكل الخوارزمية (الخطوات وترتيبها) وتغيّر الخطوات المنفردة</span> ",
-  " <span>تثبّت الخطوات وتغيّر الترتيب</span> ",
-  " <span>تغيّر كل شيء</span> ",
-  " <span>لا تثبّت شيئًا</span> ",
-  " <span>تحمل الـ template method التسلسل الثابت؛ وتملأ الأنواع الفرعية (أو تنفيذات الخطوات المحقونة) الأجزاء التي تختلف.</span> ",
-  " 2.\n<span>لا تملك Go وراثة — فكيف يُعبَّر عن Template Method بأسلوب مثالي؟</span> ",
-  " <span>يحمل struct واجهةً للخطوات المتغيرة؛ وتستدعي الـ template method تلك الواجهة</span> ",
-  " <span>سلاسل تضمين عميقة فقط</span> ",
-  " <span>reflection على أسماء الطرق</span> ",
-  " <span>لا يمكن فعله في Go</span> ",
-  " <span>بدلًا من صنف أساسي مجرّد بخطّافات قابلة لإعادة التعريف، تحقن الخطوات المتغيرة بوصفها واجهة (أو حقول function) ويستدعيها التسلسل الثابت.</span> ",
-  " 3.\n<span>كيف تختلف Template Method عن Strategy؟</span> ",
-  " <span>تغيّر Template Method الخطوات داخل هيكل ثابت؛ بينما تبدّل Strategy الخوارزمية بأكملها</span> ",
-  " <span>هما متطابقتان</span> ",
-  " <span>تستخدم Strategy الوراثة، وتستخدم Template Method الدوال</span> ",
-  " <span>Template Method نمط إنشائي</span> ",
-  " <span>تحتفظ Template Method بالسيطرة على التدفق العام وتدعك تملأ الفراغات؛ بينما تسلّم Strategy الخوارزمية بأكملها إلى كائن قابل للتبادل.</span> ",
-  " 4.\n<span>Template Method هو المثال النموذجيّ لأي مبدأ؟</span> ",
-  " <span>مبدأ هوليوود — 'لا تتّصل بنا، نحن سنتّصل بك': الهيكل يتحكّم في التدفّق ويستدعي نزولًا إلى خطواتك</span> ",
-  " <span>مبدأ المسؤولية الواحدة</span> ",
-  " <span>مبدأ فصل الواجهات</span> ",
-  " <span>حقن الاعتمادية</span> ",
-  " <span>عكس التحكّم: أنت لا تقود الخوارزمية وتستدعي مساعدات؛ بل القالب عالي المستوى يقود ويستدعي خطواتك في اللحظات المناسبة. sort.Sort ومُشغّل الاختبارات يعملان هكذا — توفّر القطع، والإطار يستدعيها.</span> ",
-  " 5.\n<span>ما هو 'الخطّاف' (hook) في Template Method؟</span> ",
-  " <span>خطوة اختيارية بقيمة افتراضية (غالبًا عملية فارغة) قد يتجاوزها صنفٌ ليؤثّر في الخوارزمية</span> ",
-  " <span>goroutine تراقب التدفّق</span> ",
-  " <span>خطوة إلزامية يجب تنفيذها</span> ",
-  " <span>طريقة لإلغاء الخوارزمية</span> ",
-  " <span>إلى جانب الخطوات الإلزامية، الخطّاف خطوة اختيارية بقيمة افتراضية معقولة — مثلًا customerWantsCondiments() تُعيد true افتراضيًّا. تتجاوزها الأصناف فقط عند الحاجة، فيقدّم الهيكل نقاط امتداد دون إجبار كل صنف على ملئها.</span> "
+ {
+  "en": "🍵 Analogy",
+  "ar": " <span>🍵 تشبيه</span> "
+ },
+ {
+  "en": "Making a hot drink follows a fixed recipe: boil water, brew, pour into a cup, add condiments. Tea and coffee differ only in how they brew and what condiments they add — the steps and their order never change. Template Method is that recipe card: the skeleton is fixed, two steps are left blank for each drink to fill in.",
+  "ar": "إعداد مشروب ساخن يتبع وصفةً ثابتة: اغلِ الماء، انقع المكوّن، اسكبه في الكوب، أضِف الإضافات. لا يختلف الشاي عن القهوة إلا في <em>كيفية</em> النقع و<em>ماهية</em> الإضافات — أما الخطوات وترتيبها فلا يتغيران أبدًا. وTemplate Method هي بطاقة الوصفة تلك: الهيكل ثابت، وخطوتان متروكتان فارغتين ليملأهما كل مشروب."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "Sending a one-time passcode is always the same dance: generate the code, cache it, build a message, send a notification. Only a couple of steps differ between SMS and email. If you copy the whole sequence into each channel, the shared order drifts and bugs creep in. Template Method writes the sequence once and lets each channel supply just the steps that vary.",
+  "ar": "إرسال رمز مرور لمرة واحدة هو الرقصة نفسها دائمًا: توليد الرمز، وتخزينه مؤقتًا، وبناء الرسالة، وإرسال إشعار. ولا يختلف بين <strong>SMS</strong> و<strong>email</strong> سوى خطوتين أو ثلاث. وإن نسخت التسلسل بأكمله إلى كل قناة، انحرف الترتيب المشترك وتسرّبت العيوب. تكتب Template Method التسلسل <strong>مرة واحدة</strong> وتدع كل قناة تزوّد فقط الخطوات المتغيرة."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go المثالي"
+ },
+ {
+  "en": "Go has no abstract base class, so the “template method” lives on a struct that holds an interface of the varying steps — an OTP/iOTP-style design. The fixed sequence calls into that interface. Edit and Run:",
+  "ar": "لا تملك Go صنفًا أساسيًا مجرّدًا، لذا تعيش \"the template method\" على struct <strong>يحمل واجهةً للخطوات المتغيرة</strong> — وهو تصميم على نمط <code>OTP</code>/<code>iOTP</code>. ويستدعي التسلسل الثابت تلك الواجهة. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 Two Go flavors — interface or function hooks",
+  "ar": " <span>🐹 نكهتان في Go — خطّافات بواجهة أو بدوال</span> "
+ },
+ {
+  "en": "One version embeds the base OTP in each channel; injecting the steps as an interface field (above) is the cleaner variant. For just one or two varying steps, you can skip the interface entirely and pass them as function fields on the struct — same pattern, less ceremony. Either way, the fixed flow stays in one place.",
+  "ar": "تضمّن إحدى النسخ القاعدة <code>OTP</code> في كل قناة؛ أما حقن الخطوات بوصفها حقل واجهة (أعلاه) فهو الصورة الأنظف. ولأجل خطوة أو خطوتين متغيرتين فحسب، يمكنك تجاوز الواجهة كليًّا وتمرير الخطوات بوصفها <strong>حقول function</strong> على الـ struct — النمط نفسه بطقوس أقل. وفي كلتا الحالتين يبقى التدفق الثابت في مكان واحد."
+ },
+ {
+  "en": "The Hollywood Principle & hooks",
+  "ar": "مبدأ هوليوود والخطّافات (hooks)"
+ },
+ {
+  "en": "Template Method is inversion of control in its purest form — the Hollywood Principle: “don’t call us, we’ll call you.” You don’t write the algorithm and call helpers; the skeleton runs the show and calls down into your steps at the right moments. That’s exactly how sort.Sort (it calls your Less/Swap) and go test (it calls your TestXxx) work.",
+  "ar": "Template Method هو عكس التحكّم في أنقى صوره — <strong>مبدأ هوليوود</strong>: <em>'لا تتّصل بنا، نحن سنتّصل بك.'</em> أنت لا تكتب الخوارزمية وتستدعي مساعدات؛ بل الهيكل يدير العرض ويستدعي <em>نزولًا</em> إلى خطواتك في اللحظات المناسبة. وهكذا تعمل بالضبط <code>sort.Sort</code> (يستدعي Less/Swap لديك) و<code>go test</code> (يستدعي TestXxx لديك)."
+ },
+ {
+  "en": "The book also distinguishes two kinds of step:",
+  "ar": "ويميّز الكتاب أيضًا نوعين من الخطوة:"
+ },
+ {
+  "en": "Abstract steps — mandatory; every variant must supply them (brew, addCondiments).",
+  "ar": "<strong>خطوات مجرّدة</strong> — إلزامية؛ يجب أن يوفّرها كل صنف (<code>brew</code>، <code>addCondiments</code>)."
+ },
+ {
+  "en": "Hooks — optional steps with a default (often a no-op or a true), which a variant overrides only if it cares (customerWantsCondiments() bool).",
+  "ar": "<strong>خطّافات</strong> — خطوات <em>اختيارية</em> بقيمة افتراضية (غالبًا عملية فارغة أو <code>true</code>)، يتجاوزها صنفٌ فقط إن اهتمّ (<code>customerWantsCondiments() bool</code>)."
+ },
+ {
+  "en": "In Go you get hooks cheaply with function fields: required steps are funcs every beverage sets, while a hook is a func that defaults to nil and the skeleton treats nil as the default answer. Edit and Run — black coffee overrides the hook to skip condiments, tea leaves it unset and gets the default:",
+  "ar": "في Go تحصل على الخطّافات بثمن زهيد عبر <strong>حقول الدوال</strong>: الخطوات الإلزامية دوالٌّ يضبطها كل مشروب، بينما الخطّاف دالة تتخلّف إلى <code>nil</code> ويعامل الهيكل <code>nil</code> كالجواب الافتراضيّ. عدّل ثم <strong>Run</strong> — القهوة السوداء تتجاوز الخطّاف لتخطّي الإضافات، والشاي يتركه غير مضبوط فيحصل على الافتراضيّ:"
+ },
+ {
+  "en": "The skeleton (Prepare) stays in one place and owns the order; abstract steps are mandatory function fields; the hook is an optional one the skeleton consults but variants may ignore.",
+  "ar": "الهيكل (<code>Prepare</code>) يبقى في مكان واحد ويملك الترتيب؛ والخطوات المجرّدة حقول دوال إلزامية؛ والخطّاف خطوة اختيارية يستشيرها الهيكل لكن يجوز للأصناف تجاهلها."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "sort.Sort — the sorting algorithm is the fixed skeleton; your Len/Less/Swap are the varying steps.",
+  "ar": "<strong><code>sort.Sort</code></strong> — خوارزمية الفرز هي الهيكل الثابت؛ ودوال <code>Len</code>/<code>Less</code>/<code>Swap</code> لديك هي الخطوات المتغيرة."
+ },
+ {
+  "en": "text/template execution — a fixed render loop calls your funcs and data.",
+  "ar": "<strong>تنفيذ <code>text/template</code></strong> — حلقة عرض ثابتة تستدعي دوالك وبياناتك."
+ },
+ {
+  "en": "testing — the test runner’s setup → run → teardown flow with your TestXxx body as the variable step.",
+  "ar": "<strong><code>testing</code></strong> — تدفّق مشغّل الاختبار setup ← run ← teardown مع جسم <code>TestXxx</code> لديك بوصفه الخطوة المتغيرة."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Watch the line with Strategy",
+  "ar": " <span>⚠️ انتبه إلى الخط الفاصل مع Strategy</span> "
+ },
+ {
+  "en": "If you find yourself letting callers replace the whole procedure, you’ve drifted into Strategy. Template Method’s value is that it owns the flow and only opens specific holes. If there’s no meaningful fixed skeleton, don’t force one.",
+  "ar": "إن وجدت نفسك تترك للمستدعين استبدال <em>الإجراء بأكمله</em>، فقد انجرفت إلى <a href=\"/patterns/strategy/\">Strategy</a>. إن قيمة Template Method في أنها <strong>تملك التدفق</strong> ولا تفتح سوى ثغرات محددة. وإن لم يكن هناك هيكل ثابت ذو معنى، فلا تفرض واحدًا."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "Several variants share the same overall procedure but differ in a few steps (SMS vs email OTP, tea vs coffee).",
+  "ar": "تشترك عدة صور في الإجراء العام نفسه لكنها تختلف في بضع خطوات (OTP بـ SMS مقابل email، أو شاي مقابل قهوة)."
+ },
+ {
+  "en": "You want to write the invariant sequence once and guarantee its order.",
+  "ar": "تريد كتابة التسلسل الثابت مرة واحدة وضمان ترتيبه."
+ },
+ {
+  "en": "You want to let callers customize specific steps without touching the orchestration.",
+  "ar": "تريد أن تتيح للمستدعين تخصيص خطوات محددة دون المساس بالتنسيق العام."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "There's only one variant — there's no skeleton worth abstracting.",
+  "ar": "لا توجد سوى صورة واحدة — فلا يوجد هيكل يستحق التجريد."
+ },
+ {
+  "en": "The steps don't really share a fixed order; Strategy or plain functions fit better.",
+  "ar": "لا تشترك الخطوات حقًّا في ترتيب ثابت؛ فـ Strategy أو الدوال البسيطة أنسب."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does Template Method fix, and what does it vary?",
+  "ar": " 1.\n<span>ماذا تثبّت Template Method، وماذا تغيّر؟</span> "
+ },
+ {
+  "en": "It fixes the algorithm's skeleton (the steps and their order) and varies individual steps",
+  "ar": " <span>تثبّت هيكل الخوارزمية (الخطوات وترتيبها) وتغيّر الخطوات المنفردة</span> "
+ },
+ {
+  "en": "It fixes the steps and varies the order",
+  "ar": " <span>تثبّت الخطوات وتغيّر الترتيب</span> "
+ },
+ {
+  "en": "It varies everything",
+  "ar": " <span>تغيّر كل شيء</span> "
+ },
+ {
+  "en": "It fixes nothing",
+  "ar": " <span>لا تثبّت شيئًا</span> "
+ },
+ {
+  "en": "The template method holds the invariant sequence; subtypes (or injected step implementations) fill in the parts that differ.",
+  "ar": " <span>تحمل الـ template method التسلسل الثابت؛ وتملأ الأنواع الفرعية (أو تنفيذات الخطوات المحقونة) الأجزاء التي تختلف.</span> "
+ },
+ {
+  "en": "2.Go has no inheritance — how is Template Method expressed idiomatically?",
+  "ar": " 2.\n<span>لا تملك Go وراثة — فكيف يُعبَّر عن Template Method بأسلوب مثالي؟</span> "
+ },
+ {
+  "en": "A struct holds an interface of the varying steps; the template method calls that interface",
+  "ar": " <span>يحمل struct واجهةً للخطوات المتغيرة؛ وتستدعي الـ template method تلك الواجهة</span> "
+ },
+ {
+  "en": "Deep embedding chains only",
+  "ar": " <span>سلاسل تضمين عميقة فقط</span> "
+ },
+ {
+  "en": "Reflection over method names",
+  "ar": " <span>reflection على أسماء الطرق</span> "
+ },
+ {
+  "en": "It can't be done in Go",
+  "ar": " <span>لا يمكن فعله في Go</span> "
+ },
+ {
+  "en": "Instead of an abstract base class with overridable hooks, you inject the varying steps as an interface (or as function fields) and the fixed sequence calls into them.",
+  "ar": " <span>بدلًا من صنف أساسي مجرّد بخطّافات قابلة لإعادة التعريف، تحقن الخطوات المتغيرة بوصفها واجهة (أو حقول function) ويستدعيها التسلسل الثابت.</span> "
+ },
+ {
+  "en": "3.How does Template Method differ from Strategy?",
+  "ar": " 3.\n<span>كيف تختلف Template Method عن Strategy؟</span> "
+ },
+ {
+  "en": "Template Method varies steps within a fixed skeleton; Strategy swaps the whole algorithm",
+  "ar": " <span>تغيّر Template Method الخطوات داخل هيكل ثابت؛ بينما تبدّل Strategy الخوارزمية بأكملها</span> "
+ },
+ {
+  "en": "They are the same",
+  "ar": " <span>هما متطابقتان</span> "
+ },
+ {
+  "en": "Strategy uses inheritance, Template Method uses functions",
+  "ar": " <span>تستخدم Strategy الوراثة، وتستخدم Template Method الدوال</span> "
+ },
+ {
+  "en": "Template Method is creational",
+  "ar": " <span>Template Method نمط إنشائي</span> "
+ },
+ {
+  "en": "Template Method keeps control of the overall flow and lets you fill in blanks; Strategy hands the entire algorithm over to an interchangeable object.",
+  "ar": " <span>تحتفظ Template Method بالسيطرة على التدفق العام وتدعك تملأ الفراغات؛ بينما تسلّم Strategy الخوارزمية بأكملها إلى كائن قابل للتبادل.</span> "
+ },
+ {
+  "en": "4.Template Method is the textbook case of which principle?",
+  "ar": " 4.\n<span>Template Method هو المثال النموذجيّ لأي مبدأ؟</span> "
+ },
+ {
+  "en": "The Hollywood Principle — 'don't call us, we'll call you': the skeleton controls flow and calls down into your steps",
+  "ar": " <span>مبدأ هوليوود — 'لا تتّصل بنا، نحن سنتّصل بك': الهيكل يتحكّم في التدفّق ويستدعي نزولًا إلى خطواتك</span> "
+ },
+ {
+  "en": "The Single Responsibility Principle",
+  "ar": " <span>مبدأ المسؤولية الواحدة</span> "
+ },
+ {
+  "en": "The Interface Segregation Principle",
+  "ar": " <span>مبدأ فصل الواجهات</span> "
+ },
+ {
+  "en": "Dependency Injection",
+  "ar": " <span>حقن الاعتمادية</span> "
+ },
+ {
+  "en": "Inversion of control: you don't drive the algorithm and call helpers; the high-level template drives and calls your steps at the right moments. sort.Sort and the testing runner work this way — you provide pieces, the framework calls them.",
+  "ar": " <span>عكس التحكّم: أنت لا تقود الخوارزمية وتستدعي مساعدات؛ بل القالب عالي المستوى يقود ويستدعي خطواتك في اللحظات المناسبة. sort.Sort ومُشغّل الاختبارات يعملان هكذا — توفّر القطع، والإطار يستدعيها.</span> "
+ },
+ {
+  "en": "5.What is a 'hook' in Template Method?",
+  "ar": " 5.\n<span>ما هو 'الخطّاف' (hook) في Template Method؟</span> "
+ },
+ {
+  "en": "An optional step with a default (often no-op) implementation that a variant may override to influence the algorithm",
+  "ar": " <span>خطوة اختيارية بقيمة افتراضية (غالبًا عملية فارغة) قد يتجاوزها صنفٌ ليؤثّر في الخوارزمية</span> "
+ },
+ {
+  "en": "A goroutine that watches the flow",
+  "ar": " <span>goroutine تراقب التدفّق</span> "
+ },
+ {
+  "en": "A required step that must be implemented",
+  "ar": " <span>خطوة إلزامية يجب تنفيذها</span> "
+ },
+ {
+  "en": "A way to cancel the algorithm",
+  "ar": " <span>طريقة لإلغاء الخوارزمية</span> "
+ },
+ {
+  "en": "Beyond the mandatory steps, a hook is an optional one with a sensible default — e.g. customerWantsCondiments() returning true by default. Variants override it only when they need to, letting the skeleton offer extension points without forcing every subtype to fill them.",
+  "ar": " <span>إلى جانب الخطوات الإلزامية، الخطّاف خطوة اختيارية بقيمة افتراضية معقولة — مثلًا customerWantsCondiments() تُعيد true افتراضيًّا. تتجاوزها الأصناف فقط عند الحاجة، فيقدّم الهيكل نقاط امتداد دون إجبار كل صنف على ملئها.</span> "
+ }
 ]

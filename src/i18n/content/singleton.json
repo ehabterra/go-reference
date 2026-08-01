@@ -1,68 +1,266 @@
 [
-  " <span>🚗 تشبيه</span> ",
-  "للسيارة المتحركة سائق واحد بالضبط خلف المقود. كلُّ من بالداخل — وكلُّ ما تفعله السيارة — يخضع لذلك السائق الواحد، وثمّة مقعد واحد معلوم للوصول إليه. لا يمكن أن يقود شخصان في آنٍ واحد.",
-  "المشكلة",
-  "بعض الأشياء ينبغي أن توجد <strong>مرة واحدة</strong> لكل برنامج: إعداد محمّل من البيئة، أو تجمّع اتصالات قاعدة بيانات، أو مسجِّل مشترك. لو أنشأ كل مستدعٍ نسخته الخاصة، لحصلتَ على إعداد متضارب، أو اتصالات مستنفَدة، أو ملفات سجلّ متداخلة.",
-  "تحتاج إلى ضمانين: ألّا تُنشأ سوى <strong>نسخة واحدة</strong>، وأن يستطيع الجميع <strong>الوصول إلى تلك النسخة نفسها</strong> عبر نقطة وصول واحدة. وفي Go تحديدًا: يجب أن تكون التهيئة <strong>آمنة حين تطلب goroutines كثيرة</strong> النسخة في آنٍ واحد.",
-  "البنية",
-  "لا يُنشئ المستدعون النوع مباشرةً أبدًا — بل يمرّون عبر مُلحِق واحد يعيد القيمة المشتركة الوحيدة.",
-  "كيف يعمل",
-  "أسلوب Go الاصطلاحي",
-  "تسلّمك مكتبة Go القياسية الأداة المثلى: <a href=\"https://pkg.go.dev/sync#Once\"><code>sync.Once</code></a>. تشغّل طريقتها <code>Do</code> دالةً مرةً واحدة بالضبط، مهما بلغ عدد الـ goroutines التي تستدعيها بالتزامن — وهي أسرع من القفل عند كل وصول.",
-  "جرّبها — تطلق هذه النسخة خمس goroutines تتسابق جميعها على التهيئة، ثم تثبت أنها حصلت على النسخة نفسها. عدّلها واضغط <strong>Run</strong>:",
-  " <span>💡 أبسط من ذلك: التهيئة الجاهزة</span> ",
-  "إذا كانت النسخة رخيصة ومطلوبة دائمًا، فتجاوز الكسل — متغير على مستوى الحزمة مُهيَّأ عند التصريح هو singleton، وتضمن Go أن تهيئة الحزمة تجري مرة واحدة قبل <code>main</code>.",
-  "اختلاف ذو معاملات",
-  "يمرّر أحد الاختلافات <code>*sync.Once</code> بوصفه معاملًا بل ويتعافى من حالات الـ panic أثناء الإنشاء — طريقة لطيفة لكشف الآلية عاريةً. أما في الإنتاج فتُبقي عادةً على <code>sync.Once</code> متغيرًا غير مُصدَّر على مستوى الحزمة بدلًا من ذلك.",
-  "تحت الغطاء: لماذا يتفوّق sync.Once على القفل المزدوج الفحص",
-  "في Java، دفع الـ singleton الكسول الكلاسيكيّ الناسَ إلى <em>القفل المزدوج الفحص (double-checked locking)</em> — افحص، اقفل، افحص ثانيةً، بحقل <code>volatile</code> — وهو أمرٌ يَسهُل الخطأ الدقيق فيه بشهرة. وتتفادى Go الملحمة كلها: <code>sync.Once</code> يقوم بالعمل الدقيق نيابةً عنك. وداخليًّا يحتفظ بعَلَم <code>done</code> يُقرَأ بتحميل ذرّيّ (atomic) في المسار السريع، فبعد أول استدعاء يكون <code>Do</code> فحصًا ذرّيًّا رخيصًا واحدًا <strong>بلا mutex</strong> — والمسار البطيء يأخذ قفلًا فقط حتى تنتهي التهيئة. فتحصل على تهيئة كسولة صحيحة خالية من السباقات دون أن تكتب رقصة القفل بنفسك أبدًا (و<code>go test -race</code> سيؤكّد ذلك).",
-  "الدرس الأعمق من <a href=\"/patterns/foundations/\">الأساسيات</a>: قيمة النمط هي <em>نقطة الوصول الواحدة</em> وضمان <em>النسخة الواحدة</em>، لا القفل. وGo تمنحك القفل مجّانًا، وهذا بالضبط لماذا يكون فحص <code>nil</code> المجرّد غير ضروريّ وغير آمن في آن.",
-  "في المكتبة القياسية",
-  "<strong><code>sync.Once</code></strong> نفسه هو لبنة البناء النموذجية.",
-  "<strong><code>http.DefaultClient</code> و<code>http.DefaultServeMux</code></strong> singletons على مستوى الحزمة تستعملها كل يوم.",
-  "<strong>تهيئة الحزمة في Go</strong> (<code>init()</code> + متغيرات على مستوى الحزمة) هي ضمان singleton على مستوى اللغة.",
-  "المزالق",
-  " <span>⚠️ الـ Singleton حالة عامة ترتدي ربطة عنق</span> ",
-  "أكبر خطر في النمط ليس التزامن — <code>sync.Once</code> يتكفّل بذلك. بل أن الـ singleton هو <strong>حالة خفيّة مشتركة قابلة للتغيير</strong>. إنه يقرن كل مستدعٍ بقيمة محسوسة واحدة، ويجعل اختبارات الوحدة تتشارك الحالة عبر التشغيلات، ويقاوم المحاكاة. قبل أن تلجأ إليه، اسأل: «هل يمكنني فقط تمرير هذا بوصفه اعتمادًا؟» غالبًا ما يكون الجواب نعم، فيغدو كودك أقبل للاختبار بذلك.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "يجب أن توجد نسخة واحدة بالضبط — إعداد على مستوى العملية، أو تجمّع اتصالات، أو مسجِّل، أو سجلّ قياسات.",
-  "تحتاج تلك النسخة الوحيدة إلى نقطة وصول واضحة ومشتركة عبر البرنامج.",
-  "تحتاج التهيئة الكسولة لمرة واحدة أن تكون آمنة تحت التزامن.",
-  "⛔ تردّد حين",
-  "أنت في الحقيقة تلجأ إلى متغير عام فحسب — الـ singletons تخفي حالة عامة قابلة للتغيير وتجعل الاختبارات معتمِدة على الترتيب.",
-  "تحتاج إلى تبديل التنفيذ في الاختبارات؛ يصعب محاكاة الـ singleton. فضّل تمرير الاعتماد.",
-  "قد تُحتاج إعدادات متعددة لاحقًا — الـ singleton يخبز «واحدة بالضبط» في معماريتك.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الطريقة الاصطلاحية الآمنة تحت التزامن لبناء singleton كسول في Go؟</span> ",
-  " <span>متغير عام بسيط مع فحص nil</span> ",
-  " <span>sync.Once.Do(...)</span> ",
-  " <span>mutex على مستوى الحزمة تقفله عند كل وصول</span> ",
-  " <span>time.Sleep حتى يُهيَّأ</span> ",
-  " <span>يضمن sync.Once تشغيل دالة التهيئة مرة واحدة بالضبط، حتى تحت الاستدعاءات المتزامنة، دون تسابق — ودون قفل على المسار الحارّ بعد الاستدعاء الأول.</span> ",
-  " 2.\n<span>ما الخطر التصميمي الرئيسي في نمط Singleton؟</span> ",
-  " <span>يستهلك ذاكرة كثيرة</span> ",
-  " <span>إنه حالة عامة خفيّة قابلة للتغيير تعقّد الاختبار والاقتران</span> ",
-  " <span>لا يمكن استخدامه مع الواجهات</span> ",
-  " <span>يعمل على نواة معالج واحدة فقط</span> ",
-  " <span>الـ singleton حالة عامة متنكّرة. إنه يقرن المستدعين بنسخة محسوسة ويجعل الاختبارات تتشارك الحالة — وغالبًا يكون حقن الاعتماد أفضل.</span> ",
-  " 3.\n<span>لماذا يكون `if instance == nil { instance = ... }` المجرّد غير آمن؟</span> ",
-  " <span>يُترجَم دائمًا إلى كود أبطأ</span> ",
-  " <span>يمكن أن يرى goroutineان كلاهما nil وأن يُهيّئا كلاهما — تسابق بيانات</span> ",
-  " <span>فحوص nil غير مسموح بها في Go</span> ",
-  " <span>يسرّب الذاكرة</span> ",
-  " <span>دون مزامنة، يتسابق المستدعون المتزامنون على الفحص-والتعيين، فربما أنشأوا نسختين وأطلقوا كاشف التسابق.</span> ",
-  " 4.\n<span>متى تُهيَّأ `var instance = &amp;Config{...}` على مستوى الحزمة (singleton متعجّل)؟</span> ",
-  " <span>مرّة واحدة بالضبط، قبل تشغيل main، بترتيب تهيئة حزم Go — آمنة للتزامن بطبيعتها</span> ",
-  " <span>عند أول استدعاء لـ Get()، بكسل</span> ",
-  " <span>مرّة لكل goroutine</span> ",
-  " <span>أبدًا — إنه خطأ تصريف</span> ",
-  " <span>تُهيّئ Go المتغيّرات على مستوى الحزمة مرّة واحدة، بترتيب التبعيّة، قبل بدء main وقبل أن تعمل أي goroutine. فالـ singleton المتعجّل لا يحتاج sync.Once إطلاقًا — الجأ إلى sync.Once فقط حين يجب أن تكون التهيئة كسولة (مكلفة، أو تعتمد على حالة وقت التشغيل).</span> ",
-  " 5.\n<span>كودك يستدعي config.Get() في كل مكان. كيف تجعله قابلًا للاختبار؟</span> ",
-  " <span>توقّف عن اللجوء إلى العامّ — اقبل الاعتمادية (واجهة أو struct) كمعامل كي تستطيع الاختبارات تمرير بديل مزيّف</span> ",
-  " <span>أضِف time.Sleep في الاختبارات لتفادي السباقات</span> ",
-  " <span>استدعِ runtime.GC() بين الاختبارات</span> ",
-  " <span>لا شيء — فالـ singletons قابلة للاختبار بطبيعتها</span> ",
-  " <span>ضريبة قابلية اختبار الـ singleton تأتي من الاقتران العامّ الخفيّ. والإصلاح حقن الاعتمادية: اجعل الدوال تأخذ ما تحتاجه كوسيط (غالبًا واجهة صغيرة). ويستطيع الـ 'singleton' بناء الافتراضيّ وتمريره عند main — والاختبارات تحقن خاصّتها.</span> "
+ {
+  "en": "🚗 Analogy",
+  "ar": " <span>🚗 تشبيه</span> "
+ },
+ {
+  "en": "A moving car has exactly one driver at the wheel. Everyone inside — and everything the car does — answers to that single driver, and there’s one well-known seat to reach them. You can’t have two people steering at once.",
+  "ar": "للسيارة المتحركة سائق واحد بالضبط خلف المقود. كلُّ من بالداخل — وكلُّ ما تفعله السيارة — يخضع لذلك السائق الواحد، وثمّة مقعد واحد معلوم للوصول إليه. لا يمكن أن يقود شخصان في آنٍ واحد."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "Some things should exist once per program: a configuration loaded from the environment, a database connection pool, a shared logger. If every caller created its own, you’d get inconsistent config, exhausted connections, or interleaved log files.",
+  "ar": "بعض الأشياء ينبغي أن توجد <strong>مرة واحدة</strong> لكل برنامج: إعداد محمّل من البيئة، أو تجمّع اتصالات قاعدة بيانات، أو مسجِّل مشترك. لو أنشأ كل مستدعٍ نسخته الخاصة، لحصلتَ على إعداد متضارب، أو اتصالات مستنفَدة، أو ملفات سجلّ متداخلة."
+ },
+ {
+  "en": "You need two guarantees: only one instance is ever created, and everyone can reach that same instance through one access point. And in Go specifically: initialization must be safe when many goroutines ask for the instance at once.",
+  "ar": "تحتاج إلى ضمانين: ألّا تُنشأ سوى <strong>نسخة واحدة</strong>، وأن يستطيع الجميع <strong>الوصول إلى تلك النسخة نفسها</strong> عبر نقطة وصول واحدة. وفي Go تحديدًا: يجب أن تكون التهيئة <strong>آمنة حين تطلب goroutines كثيرة</strong> النسخة في آنٍ واحد."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Callers never construct the type directly — they go through a single accessor that hands back the one shared value.",
+  "ar": "لا يُنشئ المستدعون النوع مباشرةً أبدًا — بل يمرّون عبر مُلحِق واحد يعيد القيمة المشتركة الوحيدة."
+ },
+ {
+  "en": "How it works",
+  "ar": "كيف يعمل"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "Go’s standard library hands you the perfect tool: sync.Once. Its Do method runs a function exactly once, no matter how many goroutines call it concurrently — and it’s faster than locking on every access.",
+  "ar": "تسلّمك مكتبة Go القياسية الأداة المثلى: <a href=\"https://pkg.go.dev/sync#Once\"><code>sync.Once</code></a>. تشغّل طريقتها <code>Do</code> دالةً مرةً واحدة بالضبط، مهما بلغ عدد الـ goroutines التي تستدعيها بالتزامن — وهي أسرع من القفل عند كل وصول."
+ },
+ {
+  "en": "Try it — this version spins up five goroutines that all race to initialize, then proves they got the same instance. Edit it and hit Run:",
+  "ar": "جرّبها — تطلق هذه النسخة خمس goroutines تتسابق جميعها على التهيئة، ثم تثبت أنها حصلت على النسخة نفسها. عدّلها واضغط <strong>Run</strong>:"
+ },
+ {
+  "en": "💡 Even simpler: eager init",
+  "ar": " <span>💡 أبسط من ذلك: التهيئة الجاهزة</span> "
+ },
+ {
+  "en": "If the instance is cheap and always needed, skip the laziness — a package-level variable initialized at declaration is a singleton, and Go guarantees package initialization runs once before main.",
+  "ar": "إذا كانت النسخة رخيصة ومطلوبة دائمًا، فتجاوز الكسل — متغير على مستوى الحزمة مُهيَّأ عند التصريح هو singleton، وتضمن Go أن تهيئة الحزمة تجري مرة واحدة قبل <code>main</code>."
+ },
+ {
+  "en": "A parameterized variation",
+  "ar": "اختلاف ذو معاملات"
+ },
+ {
+  "en": "One variation passes the *sync.Once in as a parameter and even recovers from panics during construction — a nice way to see the mechanics laid bare. In production you’d usually keep the sync.Once as an unexported package-level variable instead.",
+  "ar": "يمرّر أحد الاختلافات <code>*sync.Once</code> بوصفه معاملًا بل ويتعافى من حالات الـ panic أثناء الإنشاء — طريقة لطيفة لكشف الآلية عاريةً. أما في الإنتاج فتُبقي عادةً على <code>sync.Once</code> متغيرًا غير مُصدَّر على مستوى الحزمة بدلًا من ذلك."
+ },
+ {
+  "en": "Under the hood: why sync.Once beats double-checked locking",
+  "ar": "تحت الغطاء: لماذا يتفوّق sync.Once على القفل المزدوج الفحص"
+ },
+ {
+  "en": "In Java, the classic lazy singleton drove people to double-checked locking — check, lock, check again, with a volatile field — a notoriously easy thing to get subtly wrong. Go sidesteps the whole saga: sync.Once does the careful work for you. Internally it keeps a done flag read with an atomic load on the fast path, so after the first call Do is a single cheap atomic check with no mutex — and the slow path takes a lock only until initialization finishes. You get correct, race-free lazy init without ever writing the locking dance yourself (and go test -race will confirm it).",
+  "ar": "في Java، دفع الـ singleton الكسول الكلاسيكيّ الناسَ إلى <em>القفل المزدوج الفحص (double-checked locking)</em> — افحص، اقفل، افحص ثانيةً، بحقل <code>volatile</code> — وهو أمرٌ يَسهُل الخطأ الدقيق فيه بشهرة. وتتفادى Go الملحمة كلها: <code>sync.Once</code> يقوم بالعمل الدقيق نيابةً عنك. وداخليًّا يحتفظ بعَلَم <code>done</code> يُقرَأ بتحميل ذرّيّ (atomic) في المسار السريع، فبعد أول استدعاء يكون <code>Do</code> فحصًا ذرّيًّا رخيصًا واحدًا <strong>بلا mutex</strong> — والمسار البطيء يأخذ قفلًا فقط حتى تنتهي التهيئة. فتحصل على تهيئة كسولة صحيحة خالية من السباقات دون أن تكتب رقصة القفل بنفسك أبدًا (و<code>go test -race</code> سيؤكّد ذلك)."
+ },
+ {
+  "en": "The deeper lesson from the foundations: the pattern’s value is the single access point and the one-instance guarantee, not the locking. Go gives you the locking for free, which is exactly why a bare nil check is both unnecessary and unsafe.",
+  "ar": "الدرس الأعمق من <a href=\"/patterns/foundations/\">الأساسيات</a>: قيمة النمط هي <em>نقطة الوصول الواحدة</em> وضمان <em>النسخة الواحدة</em>، لا القفل. وGo تمنحك القفل مجّانًا، وهذا بالضبط لماذا يكون فحص <code>nil</code> المجرّد غير ضروريّ وغير آمن في آن."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "sync.Once itself is the canonical building block.",
+  "ar": "<strong><code>sync.Once</code></strong> نفسه هو لبنة البناء النموذجية."
+ },
+ {
+  "en": "http.DefaultClient, http.DefaultServeMux are package-level singletons you use every day.",
+  "ar": "<strong><code>http.DefaultClient</code> و<code>http.DefaultServeMux</code></strong> singletons على مستوى الحزمة تستعملها كل يوم."
+ },
+ {
+  "en": "Go’s package initialization (init() + package-level vars) is a language-level singleton guarantee.",
+  "ar": "<strong>تهيئة الحزمة في Go</strong> (<code>init()</code> + متغيرات على مستوى الحزمة) هي ضمان singleton على مستوى اللغة."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Singleton is global state wearing a tie",
+  "ar": " <span>⚠️ الـ Singleton حالة عامة ترتدي ربطة عنق</span> "
+ },
+ {
+  "en": "The pattern’s biggest danger isn’t concurrency — sync.Once handles that. It’s that a singleton is hidden, shared, mutable state. It couples every caller to one concrete value, makes unit tests share state across runs, and resists mocking. Before reaching for it, ask: “could I just pass this in as a dependency?” Often the answer is yes, and your code gets more testable for it.",
+  "ar": "أكبر خطر في النمط ليس التزامن — <code>sync.Once</code> يتكفّل بذلك. بل أن الـ singleton هو <strong>حالة خفيّة مشتركة قابلة للتغيير</strong>. إنه يقرن كل مستدعٍ بقيمة محسوسة واحدة، ويجعل اختبارات الوحدة تتشارك الحالة عبر التشغيلات، ويقاوم المحاكاة. قبل أن تلجأ إليه، اسأل: «هل يمكنني فقط تمرير هذا بوصفه اعتمادًا؟» غالبًا ما يكون الجواب نعم، فيغدو كودك أقبل للاختبار بذلك."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "There must be exactly one instance — a process-wide config, a connection pool, a logger, a metrics registry.",
+  "ar": "يجب أن توجد نسخة واحدة بالضبط — إعداد على مستوى العملية، أو تجمّع اتصالات، أو مسجِّل، أو سجلّ قياسات."
+ },
+ {
+  "en": "That single instance needs a clear, shared access point across the program.",
+  "ar": "تحتاج تلك النسخة الوحيدة إلى نقطة وصول واضحة ومشتركة عبر البرنامج."
+ },
+ {
+  "en": "Lazy, one-time initialization needs to be safe under concurrency.",
+  "ar": "تحتاج التهيئة الكسولة لمرة واحدة أن تكون آمنة تحت التزامن."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ تردّد حين"
+ },
+ {
+  "en": "You're really just reaching for a global variable — singletons hide global mutable state and make tests order-dependent.",
+  "ar": "أنت في الحقيقة تلجأ إلى متغير عام فحسب — الـ singletons تخفي حالة عامة قابلة للتغيير وتجعل الاختبارات معتمِدة على الترتيب."
+ },
+ {
+  "en": "You need to swap the implementation in tests; a singleton is hard to mock. Prefer passing a dependency in.",
+  "ar": "تحتاج إلى تبديل التنفيذ في الاختبارات؛ يصعب محاكاة الـ singleton. فضّل تمرير الاعتماد."
+ },
+ {
+  "en": "Multiple configurations might be needed later — a singleton bakes 'exactly one' into your architecture.",
+  "ar": "قد تُحتاج إعدادات متعددة لاحقًا — الـ singleton يخبز «واحدة بالضبط» في معماريتك."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is the idiomatic, concurrency-safe way to build a lazy singleton in Go?",
+  "ar": " 1.\n<span>ما الطريقة الاصطلاحية الآمنة تحت التزامن لبناء singleton كسول في Go؟</span> "
+ },
+ {
+  "en": "A plain global variable with a nil check",
+  "ar": " <span>متغير عام بسيط مع فحص nil</span> "
+ },
+ {
+  "en": "sync.Once.Do(...)",
+  "ar": " <span>sync.Once.Do(...)</span> "
+ },
+ {
+  "en": "A package-level mutex you lock on every access",
+  "ar": " <span>mutex على مستوى الحزمة تقفله عند كل وصول</span> "
+ },
+ {
+  "en": "time.Sleep until it's initialized",
+  "ar": " <span>time.Sleep حتى يُهيَّأ</span> "
+ },
+ {
+  "en": "sync.Once guarantees the init function runs exactly once, even under concurrent calls, with no race — and no lock on the hot path after the first call.",
+  "ar": " <span>يضمن sync.Once تشغيل دالة التهيئة مرة واحدة بالضبط، حتى تحت الاستدعاءات المتزامنة، دون تسابق — ودون قفل على المسار الحارّ بعد الاستدعاء الأول.</span> "
+ },
+ {
+  "en": "2.What's the main design risk of the Singleton pattern?",
+  "ar": " 2.\n<span>ما الخطر التصميمي الرئيسي في نمط Singleton؟</span> "
+ },
+ {
+  "en": "It uses too much memory",
+  "ar": " <span>يستهلك ذاكرة كثيرة</span> "
+ },
+ {
+  "en": "It's hidden global mutable state that complicates testing and coupling",
+  "ar": " <span>إنه حالة عامة خفيّة قابلة للتغيير تعقّد الاختبار والاقتران</span> "
+ },
+ {
+  "en": "It can't be used with interfaces",
+  "ar": " <span>لا يمكن استخدامه مع الواجهات</span> "
+ },
+ {
+  "en": "It only works on one CPU core",
+  "ar": " <span>يعمل على نواة معالج واحدة فقط</span> "
+ },
+ {
+  "en": "A singleton is global state in disguise. It couples callers to a concrete instance and makes tests share state — often better to inject the dependency.",
+  "ar": " <span>الـ singleton حالة عامة متنكّرة. إنه يقرن المستدعين بنسخة محسوسة ويجعل الاختبارات تتشارك الحالة — وغالبًا يكون حقن الاعتماد أفضل.</span> "
+ },
+ {
+  "en": "3.Why is a bare `if instance == nil { instance = ... }` unsafe?",
+  "ar": " 3.\n<span>لماذا يكون `if instance == nil { instance = ... }` المجرّد غير آمن؟</span> "
+ },
+ {
+  "en": "It always compiles to slower code",
+  "ar": " <span>يُترجَم دائمًا إلى كود أبطأ</span> "
+ },
+ {
+  "en": "Two goroutines can both see nil and both initialize — a data race",
+  "ar": " <span>يمكن أن ترى اثنتان من الـ goroutines كلتاهما nil وأن تُهيّئا كلتاهما — تسابق بيانات</span> "
+ },
+ {
+  "en": "nil checks are not allowed in Go",
+  "ar": " <span>فحوص nil غير مسموح بها في Go</span> "
+ },
+ {
+  "en": "It leaks memory",
+  "ar": " <span>يسرّب الذاكرة</span> "
+ },
+ {
+  "en": "Without synchronization, concurrent callers race on the check-and-set, possibly creating two instances and tripping the race detector.",
+  "ar": " <span>دون مزامنة، يتسابق المستدعون المتزامنون على الفحص-والتعيين، فربما أنشأوا نسختين وأطلقوا كاشف التسابق.</span> "
+ },
+ {
+  "en": "4.When is a package-level `var instance = &Config{...}` (eager singleton) initialized?",
+  "ar": " 4.\n<span>متى تُهيَّأ `var instance = &amp;Config{...}` على مستوى الحزمة (singleton متعجّل)؟</span> "
+ },
+ {
+  "en": "Exactly once, before main runs, by Go's package-initialization order — inherently concurrency-safe",
+  "ar": " <span>مرّة واحدة بالضبط، قبل تشغيل main، بترتيب تهيئة حزم Go — آمنة للتزامن بطبيعتها</span> "
+ },
+ {
+  "en": "On the first call to Get(), lazily",
+  "ar": " <span>عند أول استدعاء لـ Get()، بكسل</span> "
+ },
+ {
+  "en": "Once per goroutine",
+  "ar": " <span>مرّة لكل goroutine</span> "
+ },
+ {
+  "en": "Never — it's a compile error",
+  "ar": " <span>أبدًا — إنه خطأ تصريف</span> "
+ },
+ {
+  "en": "Go initializes package-level variables once, in dependency order, before main starts and before any goroutine can run. So an eager singleton needs no sync.Once at all — reach for sync.Once only when initialization must be lazy (expensive, or depends on runtime state).",
+  "ar": " <span>تُهيّئ Go المتغيّرات على مستوى الحزمة مرّة واحدة، بترتيب التبعيّة، قبل بدء main وقبل أن تعمل أي goroutine. فالـ singleton المتعجّل لا يحتاج sync.Once إطلاقًا — الجأ إلى sync.Once فقط حين يجب أن تكون التهيئة كسولة (مكلفة، أو تعتمد على حالة وقت التشغيل).</span> "
+ },
+ {
+  "en": "5.Your code calls config.Get() everywhere. How do you make it testable?",
+  "ar": " 5.\n<span>كودك يستدعي config.Get() في كل مكان. كيف تجعله قابلًا للاختبار؟</span> "
+ },
+ {
+  "en": "Stop reaching for the global — accept the dependency (an interface or struct) as a parameter so tests can pass a fake",
+  "ar": " <span>توقّف عن اللجوء إلى العامّ — اقبل الاعتمادية (واجهة أو struct) كمعامل كي تستطيع الاختبارات تمرير بديل مزيّف</span> "
+ },
+ {
+  "en": "Add time.Sleep in tests to avoid races",
+  "ar": " <span>أضِف time.Sleep في الاختبارات لتفادي السباقات</span> "
+ },
+ {
+  "en": "Call runtime.GC() between tests",
+  "ar": " <span>استدعِ runtime.GC() بين الاختبارات</span> "
+ },
+ {
+  "en": "Nothing — singletons are inherently testable",
+  "ar": " <span>لا شيء — فالـ singletons قابلة للاختبار بطبيعتها</span> "
+ },
+ {
+  "en": "The singleton's testability tax comes from hidden global coupling. The fix is dependency injection: have functions take what they need as an argument (often a small interface). The 'singleton' can still construct the default and pass it in at main — tests inject their own.",
+  "ar": " <span>ضريبة قابلية اختبار الـ singleton تأتي من الاقتران العامّ الخفيّ. والإصلاح حقن الاعتمادية: اجعل الدوال تأخذ ما تحتاجه كوسيط (غالبًا واجهة صغيرة). ويستطيع الـ 'singleton' بناء الافتراضيّ وتمريره عند main — والاختبارات تحقن خاصّتها.</span> "
+ }
 ]

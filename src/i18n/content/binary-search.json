@@ -1,57 +1,222 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخمين رقم بين 1 و100: يقول صديق «أعلى» أو «أدنى» بعد كل تخمين. ابدأ عند 50، ثم 75 أو 25، ثم نصّف مجدّدًا — فتحاصِر الجواب في نحو سبع تخمينات، لا مئة. والبحث الثنائي هو ذلك بالضبط، مُجرًى على slice مفروز: كل مقارنة ترمي نصف ما تبقّى.",
-  "نصّف المجال في كل خطوة",
-  "البحث الثنائي يُبقي نافذة <code>[lo, hi]</code> من الفهارس التي قد تحمل الهدف بعد. انظر إلى المنتصف؛ إن كان أصغر من اللازم، فالجواب يمينًا، فحرّك <code>lo</code> بعد <code>mid</code>؛ وإن كان أكبر، حرّك <code>hi</code> قبل <code>mid</code>. وكل خطوة تُسقِط نصف النافذة، فـ n عنصر تأخذ نحو log₂(n) خطوة — 20 لمليون.",
-  "الخوارزمية كلها حلقة واحدة. والتفاصيل التي تُعثِر الناس كلها عن الحدود: شرط الحلقة وكيف تحرّك <code>lo</code> و<code>hi</code>.",
-  "مزالق الانزياح بمقدار واحد",
-  "ثلاثة اختيارات يجب أن تتوافق، وإلا تلفّ الحلقة إلى الأبد أو تتخطّى قيمة:",
-  "<strong>شرط الحلقة <code>lo &lt;= hi</code>.</strong> مع نافذة شاملة، <code>lo == hi</code> مجال حقيقيّ من عنصر واحد يجب فحصه بعد. واستعمال <code>&lt;</code> بدلًا منه سيفوّته.",
-  "<strong><code>lo = mid + 1</code> و<code>hi = mid - 1</code>.</strong> قارنت <code>mid</code> أصلًا، فاستبعِدها. وكتابة <code>lo = mid</code> (بلا <code>+1</code>) حين <code>a[mid] &lt; target</code> تترك النافذة بالحجم نفسه وتلفّ إلى الأبد.",
-  "<strong><code>mid := lo + (hi-lo)/2</code>.</strong> القسمة الصحيحة تقرّب لأسفل، مما يُبقي <code>mid</code> داخل <code>[lo, hi)</code> حين تحوي النافذة عنصرين أو أكثر — وهو بالضبط ما تعتمد عليه تحديثات <code>+1</code>/<code>-1</code>.",
-  "الجأ إلى المكتبة القياسية",
-  "نادرًا ما تصنع هذا يدويًا في الإنتاج. وللـ stdlib أداتان جاهزتان:",
-  "<a href=\"https://pkg.go.dev/slices#BinarySearch\"><code>slices.BinarySearch</code></a> (Go 1.21+) — على slice مرتّب تعيد <code>(index, found)</code>: الموضع إن وُجد، وإلا الفهرس حيث ستُدرَج القيمة.",
-  "<a href=\"https://pkg.go.dev/sort#Search\"><code>sort.Search</code></a> — الصيغة العامة. تعطيها <code>n</code> ومحمولًا <code>f(i)</code> هو <code>false … false true … true</code>؛ فتعيد أول فهرس يكون فيه <code>f</code> هو <code>true</code>. وذلك <strong>نقطة الإدراج</strong>، فتفحصها بنفسك لتأكيد مطابقة حقيقية.",
-  "هذه الصيغة الثانية هي الفكرة المفتاحية: البحث الثنائي ليس عن الشرائح فقط. فكلما كان لديك <strong>محمول رتيب (monotonic predicate)</strong> — شيء يقلب من false إلى true مرّة واحدة بالضبط كلما نما معامل — يمكنك البحث الثنائيّ عن أصغر مُدخل يلبّيه. وذلك «البحث الثنائيّ على الجواب»: بدل فهرس، تنصّف مجالًا رقميًا (سرعة، سعة، وقت) وتسبر المحمول عند المنتصف.",
-  "<span>⚠️ مفروز، وبالترتيب الصحيح</span>",
-  "البحث الثنائيّ يعيد أجوبة خاطئة بصمت على بيانات غير مفروزة — لا خطأ، مجرّد إخفاق. ويجب أن يطابق الترتيب المقارنة: <code>slices.BinarySearch</code> و<code>sort.Search</code> بـ <code>&gt;=</code> يفترضان ترتيبًا تصاعديًا. وإن كان slice مفروزًا تنازليًا، أو بمفتاح مخصّص، فيجب أن تستعمل <code>slices.BinarySearchFunc</code> / <code>sort.Search</code> بمحمول يطابق ذلك الترتيب. والفرز مرّة O(n log n)؛ وإن بحثت مرّات كثيرة، تسدّد تلك الكلفة نفسها.",
-  "اطّلع أيضًا",
-  "<a href=\"/dsa/sorting/\">الفرز</a> — الشرط المسبق؛ البحث الثنائيّ يحتاج بيانات مرتّبة.",
-  "<a href=\"/dsa/big-o/\">Big-O</a> — O(log n)، الخوارزمية اللوغاريتمية النموذجية.",
-  "<a href=\"/dsa/two-pointers/\">المؤشّران</a> — مسح البيانات المفروزة الآخر.",
-  "<a href=\"/dsa/binary-search-trees/\">أشجار البحث الثنائية</a> — منطق التنصيف نفسه كبنية.",
-  "التالي: كيف يُفرَز الـ slice أصلًا — <a href=\"/dsa/sorting/\">الفرز</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الذي يجب أن يكون صحيحًا عن الـ slice قبل بحثه ثنائيًا؟</span> ",
-  " <span>يجب أن يكون مفروزًا بالترتيب نفسه الذي يفترضه البحث</span> ",
-  " <span>يجب أن يحوي قيمًا فريدة فقط</span> ",
-  " <span>يجب أن يكون طوله قوّة للعدد اثنين</span> ",
-  " <span>لا شيء — البحث الثنائيّ يعمل على أي slice</span> ",
-  "<span>يقرّر البحث الثنائيّ أي نصف يُبقي بالمقارنة مع عنصر المنتصف. وذلك القرار صالح فقط إن كانت البيانات مرتّبة؛ وعلى slice غير مفروز يُسقِط النصف الخطأ ويفوّت الهدف.</span>",
-  " 2.\n<span>لماذا تكتب `mid := lo + (hi-lo)/2` بدل `mid := (lo+hi)/2`؟</span> ",
-  " <span>`lo+hi` قد يطفح لفهارس كبيرة؛ و`lo + (hi-lo)/2` يحسب المنتصف نفسه دون طفح</span> ",
-  " <span>يعمل أسرع</span> ",
-  " <span>يقرّب لأعلى بدل أسفل</span> ",
-  " <span>إنهما لا يتساويان أبدًا</span> ",
-  "<span>لشرائح ضخمة قد يتجاوز `lo+hi` مدى العدد الصحيح ويلتفّ سالبًا. و`hi-lo` دائمًا ضمن المدى، فـ `lo + (hi-lo)/2` هو الصيغة الآمنة المكافئة.</span>",
-  " 3.\n<span>ماذا تعيد `sort.Search` حين لا يكون الهدف موجودًا؟</span> ",
-  " <span>الفهرس حيث سيُدرَج الهدف لإبقاء الـ slice مفروزًا</span> ",
-  " <span>-1</span> ",
-  " <span>طول الـ slice، دائمًا</span> ",
-  " <span>panic</span> ",
-  "<span>`sort.Search` يجد أصغر فهرس يصير عنده محمول صحيحًا — نقطة الإدراج. ثم تفحص ذلك الفهرس بنفسك لتأكيد ما إذا طابقت القيمة فعلًا.</span>",
-  " 4.\n<span>ما 'البحث الثنائيّ على الجواب'؟</span> ",
-  " <span>تنصيف مجال معامل رقميّ (سرعة، سعة، وقت) مُوجَّهًا بمحمول رتيب false→true — لا مجرّد فهارس slice</span> ",
-  " <span>البحث في سليستين معًا</span> ",
-  " <span>الفرز قبل البحث</span> ",
-  " <span>البحث من الطرفين</span> ",
-  "<span>كلما قلب اختبار نعم/لا من false إلى true مرّة واحدة بالضبط كلما نما معامل (مثل 'أيمكننا الانتهاء في ≤ t وقت؟')، يمكنك البحث الثنائيّ عن أصغر قيمة تنجح — سابرًا المحمول عند كل منتصف. إنه منطق التنصيف نفسه مُطبَّقًا على فضاء جواب، لا مصفوفة.</span>",
-  " 5.\n<span>لإيجاد أول عنصر ≥ x (الحدّ الأدنى) بين تكرارات محتملة، بماذا تستعين؟</span> ",
-  " <span>sort.Search(n, func(i int) bool { return a[i] &gt;= x }) — يعيد أقصى يسار فهرس يصمد عنده المحمول</span> ",
-  " <span>binarySearch العاديّ، الذي قد يحطّ على أي فهرس مطابِق</span> ",
-  " <span>مسح خطّيّ من النهاية</span> ",
-  " <span>مستحيل بالبحث الثنائيّ</span> ",
-  "<span>بحث ثنائيّ نموذجيّ يعيد *ما* فهرسًا مطابِقًا، لا الأول بالضرورة. ومحمول (a[i] &gt;= x) يعيد أقصى يسار موضع يصير الشرط فيه صحيحًا — الحدّ الأدنى — وهو ما تريده لعدّ التكرارات أو إيجاد المجالات. استعمل &gt; x للحدّ الأعلى.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Guessing a number between 1 and 100: a friend says “higher” or “lower” after each guess. Start at 50, then 75 or 25, then halve again — you corner the answer in about seven guesses, not a hundred. Binary search is exactly that, run against a sorted slice: every comparison throws away half of what’s left.",
+  "ar": "تخمين رقم بين 1 و100: يقول صديق «أعلى» أو «أدنى» بعد كل تخمين. ابدأ عند 50، ثم 75 أو 25، ثم نصّف مجدّدًا — فتحاصِر الجواب في نحو سبع تخمينات، لا مئة. والبحث الثنائي هو ذلك بالضبط، مُجرًى على slice مفروز: كل مقارنة ترمي نصف ما تبقّى."
+ },
+ {
+  "en": "Halve the range each step",
+  "ar": "نصّف المجال في كل خطوة"
+ },
+ {
+  "en": "Binary search keeps a window [lo, hi] of indices that could still hold the target. Look at the middle; if it’s too small, the answer must be to the right, so move lo past mid; if it’s too big, move hi before mid. Each step discards half the window, so n elements take about log₂(n) steps — 20 for a million.",
+  "ar": "البحث الثنائي يُبقي نافذة <code>[lo, hi]</code> من الفهارس التي قد تحمل الهدف بعد. انظر إلى المنتصف؛ إن كان أصغر من اللازم، فالجواب يمينًا، فحرّك <code>lo</code> بعد <code>mid</code>؛ وإن كان أكبر، حرّك <code>hi</code> قبل <code>mid</code>. وكل خطوة تُسقِط نصف النافذة، فـ n عنصر تأخذ نحو log₂(n) خطوة — 20 لمليون."
+ },
+ {
+  "en": "The whole algorithm is one loop. The details that trip people up are all about boundaries: the loop condition and how you move lo and hi.",
+  "ar": "الخوارزمية كلها حلقة واحدة. والتفاصيل التي تُعثِر الناس كلها عن الحدود: شرط الحلقة وكيف تحرّك <code>lo</code> و<code>hi</code>."
+ },
+ {
+  "en": "The off-by-one traps",
+  "ar": "مزالق الانزياح بمقدار واحد"
+ },
+ {
+  "en": "Three choices have to agree, or the loop spins forever or skips a value:",
+  "ar": "ثلاثة اختيارات يجب أن تتوافق، وإلا تلفّ الحلقة إلى الأبد أو تتخطّى قيمة:"
+ },
+ {
+  "en": "Loop condition lo <= hi. With an inclusive window, lo == hi is a real one-element range you must still inspect. Using < instead would miss it.",
+  "ar": "<strong>شرط الحلقة <code>lo &lt;= hi</code>.</strong> مع نافذة شاملة، <code>lo == hi</code> مجال حقيقيّ من عنصر واحد يجب فحصه بعد. واستعمال <code>&lt;</code> بدلًا منه سيفوّته."
+ },
+ {
+  "en": "lo = mid + 1 and hi = mid - 1. You already compared mid, so exclude it. Writing lo = mid (without +1) when a[mid] < target leaves the window the same size and loops forever.",
+  "ar": "<strong><code>lo = mid + 1</code> و<code>hi = mid - 1</code>.</strong> قارنت <code>mid</code> أصلًا، فاستبعِدها. وكتابة <code>lo = mid</code> (بلا <code>+1</code>) حين <code>a[mid] &lt; target</code> تترك النافذة بالحجم نفسه وتلفّ إلى الأبد."
+ },
+ {
+  "en": "mid := lo + (hi-lo)/2. Integer division rounds down, which keeps mid inside [lo, hi) when the window has two or more elements — exactly what the +1/-1 updates rely on.",
+  "ar": "<strong><code>mid := lo + (hi-lo)/2</code>.</strong> القسمة الصحيحة تقرّب لأسفل، مما يُبقي <code>mid</code> داخل <code>[lo, hi)</code> حين تحوي النافذة عنصرين أو أكثر — وهو بالضبط ما تعتمد عليه تحديثات <code>+1</code>/<code>-1</code>."
+ },
+ {
+  "en": "Reach for the standard library",
+  "ar": "الجأ إلى المكتبة القياسية"
+ },
+ {
+  "en": "You rarely hand-roll this in production. The stdlib has two ready-made tools:",
+  "ar": "نادرًا ما تصنع هذا يدويًا في الإنتاج. وللـ stdlib أداتان جاهزتان:"
+ },
+ {
+  "en": "slices.BinarySearch (Go 1.21+) — on an ordered slice it returns (index, found): the position if present, otherwise the index where the value would be inserted.",
+  "ar": "<a href=\"https://pkg.go.dev/slices#BinarySearch\"><code>slices.BinarySearch</code></a> (Go 1.21+) — على slice مرتّب تعيد <code>(index, found)</code>: الموضع إن وُجد، وإلا الفهرس حيث ستُدرَج القيمة."
+ },
+ {
+  "en": "sort.Search — the general form. You give it n and a predicate f(i) that is false … false true … true; it returns the first index where f is true. That’s the insertion point, so you check it yourself to confirm a real match.",
+  "ar": "<a href=\"https://pkg.go.dev/sort#Search\"><code>sort.Search</code></a> — الصيغة العامة. تعطيها <code>n</code> ومحمولًا <code>f(i)</code> هو <code>false … false true … true</code>؛ فتعيد أول فهرس يكون فيه <code>f</code> هو <code>true</code>. وذلك <strong>نقطة الإدراج</strong>، فتفحصها بنفسك لتأكيد مطابقة حقيقية."
+ },
+ {
+  "en": "This second form is the key idea: binary search isn’t only about slices. Any time you have a monotonic predicate — something that flips from false to true exactly once as a parameter grows — you can binary-search the smallest input that satisfies it. That’s “binary search on the answer”: instead of an index, you halve a numeric range (a speed, a capacity, a time) and probe the predicate at the midpoint.",
+  "ar": "هذه الصيغة الثانية هي الفكرة المفتاحية: البحث الثنائي ليس عن الشرائح فقط. فكلما كان لديك <strong>محمول رتيب (monotonic predicate)</strong> — شيء يقلب من false إلى true مرّة واحدة بالضبط كلما نما معامل — يمكنك البحث الثنائيّ عن أصغر مُدخل يلبّيه. وذلك «البحث الثنائيّ على الجواب»: بدل فهرس، تنصّف مجالًا رقميًا (سرعة، سعة، وقت) وتسبر المحمول عند المنتصف."
+ },
+ {
+  "en": "⚠️ Sorted, and the right order",
+  "ar": "<span>⚠️ مفروز، وبالترتيب الصحيح</span>"
+ },
+ {
+  "en": "Binary search silently returns wrong answers on unsorted data — there’s no error, just a miss. And the order must match the comparison: slices.BinarySearch and sort.Search with >= assume ascending order. If your slice is sorted descending, or by a custom key, you must use slices.BinarySearchFunc / sort.Search with a predicate that matches that order. Sorting once is O(n log n); if you search many times, that cost pays for itself.",
+  "ar": "البحث الثنائيّ يعيد أجوبة خاطئة بصمت على بيانات غير مفروزة — لا خطأ، مجرّد إخفاق. ويجب أن يطابق الترتيب المقارنة: <code>slices.BinarySearch</code> و<code>sort.Search</code> بـ <code>&gt;=</code> يفترضان ترتيبًا تصاعديًا. وإن كان slice مفروزًا تنازليًا، أو بمفتاح مخصّص، فيجب أن تستعمل <code>slices.BinarySearchFunc</code> / <code>sort.Search</code> بمحمول يطابق ذلك الترتيب. والفرز مرّة O(n log n)؛ وإن بحثت مرّات كثيرة، تسدّد تلك الكلفة نفسها."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "sorting — the prerequisite; binary search needs ordered data.",
+  "ar": "<a href=\"/dsa/sorting/\">الفرز</a> — الشرط المسبق؛ البحث الثنائيّ يحتاج بيانات مرتّبة."
+ },
+ {
+  "en": "Big-O — O(log n), the canonical logarithmic algorithm.",
+  "ar": "<a href=\"/dsa/big-o/\">Big-O</a> — O(log n)، الخوارزمية اللوغاريتمية النموذجية."
+ },
+ {
+  "en": "two pointers — the other sorted-data sweep.",
+  "ar": "<a href=\"/dsa/two-pointers/\">المؤشّران</a> — مسح البيانات المفروزة الآخر."
+ },
+ {
+  "en": "binary search trees — the same halving logic as a structure.",
+  "ar": "<a href=\"/dsa/binary-search-trees/\">أشجار البحث الثنائية</a> — منطق التنصيف نفسه كبنية."
+ },
+ {
+  "en": "Next: how the slice gets sorted in the first place — sorting.",
+  "ar": "التالي: كيف يُفرَز الـ slice أصلًا — <a href=\"/dsa/sorting/\">الفرز</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What must be true about the slice before you binary-search it?",
+  "ar": " 1.\n<span>ما الذي يجب أن يكون صحيحًا عن الـ slice قبل بحثه ثنائيًا؟</span> "
+ },
+ {
+  "en": "It must be sorted by the same order the search assumes",
+  "ar": " <span>يجب أن يكون مفروزًا بالترتيب نفسه الذي يفترضه البحث</span> "
+ },
+ {
+  "en": "It must contain only unique values",
+  "ar": " <span>يجب أن يحوي قيمًا فريدة فقط</span> "
+ },
+ {
+  "en": "It must have a power-of-two length",
+  "ar": " <span>يجب أن يكون طوله قوّة للعدد اثنين</span> "
+ },
+ {
+  "en": "Nothing — binary search works on any slice",
+  "ar": " <span>لا شيء — البحث الثنائيّ يعمل على أي slice</span> "
+ },
+ {
+  "en": "Binary search decides which half to keep by comparing against the middle element. That decision is only valid if the data is ordered; on an unsorted slice it discards the wrong half and misses the target.",
+  "ar": "<span>يقرّر البحث الثنائيّ أي نصف يُبقي بالمقارنة مع عنصر المنتصف. وذلك القرار صالح فقط إن كانت البيانات مرتّبة؛ وعلى slice غير مفروز يُسقِط النصف الخطأ ويفوّت الهدف.</span>"
+ },
+ {
+  "en": "2.Why write `mid := lo + (hi-lo)/2` instead of `mid := (lo+hi)/2`?",
+  "ar": " 2.\n<span>لماذا تكتب `mid := lo + (hi-lo)/2` بدل `mid := (lo+hi)/2`؟</span> "
+ },
+ {
+  "en": "`lo+hi` can overflow for large indices; `lo + (hi-lo)/2` computes the same midpoint without overflowing",
+  "ar": " <span>`lo+hi` قد يطفح لفهارس كبيرة؛ و`lo + (hi-lo)/2` يحسب المنتصف نفسه دون طفح</span> "
+ },
+ {
+  "en": "It runs faster",
+  "ar": " <span>يعمل أسرع</span> "
+ },
+ {
+  "en": "It rounds up instead of down",
+  "ar": " <span>يقرّب لأعلى بدل أسفل</span> "
+ },
+ {
+  "en": "They are never equal",
+  "ar": " <span>إنهما لا يتساويان أبدًا</span> "
+ },
+ {
+  "en": "For huge slices `lo+hi` can exceed the integer range and wrap negative. `hi-lo` is always within range, so `lo + (hi-lo)/2` is the safe, equivalent form.",
+  "ar": "<span>لشرائح ضخمة قد يتجاوز `lo+hi` مدى العدد الصحيح ويلتفّ سالبًا. و`hi-lo` دائمًا ضمن المدى، فـ `lo + (hi-lo)/2` هو الصيغة الآمنة المكافئة.</span>"
+ },
+ {
+  "en": "3.What does `sort.Search` return when the target is not present?",
+  "ar": " 3.\n<span>ماذا تعيد `sort.Search` حين لا يكون الهدف موجودًا؟</span> "
+ },
+ {
+  "en": "The index where the target would be inserted to keep the slice sorted",
+  "ar": " <span>الفهرس حيث سيُدرَج الهدف لإبقاء الـ slice مفروزًا</span> "
+ },
+ {
+  "en": "-1",
+  "ar": " <span>-1</span> "
+ },
+ {
+  "en": "The length of the slice, always",
+  "ar": " <span>طول الـ slice، دائمًا</span> "
+ },
+ {
+  "en": "A panic",
+  "ar": " <span>panic</span> "
+ },
+ {
+  "en": "`sort.Search` finds the smallest index where a predicate becomes true — the insertion point. You then check that index yourself to confirm whether the value actually matched.",
+  "ar": "<span>`sort.Search` يجد أصغر فهرس يصير عنده محمول صحيحًا — نقطة الإدراج. ثم تفحص ذلك الفهرس بنفسك لتأكيد ما إذا طابقت القيمة فعلًا.</span>"
+ },
+ {
+  "en": "4.What is 'binary search on the answer'?",
+  "ar": " 4.\n<span>ما 'البحث الثنائيّ على الجواب'؟</span> "
+ },
+ {
+  "en": "Halving a numeric parameter range (a speed, capacity, time) guided by a monotonic false→true predicate — not just slice indices",
+  "ar": " <span>تنصيف مجال معامل رقميّ (سرعة، سعة، وقت) مُوجَّهًا بمحمول رتيب false→true — لا مجرّد فهارس slice</span> "
+ },
+ {
+  "en": "Searching two slices at once",
+  "ar": " <span>البحث في سليستين معًا</span> "
+ },
+ {
+  "en": "Sorting before searching",
+  "ar": " <span>الفرز قبل البحث</span> "
+ },
+ {
+  "en": "Searching from both ends",
+  "ar": " <span>البحث من الطرفين</span> "
+ },
+ {
+  "en": "Whenever a yes/no test flips from false to true exactly once as a parameter grows (e.g. 'can we finish in ≤ t time?'), you can binary-search the smallest value that passes — probing the predicate at each midpoint. It's the same halving logic applied to an answer space, not an array.",
+  "ar": "<span>كلما قلب اختبار نعم/لا من false إلى true مرّة واحدة بالضبط كلما نما معامل (مثل 'أيمكننا الانتهاء في ≤ t وقت؟')، يمكنك البحث الثنائيّ عن أصغر قيمة تنجح — سابرًا المحمول عند كل منتصف. إنه منطق التنصيف نفسه مُطبَّقًا على فضاء جواب، لا مصفوفة.</span>"
+ },
+ {
+  "en": "5.To find the FIRST element ≥ x (lower bound) among possible duplicates, what do you use?",
+  "ar": " 5.\n<span>لإيجاد أول عنصر ≥ x (الحدّ الأدنى) بين تكرارات محتملة، بماذا تستعين؟</span> "
+ },
+ {
+  "en": "sort.Search(n, func(i int) bool { return a[i] >= x }) — it returns the leftmost index where the predicate holds",
+  "ar": " <span>sort.Search(n, func(i int) bool { return a[i] &gt;= x }) — يعيد أقصى يسار فهرس يصمد عنده المحمول</span> "
+ },
+ {
+  "en": "Plain binarySearch, which may land on any matching index",
+  "ar": " <span>binarySearch العاديّ، الذي قد يحطّ على أي فهرس مطابِق</span> "
+ },
+ {
+  "en": "Linear scan from the end",
+  "ar": " <span>مسح خطّيّ من النهاية</span> "
+ },
+ {
+  "en": "It's impossible with binary search",
+  "ar": " <span>مستحيل بالبحث الثنائيّ</span> "
+ },
+ {
+  "en": "A textbook binary search returns *some* matching index, not necessarily the first. A predicate-based search (a[i] >= x) returns the leftmost position the condition becomes true — the lower bound — which is what you want for counting duplicates or finding ranges. Use > x for the upper bound.",
+  "ar": "<span>بحث ثنائيّ نموذجيّ يعيد *ما* فهرسًا مطابِقًا، لا الأول بالضرورة. ومحمول (a[i] &gt;= x) يعيد أقصى يسار موضع يصير الشرط فيه صحيحًا — الحدّ الأدنى — وهو ما تريده لعدّ التكرارات أو إيجاد المجالات. استعمل &gt; x للحدّ الأعلى.</span>"
+ }
 ]

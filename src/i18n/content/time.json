@@ -1,57 +1,222 @@
 [
-  "<span>🕰️ تشبيه تقريبي</span>",
-  "تمنحك حزمة <code>time</code> ثلاث أدوات في واحدة: <strong>تقويمًا</strong> (لحظة <code>time.Time</code> — هذا التاريخ، وقراءة الساعة هذه، وهذه المنطقة الزمنية)، و<strong>مسطرة للمُدد</strong> (<code>time.Duration</code> — كم بين لحظتين)، و<strong>ساعة إيقاف</strong> (<code>time.Now</code> + <code>time.Since</code>). والغرابة الشهيرة في كيفية إخبارها بصيغة التاريخ — لا برموز <code>%Y%m%d</code>، بل بـ <em>تهجئة لحظة مرجعية واحدة بعينها</em>.",
-  "Time و Duration",
-  "الـ <code>time.Time</code> لحظة في الزمن؛ والـ <code>time.Duration</code> مدّة تُقاس بالنانوثانية، مع ثوابت مُسمّاة ودودة (<code>time.Second</code>، <code>time.Hour</code>). ولأن الـ <code>Duration</code> مجرّد <code>int64</code>، تُجري عليه الحساب مباشرةً:",
-  "تخطيط المرجع",
-  "هذا الجزء على الجميع تعلّمه مرّة. فبدلًا من رموز التنسيق، تستعمل Go <strong>لحظة مرجعية واحدة</strong> وتطلب منك كتابتها بالشكل الذي تريد أن تبدو به تواريخك. والمرجع هو <code>Mon Jan 2 15:04:05 MST 2006</code> — اختير لأن مكوّناته هي التسلسل <strong>1 2 3 4 5 6 7</strong> (الشهر=1، اليوم=2، الساعة=3 مساءً=15، الدقيقة=4، الثانية=5، السنة=06، المنطقة=−07):",
-  "فـ <code>\"2006-01-02\"</code> تاريخ ISO، و<code>\"15:04\"</code> ساعة 24، و<code>\"Mon, 02 Jan 2006\"</code> تاريخ قابل للقراءة، و<code>\"3:04 PM\"</code> ساعة 12. و<strong>التحليل يستعمل التخطيط نفسه</strong> — تصف هيئة المُدخل ويقرؤه <code>time.Parse</code>:",
-  "<span>🧪 استعمل ثوابت التخطيط المُعرَّفة مسبقًا</span>",
-  "لا تصنع الصيغ الشائعة يدويًا — تشحن <code>time</code> ثوابت: <code>time.RFC3339</code> (الافتراضي للواجهات/JSON)، و<code>time.RFC1123</code> (ترويسات HTTP)، و<code>time.Kitchen</code> (<code>3:04PM</code>)، و<code>time.DateOnly</code> و<code>time.TimeOnly</code> (Go 1.20+). و<code>time.RFC3339</code> هو ما يستعمله ترميز JSON وما تتوقّعه معظم واجهات الويب، ففضّله لأي شيء يعبر سلكًا.",
-  "المناطق، والساعة الرتيبة (monotonic)، والمساواة",
-  "يجمع الـ <code>time.Time</code> ثلاثة أشياء: قراءة ساعة الحائط، و<code>*time.Location</code> (المنطقة)، و— للقيم من <code>time.Now()</code> — قراءة <strong>ساعة رتيبة (monotonic)</strong>. وتلك الأخيرة سبب موثوقية قياس الزمن المنقضي حتى لو عدّل NTP ساعة الحائط في منتصف القياس. وهي أيضًا سبب وجوب مقارنة اللحظات بـ <code>Equal</code> لا بـ <code>==</code> أبدًا:",
-  "ساعة الإيقاف، والمؤقّتات، والـ tickers",
-  "لقياس عمل حقيقي، أحِطه بـ <code>time.Now()</code> / <code>time.Since()</code>. وللعمل المؤجَّل أو الدوري، استعمل المؤقّتات والـ tickers — لكن تذكّر أن الـ tickers يجب <strong>إيقافها</strong>:",
-  "اللبنات التي ستركّبها: <code>time.Sleep(d)</code> يوقف الـ goroutine الحالية مؤقتًا؛ و<code>&lt;-time.After(d)</code> channel يُطلِق مرّة واحدة بعد <code>d</code> (رائع داخل <a href=\"/concurrency/select/\"><code>select</code></a> للمُهَل)؛ و<code>time.NewTimer(d)</code> طلقة واحدة يمكنك <code>Stop</code>/<code>Reset</code>؛ و<code>time.NewTicker(d)</code> يُطلِق على فترات حتى يُوقَف.",
-  "متى تستعمل ماذا",
-  "<span>⚠️ أوقف الـ tickers؛ ولا تكرّر time.After في حلقة</span>",
-  "يستمرّ <code>time.NewTicker</code> في الإطلاق — ويُبقي مؤقّت runtime الخاص به حيًّا — حتى تستدعي <code>Stop()</code>، فالـ ticker المنسيّ يسرّب. واستدعاء <code>time.After</code> <strong>داخل حلقة ساخنة</strong> هو النسخة الأدقّ: كل تكرار يخصّص مؤقّتًا جديدًا تمامًا يعيش حتى يُطلِق، وقد يتراكم تحت الحمل. أعِد استعمال <code>Timer</code>/<code>Ticker</code>، واقرن المُهَل بـ <a href=\"/concurrency/context/\"><code>context</code></a> (<code>context.WithTimeout</code>) لينتشر الإلغاء بدل أن ينقضي فحسب.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يُرمَّز <code>time.Time</code> بصيغة RFC 3339 جاهزًا.",
-  "<a href=\"/concurrency/select/\">select</a> — <code>time.After</code> كحالة مهلة.",
-  "<a href=\"/concurrency/context/\">context</a> — <code>context.WithTimeout</code>/<code>WithDeadline</code> يُبنيان على <code>time</code> للإلغاء.",
-  "<a href=\"/concurrency/rate-limiting/\">rate limiting</a> — الـ tickers تقود أبسط مُحدِّد معدّل.",
-  "التالي: قراءة نظام الملفّات والكتابة فيه — <a href=\"/stdlib/files-and-os/\">files و os</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما تخطيط الوقت المرجعي في Go للتنسيق؟</span> ",
-  " <span>Mon Jan 2 15:04:05 MST 2006 — الأرقام 1,2,3,4,5,6,7 بالترتيب</span> ",
-  " <span>YYYY-MM-DD HH:mm:ss</span> ",
-  " <span>%Y-%m-%d مثل strftime في C</span> ",
-  " <span>أي سلسلة تحبّها</span> ",
-  "<span>بدلًا من الرموز الغامضة، تستعمل Go لحظة مرجعية واحدة بعينها — 01/02 03:04:05PM '06 -0700 (أي 1 2 3 4 5 6 7). تكتب المُخرَج الذي تريده مستعملًا تلك الأرقام، مثلًا \"2006-01-02\".</span>",
-  " 2.\n<span>ما هو time.Duration تحت الغطاء؟</span> ",
-  " <span>عدّ int64 من النانوثوانٍ، مع دوال مساعِدة وثوابت مثل time.Second</span> ",
-  " <span>struct يحمل الساعات والدقائق والثواني</span> ",
-  " <span>float64 من الثواني</span> ",
-  " <span>سلسلة مثل \"1h30m\"</span> ",
-  "<span>الـ Duration هو int64 نانوثانية. ولهذا تعمل 90 * time.Minute وتعيد d.Hours() القيمة 1.5 — إنه حساب على رقم، مع ثوابت مُسمّاة للوضوح.</span>",
-  " 3.\n<span>كيف تقيس كم استغرقت عملية؟</span> ",
-  " <span>start := time.Now(); … ; elapsed := time.Since(start)</span> ",
-  " <span>اطرح سلسلتين</span> ",
-  " <span>time.Sleep ثم اقرأ الساعة</span> ",
-  " <span>لا سبيل في المكتبة القياسية</span> ",
-  "<span>يلتقط time.Now() لحظة؛ وتعيد time.Since(start) المدّة المنقضية. ويحمل Time في Go قراءة ساعة رتيبة فيبقى هذا صحيحًا حتى لو تغيّرت ساعة الحائط.</span>",
-  " 4.\n<span>لماذا ينبغي مقارنة اللحظات بـ t.Equal(u) بدلًا من t == u؟</span> ",
-  " <span>قيمتا Time للحظة نفسها قد تختلفان في المنطقة أو القراءة الرتيبة، فقد يقول == إنهما مختلفتان؛ بينما تقارن Equal اللحظة الفعلية</span> ",
-  " <span>== لا يُصرَّف لـ time.Time</span> ",
-  " <span>Equal أسرع فقط</span> ",
-  " <span>لا فرق</span> ",
-  "<span>يجمع time.Time ساعة الحائط، والقراءة الرتيبة، و*Location. وقد تسمّي قيمتان اللحظة نفسها في منطقتين مختلفتين، أو تحمل إحداهما قراءة رتيبة تفتقدها الأخرى، فقد يكون == خاطئًا. وتقارن t.Equal(u) اللحظة نفسها.</span>",
-  " 5.\n<span>ماذا يحدث لـ time.Ticker لم توقفه قط بـ Stop()؟</span> ",
-  " <span>يستمرّ في الإطلاق ويسرّب موارده الأساسية حتى يخرج البرنامج</span> ",
-  " <span>يوقفه جامع المهملات حين يخرج من النطاق</span> ",
-  " <span>يتوقّف بعد طقّة واحدة</span> ",
-  " <span>لا شيء — الـ tickers مجانية</span> ",
-  "<span>يحمل الـ Ticker مؤقّت runtime يستمرّ في التسليم على قناته؛ ولن يستردّه الـ GC ما دام نشطًا. أجِّل دائمًا ticker.Stop(). (لـ time.After المزلق نفسه في حلقة — كل استدعاء يخصّص مؤقّتًا جديدًا.)</span>"
+ {
+  "en": "🕰️ Analogy",
+  "ar": "<span>🕰️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "The time package gives you three instruments in one: a calendar (a time.Time instant — this date, this clock reading, this zone), a ruler for spans (time.Duration — how long between two instants), and a stopwatch (time.Now + time.Since). The famous oddity is how you tell it a date format — not with %Y%m%d codes, but by spelling out one specific reference moment.",
+  "ar": "تمنحك حزمة <code>time</code> ثلاث أدوات في واحدة: <strong>تقويمًا</strong> (لحظة <code>time.Time</code> — هذا التاريخ، وقراءة الساعة هذه، وهذه المنطقة الزمنية)، و<strong>مسطرة للمُدد</strong> (<code>time.Duration</code> — كم بين لحظتين)، و<strong>ساعة إيقاف</strong> (<code>time.Now</code> + <code>time.Since</code>). والغرابة الشهيرة في كيفية إخبارها بصيغة التاريخ — لا برموز <code>%Y%m%d</code>، بل بـ <em>تهجئة لحظة مرجعية واحدة بعينها</em>."
+ },
+ {
+  "en": "Time and Duration",
+  "ar": "Time و Duration"
+ },
+ {
+  "en": "A time.Time is an instant in time; a time.Duration is a span measured in nanoseconds, with friendly named constants (time.Second, time.Hour). Because a Duration is just an int64, you do arithmetic on it directly:",
+  "ar": "الـ <code>time.Time</code> لحظة في الزمن؛ والـ <code>time.Duration</code> مدّة تُقاس بالنانوثانية، مع ثوابت مُسمّاة ودودة (<code>time.Second</code>، <code>time.Hour</code>). ولأن الـ <code>Duration</code> مجرّد <code>int64</code>، تُجري عليه الحساب مباشرةً:"
+ },
+ {
+  "en": "The reference layout",
+  "ar": "تخطيط المرجع"
+ },
+ {
+  "en": "This is the part everyone has to learn once. Rather than format codes, Go uses one reference instant and asks you to write it the way you want your dates to look. The reference is Mon Jan 2 15:04:05 MST 2006 — chosen because its components are the sequence 1 2 3 4 5 6 7 (month=1, day=2, hour=3pm=15, minute=4, second=5, year=06, zone=−07):",
+  "ar": "هذا الجزء على الجميع تعلّمه مرّة. فبدلًا من رموز التنسيق، تستعمل Go <strong>لحظة مرجعية واحدة</strong> وتطلب منك كتابتها بالشكل الذي تريد أن تبدو به تواريخك. والمرجع هو <code>Mon Jan 2 15:04:05 MST 2006</code> — اختير لأن مكوّناته هي التسلسل <strong>1 2 3 4 5 6 7</strong> (الشهر=1، اليوم=2، الساعة=3 مساءً=15، الدقيقة=4، الثانية=5، السنة=06، المنطقة=−07):"
+ },
+ {
+  "en": "So \"2006-01-02\" is an ISO date, \"15:04\" is a 24-hour clock, \"Mon, 02 Jan 2006\" is a readable date, and \"3:04 PM\" is a 12-hour clock. Parsing uses the same layout — you describe the input’s shape and time.Parse reads it:",
+  "ar": "فـ <code>\"2006-01-02\"</code> تاريخ ISO، و<code>\"15:04\"</code> ساعة 24، و<code>\"Mon, 02 Jan 2006\"</code> تاريخ قابل للقراءة، و<code>\"3:04 PM\"</code> ساعة 12. و<strong>التحليل يستعمل التخطيط نفسه</strong> — تصف هيئة المُدخل ويقرؤه <code>time.Parse</code>:"
+ },
+ {
+  "en": "🧪 Use the predefined layout constants",
+  "ar": "<span>🧪 استعمل ثوابت التخطيط المُعرَّفة مسبقًا</span>"
+ },
+ {
+  "en": "Don’t hand-roll common formats — time ships constants: time.RFC3339 (the API/JSON default), time.RFC1123 (HTTP headers), time.Kitchen (3:04PM), time.DateOnly and time.TimeOnly (Go 1.20+). time.RFC3339 is what JSON marshaling uses and what most web APIs expect, so prefer it for anything that crosses a wire.",
+  "ar": "لا تصنع الصيغ الشائعة يدويًا — تشحن <code>time</code> ثوابت: <code>time.RFC3339</code> (الافتراضي للواجهات/JSON)، و<code>time.RFC1123</code> (ترويسات HTTP)، و<code>time.Kitchen</code> (<code>3:04PM</code>)، و<code>time.DateOnly</code> و<code>time.TimeOnly</code> (Go 1.20+). و<code>time.RFC3339</code> هو ما يستعمله ترميز JSON وما تتوقّعه معظم واجهات الويب، ففضّله لأي شيء يعبر سلكًا."
+ },
+ {
+  "en": "Zones, the monotonic clock, and equality",
+  "ar": "المناطق، والساعة الرتيبة (monotonic)، والمساواة"
+ },
+ {
+  "en": "A time.Time bundles three things: a wall-clock reading, a *time.Location (zone), and — for values from time.Now() — a monotonic clock reading. That last one is why elapsed-time measurement is reliable even if NTP adjusts the wall clock mid-measurement. It’s also why you should compare instants with Equal and never with ==:",
+  "ar": "يجمع الـ <code>time.Time</code> ثلاثة أشياء: قراءة ساعة الحائط، و<code>*time.Location</code> (المنطقة)، و— للقيم من <code>time.Now()</code> — قراءة <strong>ساعة رتيبة (monotonic)</strong>. وتلك الأخيرة سبب موثوقية قياس الزمن المنقضي حتى لو عدّل NTP ساعة الحائط في منتصف القياس. وهي أيضًا سبب وجوب مقارنة اللحظات بـ <code>Equal</code> لا بـ <code>==</code> أبدًا:"
+ },
+ {
+  "en": "The stopwatch, timers, and tickers",
+  "ar": "ساعة الإيقاف، والمؤقّتات، والـ tickers"
+ },
+ {
+  "en": "To measure real work, bracket it with time.Now() / time.Since(). For delayed or periodic work, use timers and tickers — but remember tickers must be stopped:",
+  "ar": "لقياس عمل حقيقي، أحِطه بـ <code>time.Now()</code> / <code>time.Since()</code>. وللعمل المؤجَّل أو الدوري، استعمل المؤقّتات والـ tickers — لكن تذكّر أن الـ tickers يجب <strong>إيقافها</strong>:"
+ },
+ {
+  "en": "The building blocks you’ll combine: time.Sleep(d) pauses the current goroutine; <-time.After(d) is a channel that fires once after d (great in a select for timeouts); time.NewTimer(d) is a one-shot you can Stop/Reset; time.NewTicker(d) fires on an interval until stopped.",
+  "ar": "اللبنات التي ستركّبها: <code>time.Sleep(d)</code> يوقف الـ goroutine الحالية مؤقتًا؛ و<code>&lt;-time.After(d)</code> channel يُطلِق مرّة واحدة بعد <code>d</code> (رائع داخل <a href=\"/concurrency/select/\"><code>select</code></a> للمُهَل)؛ و<code>time.NewTimer(d)</code> طلقة واحدة يمكنك <code>Stop</code>/<code>Reset</code>؛ و<code>time.NewTicker(d)</code> يُطلِق على فترات حتى يُوقَف."
+ },
+ {
+  "en": "When to use what",
+  "ar": "متى تستعمل ماذا"
+ },
+ {
+  "en": "⚠️ Stop your tickers; don't loop time.After",
+  "ar": "<span>⚠️ أوقف الـ tickers؛ ولا تكرّر time.After في حلقة</span>"
+ },
+ {
+  "en": "A time.NewTicker keeps firing — and keeps its runtime timer alive — until you call Stop(), so a forgotten ticker leaks. Calling time.After inside a hot loop is the subtler version: each iteration allocates a brand-new timer that lives until it fires, which can pile up under load. Reuse a Timer/Ticker, and pair timeouts with context (context.WithTimeout) so cancellation propagates instead of just elapsing.",
+  "ar": "يستمرّ <code>time.NewTicker</code> في الإطلاق — ويُبقي مؤقّت runtime الخاص به حيًّا — حتى تستدعي <code>Stop()</code>، فالـ ticker المنسيّ يسرّب. واستدعاء <code>time.After</code> <strong>داخل حلقة ساخنة</strong> هو النسخة الأدقّ: كل تكرار يخصّص مؤقّتًا جديدًا تمامًا يعيش حتى يُطلِق، وقد يتراكم تحت الحمل. أعِد استعمال <code>Timer</code>/<code>Ticker</code>، واقرن المُهَل بـ <a href=\"/concurrency/context/\"><code>context</code></a> (<code>context.WithTimeout</code>) لينتشر الإلغاء بدل أن ينقضي فحسب."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "encoding/json — time.Time marshals as RFC 3339 out of the box.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يُرمَّز <code>time.Time</code> بصيغة RFC 3339 جاهزًا."
+ },
+ {
+  "en": "select — time.After as a timeout case.",
+  "ar": "<a href=\"/concurrency/select/\">select</a> — <code>time.After</code> كحالة مهلة."
+ },
+ {
+  "en": "context — context.WithTimeout/WithDeadline build on time for cancellation.",
+  "ar": "<a href=\"/concurrency/context/\">context</a> — <code>context.WithTimeout</code>/<code>WithDeadline</code> يُبنيان على <code>time</code> للإلغاء."
+ },
+ {
+  "en": "rate limiting — tickers drive the simplest rate limiter.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">rate limiting</a> — الـ tickers تقود أبسط مُحدِّد معدّل."
+ },
+ {
+  "en": "Next: reading and writing the filesystem — files & os.",
+  "ar": "التالي: قراءة نظام الملفّات والكتابة فيه — <a href=\"/stdlib/files-and-os/\">files و os</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is Go's reference time layout for formatting?",
+  "ar": " 1.\n<span>ما تخطيط الوقت المرجعي في Go للتنسيق؟</span> "
+ },
+ {
+  "en": "Mon Jan 2 15:04:05 MST 2006 — the digits 1,2,3,4,5,6,7 in order",
+  "ar": " <span>Mon Jan 2 15:04:05 MST 2006 — الأرقام 1,2,3,4,5,6,7 بالترتيب</span> "
+ },
+ {
+  "en": "YYYY-MM-DD HH:mm:ss",
+  "ar": " <span>YYYY-MM-DD HH:mm:ss</span> "
+ },
+ {
+  "en": "%Y-%m-%d like C strftime",
+  "ar": " <span>%Y-%m-%d مثل strftime في C</span> "
+ },
+ {
+  "en": "Any string you like",
+  "ar": " <span>أي سلسلة تحبّها</span> "
+ },
+ {
+  "en": "Instead of cryptic codes, Go uses one specific reference instant — 01/02 03:04:05PM '06 -0700 (i.e. 1 2 3 4 5 6 7). You write the output you want using those numbers, e.g. \"2006-01-02\".",
+  "ar": "<span>بدلًا من الرموز الغامضة، تستعمل Go لحظة مرجعية واحدة بعينها — 01/02 03:04:05PM '06 -0700 (أي 1 2 3 4 5 6 7). تكتب المُخرَج الذي تريده مستعملًا تلك الأرقام، مثلًا \"2006-01-02\".</span>"
+ },
+ {
+  "en": "2.What is a time.Duration under the hood?",
+  "ar": " 2.\n<span>ما هو time.Duration تحت الغطاء؟</span> "
+ },
+ {
+  "en": "An int64 count of nanoseconds, with helper methods and constants like time.Second",
+  "ar": " <span>عدّ int64 من النانوثوانٍ، مع دوال مساعِدة وثوابت مثل time.Second</span> "
+ },
+ {
+  "en": "A struct holding hours, minutes, seconds",
+  "ar": " <span>struct يحمل الساعات والدقائق والثواني</span> "
+ },
+ {
+  "en": "A float64 of seconds",
+  "ar": " <span>float64 من الثواني</span> "
+ },
+ {
+  "en": "A string like \"1h30m\"",
+  "ar": " <span>سلسلة مثل \"1h30m\"</span> "
+ },
+ {
+  "en": "Duration is int64 nanoseconds. That's why 90 * time.Minute works and d.Hours() returns 1.5 — it's arithmetic on a number, with named constants for readability.",
+  "ar": "<span>الـ Duration هو int64 نانوثانية. ولهذا تعمل 90 * time.Minute وتعيد d.Hours() القيمة 1.5 — إنه حساب على رقم، مع ثوابت مُسمّاة للوضوح.</span>"
+ },
+ {
+  "en": "3.How do you measure how long an operation took?",
+  "ar": " 3.\n<span>كيف تقيس كم استغرقت عملية؟</span> "
+ },
+ {
+  "en": "start := time.Now(); … ; elapsed := time.Since(start)",
+  "ar": " <span>start := time.Now(); … ; elapsed := time.Since(start)</span> "
+ },
+ {
+  "en": "Subtract two strings",
+  "ar": " <span>اطرح سلسلتين</span> "
+ },
+ {
+  "en": "time.Sleep then read the clock",
+  "ar": " <span>time.Sleep ثم اقرأ الساعة</span> "
+ },
+ {
+  "en": "There's no way in the standard library",
+  "ar": " <span>لا سبيل في المكتبة القياسية</span> "
+ },
+ {
+  "en": "time.Now() captures an instant; time.Since(start) returns the Duration elapsed. Go's Time carries a monotonic clock reading so this stays correct even if the wall clock changes.",
+  "ar": "<span>يلتقط time.Now() لحظة؛ وتعيد time.Since(start) المدّة المنقضية. ويحمل Time في Go قراءة ساعة رتيبة فيبقى هذا صحيحًا حتى لو تغيّرت ساعة الحائط.</span>"
+ },
+ {
+  "en": "4.Why should you compare instants with t.Equal(u) instead of t == u?",
+  "ar": " 4.\n<span>لماذا ينبغي مقارنة اللحظات بـ t.Equal(u) بدلًا من t == u؟</span> "
+ },
+ {
+  "en": "Two Times for the same moment can differ in location or monotonic reading, so == may say false; Equal compares the actual instant",
+  "ar": " <span>قيمتا Time للحظة نفسها قد تختلفان في المنطقة أو القراءة الرتيبة، فقد يقول == إنهما مختلفتان؛ بينما تقارن Equal اللحظة الفعلية</span> "
+ },
+ {
+  "en": "== doesn't compile for time.Time",
+  "ar": " <span>== لا يُصرَّف لـ time.Time</span> "
+ },
+ {
+  "en": "Equal is just faster",
+  "ar": " <span>Equal أسرع فقط</span> "
+ },
+ {
+  "en": "There's no difference",
+  "ar": " <span>لا فرق</span> "
+ },
+ {
+  "en": "A time.Time bundles wall clock, monotonic reading, and *Location. Two values can name the same instant in different zones, or one may carry a monotonic reading the other lacks, so == can be false. t.Equal(u) compares the instant itself.",
+  "ar": "<span>يجمع time.Time ساعة الحائط، والقراءة الرتيبة، و*Location. وقد تسمّي قيمتان اللحظة نفسها في منطقتين مختلفتين، أو تحمل إحداهما قراءة رتيبة تفتقدها الأخرى، فقد يكون == خاطئًا. وتقارن t.Equal(u) اللحظة نفسها.</span>"
+ },
+ {
+  "en": "5.What happens to a time.Ticker you never Stop()?",
+  "ar": " 5.\n<span>ماذا يحدث لـ time.Ticker لم توقفه قط بـ Stop()؟</span> "
+ },
+ {
+  "en": "It keeps firing and leaks its underlying resources until the program exits",
+  "ar": " <span>يستمرّ في الإطلاق ويسرّب موارده الأساسية حتى يخرج البرنامج</span> "
+ },
+ {
+  "en": "The garbage collector stops it when it goes out of scope",
+  "ar": " <span>يوقفه جامع المهملات حين يخرج من النطاق</span> "
+ },
+ {
+  "en": "It stops after one tick",
+  "ar": " <span>يتوقّف بعد طقّة واحدة</span> "
+ },
+ {
+  "en": "Nothing — tickers are free",
+  "ar": " <span>لا شيء — الـ tickers مجانية</span> "
+ },
+ {
+  "en": "A Ticker holds a runtime timer that keeps delivering on its channel; the GC will not reclaim it while it's active. Always defer ticker.Stop(). (time.After has the same trap in a loop — each call allocates a fresh timer.)",
+  "ar": "<span>يحمل الـ Ticker مؤقّت runtime يستمرّ في التسليم على قناته؛ ولن يستردّه الـ GC ما دام نشطًا. أجِّل دائمًا ticker.Stop(). (لـ time.After المزلق نفسه في حلقة — كل استدعاء يخصّص مؤقّتًا جديدًا.)</span>"
+ }
 ]

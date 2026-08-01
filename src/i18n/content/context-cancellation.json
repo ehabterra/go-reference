@@ -1,62 +1,242 @@
 [
-  " <span>📢 تشبيه تقريبي</span> ",
-  "تصدر شركة أمرًا بـ«إيقاف العمل» من القمة. فيتدرّج نزولًا عبر الهيكل التنظيمي — كل قسم وفريق كان منصتًا يسمعه فيتوقف. لا أحد يواصل العمل على مشروع أُلغي. <code>context.Context</code> هو ذلك الأمر، متدفقًا نزولًا عبر شجرة من الـ goroutines.",
-  "المشكلة",
-  "يُطلق طلبٌ ما goroutines، تطلق بدورها مزيدًا منها. وحين يُلغى الطلب — انقطع العميل، أو انقضى موعد نهائي، أو فشل شقيق — ينبغي أن يتوقف كل ذلك العمل فورًا، دون تسريب أي goroutines. وتمرير channel من نوع <code>done</code> مخصّص عبر كل دالة أمرٌ ممل. <code>context.Context</code> يوحّد ذلك: قيمة واحدة تحمل الإلغاء والمواعيد النهائية والبيانات المرتبطة بالطلب نزولًا عبر الشجرة كلها.",
-  "البنية",
-  "Go بأسلوبها الاصطلاحي",
-  "<code>ctx</code> هو الوسيط الأول؛ والعمّال يستخدمون select على <code>ctx.Done()</code>. وانتهاء المهلة يلغي الشجرة كاملةً تلقائيًا. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 Context هو channel الـ 'done' الحديث</span> ",
-  "استعملت الأنماط السابقة channel من نوع <code>done</code> مصنوعًا يدويًا (<a href=\"/patterns/pipeline/\">Pipeline</a>، <a href=\"/patterns/generator/\">Generator</a>). وفي الشفرة الواقعية، يؤدي <code>ctx.Done()</code> ذلك الدور — لكنه يحمل أيضًا <strong>مواعيد نهائية</strong> و<strong>قيمًا</strong>، وهو قابل للتركيب: ألغِ أبًا فيُلغى كل context مشتق منه. والأعراف هي: مرّر <code>ctx</code> بوصفه <strong>الوسيط الأول</strong>، ولا تخزّنه في بنية struct أبدًا، واستخدم دائمًا <code>defer cancel()</code>، واستعمل <code>ctx.Value</code> بحذر للبيانات المرتبطة بالطلب حقًا.",
-  "الـ constructors الأربعة",
-  "كل context يشتقّ من أبٍ، مكوّنًا شجرةً حيث يُلغي إلغاءُ عقدةٍ شجرتَها الفرعية كلها:",
-  "مرّر <code>ctx</code> كـ <strong>المعامل الأول</strong> (<code>func F(ctx context.Context, …)</code>)، ولا تخزّنه في struct أبدًا، و<code>defer cancel()</code> لحظة إنشاء واحد قابل للإلغاء. وصفحة context في <a href=\"/concurrency/context/\">مسار التزامن</a> تغطّي قواعد النشر بتعمّق.",
-  "في المكتبة القياسية",
-  "<strong><code>http.Request.Context()</code></strong> — يُلغى عند انقطاع العميل.",
-  "<strong><code>database/sql</code></strong> <code>QueryContext</code>، <code>ExecContext</code> — لإجهاض الاستعلامات البطيئة.",
-  "<strong><code>os/signal.NotifyContext</code></strong> — context يُلغى عند SIGINT/SIGTERM من أجل إغلاق رشيق.",
-  "المزالق",
-  " <span>⚠️ نسيان cancel() تسريب</span> ",
-  "يبدأ <code>WithCancel</code> و<code>WithTimeout</code> مسكَ دفاتر داخليًا (ومؤقّتًا). فإن لم تستدعِ <code>cancel</code> المُعاد أبدًا، ظل ذلك حيًا حتى يُلغى الـ context الأب — تسريب بطيء سيحذّرك منه المُدقّق (<code>go vet</code>). اكتب <code>defer cancel()</code> في السطر التالي لإنشائك الـ context، في كل مرة.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "تحتاج إلى إلغاء شجرة كاملة من الـ goroutines من مكان واحد.",
-  "تريد مهلات أو مواعيد نهائية على العمليات (الطلبات، الاستعلامات، الـ RPCs).",
-  "يجب أن تسافر قيمة (معرّف طلب، مصادقة) مع الاستدعاء عبر الحزم.",
-  "⛔ أعد التفكير حين",
-  "تخزّن context في بنية struct لوقت لاحق — مرّره بوصفه الوسيط الأول بدلًا من ذلك.",
-  "تستخدم ctx.Value بوصفه حقيبة وسائط عامة الغرض.",
-  "تكون الشفرة محلية بحتة دون إلغاء أو عبور للحدود.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الغرض الأساسي من context.Context؟</span> ",
-  " <span>حمل الإلغاء والمواعيد النهائية والقيم المرتبطة بالطلب عبر حدود الـ API</span> ",
-  " <span>تخزين الإعدادات العامة</span> ",
-  " <span>استبدال الـ channels كليًا</span> ",
-  " <span>التسجيل</span> ",
-  " <span>Context هو الطريقة القياسية للإشارة إلى الإلغاء، وفرض المواعيد النهائية، وتمرير البيانات المرتبطة بالطلب نزولًا عبر شجرة الاستدعاءات.</span> ",
-  " 2.\n<span>كيف يتفاعل الـ goroutine مع الإلغاء؟</span> ",
-  " <span>يستخدم select على &lt;-ctx.Done() ويعود حين تُطلَق</span> ",
-  " <span>يستطلع ctx.Err() في حلقة محكمة</span> ",
-  " <span>يستدعي ctx.Cancel()</span> ",
-  " <span>يُحدث panic</span> ",
-  " <span>يُرجع ctx.Done() قناة channel تُغلق عند الإلغاء أو الموعد النهائي؛ فتستخدم الـ goroutines select عليها وتعود، ثم يبيّن ctx.Err() السبب.</span> ",
-  " 3.\n<span>ما الذي يجب عليك فعله دائمًا بدالة cancel المُعادة من WithCancel/WithTimeout؟</span> ",
-  " <span>استدعاؤها (عادةً عبر defer) لتحرير موارد الـ context</span> ",
-  " <span>تجاهلها</span> ",
-  " <span>تخزينها عالميًا</span> ",
-  " <span>تمريرها إلى كل goroutine</span> ",
-  " <span>عدم استدعاء cancel يسرّب مؤقّت/goroutine الـ context حتى يُلغى الأب. والقاعدة هي `defer cancel()` فور الإنشاء مباشرةً.</span> ",
-  " 4.\n<span>أي constructor يعطي context يُلغى تلقائيًّا بعد مدّة؟</span> ",
-  " <span>context.WithTimeout(parent, d) (أو WithDeadline لوقت مطلق)</span> ",
-  " <span>context.WithCancel(parent)</span> ",
-  " <span>context.Background()</span> ",
-  " <span>context.WithValue(parent, k, v)</span> ",
-  " <span>WithTimeout/WithDeadline يُعيدان context يُلغى عند انطلاق المؤقّت أو عند استدعائك cancel، أيّهما أوّلًا. وWithCancel يُلغي يدويًّا فقط؛ وBackground هو الجذر الفارغ؛ وWithValue يرفق بيانات.</span> ",
-  " 5.\n<span>ما القاعدة لمفاتيح context.WithValue؟</span> ",
-  " <span>استعمل نوع مفتاح مخصّصًا غير مُصدَّر (لا string) لتفادي التصادمات، واحجزه للبيانات المرتبطة بالطلب — لا لمعاملات الدوال الاختيارية</span> ",
-  " <span>استعمل دائمًا مفاتيح string عادية</span> ",
-  " <span>يجب أن تكون المفاتيح أعدادًا صحيحة</span> ",
-  " <span>أي string عامّ مُصدَّر مقبول</span> ",
-  " <span>مفتاح string قد يصطدم بمفتاح حزمة أخرى. عرّف type ctxKey struct{} (أو ثابتًا مُنمَّطًا غير مُصدَّر) كي يكون المفتاح فريدًا. وctx.Value للنطاق المرتبط بالطلب الشامل (معرّفات التتبّع، المصادقة) — وتمرير المعاملات العادية عبره يُخفي الاعتماديات وهو نمط مضادّ.</span> "
+ {
+  "en": "📢 Analogy",
+  "ar": " <span>📢 تشبيه تقريبي</span> "
+ },
+ {
+  "en": "A company issues a “stop work” order from the top. It cascades down the org chart — every department and team that was listening hears it and halts. Nobody keeps working on a cancelled project. context.Context is that order, flowing down a tree of goroutines.",
+  "ar": "تصدر شركة أمرًا بـ«إيقاف العمل» من القمة. فيتدرّج نزولًا عبر الهيكل التنظيمي — كل قسم وفريق كان منصتًا يسمعه فيتوقف. لا أحد يواصل العمل على مشروع أُلغي. <code>context.Context</code> هو ذلك الأمر، متدفقًا نزولًا عبر شجرة من الـ goroutines."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "A request spawns goroutines, which spawn more. When the request is cancelled — the client hung up, a deadline passed, a sibling failed — all of that work should stop, promptly, without leaking goroutines. Threading a bespoke done channel through every function is tedious. context.Context standardizes it: one value carries cancellation, deadlines, and request-scoped data down the whole tree.",
+  "ar": "يُطلق طلبٌ ما goroutines، تطلق بدورها مزيدًا منها. وحين يُلغى الطلب — انقطع العميل، أو انقضى موعد نهائي، أو فشل شقيق — ينبغي أن يتوقف كل ذلك العمل فورًا، دون تسريب أي goroutines. وتمرير channel من نوع <code>done</code> مخصّص عبر كل دالة أمرٌ ممل. <code>context.Context</code> يوحّد ذلك: قيمة واحدة تحمل الإلغاء والمواعيد النهائية والبيانات المرتبطة بالطلب نزولًا عبر الشجرة كلها."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "Go بأسلوبها الاصطلاحي"
+ },
+ {
+  "en": "ctx is the first parameter; workers select on ctx.Done(). A timeout cancels the whole tree automatically. Edit and Run:",
+  "ar": "<code>ctx</code> هو الوسيط الأول؛ والعمّال يستخدمون select على <code>ctx.Done()</code>. وانتهاء المهلة يلغي الشجرة كاملةً تلقائيًا. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 Context is the modern 'done' channel",
+  "ar": " <span>🐹 Context هو channel الـ 'done' الحديث</span> "
+ },
+ {
+  "en": "Earlier patterns used a hand-rolled done channel (Pipeline, Generator). In real code, ctx.Done() plays that role — but it also carries deadlines and values, and it composes: cancel a parent and every derived context cancels too. The conventions: pass ctx as the first argument, never store it in a struct, always defer cancel(), and use ctx.Value sparingly for genuinely request-scoped data.",
+  "ar": "استعملت الأنماط السابقة channel من نوع <code>done</code> مصنوعًا يدويًا (<a href=\"/patterns/pipeline/\">Pipeline</a>، <a href=\"/patterns/generator/\">Generator</a>). وفي الشفرة الواقعية، يؤدي <code>ctx.Done()</code> ذلك الدور — لكنه يحمل أيضًا <strong>مواعيد نهائية</strong> و<strong>قيمًا</strong>، وهو قابل للتركيب: ألغِ أبًا فيُلغى كل context مشتق منه. والأعراف هي: مرّر <code>ctx</code> بوصفه <strong>الوسيط الأول</strong>، ولا تخزّنه في بنية struct أبدًا، واستخدم دائمًا <code>defer cancel()</code>، واستعمل <code>ctx.Value</code> بحذر للبيانات المرتبطة بالطلب حقًا."
+ },
+ {
+  "en": "The four constructors",
+  "ar": "الـ constructors الأربعة"
+ },
+ {
+  "en": "Every context derives from a parent, forming a tree where cancelling a node cancels its whole subtree:",
+  "ar": "كل context يشتقّ من أبٍ، مكوّنًا شجرةً حيث يُلغي إلغاءُ عقدةٍ شجرتَها الفرعية كلها:"
+ },
+ {
+  "en": "Pass ctx as the first parameter (func F(ctx context.Context, …)), never store it in a struct, and defer cancel() the moment you create a cancellable one. The concurrency track’s context page covers the propagation rules in depth.",
+  "ar": "مرّر <code>ctx</code> كـ <strong>المعامل الأول</strong> (<code>func F(ctx context.Context, …)</code>)، ولا تخزّنه في struct أبدًا، و<code>defer cancel()</code> لحظة إنشاء واحد قابل للإلغاء. وصفحة context في <a href=\"/concurrency/context/\">مسار التزامن</a> تغطّي قواعد النشر بتعمّق."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "http.Request.Context() — cancelled when the client disconnects.",
+  "ar": "<strong><code>http.Request.Context()</code></strong> — يُلغى عند انقطاع العميل."
+ },
+ {
+  "en": "database/sql QueryContext, ExecContext — abort slow queries.",
+  "ar": "<strong><code>database/sql</code></strong> <code>QueryContext</code>، <code>ExecContext</code> — لإجهاض الاستعلامات البطيئة."
+ },
+ {
+  "en": "os/signal.NotifyContext — a context cancelled on SIGINT/SIGTERM for graceful shutdown.",
+  "ar": "<strong><code>os/signal.NotifyContext</code></strong> — context يُلغى عند SIGINT/SIGTERM من أجل إغلاق رشيق."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ A forgotten cancel() is a leak",
+  "ar": " <span>⚠️ نسيان cancel() تسريب</span> "
+ },
+ {
+  "en": "WithCancel and WithTimeout start internal bookkeeping (and a timer). If you never call the returned cancel, that lives until the parent context is cancelled — a slow leak the linter (go vet) will warn about. Write defer cancel() on the line after you create the context, every time.",
+  "ar": "يبدأ <code>WithCancel</code> و<code>WithTimeout</code> مسكَ دفاتر داخليًا (ومؤقّتًا). فإن لم تستدعِ <code>cancel</code> المُعاد أبدًا، ظل ذلك حيًا حتى يُلغى الـ context الأب — تسريب بطيء سيحذّرك منه المُدقّق (<code>go vet</code>). اكتب <code>defer cancel()</code> في السطر التالي لإنشائك الـ context، في كل مرة."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "You need to cancel a whole tree of goroutines from one place.",
+  "ar": "تحتاج إلى إلغاء شجرة كاملة من الـ goroutines من مكان واحد."
+ },
+ {
+  "en": "You want timeouts or deadlines on operations (requests, queries, RPCs).",
+  "ar": "تريد مهلات أو مواعيد نهائية على العمليات (الطلبات، الاستعلامات، الـ RPCs)."
+ },
+ {
+  "en": "A value (request ID, auth) must travel with a call across packages.",
+  "ar": "يجب أن تسافر قيمة (معرّف طلب، مصادقة) مع الاستدعاء عبر الحزم."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير حين"
+ },
+ {
+  "en": "Storing a context in a struct for later — pass it as the first argument instead.",
+  "ar": "تخزّن context في بنية struct لوقت لاحق — مرّره بوصفه الوسيط الأول بدلًا من ذلك."
+ },
+ {
+  "en": "Using ctx.Value as a general-purpose parameter bag.",
+  "ar": "تستخدم ctx.Value بوصفه حقيبة وسائط عامة الغرض."
+ },
+ {
+  "en": "Purely local code with no cancellation or boundary crossing.",
+  "ar": "تكون الشفرة محلية بحتة دون إلغاء أو عبور للحدود."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is context.Context primarily for?",
+  "ar": " 1.\n<span>ما الغرض الأساسي من context.Context؟</span> "
+ },
+ {
+  "en": "Carrying cancellation, deadlines, and request-scoped values across API boundaries",
+  "ar": " <span>حمل الإلغاء والمواعيد النهائية والقيم المرتبطة بالطلب عبر حدود الـ API</span> "
+ },
+ {
+  "en": "Storing global configuration",
+  "ar": " <span>تخزين الإعدادات العامة</span> "
+ },
+ {
+  "en": "Replacing channels entirely",
+  "ar": " <span>استبدال الـ channels كليًا</span> "
+ },
+ {
+  "en": "Logging",
+  "ar": " <span>التسجيل</span> "
+ },
+ {
+  "en": "Context is the standard way to signal cancellation, enforce deadlines, and pass request-scoped data down a call tree.",
+  "ar": " <span>Context هو الطريقة القياسية للإشارة إلى الإلغاء، وفرض المواعيد النهائية، وتمرير البيانات المرتبطة بالطلب نزولًا عبر شجرة الاستدعاءات.</span> "
+ },
+ {
+  "en": "2.How does a goroutine react to cancellation?",
+  "ar": " 2.\n<span>كيف يتفاعل الـ goroutine مع الإلغاء؟</span> "
+ },
+ {
+  "en": "It selects on <-ctx.Done() and returns when it fires",
+  "ar": " <span>يستخدم select على &lt;-ctx.Done() ويعود حين تُطلَق</span> "
+ },
+ {
+  "en": "It polls ctx.Err() in a tight loop",
+  "ar": " <span>يستطلع ctx.Err() في حلقة محكمة</span> "
+ },
+ {
+  "en": "It calls ctx.Cancel()",
+  "ar": " <span>يستدعي ctx.Cancel()</span> "
+ },
+ {
+  "en": "It panics",
+  "ar": " <span>يُحدث panic</span> "
+ },
+ {
+  "en": "ctx.Done() returns a channel that closes on cancellation or deadline; goroutines select on it and return, then ctx.Err() says why.",
+  "ar": " <span>يُرجع ctx.Done() قناة channel تُغلق عند الإلغاء أو الموعد النهائي؛ فتستخدم الـ goroutines select عليها وتعود، ثم يبيّن ctx.Err() السبب.</span> "
+ },
+ {
+  "en": "3.What must you always do with the cancel func from WithCancel/WithTimeout?",
+  "ar": " 3.\n<span>ما الذي يجب عليك فعله دائمًا بدالة cancel المُعادة من WithCancel/WithTimeout؟</span> "
+ },
+ {
+  "en": "Call it (usually via defer) to release the context's resources",
+  "ar": " <span>استدعاؤها (عادةً عبر defer) لتحرير موارد الـ context</span> "
+ },
+ {
+  "en": "Ignore it",
+  "ar": " <span>تجاهلها</span> "
+ },
+ {
+  "en": "Store it globally",
+  "ar": " <span>تخزينها عالميًا</span> "
+ },
+ {
+  "en": "Pass it to every goroutine",
+  "ar": " <span>تمريرها إلى كل goroutine</span> "
+ },
+ {
+  "en": "Not calling cancel leaks the context's timer/goroutine until the parent is cancelled. `defer cancel()` right after creation is the rule.",
+  "ar": " <span>عدم استدعاء cancel يسرّب مؤقّت/goroutine الـ context حتى يُلغى الأب. والقاعدة هي `defer cancel()` فور الإنشاء مباشرةً.</span> "
+ },
+ {
+  "en": "4.Which constructor gives a context that auto-cancels after a duration?",
+  "ar": " 4.\n<span>أي constructor يعطي context يُلغى تلقائيًّا بعد مدّة؟</span> "
+ },
+ {
+  "en": "context.WithTimeout(parent, d) (or WithDeadline for an absolute time)",
+  "ar": " <span>context.WithTimeout(parent, d) (أو WithDeadline لوقت مطلق)</span> "
+ },
+ {
+  "en": "context.WithCancel(parent)",
+  "ar": " <span>context.WithCancel(parent)</span> "
+ },
+ {
+  "en": "context.Background()",
+  "ar": " <span>context.Background()</span> "
+ },
+ {
+  "en": "context.WithValue(parent, k, v)",
+  "ar": " <span>context.WithValue(parent, k, v)</span> "
+ },
+ {
+  "en": "WithTimeout/WithDeadline return a context that's cancelled when the timer fires or you call cancel, whichever comes first. WithCancel cancels only manually; Background is the empty root; WithValue attaches data.",
+  "ar": " <span>WithTimeout/WithDeadline يُعيدان context يُلغى عند انطلاق المؤقّت أو عند استدعائك cancel، أيّهما أوّلًا. وWithCancel يُلغي يدويًّا فقط؛ وBackground هو الجذر الفارغ؛ وWithValue يرفق بيانات.</span> "
+ },
+ {
+  "en": "5.What's the rule for context.WithValue keys?",
+  "ar": " 5.\n<span>ما القاعدة لمفاتيح context.WithValue؟</span> "
+ },
+ {
+  "en": "Use an unexported custom key type (not a string) to avoid collisions, and reserve it for request-scoped data — not optional function parameters",
+  "ar": " <span>استعمل نوع مفتاح مخصّصًا غير مُصدَّر (لا string) لتفادي التصادمات، واحجزه للبيانات المرتبطة بالطلب — لا لمعاملات الدوال الاختيارية</span> "
+ },
+ {
+  "en": "Always use plain string keys",
+  "ar": " <span>استعمل دائمًا مفاتيح string عادية</span> "
+ },
+ {
+  "en": "Keys must be integers",
+  "ar": " <span>يجب أن تكون المفاتيح أعدادًا صحيحة</span> "
+ },
+ {
+  "en": "Any exported global string is fine",
+  "ar": " <span>أي string عامّ مُصدَّر مقبول</span> "
+ },
+ {
+  "en": "A string key can collide with another package's. Define `type ctxKey struct{}` (or an unexported typed constant) so the key is unique. And ctx.Value is for cross-cutting request scope (trace IDs, auth) — passing ordinary parameters through it hides dependencies and is an anti-pattern.",
+  "ar": " <span>مفتاح string قد يصطدم بمفتاح حزمة أخرى. عرّف type ctxKey struct{} (أو ثابتًا مُنمَّطًا غير مُصدَّر) كي يكون المفتاح فريدًا. وctx.Value للنطاق المرتبط بالطلب الشامل (معرّفات التتبّع، المصادقة) — وتمرير المعاملات العادية عبره يُخفي الاعتماديات وهو نمط مضادّ.</span> "
+ }
 ]

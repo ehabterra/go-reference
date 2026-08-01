@@ -1,59 +1,230 @@
 [
-  "<span>📞 تشبيه تقريبي</span>",
-  "TCP مكالمة هاتفية: تتّصل، فتُفتَح دارة، ويصل كل ما تقوله إلى الطرف الآخر بالترتيب، مرّة واحدة بالضبط — أو تنقطع المكالمة فيعلم الطرفان. أما UDP (الصفحات التالية) فبطاقة بريدية: رخيصة، أرسِلها وانسَها، وربما ضاعت. ومعظم الويب يركب المكالمة الهاتفية.",
-  "تدفّق بايتات موثوق",
-  "تُمثّل حزمة <code>net</code> في Go اتصال TCP كـ <strong><code>net.Conn</code></strong> — وهو مجرّد <code>io.Reader</code> <strong>و</strong> <code>io.Writer</code> مُضاف إليه عنوان ومُهَل. وتلك الحقيقة وحدها مفتاح الحزمة كلها: لأن الاتصال <em>هو</em> Reader/Writer، فكل ما يعمل على <a href=\"/stdlib/fmt-and-io/\">الملفّات والمخازن</a> — <code>io.Copy</code>، و<code>bufio</code>، و<code>json.NewDecoder</code> — يعمل على المقبس دون تغيير. الخادم <strong>يستمع</strong> و<strong>يقبل</strong>؛ والعميل <strong>يتّصل</strong>:",
-  "واجهة Conn عمليًا",
-  "المقابس الحقيقية تحتاج شبكة، لكن <code>net.Conn</code> <em>واجهة</em> — فيمكننا ممارسة آليات القراءة/الكتابة نفسها بالضبط <strong>في الذاكرة</strong> بـ <code>net.Pipe()</code>، الذي يعيد طرفين متّصلين. وهذا يعمل في أي مكان، بلا شبكة:",
-  "التأطير: أين تنتهي الرسالة؟",
-  "TCP <strong>تدفّق</strong>، لا تسلسل رسائل. فـ <code>Write</code> واحد بـ 100 بايت قد يصل كـ <code>Read</code>ين بـ 60 و40 — أو قد يندمج Writeان في Read واحد. لذا تحتاج <strong>تأطيرًا (framing)</strong>: قاعدة متّفق عليها لأين تنتهي كل رسالة. والقاعدتان الشائعتان هما <strong>فاصل (delimiter)</strong> (سطر جديد مثلًا) و<strong>بادئة طول (length prefix)</strong>. هنا يستعمل الخادم <code>bufio.Scanner</code> على الأسطر الجديدة ويستعيد بنجاح ثلاث رسائل متمايزة مهما قطّعها TCP — كلّه عبر <code>net.Pipe</code> في الذاكرة:",
-  "للبروتوكولات الثنائية يكون الفاصل هشًّا (قد تحتوي الحمولة بايت الفاصل)، لذا تسبق كل رسالة بطولها. وذلك النمط — وتصميم بروتوكول كامل بترويسة وبصمة تحقّق — له صفحته الخاصة: <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a>.",
-  "المُهَل، لا الحجب إلى الأبد",
-  "قد تعلّق قراءة شبكة إلى ما لا نهاية — فالطرف الذي فتح اتصالًا ثم صمت يوقِف goroutine لديك إلى الأبد. و<strong>المُهَل (deadlines)</strong> هي الحلّ: تجعل <code>Read</code>/<code>Write</code> المتوقّفة تعيد <code>net.Error</code> بـ <code>Timeout()==true</code> بمجرّد مرور موعد ساعة الحائط. (المُهَل أوقات مطلقة، لا مُدد — أعِد ضبطها قبل كل عملية.) ويحترم <code>net.Pipe</code> المُهَل أيضًا، فهذا يعمل داخل العملية:",
-  "في الكود الحقيقي: <code>conn.SetDeadline(time.Now().Add(30*time.Second))</code> للاتصال كله، أو <code>SetReadDeadline</code>/<code>SetWriteDeadline</code> على حدة. والمهلة <strong>ليست</strong> قاتلة — مدّدها وأعِد المحاولة، أو عامِلها كعميل خامل وأغلِق.",
-  "goroutine واحد لكل اتصال",
-  "الخادم الاصطلاحي حلقة <code>Accept</code> تسلّم كل اتصال إلى goroutine خاص به. والـ goroutines رخيصة (بضعة كيلوبايتات)، فهذا يتوسّع إلى عشرات الآلاف من الاتصالات — يضاعف <a href=\"/concurrency/scheduler/\">الـ runtime</a> توزيعها على الخيوط ومُستقصِي نظام التشغيل نيابةً عنك، بلا مجموعة خيوط تحدّد حجمها:",
-  "القاعدة: <strong>لا تؤدِّ عملًا بطيئًا في حلقة Accept نفسها</strong> — اقبل، سلّم، كرّر. وأي حالة مشتركة <em>بين</em> goroutines الاتصالات يجب مزامنتها (بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو channel).",
-  "مرجع",
-  "<span>🔒 ملاحظة الأمان عند التشغيل + مزلق التأطير</span>",
-  "<strong>هذه الملاعب تعمل داخل العملية</strong> (<code>net.Pipe</code>، بلا مقابس، بلا مضيفين حقيقيين) فهي آمنة في أي مكان — وبيئة go.dev المعزولة تحجب الوصول الشبكي الحقيقي على أي حال. وحين تشغّل الأمثلة <em>المُحاطة</em> محليًا، اربط الخوادم بـ <code>localhost</code>/<code>:port</code> تتحكّم به، ولا تعرض خادم تنقيح على <code>0.0.0.0</code> في الإنتاج أبدًا، واستعمل دائمًا <code>defer conn.Close()</code>. والعطب الكلاسيكيّ: افتراض أن Write واحدًا يساوي Read واحدًا. ليس كذلك — أطّر دائمًا (فاصل أو بادئة طول) واضبط المُهَل كي لا يوقِف طرفٌ صامت goroutine.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/udp-sockets/\">مقابس UDP</a> — ابن العمّ بلا اتصال، بحدود رسائل لكن بلا موثوقية.",
-  "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — التأطير ببادئة طول وتصميم بروتوكول ثنائي فوق تدفّق.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — واجهتا <code>io.Reader</code>/<code>io.Writer</code> اللتان بُني عليهما <code>net.Conn</code>.",
-  "<a href=\"/concurrency/scheduler/\">مُجدوِل Go</a> — لماذا يتوسّع goroutine واحد لكل اتصال.",
-  "<a href=\"/web/tls-and-https/\">TLS و HTTPS</a> — تغليف اتصال TCP بالتشفير.",
-  "التالي: ابن العمّ بلا اتصال — <a href=\"/web/udp-sockets/\">مقابس UDP</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الذي يضمنه TCP ولا يضمنه UDP؟</span> ",
-  " <span>تدفّق بايتات موثوق ومرتّب — تصل البايتات مرّة واحدة، بالترتيب، أو يفشل الاتصال</span> ",
-  " <span>زمن استجابة أقل</span> ",
-  " <span>حفظ حدود الرسائل</span> ",
-  " <span>التشفير</span> ",
-  "<span>TCP تدفّق بايتات موجّه بالاتصال، موثوق، مرتّب. وهو لا يحفظ حدود الرسائل — فـ Write واحد قد يصل كعدّة Reads والعكس، لذا تؤطّر الرسائل بنفسك. أما UDP فبلا اتصال وفاقد.</span>",
-  " 2.\n<span>ما النمط الاصطلاحي في Go لخادم TCP يخدم عملاء كثيرين؟</span> ",
-  " <span>اقبل في حلقة وابدأ goroutine لكل اتصال</span> ",
-  " <span>خيط واحد بنداء select() على كل المقابس</span> ",
-  " <span>مجموعة خيوط ثابتة بحجم عدد الأنوية</span> ",
-  " <span>عملية لكل اتصال</span> ",
-  "<span>for { conn, _ := ln.Accept(); go handle(conn) }. الـ goroutines رخيصة، فـ goroutine لكل اتصال يتوسّع إلى عشرات الآلاف — يضاعف الـ runtime توزيعها على الخيوط و epoll/kqueue نيابةً عنك.</span>",
-  " 3.\n<span>لماذا يجب أن تؤطّر رسائلك بنفسك فوق TCP؟</span> ",
-  " <span>TCP تدفّق بايتات بلا حدود رسائل، فتفصل (بسطر جديد مثلًا) أو تستعمل بادئة طول</span> ",
-  " <span>لأن حزمة net في Go منخفضة المستوى</span> ",
-  " <span>لأن TCP يُسقِط الحزم</span> ",
-  " <span>لا تفعل — TCP يحفظ حدود Write</span> ",
-  "<span>قد تمتدّ رسالة منطقية واحدة عبر عدّة مقاطع TCP، وقد تندمج عدّة Writes. استعمل فاصلًا (bufio.Scanner على '\\n')، أو طولًا ثابتًا، أو بادئة طول لتعرف أين تنتهي رسالة واحدة.</span>",
-  " 4.\n<span>ما هو net.Conn بلغة الواجهات؟</span> ",
-  " <span>io.Reader و io.Writer (إضافةً إلى Close والعناوين والمُهَل)، فيتّصل بـ io.Copy و bufio و json مباشرةً</span> ",
-  " <span>struct خاصّ بـ TCP بلا واجهة مشتركة</span> ",
-  " <span>channel من البايتات</span> ",
-  " <span>غلاف حول *os.File فقط</span> ",
-  "<span>يُضمِّن net.Conn الواجهتين io.Reader و io.Writer، فكل اتصال تدفّق تستطيع io.Copy عليه، أو تغليفه بـ bufio، أو تسليمه إلى json.NewDecoder — السباكة نفسها كالملفّات. ويضيف Close و LocalAddr/RemoteAddr و SetDeadline.</span>",
-  " 5.\n<span>تُعيد conn.Read محجوبة خطأً قيمة Timeout() فيه true. ماذا حدث، وهل هو قاتل؟</span> ",
-  " <span>انقضت مهلة قراءة — إنه net.Error بـ Timeout()==true؛ غير قاتل، يمكنك إعادة المحاولة أو تمديد المهلة</span> ",
-  " <span>أُغلِق الاتصال نهائيًا؛ عليك إعادة الاتصال</span> ",
-  " <span>أرسل الطرف بيانات مشوّهة</span> ",
-  " <span>نفدت واصفات الملفّات من نظام التشغيل</span> ",
-  "<span>يجعل SetReadDeadline قراءةً متوقّفة تعيد net.Error بـ Timeout()==true بمجرّد مرور المهلة. والاتصال ما زال صالحًا — مدّد المهلة واقرأ ثانيةً، أو عامِله كمهلة خمول وأغلِق. افحص عبر errors.As(err, &amp;netErr).</span>"
+ {
+  "en": "📞 Analogy",
+  "ar": "<span>📞 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "TCP is a phone call: you dial, a circuit opens, and everything you say arrives at the other end in order, exactly once — or the call drops and you both know. UDP (next pages) is a postcard: cheap, fire-and-forget, maybe lost. Most of the web rides on the phone call.",
+  "ar": "TCP مكالمة هاتفية: تتّصل، فتُفتَح دارة، ويصل كل ما تقوله إلى الطرف الآخر بالترتيب، مرّة واحدة بالضبط — أو تنقطع المكالمة فيعلم الطرفان. أما UDP (الصفحات التالية) فبطاقة بريدية: رخيصة، أرسِلها وانسَها، وربما ضاعت. ومعظم الويب يركب المكالمة الهاتفية."
+ },
+ {
+  "en": "A reliable byte stream",
+  "ar": "تدفّق بايتات موثوق"
+ },
+ {
+  "en": "Go’s net package models a TCP connection as a net.Conn — which is just an io.Reader and an io.Writer with an address and deadlines bolted on. That single fact is the key to the whole package: because a connection is a Reader/Writer, everything that works on files and buffers — io.Copy, bufio, json.NewDecoder — works on a socket unchanged. A server listens and accepts; a client dials:",
+  "ar": "تُمثّل حزمة <code>net</code> في Go اتصال TCP كـ <strong><code>net.Conn</code></strong> — وهو مجرّد <code>io.Reader</code> <strong>و</strong> <code>io.Writer</code> مُضاف إليه عنوان ومُهَل. وتلك الحقيقة وحدها مفتاح الحزمة كلها: لأن الاتصال <em>هو</em> Reader/Writer، فكل ما يعمل على <a href=\"/stdlib/fmt-and-io/\">الملفّات والمخازن</a> — <code>io.Copy</code>، و<code>bufio</code>، و<code>json.NewDecoder</code> — يعمل على المقبس دون تغيير. الخادم <strong>يستمع</strong> و<strong>يقبل</strong>؛ والعميل <strong>يتّصل</strong>:"
+ },
+ {
+  "en": "The Conn interface, hands-on",
+  "ar": "واجهة Conn عمليًا"
+ },
+ {
+  "en": "Real sockets need a network, but a net.Conn is an interface — so we can exercise the exact same Read/Write mechanics in memory with net.Pipe(), which returns two connected ends. This runs anywhere, no network involved:",
+  "ar": "المقابس الحقيقية تحتاج شبكة، لكن <code>net.Conn</code> <em>واجهة</em> — فيمكننا ممارسة آليات القراءة/الكتابة نفسها بالضبط <strong>في الذاكرة</strong> بـ <code>net.Pipe()</code>، الذي يعيد طرفين متّصلين. وهذا يعمل في أي مكان، بلا شبكة:"
+ },
+ {
+  "en": "Framing: where does a message end?",
+  "ar": "التأطير: أين تنتهي الرسالة؟"
+ },
+ {
+  "en": "TCP is a stream, not a sequence of messages. One Write of 100 bytes may arrive as two Reads of 60 and 40 — or two Writes may coalesce into one Read. So you need framing: an agreed rule for where each message ends. The two common rules are a delimiter (a newline, say) and a length prefix. Here the server bufio.Scanners on newlines and correctly recovers three distinct messages no matter how TCP chunks them — all over an in-memory net.Pipe:",
+  "ar": "TCP <strong>تدفّق</strong>، لا تسلسل رسائل. فـ <code>Write</code> واحد بـ 100 بايت قد يصل كـ عمليتَي <code>Read</code> بـ 60 و40 — أو قد تندمج عمليتا Write في Read واحد. لذا تحتاج <strong>تأطيرًا (framing)</strong>: قاعدة متّفق عليها لأين تنتهي كل رسالة. والقاعدتان الشائعتان هما <strong>فاصل (delimiter)</strong> (سطر جديد مثلًا) و<strong>بادئة طول (length prefix)</strong>. هنا يستعمل الخادم <code>bufio.Scanner</code> على الأسطر الجديدة ويستعيد بنجاح ثلاث رسائل متمايزة مهما قطّعها TCP — كلّه عبر <code>net.Pipe</code> في الذاكرة:"
+ },
+ {
+  "en": "For binary protocols a delimiter is fragile (the payload might contain the delimiter byte), so you prefix each message with its length. That pattern — and designing a full protocol with a header and checksum — gets its own page: framing & custom protocols.",
+  "ar": "للبروتوكولات الثنائية يكون الفاصل هشًّا (قد تحتوي الحمولة بايت الفاصل)، لذا تسبق كل رسالة بطولها. وذلك النمط — وتصميم بروتوكول كامل بترويسة وبصمة تحقّق — له صفحته الخاصة: <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a>."
+ },
+ {
+  "en": "Deadlines, not blocking forever",
+  "ar": "المُهَل، لا الحجب إلى الأبد"
+ },
+ {
+  "en": "A network read can hang indefinitely — a peer that opened a connection and then went silent will park your goroutine forever. Deadlines are the fix: they make a stalled Read/Write return a net.Error with Timeout()==true once the wall-clock deadline passes. (Deadlines are absolute times, not durations — re-set them before each operation.) net.Pipe honors deadlines too, so this runs in-process:",
+  "ar": "قد تعلّق قراءة شبكة إلى ما لا نهاية — فالطرف الذي فتح اتصالًا ثم صمت يوقِف goroutine لديك إلى الأبد. و<strong>المُهَل (deadlines)</strong> هي الحلّ: تجعل <code>Read</code>/<code>Write</code> المتوقّفة تعيد <code>net.Error</code> بـ <code>Timeout()==true</code> بمجرّد مرور موعد ساعة الحائط. (المُهَل أوقات مطلقة، لا مُدد — أعِد ضبطها قبل كل عملية.) ويحترم <code>net.Pipe</code> المُهَل أيضًا، فهذا يعمل داخل العملية:"
+ },
+ {
+  "en": "In real code: conn.SetDeadline(time.Now().Add(30*time.Second)) for the whole connection, or SetReadDeadline/SetWriteDeadline separately. A timeout is not fatal — extend and retry, or treat it as an idle client and close.",
+  "ar": "في الكود الحقيقي: <code>conn.SetDeadline(time.Now().Add(30*time.Second))</code> للاتصال كله، أو <code>SetReadDeadline</code>/<code>SetWriteDeadline</code> على حدة. والمهلة <strong>ليست</strong> قاتلة — مدّدها وأعِد المحاولة، أو عامِلها كعميل خامل وأغلِق."
+ },
+ {
+  "en": "One goroutine per connection",
+  "ar": "goroutine واحد لكل اتصال"
+ },
+ {
+  "en": "The idiomatic server is an Accept loop that hands each connection to its own goroutine. Goroutines are cheap (a few KB), so this scales to tens of thousands of connections — the runtime multiplexes them onto threads and the OS poller for you, no thread pool to size:",
+  "ar": "الخادم الاصطلاحي حلقة <code>Accept</code> تسلّم كل اتصال إلى goroutine خاص به. والـ goroutines رخيصة (بضعة كيلوبايتات)، فهذا يتوسّع إلى عشرات الآلاف من الاتصالات — يضاعف <a href=\"/concurrency/scheduler/\">الـ runtime</a> توزيعها على الخيوط ومُستقصِي نظام التشغيل نيابةً عنك، بلا مجموعة خيوط تحدّد حجمها:"
+ },
+ {
+  "en": "The rule: never do slow work in the Accept loop itself — accept, hand off, loop. Any state shared between connection goroutines must be synchronized (a sync.Mutex or a channel).",
+  "ar": "القاعدة: <strong>لا تؤدِّ عملًا بطيئًا في حلقة Accept نفسها</strong> — اقبل، سلّم، كرّر. وأي حالة مشتركة <em>بين</em> goroutines الاتصالات يجب مزامنتها (بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو channel)."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🔒 Safe-to-run note + the framing trap",
+  "ar": "<span>🔒 ملاحظة الأمان عند التشغيل + مزلق التأطير</span>"
+ },
+ {
+  "en": "These playgrounds run in-process (net.Pipe, no sockets, no real hosts) so they’re safe anywhere — the go.dev sandbox blocks real network access regardless. When you run the fenced examples locally, bind servers to a localhost/:port you control, never expose a debug server on 0.0.0.0 in production, and always defer conn.Close(). The classic bug: assuming one Write equals one Read. It doesn’t — always frame (delimiter or length prefix) and set deadlines so a silent peer can’t wedge a goroutine.",
+  "ar": "<strong>هذه الملاعب تعمل داخل العملية</strong> (<code>net.Pipe</code>، بلا مقابس، بلا مضيفين حقيقيين) فهي آمنة في أي مكان — وبيئة go.dev المعزولة تحجب الوصول الشبكي الحقيقي على أي حال. وحين تشغّل الأمثلة <em>المُحاطة</em> محليًا، اربط الخوادم بـ <code>localhost</code>/<code>:port</code> تتحكّم به، ولا تعرض خادم تنقيح على <code>0.0.0.0</code> في الإنتاج أبدًا، واستعمل دائمًا <code>defer conn.Close()</code>. والعطب الكلاسيكيّ: افتراض أن Write واحدًا يساوي Read واحدًا. ليس كذلك — أطّر دائمًا (فاصل أو بادئة طول) واضبط المُهَل كي لا يوقِف طرفٌ صامت goroutine."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "UDP sockets — the connectionless cousin, with message boundaries but no reliability.",
+  "ar": "<a href=\"/web/udp-sockets/\">مقابس UDP</a> — ابن العمّ بلا اتصال، بحدود رسائل لكن بلا موثوقية."
+ },
+ {
+  "en": "framing & custom protocols — length-prefix framing and designing a binary protocol on top of a stream.",
+  "ar": "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — التأطير ببادئة طول وتصميم بروتوكول ثنائي فوق تدفّق."
+ },
+ {
+  "en": "fmt & io — the io.Reader/io.Writer interfaces a net.Conn is built on.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — واجهتا <code>io.Reader</code>/<code>io.Writer</code> اللتان بُني عليهما <code>net.Conn</code>."
+ },
+ {
+  "en": "the Go scheduler — why one goroutine per connection scales.",
+  "ar": "<a href=\"/concurrency/scheduler/\">مُجدوِل Go</a> — لماذا يتوسّع goroutine واحد لكل اتصال."
+ },
+ {
+  "en": "TLS & HTTPS — wrapping a TCP connection in encryption.",
+  "ar": "<a href=\"/web/tls-and-https/\">TLS و HTTPS</a> — تغليف اتصال TCP بالتشفير."
+ },
+ {
+  "en": "Next: the connectionless cousin — UDP sockets.",
+  "ar": "التالي: ابن العمّ بلا اتصال — <a href=\"/web/udp-sockets/\">مقابس UDP</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does TCP guarantee that UDP does not?",
+  "ar": " 1.\n<span>ما الذي يضمنه TCP ولا يضمنه UDP؟</span> "
+ },
+ {
+  "en": "A reliable, ordered byte stream — bytes arrive once, in order, or the connection fails",
+  "ar": " <span>تدفّق بايتات موثوق ومرتّب — تصل البايتات مرّة واحدة، بالترتيب، أو يفشل الاتصال</span> "
+ },
+ {
+  "en": "Lower latency",
+  "ar": " <span>زمن استجابة أقل</span> "
+ },
+ {
+  "en": "Message boundaries are preserved",
+  "ar": " <span>حفظ حدود الرسائل</span> "
+ },
+ {
+  "en": "Encryption",
+  "ar": " <span>التشفير</span> "
+ },
+ {
+  "en": "TCP is a connection-oriented, reliable, ordered stream of bytes. It does NOT preserve message boundaries — one Write can arrive as several Reads and vice versa, so you frame messages yourself. UDP is connectionless and lossy.",
+  "ar": "<span>TCP تدفّق بايتات موجّه بالاتصال، موثوق، مرتّب. وهو لا يحفظ حدود الرسائل — فـ Write واحد قد يصل كعدّة Reads والعكس، لذا تؤطّر الرسائل بنفسك. أما UDP فبلا اتصال وفاقد.</span>"
+ },
+ {
+  "en": "2.What's the idiomatic Go pattern for a TCP server handling many clients?",
+  "ar": " 2.\n<span>ما النمط الاصطلاحي في Go لخادم TCP يخدم عملاء كثيرين؟</span> "
+ },
+ {
+  "en": "Accept in a loop and start a goroutine per connection",
+  "ar": " <span>اقبل في حلقة وابدأ goroutine لكل اتصال</span> "
+ },
+ {
+  "en": "A single thread with a select() syscall over all sockets",
+  "ar": " <span>خيط واحد بنداء select() على كل المقابس</span> "
+ },
+ {
+  "en": "A fixed thread pool sized to the CPU count",
+  "ar": " <span>مجموعة خيوط ثابتة بحجم عدد الأنوية</span> "
+ },
+ {
+  "en": "One process per connection",
+  "ar": " <span>عملية لكل اتصال</span> "
+ },
+ {
+  "en": "for { conn, _ := ln.Accept(); go handle(conn) }. Goroutines are cheap, so a goroutine per connection scales to tens of thousands — the runtime multiplexes them onto threads and epoll/kqueue for you.",
+  "ar": "<span>for { conn, _ := ln.Accept(); go handle(conn) }. الـ goroutines رخيصة، فـ goroutine لكل اتصال يتوسّع إلى عشرات الآلاف — يضاعف الـ runtime توزيعها على الخيوط و epoll/kqueue نيابةً عنك.</span>"
+ },
+ {
+  "en": "3.Why must you frame your own messages over TCP?",
+  "ar": " 3.\n<span>لماذا يجب أن تؤطّر رسائلك بنفسك فوق TCP؟</span> "
+ },
+ {
+  "en": "TCP is a stream of bytes with no message boundaries, so you delimit (e.g. newline) or length-prefix",
+  "ar": " <span>TCP تدفّق بايتات بلا حدود رسائل، فتفصل (بسطر جديد مثلًا) أو تستعمل بادئة طول</span> "
+ },
+ {
+  "en": "Because Go's net package is low-level",
+  "ar": " <span>لأن حزمة net في Go منخفضة المستوى</span> "
+ },
+ {
+  "en": "Because TCP drops packets",
+  "ar": " <span>لأن TCP يُسقِط الحزم</span> "
+ },
+ {
+  "en": "You don't — TCP preserves Write boundaries",
+  "ar": " <span>لا تفعل — TCP يحفظ حدود Write</span> "
+ },
+ {
+  "en": "A single logical message may span multiple TCP segments, and multiple Writes may coalesce. Use a delimiter (bufio.Scanner on '\\n'), a fixed length, or a length prefix to know where one message ends.",
+  "ar": "<span>قد تمتدّ رسالة منطقية واحدة عبر عدّة مقاطع TCP، وقد تندمج عدّة Writes. استعمل فاصلًا (bufio.Scanner على '\\n')، أو طولًا ثابتًا، أو بادئة طول لتعرف أين تنتهي رسالة واحدة.</span>"
+ },
+ {
+  "en": "4.What is a net.Conn, in interface terms?",
+  "ar": " 4.\n<span>ما هو net.Conn بلغة الواجهات؟</span> "
+ },
+ {
+  "en": "An io.Reader AND io.Writer (plus Close, addresses, and deadlines), so it plugs into io.Copy, bufio, and json straight away",
+  "ar": " <span>io.Reader و io.Writer (إضافةً إلى Close والعناوين والمُهَل)، فيتّصل بـ io.Copy و bufio و json مباشرةً</span> "
+ },
+ {
+  "en": "A struct unique to TCP with no shared interface",
+  "ar": " <span>struct خاصّ بـ TCP بلا واجهة مشتركة</span> "
+ },
+ {
+  "en": "A channel of bytes",
+  "ar": " <span>channel من البايتات</span> "
+ },
+ {
+  "en": "A wrapper around *os.File only",
+  "ar": " <span>غلاف حول *os.File فقط</span> "
+ },
+ {
+  "en": "net.Conn embeds io.Reader and io.Writer, so every connection is a stream you can io.Copy, wrap in bufio, or hand to json.NewDecoder — the same plumbing as files. It adds Close, LocalAddr/RemoteAddr, and SetDeadline.",
+  "ar": "<span>يُضمِّن net.Conn الواجهتين io.Reader و io.Writer، فكل اتصال تدفّق تستطيع io.Copy عليه، أو تغليفه بـ bufio، أو تسليمه إلى json.NewDecoder — السباكة نفسها كالملفّات. ويضيف Close و LocalAddr/RemoteAddr و SetDeadline.</span>"
+ },
+ {
+  "en": "5.A blocked conn.Read returns an error whose Timeout() is true. What happened, and is it fatal?",
+  "ar": " 5.\n<span>تُعيد conn.Read محجوبة خطأً قيمة Timeout() فيه true. ماذا حدث، وهل هو قاتل؟</span> "
+ },
+ {
+  "en": "A read deadline elapsed — it's a net.Error with Timeout()==true; not fatal, you can retry or extend the deadline",
+  "ar": " <span>انقضت مهلة قراءة — إنه net.Error بـ Timeout()==true؛ غير قاتل، يمكنك إعادة المحاولة أو تمديد المهلة</span> "
+ },
+ {
+  "en": "The connection was permanently closed; you must reconnect",
+  "ar": " <span>أُغلِق الاتصال نهائيًا؛ عليك إعادة الاتصال</span> "
+ },
+ {
+  "en": "The peer sent malformed data",
+  "ar": " <span>أرسل الطرف بيانات مشوّهة</span> "
+ },
+ {
+  "en": "The OS ran out of file descriptors",
+  "ar": " <span>نفدت واصفات الملفّات من نظام التشغيل</span> "
+ },
+ {
+  "en": "SetReadDeadline makes a stalled Read return a net.Error with Timeout()==true once the deadline passes. The connection is still usable — extend the deadline and read again, or treat it as an idle-timeout and close. Check via errors.As(err, &netErr).",
+  "ar": "<span>يجعل SetReadDeadline قراءةً متوقّفة تعيد net.Error بـ Timeout()==true بمجرّد مرور المهلة. والاتصال ما زال صالحًا — مدّد المهلة واقرأ ثانيةً، أو عامِله كمهلة خمول وأغلِق. افحص عبر errors.As(err, &amp;netErr).</span>"
+ }
 ]

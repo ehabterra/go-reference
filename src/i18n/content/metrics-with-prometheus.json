@@ -1,57 +1,222 @@
 [
-  "<span>📈 تشبيه</span>",
-  "السجلّات مُدوَّنات يوميات الطلبات الفردية؛ والمقاييس عدّادات لوحة قيادة الأسطول كله. لا تقرأ مليون مُدوَّنة لتعرف أن السيارة تسخن — تلقي نظرة على عدّاد الحرارة. المقاييس تلك العدّادات: أرقام تجميعية رخيصة (طلبات/ثانية، معدّل خطأ، كُمون p99) تراقبها على لوحة وتنبّه عليها، فتعرف أن <em>شيئًا ما خاطئ</em> قبل أن تغوص في السجلّات لتعرف <em>ماذا</em>.",
-  "مقاييس قائمة على السحب",
-  "<strong>Prometheus</strong> قاعدة بيانات مقاييس ونظام مراقبة مفتوح المصدر (المعيار الفعليّ في السحابة الأصلية، مقترن عادةً بـ <strong>Grafana</strong> للوحات)؛ انظر <a href=\"https://prometheus.io/docs/\" target=\"_blank\" rel=\"noopener\">prometheus.io</a>. وهو <strong>قائم على السحب</strong>: تطبيقك يحتفظ بعدّادات في الذاكرة ويكشفها على نقطة HTTP <code>/metrics</code> بصيغة نصّية بسيطة؛ وPrometheus <strong>يكشط</strong> تلك النقطة بفاصل ويخزّن السلاسل الزمنية.",
-  "ثلاثة أنواع مقاييس جوهرية:",
-  "<strong>Counter</strong> — يتزايد رتيبًا (طلبات مُقدَّمة، أخطاء). استعلِم <code>rate()</code> للمعدّلات في الثانية.",
-  "<strong>Gauge</strong> — يصعد وينزل (طلبات قيد التنفيذ، عمق طابور، ذاكرة).",
-  "<strong>Histogram</strong> — يضع الملاحظات في دِلاء (كُمون، أحجام) كي تحسب <strong>كمّيّات p95/p99</strong> — الأرقام التي تصف تجربة المستخدم الحقيقية.",
-  "شاهِده: صيغة عرض /metrics",
-  "هذا يعمل هنا: سجلّ صغير داخل-العملية يَعُدّ الطلبات بالحالة ويعرض صيغة Prometheus النصّية، مُقدَّمًا عبر <code>httptest</code>. الـ <code>prometheus/client_golang</code> الحقيقيّ يفعل هذا بثراء، لكن <em>الشكل</em> هو هذا بالضبط:",
-  "ذلك المُخرَج <code>http_requests_total{status=\"...\"}</code> هو بالضبط ما يكشطه Prometheus؛ و<code>rate(http_requests_total{status=\"500\"}[5m])</code> يعطيك عندها معدّل خطئك. في الكود الحقيقيّ ستستخدم مكتبة العميل:",
-  "جهّز بـ RED",
-  "للخدمات المدفوعة بالطلبات، تتبّع <strong>RED</strong>: <strong>R</strong>ate (طلبات/ثانية)، <strong>E</strong>rrors (إخفاقات/ثانية)، <strong>D</strong>uration (مدرّج كُمون) — لكل نقطة. تلك الثلاثة تجيب «هل الخدمة صحيحة؟» وهي ما تنبّه عليه. (للموارد — معالج، ذاكرة، قرص — طريقة <strong>USE</strong> المكمِّلة تتتبّع الاستغلال والإشباع والأخطاء.)",
-  "<span>🐹 المقاييس للتجميعات، السجلّات للتفصيل، التتبّعات للسببيّة</span>",
-  "ركائز الرصد الثلاث مكمِّلة، لا متبادلة. <strong>المقاييس</strong> تجيب «كم / كم بسرعة / كم سوءًا» برخص وهي ما <em>تنبّه</em> عليه. و<strong><a href=\"/cloud/structured-logging-in-prod/\">السجلّات</a></strong> تلتقط أحداثًا فردية تحقّق فيها. و<strong><a href=\"/cloud/distributed-tracing/\">التتبّعات</a></strong> تُظهِر مسار طلب واحد عبر الخدمات. لا تحسب معدّلات بتحليل السجلّات (مكلِف) ولا تحاول تخزين تفصيل لكل طلب في تسميات المقاييس (انفجار تعدُّديّة). استخدم كلًّا لمهمّته: نبّه على مقياس، اقفز إلى التتبّع، اقرأ السجلّات.",
-  "<span>⚠️ التسميات عالية التعدُّديّة ستُسقِط مقاييسك</span>",
-  "كل تركيب فريد لقيم التسميات سلسلة زمنية منفصلة. ضع <code>user_id</code>، <code>request_id</code>، بريدًا، أو URL خامًا بمُعرِّفات في المسار (<code>/orders/12345</code>) في تسمية فتُنشئ ملايين السلاسل — <strong>انفجار تعدُّديّة</strong> يُضخّم ذاكرة Prometheus، ويُبطئ الاستعلامات، وقد يُعطِّل الخادم. أبقِ التسميات <strong>منخفضة التعدُّديّة ومقيَّدة</strong>: <code>method</code>، <em>قالب</em> المسار (<code>/orders/:id</code>، لا المُعرِّف الفعليّ)، <code>status_code</code>. والتفصيل عالي التعدُّديّة ينتمي إلى السجلّات والتتبّعات، لا إلى تسميات المقاييس أبدًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/structured-logging-in-prod/\">التسجيل المُهيكل</a> — أحداث، لا تجميعات.",
-  "<a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a> — تتبّع طلب واحد عبر الخدمات.",
-  "<a href=\"/cloud/profiling-in-production/\">التحليل في الإنتاج</a> — حين تقول المقاييس «بطيء» وتحتاج معرفة لماذا.",
-  "<a href=\"/stdlib/benchmarks/\">قياسات الأداء (المكتبة القياسية)</a> — القياس قبل الشحن.",
-  "التالي: تتبّع طلب واحد عبر حدود الخدمات — <a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف يجمع Prometheus المقاييس من خدمة Go؟</span> ",
-  " <span>يكشط — يسحب دوريًّا نقطة HTTP /metrics يكشفها التطبيق بصيغة نصّية</span> ",
-  " <span>التطبيق يدفع كل مقياس إلى Prometheus في كل طلب</span> ",
-  " <span>يقرأ ملفّات سجلّ التطبيق</span> ",
-  " <span>يستعلم قاعدة البيانات مباشرةً</span> ",
-  " <span>Prometheus قائم على السحب: التطبيق يكشف نقطة /metrics وPrometheus يكشطها بفاصل (مثلًا كل 15ث). والتطبيق فقط يحتفظ بعدّادات في الذاكرة ويعرضها بصيغة العرض النصّية؛ ويتولّى Prometheus الجمع والتخزين والاستعلام. (المهام قصيرة العمر التي لا يمكن كشطها تستخدم Pushgateway، وهو الاستثناء.)</span> ",
-  " 2.\n<span>أي نوع مقياس يلائم 'إجمالي طلبات HTTP المُقدَّمة'؟</span> ",
-  " <span>Counter — إجماليّ يتزايد رتيبًا تحسب منه المعدّلات بـ rate()</span> ",
-  " <span>Gauge — يصعد وينزل</span> ",
-  " <span>Histogram فقط</span> ",
-  " <span>سطر سجلّ لكل طلب</span> ",
-  " <span>الـ Counter يتزايد فقط (أو يُصفَّر عند إعادة التشغيل)؛ وتستعلم rate(http_requests_total[5m]) للحصول على طلبات/ثانية. والـ Gauges لقيم تصعد وتنزل (طلبات قيد التنفيذ، عمق طابور، ذاكرة). والـ Histograms تضع الملاحظات في دِلاء (كُمون، أحجام) كي تحسب الكمّيّات. والطلبات-المُقدَّمة هي الـ Counter المدرسيّ.</span> ",
-  " 3.\n<span>ماذا يتيح Histogram حسابه ولا يستطيعه Counter أو Gauge؟</span> ",
-  " <span>التوزيع/الكمّيّات — مثلًا كُمون الطلبات p50/p95/p99 — بوضع الملاحظات في دِلاء</span> ",
-  " <span>القيمة الدقيقة لكل طلب واحد إلى الأبد</span> ",
-  " <span>درجة حرارة المعالج الحالية</span> ",
-  " <span>لا شيء مختلف</span> ",
-  " <span>الـ Histogram يَعُدّ الملاحظات في دِلاء كُمون (أو حجم)، فيستطيع Prometheus تقدير كمّيّات كـ p95/p99 — الأرقام التي تصف تجربة المستخدم فعلًا (المتوسّط يخفي الذيل البطيء). المتوسّطات تكذب؛ وكُمون p99 يخبرك بما يشعر به أسوأ مستخدميك خدمةً. والـ Histograms هي كيف تقيسه.</span> ",
-  " 4.\n<span>ما طريقة RED لتجهيز خدمة؟</span> ",
-  " <span>Rate (طلبات/ثانية)، Errors (إخفاقات/ثانية)، Duration (توزيع كُمون) — الإشارات الثلاث التي تصف صحّة خدمة مدفوعة بالطلبات</span> ",
-  " <span>Restart، Examine، Deploy</span> ",
-  " <span>Read، Edit، Delete</span> ",
-  " <span>Redis، Elasticsearch، Docker</span> ",
-  " <span>RED — Rate، Errors، Duration — الثلاثيّ القياسيّ للخدمات المدفوعة بالطلبات: كم طلبًا، وكم فشل، وكم استغرقت (كمدرّج). تتبّعها لكل نقطة وتستطيع إجابة 'هل الخدمة صحيحة؟' والتنبيه عليها. (USE — الاستغلال، الإشباع، الأخطاء — الطريقة المكمِّلة للموارد كالمعالج/القرص.)</span> ",
-  " 5.\n<span>ما فخّ التعدُّديّة مع تسميات المقاييس؟</span> ",
-  " <span>وضع قيم عالية التعدُّديّة (مُعرِّفات مستخدمين، مُعرِّفات طلبات، URLs خام) في التسميات يُنشئ سلسلة زمنية منفصلة لكل قيمة — مُفجِّرًا الذاكرة والكلفة</span> ",
-  " <span>التسميات تجعل المقاييس أدقّ</span> ",
-  " <span>تسميات قليلة جدًّا تُعطِّل Prometheus</span> ",
-  " <span>التعدُّديّة تؤثّر في السجلّات فقط</span> ",
-  " <span>كل تركيب فريد لقيمة-تسمية سلسلته الزمنية. تسمية كـ user_id أو request_id (ملايين القيم) أو URL خام بمُعرِّفات في المسار تُنشئ ملايين السلاسل — مُفجِّرةً ذاكرة Prometheus وكلفة الاستعلام ('انفجار تعدُّديّة'). أبقِ التسميات منخفضة التعدُّديّة ومقيَّدة (method، قالب المسار، status_code)، وضع التفصيل عالي التعدُّديّة في السجلّات/التتبّعات بدلًا منها.</span> "
+ {
+  "en": "📈 Analogy",
+  "ar": "<span>📈 تشبيه</span>"
+ },
+ {
+  "en": "Logs are the diary entries of individual requests; metrics are the dashboard gauges of the whole fleet. You don’t read a million diary entries to know the car is overheating — you glance at the temperature gauge. Metrics are those gauges: cheap aggregate numbers (requests/sec, error rate, p99 latency) that you watch on a dashboard and alert on, so you know something is wrong before you dive into the logs to find out what.",
+  "ar": "السجلّات مُدوَّنات يوميات الطلبات الفردية؛ والمقاييس عدّادات لوحة قيادة الأسطول كله. لا تقرأ مليون مُدوَّنة لتعرف أن السيارة تسخن — تلقي نظرة على عدّاد الحرارة. المقاييس تلك العدّادات: أرقام تجميعية رخيصة (طلبات/ثانية، معدّل خطأ، كُمون p99) تراقبها على لوحة وتنبّه عليها، فتعرف أن <em>شيئًا ما خاطئ</em> قبل أن تغوص في السجلّات لتعرف <em>ماذا</em>."
+ },
+ {
+  "en": "Pull-based metrics",
+  "ar": "مقاييس قائمة على السحب"
+ },
+ {
+  "en": "Prometheus is an open-source metrics database and monitoring system (the de-facto standard in cloud-native, usually paired with Grafana for dashboards); see prometheus.io. It is pull-based: your app maintains counters in memory and exposes them on a /metrics HTTP endpoint in a simple text format; Prometheus scrapes that endpoint on an interval and stores the time series.",
+  "ar": "<strong>Prometheus</strong> قاعدة بيانات مقاييس ونظام مراقبة مفتوح المصدر (المعيار الفعليّ في السحابة الأصلية، مقترن عادةً بـ <strong>Grafana</strong> للوحات)؛ انظر <a href=\"https://prometheus.io/docs/\" target=\"_blank\" rel=\"noopener\">prometheus.io</a>. وهو <strong>قائم على السحب</strong>: تطبيقك يحتفظ بعدّادات في الذاكرة ويكشفها على نقطة HTTP <code>/metrics</code> بصيغة نصّية بسيطة؛ وPrometheus <strong>يكشط</strong> تلك النقطة بفاصل ويخزّن السلاسل الزمنية."
+ },
+ {
+  "en": "Three core metric types:",
+  "ar": "ثلاثة أنواع مقاييس جوهرية:"
+ },
+ {
+  "en": "Counter — monotonically increasing (requests served, errors). Query rate() for per-second rates.",
+  "ar": "<strong>Counter</strong> — يتزايد رتيبًا (طلبات مُقدَّمة، أخطاء). استعلِم <code>rate()</code> للمعدّلات في الثانية."
+ },
+ {
+  "en": "Gauge — goes up and down (in-flight requests, queue depth, memory).",
+  "ar": "<strong>Gauge</strong> — يصعد وينزل (طلبات قيد التنفيذ، عمق طابور، ذاكرة)."
+ },
+ {
+  "en": "Histogram — buckets observations (latency, sizes) so you can compute p95/p99 quantiles — the numbers that describe real user experience.",
+  "ar": "<strong>Histogram</strong> — يضع الملاحظات في دِلاء (كُمون، أحجام) كي تحسب <strong>كمّيّات p95/p99</strong> — الأرقام التي تصف تجربة المستخدم الحقيقية."
+ },
+ {
+  "en": "See it: the /metrics exposition format",
+  "ar": "شاهِده: صيغة عرض /metrics"
+ },
+ {
+  "en": "This runs here: a tiny in-process registry that counts requests by status and renders the Prometheus text format, served via httptest. The real prometheus/client_golang does this richly, but the shape is exactly this:",
+  "ar": "هذا يعمل هنا: سجلّ صغير داخل-العملية يَعُدّ الطلبات بالحالة ويعرض صيغة Prometheus النصّية، مُقدَّمًا عبر <code>httptest</code>. الـ <code>prometheus/client_golang</code> الحقيقيّ يفعل هذا بثراء، لكن <em>الشكل</em> هو هذا بالضبط:"
+ },
+ {
+  "en": "That http_requests_total{status=\"...\"} output is exactly what Prometheus scrapes; rate(http_requests_total{status=\"500\"}[5m]) then gives your error rate. In real code you’d use the client library:",
+  "ar": "ذلك المُخرَج <code>http_requests_total{status=\"...\"}</code> هو بالضبط ما يكشطه Prometheus؛ و<code>rate(http_requests_total{status=\"500\"}[5m])</code> يعطيك عندها معدّل خطئك. في الكود الحقيقيّ ستستخدم مكتبة العميل:"
+ },
+ {
+  "en": "Instrument with RED",
+  "ar": "جهّز بـ RED"
+ },
+ {
+  "en": "For request-driven services, track RED: Rate (requests/sec), Errors (failures/sec), Duration (latency histogram) — per endpoint. Those three answer “is the service healthy?” and are what you alert on. (For resources — CPU, memory, disk — the complementary USE method tracks Utilization, Saturation, Errors.)",
+  "ar": "للخدمات المدفوعة بالطلبات، تتبّع <strong>RED</strong>: <strong>R</strong>ate (طلبات/ثانية)، <strong>E</strong>rrors (إخفاقات/ثانية)، <strong>D</strong>uration (مدرّج كُمون) — لكل نقطة. تلك الثلاثة تجيب «هل الخدمة صحيحة؟» وهي ما تنبّه عليه. (للموارد — معالج، ذاكرة، قرص — طريقة <strong>USE</strong> المكمِّلة تتتبّع الاستغلال والإشباع والأخطاء.)"
+ },
+ {
+  "en": "🐹 Metrics for aggregates, logs for detail, traces for causality",
+  "ar": "<span>🐹 المقاييس للتجميعات، السجلّات للتفصيل، التتبّعات للسببيّة</span>"
+ },
+ {
+  "en": "The three observability pillars are complementary, not interchangeable. Metrics answer “how many / how fast / how bad” cheaply and are what you alert on. Logs capture individual events you investigate. Traces show one request’s path across services. Don’t compute rates by parsing logs (expensive) or try to store per-request detail in metric labels (cardinality explosion). Use each for its job: alert on a metric, jump to the trace, read the logs.",
+  "ar": "ركائز الرصد الثلاث مكمِّلة، لا متبادلة. <strong>المقاييس</strong> تجيب «كم / كم بسرعة / كم سوءًا» برخص وهي ما <em>تنبّه</em> عليه. و<strong><a href=\"/cloud/structured-logging-in-prod/\">السجلّات</a></strong> تلتقط أحداثًا فردية تحقّق فيها. و<strong><a href=\"/cloud/distributed-tracing/\">التتبّعات</a></strong> تُظهِر مسار طلب واحد عبر الخدمات. لا تحسب معدّلات بتحليل السجلّات (مكلِف) ولا تحاول تخزين تفصيل لكل طلب في تسميات المقاييس (انفجار تعدُّديّة). استخدم كلًّا لمهمّته: نبّه على مقياس، اقفز إلى التتبّع، اقرأ السجلّات."
+ },
+ {
+  "en": "⚠️ High-cardinality labels will take down your metrics",
+  "ar": "<span>⚠️ التسميات عالية التعدُّديّة ستُسقِط مقاييسك</span>"
+ },
+ {
+  "en": "Every unique combination of label values is a separate time series. Put a user_id, request_id, email, or a raw URL with IDs in the path (/orders/12345) into a label and you create millions of series — a cardinality explosion that balloons Prometheus memory, slows queries, and can crash the server. Keep labels low-cardinality and bounded: method, the route template (/orders/:id, not the concrete id), status_code. The high-cardinality detail belongs in logs and traces, never in metric labels.",
+  "ar": "كل تركيب فريد لقيم التسميات سلسلة زمنية منفصلة. ضع <code>user_id</code>، <code>request_id</code>، بريدًا، أو URL خامًا بمُعرِّفات في المسار (<code>/orders/12345</code>) في تسمية فتُنشئ ملايين السلاسل — <strong>انفجار تعدُّديّة</strong> يُضخّم ذاكرة Prometheus، ويُبطئ الاستعلامات، وقد يُعطِّل الخادم. أبقِ التسميات <strong>منخفضة التعدُّديّة ومقيَّدة</strong>: <code>method</code>، <em>قالب</em> المسار (<code>/orders/:id</code>، لا المُعرِّف الفعليّ)، <code>status_code</code>. والتفصيل عالي التعدُّديّة ينتمي إلى السجلّات والتتبّعات، لا إلى تسميات المقاييس أبدًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Structured logging — events, not aggregates.",
+  "ar": "<a href=\"/cloud/structured-logging-in-prod/\">التسجيل المُهيكل</a> — أحداث، لا تجميعات."
+ },
+ {
+  "en": "Distributed tracing — following one request across services.",
+  "ar": "<a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a> — تتبّع طلب واحد عبر الخدمات."
+ },
+ {
+  "en": "Profiling in production — when metrics say “slow” and you need to know why.",
+  "ar": "<a href=\"/cloud/profiling-in-production/\">التحليل في الإنتاج</a> — حين تقول المقاييس «بطيء» وتحتاج معرفة لماذا."
+ },
+ {
+  "en": "Benchmarks (stdlib) — measuring before you ship.",
+  "ar": "<a href=\"/stdlib/benchmarks/\">قياسات الأداء (المكتبة القياسية)</a> — القياس قبل الشحن."
+ },
+ {
+  "en": "Next: following a single request across service boundaries — distributed tracing.",
+  "ar": "التالي: تتبّع طلب واحد عبر حدود الخدمات — <a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How does Prometheus collect metrics from a Go service?",
+  "ar": " 1.\n<span>كيف يجمع Prometheus المقاييس من خدمة Go؟</span> "
+ },
+ {
+  "en": "It SCRAPES — periodically pulls an HTTP /metrics endpoint the app exposes in a text format",
+  "ar": " <span>يكشط — يسحب دوريًّا نقطة HTTP /metrics يكشفها التطبيق بصيغة نصّية</span> "
+ },
+ {
+  "en": "The app pushes each metric to Prometheus on every request",
+  "ar": " <span>التطبيق يدفع كل مقياس إلى Prometheus في كل طلب</span> "
+ },
+ {
+  "en": "It reads the application's log files",
+  "ar": " <span>يقرأ ملفّات سجلّ التطبيق</span> "
+ },
+ {
+  "en": "It queries the database directly",
+  "ar": " <span>يستعلم قاعدة البيانات مباشرةً</span> "
+ },
+ {
+  "en": "Prometheus is pull-based: the app exposes a /metrics endpoint and Prometheus scrapes it on an interval (e.g. every 15s). The app just maintains counters in memory and renders them in the text exposition format; Prometheus handles collection, storage, and querying. (Short-lived jobs that can't be scraped use a Pushgateway, the exception.)",
+  "ar": " <span>Prometheus قائم على السحب: التطبيق يكشف نقطة /metrics وPrometheus يكشطها بفاصل (مثلًا كل 15ث). والتطبيق فقط يحتفظ بعدّادات في الذاكرة ويعرضها بصيغة العرض النصّية؛ ويتولّى Prometheus الجمع والتخزين والاستعلام. (المهام قصيرة العمر التي لا يمكن كشطها تستخدم Pushgateway، وهو الاستثناء.)</span> "
+ },
+ {
+  "en": "2.Which metric type fits 'total HTTP requests served'?",
+  "ar": " 2.\n<span>أي نوع مقياس يلائم 'إجمالي طلبات HTTP المُقدَّمة'؟</span> "
+ },
+ {
+  "en": "A Counter — a monotonically increasing total you compute rates from with rate()",
+  "ar": " <span>Counter — إجماليّ يتزايد رتيبًا تحسب منه المعدّلات بـ rate()</span> "
+ },
+ {
+  "en": "A Gauge — it goes up and down",
+  "ar": " <span>Gauge — يصعد وينزل</span> "
+ },
+ {
+  "en": "A Histogram only",
+  "ar": " <span>Histogram فقط</span> "
+ },
+ {
+  "en": "A log line per request",
+  "ar": " <span>سطر سجلّ لكل طلب</span> "
+ },
+ {
+  "en": "A Counter only ever increases (or resets to 0 on restart); you query rate(http_requests_total[5m]) to get requests/sec. Gauges are for values that go up and down (in-flight requests, queue depth, memory). Histograms bucket observations (latency, sizes) so you can compute quantiles. Requests-served is the textbook Counter.",
+  "ar": " <span>الـ Counter يتزايد فقط (أو يُصفَّر عند إعادة التشغيل)؛ وتستعلم rate(http_requests_total[5m]) للحصول على طلبات/ثانية. والـ Gauges لقيم تصعد وتنزل (طلبات قيد التنفيذ، عمق طابور، ذاكرة). والـ Histograms تضع الملاحظات في دِلاء (كُمون، أحجام) كي تحسب الكمّيّات. والطلبات-المُقدَّمة هي الـ Counter المدرسيّ.</span> "
+ },
+ {
+  "en": "3.What does a Histogram let you compute that a Counter or Gauge cannot?",
+  "ar": " 3.\n<span>ماذا يتيح Histogram حسابه ولا يستطيعه Counter أو Gauge؟</span> "
+ },
+ {
+  "en": "Distribution/quantiles — e.g. p50/p95/p99 request latency — by bucketing observations",
+  "ar": " <span>التوزيع/الكمّيّات — مثلًا كُمون الطلبات p50/p95/p99 — بوضع الملاحظات في دِلاء</span> "
+ },
+ {
+  "en": "The exact value of every single request forever",
+  "ar": " <span>القيمة الدقيقة لكل طلب واحد إلى الأبد</span> "
+ },
+ {
+  "en": "The current CPU temperature",
+  "ar": " <span>درجة حرارة المعالج الحالية</span> "
+ },
+ {
+  "en": "Nothing different",
+  "ar": " <span>لا شيء مختلف</span> "
+ },
+ {
+  "en": "A Histogram counts observations into latency (or size) buckets, so Prometheus can estimate quantiles like p95/p99 — the numbers that actually describe user experience (an average hides the slow tail). Averages lie; p99 latency tells you what your worst-served users feel. Histograms are how you measure it.",
+  "ar": " <span>الـ Histogram يَعُدّ الملاحظات في دِلاء كُمون (أو حجم)، فيستطيع Prometheus تقدير كمّيّات كـ p95/p99 — الأرقام التي تصف تجربة المستخدم فعلًا (المتوسّط يخفي الذيل البطيء). المتوسّطات تكذب؛ وكُمون p99 يخبرك بما يشعر به أسوأ مستخدميك خدمةً. والـ Histograms هي كيف تقيسه.</span> "
+ },
+ {
+  "en": "4.What is the RED method for instrumenting a service?",
+  "ar": " 4.\n<span>ما طريقة RED لتجهيز خدمة؟</span> "
+ },
+ {
+  "en": "Rate (requests/sec), Errors (failures/sec), Duration (latency distribution) — the three signals that describe request-driven service health",
+  "ar": " <span>Rate (طلبات/ثانية)، Errors (إخفاقات/ثانية)، Duration (توزيع كُمون) — الإشارات الثلاث التي تصف صحّة خدمة مدفوعة بالطلبات</span> "
+ },
+ {
+  "en": "Restart, Examine, Deploy",
+  "ar": " <span>Restart، Examine، Deploy</span> "
+ },
+ {
+  "en": "Read, Edit, Delete",
+  "ar": " <span>Read، Edit، Delete</span> "
+ },
+ {
+  "en": "Redis, Elasticsearch, Docker",
+  "ar": " <span>Redis، Elasticsearch، Docker</span> "
+ },
+ {
+  "en": "RED — Rate, Errors, Duration — is the standard trio for request-driven services: how many requests, how many failed, and how long they took (as a histogram). Track those per endpoint and you can answer 'is the service healthy?' and alert on it. (USE — Utilization, Saturation, Errors — is the complementary method for resources like CPU/disk.)",
+  "ar": " <span>RED — Rate، Errors، Duration — الثلاثيّ القياسيّ للخدمات المدفوعة بالطلبات: كم طلبًا، وكم فشل، وكم استغرقت (كمدرّج). تتبّعها لكل نقطة وتستطيع إجابة 'هل الخدمة صحيحة؟' والتنبيه عليها. (USE — الاستغلال، الإشباع، الأخطاء — الطريقة المكمِّلة للموارد كالمعالج/القرص.)</span> "
+ },
+ {
+  "en": "5.What is the cardinality trap with metric labels?",
+  "ar": " 5.\n<span>ما فخّ التعدُّديّة مع تسميات المقاييس؟</span> "
+ },
+ {
+  "en": "Putting high-cardinality values (user IDs, request IDs, raw URLs) in labels creates a separate time series per value — exploding memory and cost",
+  "ar": " <span>وضع قيم عالية التعدُّديّة (مُعرِّفات مستخدمين، مُعرِّفات طلبات، URLs خام) في التسميات يُنشئ سلسلة زمنية منفصلة لكل قيمة — مُفجِّرًا الذاكرة والكلفة</span> "
+ },
+ {
+  "en": "Labels make metrics more accurate",
+  "ar": " <span>التسميات تجعل المقاييس أدقّ</span> "
+ },
+ {
+  "en": "Too few labels crash Prometheus",
+  "ar": " <span>تسميات قليلة جدًّا تُعطِّل Prometheus</span> "
+ },
+ {
+  "en": "Cardinality only affects logs",
+  "ar": " <span>التعدُّديّة تؤثّر في السجلّات فقط</span> "
+ },
+ {
+  "en": "Each unique label-value combination is its own time series. A label like user_id or request_id (millions of values) or a raw URL with IDs in the path creates millions of series — blowing up Prometheus memory and query cost (a 'cardinality explosion'). Keep labels low-cardinality and bounded (method, route TEMPLATE, status_code), and put the high-cardinality detail in logs/traces instead.",
+  "ar": " <span>كل تركيب فريد لقيمة-تسمية سلسلته الزمنية. تسمية كـ user_id أو request_id (ملايين القيم) أو URL خام بمُعرِّفات في المسار تُنشئ ملايين السلاسل — مُفجِّرةً ذاكرة Prometheus وكلفة الاستعلام ('انفجار تعدُّديّة'). أبقِ التسميات منخفضة التعدُّديّة ومقيَّدة (method، قالب المسار، status_code)، وضع التفصيل عالي التعدُّديّة في السجلّات/التتبّعات بدلًا منها.</span> "
+ }
 ]

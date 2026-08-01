@@ -1,60 +1,234 @@
 [
-  "<span>🔍 تشبيه تقريبي</span>",
-  "البحث عن سلسلة ثابتة (<code>strings.Contains</code>) يسأل: «هل هذه الكلمة بعينها موجودة هنا؟» أما <strong>التعبير النمطي (regular expression)</strong> فيسأل: «هل يوجد أي شيء <em>على هذه الهيئة</em> هنا؟» — تاريخ، أو بريد إلكتروني، أو سعر، أو سطر سجلّ. تصف الهيئة مرّة واحدة؛ ثم يمسح المحرّك النص ويجد (أو يستخرج، أو يعيد كتابة) كل موضع يطابقها. والثمن أنه عليك أولًا <em>تصريف (compile)</em> الهيئة إلى مُطابِق — فتفعل ذلك مرّة وتعيد استعماله.",
-  "المطابقة والتصريف وإعادة الاستعمال",
-  "الطريقة السريعة لمرّة واحدة هي <code>regexp.MatchString(pattern, s)</code>، لكنها تصرّف النمط في كل استدعاء. في الكود الحقيقي <strong>تُصرِّف مرّة واحدة</strong> بـ <code>regexp.Compile</code> (يعيد خطأً) أو <code>regexp.MustCompile</code> (يُحدِث panic عند نمط خاطئ — مثالي لثابت على مستوى الحزمة)، ثم تعيد استعمال الـ <code>*regexp.Regexp</code> المُعاد. فهو غير قابل للتغيير وآمن للمشاركة بين goroutines.",
-  "<span>🧪 في الكود الحقيقي، اكتب الأنماط بعلامات backtick</span>",
-  "الصيغة الاصطلاحية في Go للتعبير النمطي هي <strong>سلسلة خام (raw string) بعلامات backtick</strong> — <code>regexp.MustCompile(`\\d+`)</code> — فتبقى الشرطات المائلة العكسية حرفية ولا تضطر إلى مضاعفتها. تستعمل الملاعب أدناه سلاسل بعلامات اقتباس مزدوجة مع <code>\\\\</code> لمجرّد أن الصفحة تُضمّنها؛ والنمط المُصرَّف متطابق. فضّل علامات backtick في كودك أنت.",
-  "مجموعات الالتقاط (capture groups)",
-  "تُنشئ الأقواس <strong>مجموعات التقاط (capture groups)</strong> — أجزاء من المطابقة تريد انتزاعها. يعيد <code>FindStringSubmatch</code> شريحة فيها الفهرس 0 هو المطابقة كاملة، و1 و2 … هي المجموعات بالترتيب. ويمكن <strong>تسمية</strong> المجموعات بـ <code>(?P&lt;name&gt;…)</code>، ويربط <code>SubexpNames</code> الأسماء بالفهارس:",
-  "الاستبدال",
-  "أسلوبان للاستبدال. يستعمل <code>ReplaceAllString</code> <strong>قالبًا</strong> حيث يتوسّع <code>$1</code> / <code>${name}</code> إلى المجموعات الملتقَطة. أما <code>ReplaceAllStringFunc</code> فيشغّل <strong>دالتك أنت</strong> على كل مطابقة، فيمكن حساب البديل:",
-  "تحت الغطاء: محرّك RE2",
-  "يُبنى <code>regexp</code> في Go على <strong>RE2</strong>، وهذا الاختيار يشكّل كل شيء. يضمن RE2 المطابقة في زمن <strong>خطّي بطول المُدخل</strong>، مهما كُتب النمط. أما محرّكات التراجع (backtracking) (PCRE، Perl، Java، JavaScript) فقد تستغرق زمنًا <em>أُسّيًا</em> على أنماط معادية مثل <code>(a+)+$</code> أمام سلسلة طويلة من <code>a</code> — وهو أساس هجمات حجب الخدمة <strong>ReDoS</strong>. ولا يستطيع RE2 الوقوع في ذلك أبدًا.",
-  "ثمن هذا الضمان: يُسقِط RE2 <strong>الميزات التي تتطلّب التراجع</strong> — فلا توجد <strong>إحالات خلفية (backreferences)</strong> (<code>\\1</code> تشير إلى مجموعة سابقة) ولا <strong>نظر أمامي/خلفي (lookahead/lookbehind)</strong> (<code>(?=…)</code>، <code>(?&lt;=…)</code>). فالنمط القادم من لغة أخرى يستعمل هذه لن يُصرَّف في Go، وستحتاج إلى إعادة هيكلته (غالبًا بالالتقاط ثم الفحص في الكود). وكل ما عداها — الأصناف (classes)، والمراسي (anchors)، والتبديل (alternation)، والتكرار، والمجموعات المُسمّاة، وأصناف Unicode مثل <code>\\p{L}</code> — مدعوم. وتوضع الرايات داخل النمط: <code>(?i)</code> غير حسّاس لحالة الأحرف، و<code>(?s)</code> النقطة تطابق السطر الجديد، و<code>(?m)</code> الوضع متعدّد الأسطر لـ <code>^</code>/<code>$</code>.",
-  "ورقة مرجعية للصياغة",
-  "متى تلجأ إلى regexp — ومتى لا",
-  "<strong>استعمل regex</strong> للأنماط الحقيقية: التحقق من/استخراج عناوين البريد، والتواريخ، وحقول السجلّات، والتقطيع إلى رموز (tokenizing)، والبحث-والاستبدال ذي البنية.",
-  "<strong>لا تستعمل regex</strong> للسلاسل الفرعية الثابتة — فـ <code>strings.Contains</code> و<code>HasPrefix</code> و<code>Index</code> و<code>Cut</code> أبسط وأسرع بكثير.",
-  "<strong>لا تحلّل الصيغ المُهيكلة</strong> بـ regex — استعمل <code>encoding/json</code> أو <code>encoding/xml</code> أو مُحلّلًا حقيقيًا لـ HTML/JSON/CSV. فاستعمال regex على الصيغ المتداخلة مصدر شائع للأخطاء.",
-  "<strong>صرّف مرّة واحدة.</strong> <code>MustCompile</code> على نطاق الحزمة يتفوّق على التصريف داخل دالة تُستدعى مرارًا.",
-  "<span>⚠️ صرّف مرّة واحدة؛ سلاسل خام؛ لا إحالات خلفية</span>",
-  "ثلاثة مزالق. <strong>(1)</strong> لا تستدعِ <code>regexp.MatchString</code> / <code>regexp.Compile</code> داخل حلقة — ارفع <code>MustCompile</code> إلى مستوى الحزمة (الـ <code>*Regexp</code> آمن للتزامن). <strong>(2)</strong> اكتب الأنماط بـ <strong>سلاسل خام بعلامات backtick</strong> لتبقى الشرطات حرفية — <code>`\\d+`</code> لا <code>\"\\\\d+\"</code>. <strong>(3)</strong> ليس لـ RE2 <strong>إحالات خلفية ولا نظر محيطي</strong>؛ فالنمط المعتمد عليها لن يُصرَّف، فلا تنسخ تعابير PCRE/JS بلا تمحيص. وإن أعاد <code>Compile</code> خطأً، فقد استعمل نمطك ميزة غير مدعومة أو فيه خطأ صياغة.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — البحث عن سلسلة ثابتة، والبديل الأسرع للعمل غير النمطي.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — تنسيق القيم التي تستخرجها.",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — حلّل البيانات المُهيكلة بمُفكِّك ترميز حقيقي لا بـ regex.",
-  "التالي: تحويل الـ structs إلى JSON والعكس — <a href=\"/stdlib/encoding-json/\">encoding/json</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تفضّل regexp.MustCompile على مستوى الحزمة على regexp.MatchString داخل حلقة ساخنة؟</span> ",
-  " <span>تصريف النمط هو الخطوة المكلِفة؛ يفعلها MustCompile مرّة واحدة ويُعاد استعمال الـ *Regexp المُصرَّف (وهو آمن للاستعمال المتزامن)</span> ",
-  " <span>يعطي MatchString نتائج خاطئة في الحلقات</span> ",
-  " <span>MustCompile هو الطريقة الوحيدة للمطابقة</span> ",
-  " <span>لا فرق في الأداء</span> ",
-  "<span>يعيد MatchString تصريف النمط في كل استدعاء. أما Compile/MustCompile فيدفعان تلك الكلفة مرّة واحدة؛ والـ *Regexp المُعاد غير قابل للتغيير وآمن لـ goroutines، فتعيد استعماله في كل مكان. ويُحدِث MustCompile panic عند نمط خاطئ — مثالي للثوابت المعروفة وقت البناء على مستوى الحزمة.</span>",
-  " 2.\n<span>ماذا يعيد FindStringSubmatch لنمط فيه مجموعات التقاط؟</span> ",
-  " <span>شريحة: الفهرس 0 هو المطابقة كاملة، والفهارس 1 فأكثر هي المجموعات الملتقَطة (nil إن لم تحدث مطابقة)</span> ",
-  " <span>المجموعة الأولى الملتقَطة فقط</span> ",
-  " <span>خريطة من أسماء المجموعات إلى القيم</span> ",
-  " <span>true أو false</span> ",
-  "<span>يعيد FindStringSubmatch قيمة []string حيث [0] هو المطابقة بأكملها و[1] و[2] … هي المجموعات بين الأقواس بالترتيب. ويعيد nil حين لا يطابق النمط إطلاقًا.</span>",
-  " 3.\n<span>يستعمل regexp في Go محرّك RE2. ما الضمان الأساسي الذي يمنحك إياه؟</span> ",
-  " <span>مطابقة بزمن خطّي — لا يمكن أن يقع في تراجع كارثي (ReDoS) على مُدخل معادٍ</span> ",
-  " <span>يدعم كل ميزات PCRE بما فيها الإحالات الخلفية</span> ",
-  " <span>إنه الأسرع لكل نمط</span> ",
-  " <span>يصرّف الأنماط إلى شيفرة آلة</span> ",
-  "<span>يعمل RE2 بزمن خطّي بطول المُدخل، ولهذا يتجنّب قطعًا الانفجار الأُسّي (ReDoS) الذي تقع فيه محرّكات التراجع. والمقابل: لا إحالات خلفية ولا نظر محيطي — وهي ميزات تتطلّب التراجع.</span>",
-  " 4.\n<span>تريد التحقق من أن سلسلة تحتوي السلسلة الفرعية الحرفية \"http\". بماذا ينبغي أن تستعين؟</span> ",
-  " <span>strings.Contains — فالـ regex مبالغة وأبطأ للسلاسل الفرعية الثابتة</span> ",
-  " <span>regexp.MatchString(\"http\", s)</span> ",
-  " <span>regexp.MustCompile(\".*http.*\")</span> ",
-  " <span>يجب استعمال regex لأي بحث</span> ",
-  "<span>للسلاسل الثابتة، strings.Contains / HasPrefix / Index أبسط وأسرع بكثير — لا تصريف ولا محرّك. الجأ إلى regexp فقط حين تحتاج نمطًا فعليًا (أصناف، تكرار، تبديل، مجموعات).</span>",
-  " 5.\n<span>ما المميّز في ReplaceAllStringFunc مقارنةً بـ ReplaceAllString؟</span> ",
-  " <span>يستدعي دالة على كل مطابقة فيمكن حساب البديل (مثلًا تحويله إلى أحرف كبيرة)، لا مجرّد قالب ثابت</span> ",
-  " <span>يستبدل المطابقة الأولى فقط</span> ",
-  " <span>إنه الوحيد الذي يدعم توسيع $1</span> ",
-  " <span>يغيّر السلسلة الأصلية</span> ",
-  "<span>يستعمل ReplaceAllString قالبًا حيث يتوسّع $1 و${name} إلى المجموعات الملتقَطة. أما ReplaceAllStringFunc فيشغّل دالتك func(string) string على كل سلسلة فرعية مطابِقة، فيكون البديل ديناميكيًا — إخفاء، وتغيير حالة الأحرف، وعمليات بحث، إلخ.</span>"
+ {
+  "en": "🔍 Analogy",
+  "ar": "<span>🔍 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A fixed-string search (strings.Contains) asks “is this exact word here?” A regular expression asks “is there anything shaped like this here?” — a date, an email, a price, a log line. You describe the shape once; the engine scans the text and finds (or extracts, or rewrites) every place that fits. The cost is that you must first compile the shape into a matcher — so you do it once and reuse it.",
+  "ar": "البحث عن سلسلة ثابتة (<code>strings.Contains</code>) يسأل: «هل هذه الكلمة بعينها موجودة هنا؟» أما <strong>التعبير النمطي (regular expression)</strong> فيسأل: «هل يوجد أي شيء <em>على هذه الهيئة</em> هنا؟» — تاريخ، أو بريد إلكتروني، أو سعر، أو سطر سجلّ. تصف الهيئة مرّة واحدة؛ ثم يمسح المحرّك النص ويجد (أو يستخرج، أو يعيد كتابة) كل موضع يطابقها. والثمن أنه عليك أولًا <em>تصريف (compile)</em> الهيئة إلى مُطابِق — فتفعل ذلك مرّة وتعيد استعماله."
+ },
+ {
+  "en": "Match, compile, reuse",
+  "ar": "المطابقة والتصريف وإعادة الاستعمال"
+ },
+ {
+  "en": "The quick one-shot is regexp.MatchString(pattern, s), but it compiles the pattern every call. In real code you compile once with regexp.Compile (returns an error) or regexp.MustCompile (panics on a bad pattern — perfect for a package-level constant), then reuse the returned *regexp.Regexp. It’s immutable and safe to share across goroutines.",
+  "ar": "الطريقة السريعة لمرّة واحدة هي <code>regexp.MatchString(pattern, s)</code>، لكنها تصرّف النمط في كل استدعاء. في الكود الحقيقي <strong>تُصرِّف مرّة واحدة</strong> بـ <code>regexp.Compile</code> (يعيد خطأً) أو <code>regexp.MustCompile</code> (يُحدِث panic عند نمط خاطئ — مثالي لثابت على مستوى الحزمة)، ثم تعيد استعمال الـ <code>*regexp.Regexp</code> المُعاد. فهو غير قابل للتغيير وآمن للمشاركة بين goroutines."
+ },
+ {
+  "en": "🧪 In real code, write patterns with backticks",
+  "ar": "<span>🧪 في الكود الحقيقي، اكتب الأنماط بعلامات backtick</span>"
+ },
+ {
+  "en": "Go’s idiomatic regex literal is a backtick raw string — regexp.MustCompile(`\\d+`) — so backslashes are literal and you don’t double them. The playgrounds below use double-quoted strings with \\\\ purely because the page embeds them; the compiled pattern is identical. Prefer backticks in your own code.",
+  "ar": "الصيغة الاصطلاحية في Go للتعبير النمطي هي <strong>سلسلة خام (raw string) بعلامات backtick</strong> — <code>regexp.MustCompile(`\\d+`)</code> — فتبقى الشرطات المائلة العكسية حرفية ولا تضطر إلى مضاعفتها. تستعمل الملاعب أدناه سلاسل بعلامات اقتباس مزدوجة مع <code>\\\\</code> لمجرّد أن الصفحة تُضمّنها؛ والنمط المُصرَّف متطابق. فضّل علامات backtick في كودك أنت."
+ },
+ {
+  "en": "Capturing groups",
+  "ar": "مجموعات الالتقاط (capture groups)"
+ },
+ {
+  "en": "Parentheses create capture groups — sub-parts of the match you want to pull out. FindStringSubmatch returns a slice where index 0 is the whole match and 1, 2, … are the groups in order. Groups can be named with (?P<name>…), and SubexpNames maps names to indexes:",
+  "ar": "تُنشئ الأقواس <strong>مجموعات التقاط (capture groups)</strong> — أجزاء من المطابقة تريد انتزاعها. يعيد <code>FindStringSubmatch</code> شريحة فيها الفهرس 0 هو المطابقة كاملة، و1 و2 … هي المجموعات بالترتيب. ويمكن <strong>تسمية</strong> المجموعات بـ <code>(?P&lt;name&gt;…)</code>، ويربط <code>SubexpNames</code> الأسماء بالفهارس:"
+ },
+ {
+  "en": "Replacing",
+  "ar": "الاستبدال"
+ },
+ {
+  "en": "Two replacement styles. ReplaceAllString uses a template where $1 / ${name} expand to captured groups. ReplaceAllStringFunc runs your function on each match, so the replacement can be computed:",
+  "ar": "أسلوبان للاستبدال. يستعمل <code>ReplaceAllString</code> <strong>قالبًا</strong> حيث يتوسّع <code>$1</code> / <code>${name}</code> إلى المجموعات الملتقَطة. أما <code>ReplaceAllStringFunc</code> فيشغّل <strong>دالتك أنت</strong> على كل مطابقة، فيمكن حساب البديل:"
+ },
+ {
+  "en": "Under the hood: the RE2 engine",
+  "ar": "تحت الغطاء: محرّك RE2"
+ },
+ {
+  "en": "Go’s regexp is built on RE2, and that choice shapes everything. RE2 guarantees matching in time linear in the length of the input, no matter how the pattern is written. Backtracking engines (PCRE, Perl, Java, JavaScript) can take exponential time on adversarial patterns like (a+)+$ against a long string of as — the basis of ReDoS denial-of-service attacks. RE2 simply cannot do that.",
+  "ar": "يُبنى <code>regexp</code> في Go على <strong>RE2</strong>، وهذا الاختيار يشكّل كل شيء. يضمن RE2 المطابقة في زمن <strong>خطّي بطول المُدخل</strong>، مهما كُتب النمط. أما محرّكات التراجع (backtracking) (PCRE، Perl، Java، JavaScript) فقد تستغرق زمنًا <em>أُسّيًا</em> على أنماط معادية مثل <code>(a+)+$</code> أمام سلسلة طويلة من <code>a</code> — وهو أساس هجمات حجب الخدمة <strong>ReDoS</strong>. ولا يستطيع RE2 الوقوع في ذلك أبدًا."
+ },
+ {
+  "en": "The price of that guarantee: RE2 omits features that require backtracking — there are no backreferences (\\1 referring to an earlier group) and no lookahead/lookbehind ((?=…), (?<=…)). A pattern from another language that uses those won’t compile in Go, and you’ll need to restructure it (often by capturing and checking in code instead). Everything else — classes, anchors, alternation, repetition, named groups, Unicode classes like \\p{L} — is supported. Flags go in the pattern: (?i) case-insensitive, (?s) dot matches newline, (?m) multi-line ^/$.",
+  "ar": "ثمن هذا الضمان: يُسقِط RE2 <strong>الميزات التي تتطلّب التراجع</strong> — فلا توجد <strong>إحالات خلفية (backreferences)</strong> (<code>\\1</code> تشير إلى مجموعة سابقة) ولا <strong>نظر أمامي/خلفي (lookahead/lookbehind)</strong> (<code>(?=…)</code>، <code>(?&lt;=…)</code>). فالنمط القادم من لغة أخرى يستعمل هذه لن يُصرَّف في Go، وستحتاج إلى إعادة هيكلته (غالبًا بالالتقاط ثم الفحص في الكود). وكل ما عداها — الأصناف (classes)، والمراسي (anchors)، والتبديل (alternation)، والتكرار، والمجموعات المُسمّاة، وأصناف Unicode مثل <code>\\p{L}</code> — مدعوم. وتوضع الرايات داخل النمط: <code>(?i)</code> غير حسّاس لحالة الأحرف، و<code>(?s)</code> النقطة تطابق السطر الجديد، و<code>(?m)</code> الوضع متعدّد الأسطر لـ <code>^</code>/<code>$</code>."
+ },
+ {
+  "en": "Syntax cheat sheet",
+  "ar": "ورقة مرجعية للصياغة"
+ },
+ {
+  "en": "When to reach for regexp — and when not",
+  "ar": "متى تلجأ إلى regexp — ومتى لا"
+ },
+ {
+  "en": "Use a regex for genuine patterns: validating/extracting emails, dates, log fields, tokenizing, find-and-replace with structure.",
+  "ar": "<strong>استعمل regex</strong> للأنماط الحقيقية: التحقق من/استخراج عناوين البريد، والتواريخ، وحقول السجلّات، والتقطيع إلى رموز (tokenizing)، والبحث-والاستبدال ذي البنية."
+ },
+ {
+  "en": "Don’t use a regex for fixed substrings — strings.Contains, HasPrefix, Index, Cut are simpler and far faster.",
+  "ar": "<strong>لا تستعمل regex</strong> للسلاسل الفرعية الثابتة — فـ <code>strings.Contains</code> و<code>HasPrefix</code> و<code>Index</code> و<code>Cut</code> أبسط وأسرع بكثير."
+ },
+ {
+  "en": "Don’t parse structured formats with regex — use encoding/json, encoding/xml, or a real parser for HTML/JSON/CSV. Regex on nested formats is a famous source of bugs.",
+  "ar": "<strong>لا تحلّل الصيغ المُهيكلة</strong> بـ regex — استعمل <code>encoding/json</code> أو <code>encoding/xml</code> أو مُحلّلًا حقيقيًا لـ HTML/JSON/CSV. فاستعمال regex على الصيغ المتداخلة مصدر شائع للأخطاء."
+ },
+ {
+  "en": "Compile once. A MustCompile at package scope beats compiling inside a function called repeatedly.",
+  "ar": "<strong>صرّف مرّة واحدة.</strong> <code>MustCompile</code> على نطاق الحزمة يتفوّق على التصريف داخل دالة تُستدعى مرارًا."
+ },
+ {
+  "en": "⚠️ Compile once; raw strings; no backreferences",
+  "ar": "<span>⚠️ صرّف مرّة واحدة؛ سلاسل خام؛ لا إحالات خلفية</span>"
+ },
+ {
+  "en": "Three traps. (1) Don’t call regexp.MatchString / regexp.Compile inside a loop — hoist a MustCompile to package level (the *Regexp is concurrent-safe). (2) Write patterns with backtick raw strings so backslashes are literal — `\\d+` not \"\\\\d+\". (3) RE2 has no backreferences or lookaround; a pattern that relies on them won’t compile, so don’t copy PCRE/JS regexes blindly. If Compile returns an error, your pattern used an unsupported feature or has a syntax mistake.",
+  "ar": "ثلاثة مزالق. <strong>(1)</strong> لا تستدعِ <code>regexp.MatchString</code> / <code>regexp.Compile</code> داخل حلقة — ارفع <code>MustCompile</code> إلى مستوى الحزمة (الـ <code>*Regexp</code> آمن للتزامن). <strong>(2)</strong> اكتب الأنماط بـ <strong>سلاسل خام بعلامات backtick</strong> لتبقى الشرطات حرفية — <code>`\\d+`</code> لا <code>\"\\\\d+\"</code>. <strong>(3)</strong> ليس لـ RE2 <strong>إحالات خلفية ولا نظر محيطي</strong>؛ فالنمط المعتمد عليها لن يُصرَّف، فلا تنسخ تعابير PCRE/JS بلا تمحيص. وإن أعاد <code>Compile</code> خطأً، فقد استعمل نمطك ميزة غير مدعومة أو فيه خطأ صياغة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "strings & bytes — fixed-string search and the faster alternative for non-pattern work.",
+  "ar": "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — البحث عن سلسلة ثابتة، والبديل الأسرع للعمل غير النمطي."
+ },
+ {
+  "en": "fmt & io — formatting the values you extract.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — تنسيق القيم التي تستخرجها."
+ },
+ {
+  "en": "encoding/json — parse structured data with a real decoder, not a regex.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — حلّل البيانات المُهيكلة بمُفكِّك ترميز حقيقي لا بـ regex."
+ },
+ {
+  "en": "Next: turning structs into JSON and back — encoding/json.",
+  "ar": "التالي: تحويل الـ structs إلى JSON والعكس — <a href=\"/stdlib/encoding-json/\">encoding/json</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why prefer regexp.MustCompile at package level over regexp.MatchString inside a hot loop?",
+  "ar": " 1.\n<span>لماذا تفضّل regexp.MustCompile على مستوى الحزمة على regexp.MatchString داخل حلقة ساخنة؟</span> "
+ },
+ {
+  "en": "Compiling the pattern is the expensive step; MustCompile does it once and the compiled *Regexp is reused (and safe for concurrent use)",
+  "ar": " <span>تصريف النمط هو الخطوة المكلِفة؛ يفعلها MustCompile مرّة واحدة ويُعاد استعمال الـ *Regexp المُصرَّف (وهو آمن للاستعمال المتزامن)</span> "
+ },
+ {
+  "en": "MatchString gives wrong results in loops",
+  "ar": " <span>يعطي MatchString نتائج خاطئة في الحلقات</span> "
+ },
+ {
+  "en": "MustCompile is the only way to match",
+  "ar": " <span>MustCompile هو الطريقة الوحيدة للمطابقة</span> "
+ },
+ {
+  "en": "There's no performance difference",
+  "ar": " <span>لا فرق في الأداء</span> "
+ },
+ {
+  "en": "MatchString re-compiles the pattern every call. Compile/MustCompile pays that cost once; the returned *Regexp is immutable and goroutine-safe, so you reuse it everywhere. MustCompile panics on a bad pattern — ideal for package-level constants known at build time.",
+  "ar": "<span>يعيد MatchString تصريف النمط في كل استدعاء. أما Compile/MustCompile فيدفعان تلك الكلفة مرّة واحدة؛ والـ *Regexp المُعاد غير قابل للتغيير وآمن لـ goroutines، فتعيد استعماله في كل مكان. ويُحدِث MustCompile panic عند نمط خاطئ — مثالي للثوابت المعروفة وقت البناء على مستوى الحزمة.</span>"
+ },
+ {
+  "en": "2.What does FindStringSubmatch return for a pattern with capture groups?",
+  "ar": " 2.\n<span>ماذا يعيد FindStringSubmatch لنمط فيه مجموعات التقاط؟</span> "
+ },
+ {
+  "en": "A slice: index 0 is the whole match, indexes 1+ are the captured groups (nil if no match)",
+  "ar": " <span>شريحة: الفهرس 0 هو المطابقة كاملة، والفهارس 1 فأكثر هي المجموعات الملتقَطة (nil إن لم تحدث مطابقة)</span> "
+ },
+ {
+  "en": "Only the first captured group",
+  "ar": " <span>المجموعة الأولى الملتقَطة فقط</span> "
+ },
+ {
+  "en": "A map of group names to values",
+  "ar": " <span>خريطة من أسماء المجموعات إلى القيم</span> "
+ },
+ {
+  "en": "true or false",
+  "ar": " <span>true أو false</span> "
+ },
+ {
+  "en": "FindStringSubmatch returns []string where [0] is the entire match and [1], [2], … are the parenthesized groups in order. It returns nil when the pattern doesn't match at all.",
+  "ar": "<span>يعيد FindStringSubmatch قيمة []string حيث [0] هو المطابقة بأكملها و[1] و[2] … هي المجموعات بين الأقواس بالترتيب. ويعيد nil حين لا يطابق النمط إطلاقًا.</span>"
+ },
+ {
+  "en": "3.Go's regexp uses the RE2 engine. What's the key guarantee that gives you?",
+  "ar": " 3.\n<span>يستعمل regexp في Go محرّك RE2. ما الضمان الأساسي الذي يمنحك إياه؟</span> "
+ },
+ {
+  "en": "Linear-time matching — it can't suffer catastrophic backtracking (ReDoS) on adversarial input",
+  "ar": " <span>مطابقة بزمن خطّي — لا يمكن أن يقع في تراجع كارثي (ReDoS) على مُدخل معادٍ</span> "
+ },
+ {
+  "en": "It supports every PCRE feature including backreferences",
+  "ar": " <span>يدعم كل ميزات PCRE بما فيها الإحالات الخلفية</span> "
+ },
+ {
+  "en": "It's the fastest engine for every pattern",
+  "ar": " <span>إنه الأسرع لكل نمط</span> "
+ },
+ {
+  "en": "It compiles patterns to machine code",
+  "ar": " <span>يصرّف الأنماط إلى شيفرة آلة</span> "
+ },
+ {
+  "en": "RE2 runs in time linear in the input length, which is why it categorically avoids the exponential blowup (ReDoS) that backtracking engines hit. The trade-off: no backreferences and no lookaround — features that require backtracking.",
+  "ar": "<span>يعمل RE2 بزمن خطّي بطول المُدخل، ولهذا يتجنّب قطعًا الانفجار الأُسّي (ReDoS) الذي تقع فيه محرّكات التراجع. والمقابل: لا إحالات خلفية ولا نظر محيطي — وهي ميزات تتطلّب التراجع.</span>"
+ },
+ {
+  "en": "4.You want to check whether a string contains the literal substring \"http\". What should you use?",
+  "ar": " 4.\n<span>تريد التحقق من أن سلسلة تحتوي السلسلة الفرعية الحرفية \"http\". بماذا ينبغي أن تستعين؟</span> "
+ },
+ {
+  "en": "strings.Contains — a regex is overkill and slower for fixed substrings",
+  "ar": " <span>strings.Contains — فالـ regex مبالغة وأبطأ للسلاسل الفرعية الثابتة</span> "
+ },
+ {
+  "en": "regexp.MatchString(\"http\", s)",
+  "ar": " <span>regexp.MatchString(\"http\", s)</span> "
+ },
+ {
+  "en": "regexp.MustCompile(\".*http.*\")",
+  "ar": " <span>regexp.MustCompile(\".*http.*\")</span> "
+ },
+ {
+  "en": "You must use a regex for any search",
+  "ar": " <span>يجب استعمال regex لأي بحث</span> "
+ },
+ {
+  "en": "For fixed strings, strings.Contains / HasPrefix / Index are simpler and much faster — no compilation, no engine. Reach for regexp only when you need an actual pattern (classes, repetition, alternation, groups).",
+  "ar": "<span>للسلاسل الثابتة، strings.Contains / HasPrefix / Index أبسط وأسرع بكثير — لا تصريف ولا محرّك. الجأ إلى regexp فقط حين تحتاج نمطًا فعليًا (أصناف، تكرار، تبديل، مجموعات).</span>"
+ },
+ {
+  "en": "5.What's special about ReplaceAllStringFunc compared to ReplaceAllString?",
+  "ar": " 5.\n<span>ما المميّز في ReplaceAllStringFunc مقارنةً بـ ReplaceAllString؟</span> "
+ },
+ {
+  "en": "It calls a function on each match so the replacement can be computed (e.g. uppercase it), not just a fixed template",
+  "ar": " <span>يستدعي دالة على كل مطابقة فيمكن حساب البديل (مثلًا تحويله إلى أحرف كبيرة)، لا مجرّد قالب ثابت</span> "
+ },
+ {
+  "en": "It only replaces the first match",
+  "ar": " <span>يستبدل المطابقة الأولى فقط</span> "
+ },
+ {
+  "en": "It's the only one that supports $1 expansion",
+  "ar": " <span>إنه الوحيد الذي يدعم توسيع $1</span> "
+ },
+ {
+  "en": "It mutates the original string",
+  "ar": " <span>يغيّر السلسلة الأصلية</span> "
+ },
+ {
+  "en": "ReplaceAllString uses a template where $1, ${name} expand to captured groups. ReplaceAllStringFunc instead runs your func(string) string on each matched substring, so the replacement is dynamic — masking, case-folding, lookups, etc.",
+  "ar": "<span>يستعمل ReplaceAllString قالبًا حيث يتوسّع $1 و${name} إلى المجموعات الملتقَطة. أما ReplaceAllStringFunc فيشغّل دالتك func(string) string على كل سلسلة فرعية مطابِقة، فيكون البديل ديناميكيًا — إخفاء، وتغيير حالة الأحرف، وعمليات بحث، إلخ.</span>"
+ }
 ]

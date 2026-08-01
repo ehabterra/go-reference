@@ -1,61 +1,238 @@
 [
-  " <span>🧾 تشبيه</span> ",
-  "يزور مدقّق ضرائب أعمالًا مختلفة — مطعمًا ومصنعًا ومتجرًا. وكل عمل \"يقبل\" المدقّق، فيطبّق المدقّق القواعد الصحيحة لذلك النوع. وفي العام التالي يزور <em>مفتّش</em> مختلف (السلامة من الحرائق) الأعمال نفسها بفحوصات مختلفة تمامًا. الأعمال لا تتغير؛ وإنما تتغير عمليات الزيارة.",
-  "المشكلة",
-  "لديك عائلة ثابتة من الأنواع — أشكال، أو عُقد شجرة بناء جملة — وتظل بحاجة إلى عمليات جديدة عليها: حساب المساحة، أو العرض، أو فحص النوع، أو التسلسل. وإضافة كل عملية بوصفها طريقة على كل نوع تُثقل الأنواع وتبعثر منطقًا غير مترابط. تقوم <strong>Visitor</strong> بسحب كل عملية إلى كائنها الخاص؛ وما على العناصر إلا أن تستدعي <code>Accept</code> لزائر.",
-  "البنية",
-  "أسلوب Go المثالي",
-  "إضافة عملية جديدة تعني كتابة <code>Visitor</code> جديد — أما الأشكال فلا تتغير أبدًا. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 الـ type switch هو اختصار Go</span> ",
-  "كثيرًا ما يتخطى مطورو Go طقوس Accept/Visit ويستخدمون <strong>type switch</strong>:",
-  "إنه أبسط، لكنك تخسر ما يمنحك إياه Visitor الكامل: إجبار المترجم كل زائر على معالجة كل نوع. استخدم الـ type switch لبضع حالات عابرة؛ واستخدم واجهة Visitor حين تكثر العمليات وتريد ذلك الشمول — وهذا هو السبب في أن <code>go/ast.Walk</code> تأخذ <code>ast.Visitor</code>.",
-  "مشكلة التعبير (the expression problem)",
-  "Visitor هو الجواب النموذجيّ لـ <strong>مشكلة التعبير</strong> — ملاحظة أنك تستطيع جعل إضافة <em>أنواع</em> جديدة أو <em>عمليات</em> جديدة رخيصة، لكن ليس كليهما معًا. تخطيطان، مفاضلتان متعاكستان:",
-  "فالقرار كله عن <strong>أي محور يتغيّر أكثر</strong>. شجرة الصياغة لها مجموعة <em>مستقرّة</em> من أنواع العقد لكن قائمة متنامية أبدًا من التمريرات (طباعة، فحص نوع، تحسين، تنسيق) — العمليات تهيمن، فيستعمل go/ast نمط Visitor. وتطبيق رسم يضيف أشكالًا باستمرار لكن بحفنة ثابتة من العمليات ينبغي أن يضع الطرق على الأنواع بدلًا من ذلك. اختر النمط الذي يجعل تغييرك <em>المتكرّر</em> هو السهل.",
-  "في المكتبة القياسية",
-  "<strong><code>go/ast.Walk</code> + <code>ast.Visitor</code></strong> — نمط Visitor، بالاسم، على أشجار بناء جملة Go.",
-  "<strong><code>filepath.WalkDir</code></strong> — يطبّق دالة على كل عقدة من شجرة دليل.",
-  "المزالق",
-  " <span>⚠️ إضافة العمليات سهلة، وإضافة الأنواع مؤلمة</span> ",
-  "تُحسِّن Visitor للأنواع المستقرة والعمليات المتنامية. وفي اللحظة التي تضيف فيها نوع عنصر جديدًا (مثلًا <code>Triangle</code>)، يجب أن ينمو كل زائر قائم بطريقة <code>VisitTriangle</code> — وسيجبرك المترجم على ذلك. وإن كانت <em>أنواعك</em> تتقلّب أكثر من <em>عملياتك</em>، فإن Visitor تقاومك، ويكون الـ type switch (أو إعادة التفكير في التصميم) هو الرهان الأفضل.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "لديك مجموعة مستقرة من الأنواع (مثل عُقد AST، أو الأشكال) وتظل تضيف عمليات جديدة عليها.",
-  "تريد إبقاء العمليات غير المترابطة (الطباعة، التقييم، فحص النوع) خارج أنواع البيانات نفسها.",
-  "تريد أن يجبرك المترجم على معالجة كل نوع لأجل كل عملية.",
-  "⛔ فكّر مرتين حين",
-  "تتغير مجموعة الأنواع كثيرًا — فكل نوع جديد يفرض تحديثًا على كل زائر.",
-  "لا توجد سوى بضع حالات — فالـ type switch أبسط من رقصة Accept/Visit.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا تتيح لك Visitor أن تضيف دون المساس بأنواع العناصر؟</span> ",
-  " <span>عمليات جديدة على الأنواع الموجودة</span> ",
-  " <span>أنواع عناصر جديدة</span> ",
-  " <span>goroutines جديدة</span> ",
-  " <span>حقول جديدة</span> ",
-  " <span>تصير كل عملية زائرًا بطريقة لكل نوع عنصر؛ فتضيف العمليات بحرية. والمقايضة معكوسة: إضافة نوع عنصر تعني تحديث كل زائر.</span> ",
-  " 2.\n<span>لماذا يملك كل عنصر طريقة Accept(visitor)؟</span> ",
-  " <span>للإرسال المزدوج (double dispatch) — تستدعي Accept طريقة الزائر الخاصة بالنوع الـ concrete للعنصر</span> ",
-  " <span>لبدء goroutine</span> ",
-  " <span>لاستنساخ نفسه</span> ",
-  " <span>لتحقيق fmt.Stringer</span> ",
-  " <span>ترسل Go (مثل Java) بناءً على نوع واحد في كل مرة. تحلّ Accept نوع العنصر، ثم تستدعي v.VisitCircle/VisitRectangle — وهذا معًا هو الإرسال المزدوج (نوع العنصر × العملية).</span> ",
-  " 3.\n<span>ما البديل العملي في Go لـ Visitor كامل؟</span> ",
-  " <span>type switch على الأنواع الـ concrete</span> ",
-  " <span>reflection على وسوم struct</span> ",
-  " <span>map عام من الدوال</span> ",
-  " <span>التضمين</span> ",
-  " <span>`switch s := shape.(type) { case *Circle: … }` أبسط لبضع حالات، وإن كنت تخسر ضمان المترجم بمعالجة كل نوع.</span> ",
-  " 4.\n<span>Visitor جوابٌ كلاسيكيّ لـ 'مشكلة التعبير'. أي مفاضلة يقدّمها؟</span> ",
-  " <span>يجعل إضافة العمليات سهلة وإضافة الأنواع صعبة — الصورة المعكوسة لوضع الطرق على كل نوع</span> ",
-  " <span>يجعل إضافة الأنواع والعمليات كليهما سهلًا</span> ",
-  " <span>يجعل إضافة الأنواع سهلة والعمليات صعبة</span> ",
-  " <span>يزيل المفاضلة كليًّا</span> ",
-  " <span>مشكلة التعبير: تستطيع التحسين لأنواع جديدة أو عمليات جديدة، لا كليهما بحرّية. الطرق-على-الأنواع تجعل الأنواع الجديدة سهلة (أضِف نوعًا بكل طرقه) لكن العمليات الجديدة صعبة (المسّ بكل نوع). وVisitor يعكسها: العمليات الجديدة visitor واحد جديد؛ والأنواع الجديدة تفرض طريقة جديدة في كل visitor.</span> ",
-  " 5.\n<span>ماذا تمنحك واجهة Visitor الكاملة ولا يمنحه type switch؟</span> ",
-  " <span>شموليّة وقت التصريف — يجب أن يطبّق كل visitor طريقةً لكل نوع عنصر، فإضافة نوع لن تتخطّى عملية بصمت</span> ",
-  " <span>إرسالًا أسرع</span> ",
-  " <span>تخصيصات أقلّ</span> ",
-  " <span>أمان التزامن</span> ",
-  " <span>type switch بحالة مفقودة يسقط ببساطة (أو يصيب default) وقت التشغيل. وواجهة Visitor تجعل المُصرِّف يرفض أي visitor لا يعالج نوع عنصر مُضافًا حديثًا — ضمان الشموليّة، ولهذا يستعمله go/ast.</span> "
+ {
+  "en": "🧾 Analogy",
+  "ar": " <span>🧾 تشبيه</span> "
+ },
+ {
+  "en": "A tax auditor visits different businesses — a restaurant, a factory, a shop. Each business “accepts” the auditor and the auditor applies the right rules for that type. Next year a different inspector (fire safety) visits the same businesses with entirely different checks. The businesses don’t change; the visiting operations do.",
+  "ar": "يزور مدقّق ضرائب أعمالًا مختلفة — مطعمًا ومصنعًا ومتجرًا. وكل عمل \"يقبل\" المدقّق، فيطبّق المدقّق القواعد الصحيحة لذلك النوع. وفي العام التالي يزور <em>مفتّش</em> مختلف (السلامة من الحرائق) الأعمال نفسها بفحوصات مختلفة تمامًا. الأعمال لا تتغير؛ وإنما تتغير عمليات الزيارة."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You have a fixed family of types — shapes, or the nodes of a syntax tree — and you keep needing new operations over them: compute area, render, type-check, serialize. Adding each operation as a method on every type bloats the types and scatters unrelated logic. Visitor pulls each operation into its own object; elements simply Accept a visitor.",
+  "ar": "لديك عائلة ثابتة من الأنواع — أشكال، أو عُقد شجرة بناء جملة — وتظل بحاجة إلى عمليات جديدة عليها: حساب المساحة، أو العرض، أو فحص النوع، أو التسلسل. وإضافة كل عملية بوصفها طريقة على كل نوع تُثقل الأنواع وتبعثر منطقًا غير مترابط. تقوم <strong>Visitor</strong> بسحب كل عملية إلى كائنها الخاص؛ وما على العناصر إلا أن تستدعي <code>Accept</code> لزائر."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go المثالي"
+ },
+ {
+  "en": "Adding a new operation means writing a new Visitor — the shapes never change. Edit and Run:",
+  "ar": "إضافة عملية جديدة تعني كتابة <code>Visitor</code> جديد — أما الأشكال فلا تتغير أبدًا. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 The type switch is Go's shortcut",
+  "ar": " <span>🐹 الـ type switch هو اختصار Go</span> "
+ },
+ {
+  "en": "Go developers often skip the Accept/Visit ceremony and use a type switch:",
+  "ar": "كثيرًا ما يتخطى مطورو Go طقوس Accept/Visit ويستخدمون <strong>type switch</strong>:"
+ },
+ {
+  "en": "It’s simpler, but you lose what full Visitor buys you: the compiler forcing every visitor to handle every type. Use the type switch for a few ad-hoc cases; use the Visitor interface when operations are many and you want that exhaustiveness — which is why go/ast.Walk takes an ast.Visitor.",
+  "ar": "إنه أبسط، لكنك تخسر ما يمنحك إياه Visitor الكامل: إجبار المترجم كل زائر على معالجة كل نوع. استخدم الـ type switch لبضع حالات عابرة؛ واستخدم واجهة Visitor حين تكثر العمليات وتريد ذلك الشمول — وهذا هو السبب في أن <code>go/ast.Walk</code> تأخذ <code>ast.Visitor</code>."
+ },
+ {
+  "en": "The expression problem",
+  "ar": "مشكلة التعبير (the expression problem)"
+ },
+ {
+  "en": "Visitor is the textbook answer to the expression problem — the observation that you can make it cheap to add new types or new operations, but not both at once. Two layouts, opposite trade-offs:",
+  "ar": "Visitor هو الجواب النموذجيّ لـ <strong>مشكلة التعبير</strong> — ملاحظة أنك تستطيع جعل إضافة <em>أنواع</em> جديدة أو <em>عمليات</em> جديدة رخيصة، لكن ليس كليهما معًا. تخطيطان، مفاضلتان متعاكستان:"
+ },
+ {
+  "en": "So the decision is entirely about which axis changes more. A syntax tree has a stable set of node types but an ever-growing list of passes (print, type-check, optimize, format) — operations dominate, so go/ast uses Visitor. A drawing app that keeps adding shapes but has a fixed handful of operations should put methods on the types instead. Pick the pattern that makes your frequent change the easy one.",
+  "ar": "فالقرار كله عن <strong>أي محور يتغيّر أكثر</strong>. شجرة الصياغة لها مجموعة <em>مستقرّة</em> من أنواع العقد لكن قائمة متنامية أبدًا من التمريرات (طباعة، فحص نوع، تحسين، تنسيق) — العمليات تهيمن، فيستعمل go/ast نمط Visitor. وتطبيق رسم يضيف أشكالًا باستمرار لكن بحفنة ثابتة من العمليات ينبغي أن يضع الطرق على الأنواع بدلًا من ذلك. اختر النمط الذي يجعل تغييرك <em>المتكرّر</em> هو السهل."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "go/ast.Walk + ast.Visitor — the Visitor pattern, by name, over Go syntax trees.",
+  "ar": "<strong><code>go/ast.Walk</code> + <code>ast.Visitor</code></strong> — نمط Visitor، بالاسم، على أشجار بناء جملة Go."
+ },
+ {
+  "en": "filepath.WalkDir — applies a function to every node of a directory tree.",
+  "ar": "<strong><code>filepath.WalkDir</code></strong> — يطبّق دالة على كل عقدة من شجرة دليل."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Easy to add operations, painful to add types",
+  "ar": " <span>⚠️ إضافة العمليات سهلة، وإضافة الأنواع مؤلمة</span> "
+ },
+ {
+  "en": "Visitor optimizes for stable types and growing operations. The moment you add a new element type (say Triangle), every existing visitor must grow a VisitTriangle — the compiler will make you. If your types churn more than your operations, Visitor fights you, and a type switch (or rethinking the design) is the better bet.",
+  "ar": "تُحسِّن Visitor للأنواع المستقرة والعمليات المتنامية. وفي اللحظة التي تضيف فيها نوع عنصر جديدًا (مثلًا <code>Triangle</code>)، يجب أن ينمو كل زائر قائم بطريقة <code>VisitTriangle</code> — وسيجبرك المترجم على ذلك. وإن كانت <em>أنواعك</em> تتقلّب أكثر من <em>عملياتك</em>، فإن Visitor تقاومك، ويكون الـ type switch (أو إعادة التفكير في التصميم) هو الرهان الأفضل."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "You have a stable set of types (e.g. AST nodes, shapes) and keep adding new operations over them.",
+  "ar": "لديك مجموعة مستقرة من الأنواع (مثل عُقد AST، أو الأشكال) وتظل تضيف عمليات جديدة عليها."
+ },
+ {
+  "en": "You want to keep unrelated operations (print, evaluate, type-check) out of the data types themselves.",
+  "ar": "تريد إبقاء العمليات غير المترابطة (الطباعة، التقييم، فحص النوع) خارج أنواع البيانات نفسها."
+ },
+ {
+  "en": "You want the compiler to force you to handle every type for each operation.",
+  "ar": "تريد أن يجبرك المترجم على معالجة كل نوع لأجل كل عملية."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "The set of types changes often — every new type forces an update to every visitor.",
+  "ar": "تتغير مجموعة الأنواع كثيرًا — فكل نوع جديد يفرض تحديثًا على كل زائر."
+ },
+ {
+  "en": "There are only a few cases — a type switch is simpler than the Accept/Visit dance.",
+  "ar": "لا توجد سوى بضع حالات — فالـ type switch أبسط من رقصة Accept/Visit."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does Visitor let you add without touching the element types?",
+  "ar": " 1.\n<span>ماذا تتيح لك Visitor أن تضيف دون المساس بأنواع العناصر؟</span> "
+ },
+ {
+  "en": "New operations over the existing types",
+  "ar": " <span>عمليات جديدة على الأنواع الموجودة</span> "
+ },
+ {
+  "en": "New element types",
+  "ar": " <span>أنواع عناصر جديدة</span> "
+ },
+ {
+  "en": "New goroutines",
+  "ar": " <span>goroutines جديدة</span> "
+ },
+ {
+  "en": "New fields",
+  "ar": " <span>حقول جديدة</span> "
+ },
+ {
+  "en": "Each operation becomes a visitor with a method per element type; you add operations freely. The trade-off is the reverse: adding an element type means updating every visitor.",
+  "ar": " <span>تصير كل عملية زائرًا بطريقة لكل نوع عنصر؛ فتضيف العمليات بحرية. والمقايضة معكوسة: إضافة نوع عنصر تعني تحديث كل زائر.</span> "
+ },
+ {
+  "en": "2.Why does each element have an Accept(visitor) method?",
+  "ar": " 2.\n<span>لماذا يملك كل عنصر طريقة Accept(visitor)؟</span> "
+ },
+ {
+  "en": "For double dispatch — Accept calls back the visitor method specific to the element's concrete type",
+  "ar": " <span>للإرسال المزدوج (double dispatch) — تستدعي Accept طريقة الزائر الخاصة بالنوع الـ concrete للعنصر</span> "
+ },
+ {
+  "en": "To start a goroutine",
+  "ar": " <span>لبدء goroutine</span> "
+ },
+ {
+  "en": "To clone itself",
+  "ar": " <span>لاستنساخ نفسه</span> "
+ },
+ {
+  "en": "To satisfy fmt.Stringer",
+  "ar": " <span>لتحقيق fmt.Stringer</span> "
+ },
+ {
+  "en": "Go (like Java) dispatches on one type at a time. Accept resolves the element type, then calls v.VisitCircle/VisitRectangle — together that's double dispatch (element type × operation).",
+  "ar": " <span>ترسل Go (مثل Java) بناءً على نوع واحد في كل مرة. تحلّ Accept نوع العنصر، ثم تستدعي v.VisitCircle/VisitRectangle — وهذا معًا هو الإرسال المزدوج (نوع العنصر × العملية).</span> "
+ },
+ {
+  "en": "3.What is Go's pragmatic alternative to a full Visitor?",
+  "ar": " 3.\n<span>ما البديل العملي في Go لـ Visitor كامل؟</span> "
+ },
+ {
+  "en": "A type switch over the concrete types",
+  "ar": " <span>type switch على الأنواع الـ concrete</span> "
+ },
+ {
+  "en": "Reflection on struct tags",
+  "ar": " <span>reflection على وسوم struct</span> "
+ },
+ {
+  "en": "A global map of funcs",
+  "ar": " <span>map عام من الدوال</span> "
+ },
+ {
+  "en": "Embedding",
+  "ar": " <span>التضمين</span> "
+ },
+ {
+  "en": "`switch s := shape.(type) { case *Circle: … }` is simpler for a few cases, though you lose the compiler guarantee that every type is handled.",
+  "ar": " <span>`switch s := shape.(type) { case *Circle: … }` أبسط لبضع حالات، وإن كنت تخسر ضمان المترجم بمعالجة كل نوع.</span> "
+ },
+ {
+  "en": "4.Visitor is a classic answer to the 'expression problem.' What trade-off does it make?",
+  "ar": " 4.\n<span>Visitor جوابٌ كلاسيكيّ لـ 'مشكلة التعبير'. أي مفاضلة يقدّمها؟</span> "
+ },
+ {
+  "en": "It makes adding operations easy but adding types hard — the mirror image of putting methods on each type",
+  "ar": " <span>يجعل إضافة العمليات سهلة وإضافة الأنواع صعبة — الصورة المعكوسة لوضع الطرق على كل نوع</span> "
+ },
+ {
+  "en": "It makes both adding types and operations easy",
+  "ar": " <span>يجعل إضافة الأنواع والعمليات كليهما سهلًا</span> "
+ },
+ {
+  "en": "It makes adding types easy but operations hard",
+  "ar": " <span>يجعل إضافة الأنواع سهلة والعمليات صعبة</span> "
+ },
+ {
+  "en": "It removes the trade-off entirely",
+  "ar": " <span>يزيل المفاضلة كليًّا</span> "
+ },
+ {
+  "en": "The expression problem: you can optimize for new operations or new types, not both freely. Methods-on-types make new types easy (add one type with all its methods) but new operations hard (touch every type). Visitor flips it: new operations are one new visitor; new types force a new method in every visitor.",
+  "ar": " <span>مشكلة التعبير: تستطيع التحسين لأنواع جديدة أو عمليات جديدة، لا كليهما بحرّية. الطرق-على-الأنواع تجعل الأنواع الجديدة سهلة (أضِف نوعًا بكل طرقه) لكن العمليات الجديدة صعبة (المسّ بكل نوع). وVisitor يعكسها: العمليات الجديدة visitor واحد جديد؛ والأنواع الجديدة تفرض طريقة جديدة في كل visitor.</span> "
+ },
+ {
+  "en": "5.What does the full Visitor interface give you that a type switch doesn't?",
+  "ar": " 5.\n<span>ماذا تمنحك واجهة Visitor الكاملة ولا يمنحه type switch؟</span> "
+ },
+ {
+  "en": "Compile-time exhaustiveness — every visitor must implement a method for every element type, so adding a type won't silently skip an operation",
+  "ar": " <span>شموليّة وقت التصريف — يجب أن يطبّق كل visitor طريقةً لكل نوع عنصر، فإضافة نوع لن تتخطّى عملية بصمت</span> "
+ },
+ {
+  "en": "Faster dispatch",
+  "ar": " <span>إرسالًا أسرع</span> "
+ },
+ {
+  "en": "Fewer allocations",
+  "ar": " <span>تخصيصات أقلّ</span> "
+ },
+ {
+  "en": "Concurrency safety",
+  "ar": " <span>أمان التزامن</span> "
+ },
+ {
+  "en": "A type switch with a missing case just falls through (or hits default) at runtime. The Visitor interface makes the compiler reject any visitor that doesn't handle a newly-added element type — the exhaustiveness guarantee, which is why go/ast uses it.",
+  "ar": " <span>type switch بحالة مفقودة يسقط ببساطة (أو يصيب default) وقت التشغيل. وواجهة Visitor تجعل المُصرِّف يرفض أي visitor لا يعالج نوع عنصر مُضافًا حديثًا — ضمان الشموليّة، ولهذا يستعمله go/ast.</span> "
+ }
 ]

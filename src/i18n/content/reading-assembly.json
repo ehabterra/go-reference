@@ -1,61 +1,238 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "قراءة assembly المُصرِّف كطاهٍ يتذوّق الطبق الذي قدّمه المطبخ فعلًا، لا الوصفة التي سُلِّمت له. الوصفة (Go لديك) تقول «أضِف دالة مساعِدة هنا»؛ والطبق المُقدَّم (الـ assembly) قد يُظهِر تلك المساعِدة <em>مطويّةً في الطبق الرئيسيّ</em> (<a href=\"/internals/compile-and-link/\">الـ inlining</a>)، أو خطوة أمان زائدة مُتخطّاة (حذف فحص الحدود)، أو تقنيةً أنيقةً منجَزةً بحركة واحدة مُتقَنة (<strong>intrinsic</strong>). لا تتذوّق كل طبق — لكن حين يكون طبق ما بطيئًا بشكل غامض، تذوّقه يخبرك بما فعله المطبخ <em>حقًّا</em>، وهو ما لا تستطيعه الوصفة وحدها.",
-  "رؤية المخرجات: <code>-S</code>",
-  "سيُريك المُصرِّف الكود الذي يولّده. طريقتان متكافئتان:",
-  "مقتطف لدالة <code>add</code> تافهة يبدو تقريبًا هكذا (amd64):",
-  "إنه assembly <em>مجرّد</em> خاصّ بـ Go",
-  "ما تقرؤه <strong>ليس</strong> x86/ARM حرفيًّا — إنه صياغة assembly محمولة خاصّة بـ Go (موروثة من Plan 9)، مشتركة عبر المعماريّات ثم تُخفَض إلى مجموعة التعليمات الفعلية. والدلائل هي الـ <strong>مسجّلات الزائفة (pseudo-registers)</strong>:",
-  "<code>nosplit</code> يعني أن الدالة تتخطّى فحص نموّ الـ stack؛ و<code>args</code>/<code>locals</code> يعطيان أحجام الإطار. والمختصرات (<code>MOVQ</code>، <code>ADDQ</code>، <code>CALL</code>) تشبه مختصرات المنصّة لكنها تمرّ عبر assembler Go، فلا تتوقّع تطابقًا واحدًا لواحد مع <code>objdump</code>.",
-  "الترسيخ بمعلومات دالة زمن التشغيل",
-  "لا تستطيع تشغيل <code>-S</code> داخل ملعب، لكن <em>تستطيع</em> استبطان الدوال المُصرَّفة في زمن التشغيل — الأسماء، وعناوين الدخول، ومواضع المصدر — وهي البيانات الوصفية نفسها التي يستعملها المُفكِّك وآثار الـ stack:",
-  "المسار النظيف المدعوم هو <code>runtime.FuncForPC</code> على PC تحمله أصلًا (هنا، من <code>runtime.Callers</code>). والخلاصة: كل دالة مُصرَّفة تحمل بيانات اسم/ملف/سطر وعنوان دخول، وهو بالضبط ما يستعمله <code>go tool compile -S</code> والانهيارات وpprof لربط كود الآلة بمصدرك.",
-  "ما الذي تبحث عنه",
-  "حين <em>تقرأ</em> الـ assembly فعلًا، تفحص عادةً أحد أمور قليلة:",
-  "<strong>هل دُمِجت؟</strong> دالة ساخنة صغيرة يجب ألّا تظهر كـ <code>CALL</code> في مستدعيها. <code>-gcflags='-m'</code> يقول «يمكن دمج X»؛ و<code>-S</code> يؤكّد أنها اختفت.",
-  "<strong>حذف فحص الحدود (BCE).</strong> الحلقات على الـ slices يجب أن تُسقِط فرع <code>CMP</code>/الانهيار حين يستطيع المُصرِّف إثبات أن الفهرس ضمن المدى. <code>-gcflags='-d=ssa/check_bce/debug=1'</code> يبلّغ عن الفحوص المتبقّية.",
-  "<strong>هل انطلق intrinsic؟</strong> <code>math/bits.TrailingZeros</code> و<code>bits.OnesCount</code> والذرّيّات — يجب أن تكون تعليمات مفردة، لا استدعاءات.",
-  "<strong>هل خصّص؟</strong> <code>CALL runtime.newobject</code> في مسار «سريع» يعني أن شيئًا <a href=\"/internals/escape-analysis/\">هرب</a>.",
-  "<span>🐹 اقرأ الـ assembly للتأكيد، لا للتحسين</span>",
-  "الـ assembly أداة <strong>تحقّق</strong>، لا نقطة بدء. وسير العمل دائمًا: <a href=\"/stdlib/benchmarks/\">benchmark</a> و<a href=\"/stdlib/profiling-pprof/\">pprof</a> يجدان بقعة ساخنة حقيقية ← تُجري تغييرًا (ترفع تخصيصًا، تبسّط حلقة) ← تقرأ <code>-S</code> (أو <code>-m</code>) لـ <em>تأكيد</em> أن المُصرِّف فعل ما رجوته (دمج، حذف فحص الحدود، أطلق الـ intrinsic). وكتابة assembly خاصّ بك (ملفّات <code>.s</code>) حركة نادرة خبيرة محجوزة للتعمية والـ runtime — ولكود التطبيق، توجيه المُصرِّف بـ Go أنظف يفوق دائمًا تقريبًا الصنع اليدويّ.",
-  "<span>⚠️ مخرجات الـ assembly خاصّة بالإصدار والمعمارية، وسهلة سوء القراءة</span>",
-  "لا تُفرِط في الاستثمار. الكود المولَّد <strong>يتغيّر بين إصدارات Go</strong> (المُصرِّف يتحسّن باستمرار)، فالاستنتاجات التي تستخلصها اليوم قد لا تصمد في الإصدار التالي — لا تُثبِّت أبدًا افتراضات عن توليد الكود. وهو أيضًا <strong>خاصّ بالمعمارية</strong>: مخرجات amd64 وarm64 تختلف، والمسجّلات الزائفة المجرّدة لا تتطابق واحدًا لواحد مع ما يُظهِره مُفكِّك عتاد (<code>objdump</code>). وهو <strong>الأداة الخطأ للصحّة</strong> — عطب منطقيّ لن يكشف نفسه في <code>-S</code>؛ استعمل الاختبارات و<a href=\"/stdlib/race-detector/\">كاشف السباقات</a> و<code>go vet</code>. اقرأ الـ assembly للإجابة عن سؤال أداء <em>محدّد ومقيس</em>، ثم أغلق الملف.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/compile-and-link/\">التصريف والربط</a> — الخطّ الذي ينتج هذا الـ assembly.",
-  "<a href=\"/internals/escape-analysis/\">escape analysis</a> — رصد استدعاءات <code>runtime.newobject</code> التي تعني تخصيصًا.",
-  "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — لماذا تظهر إزاحات الحقول كإزاحات <code>(FP)</code>.",
-  "<a href=\"/stdlib/benchmarks/\">benchmarks (المكتبة القياسية)</a> — القياس الذي يجب أن يسبق أي قراءة assembly.",
-  "التالي: المسار كله في صفحة واحدة — <a href=\"/internals/internals-cheatsheet/\">ورقة البنية الداخلية المرجعية</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف ترى الـ assembly الذي يولّده مُصرِّف Go لحزمة؟</span> ",
-  " <span>go tool compile -S file.go  (أو go build -gcflags=-S ./...)</span> ",
-  " <span>go disassemble</span> ",
-  " <span>GODEBUG=asm=1</span> ",
-  " <span>go tool pprof -asm</span> ",
-  "<span>go tool compile -S يطبع الـ assembly المولَّد إلى stderr؛ وgo build -gcflags=-S يفعل المثل كجزء من بناء. والمخرجات صياغة assembly محمولة خاصّة بـ Go، لا assembly منصّة خام، رغم أنها تنطبق بقرب على تعليمات الآلة.</span>",
-  " 2.\n<span>assembler Go يستعمل صياغة مجرّدة محمولة بمسجّلات زائفة كـ SP وFP وPC. ماذا يعني ذلك؟</span> ",
-  " <span>إنها assembly شبه مجرّدة مشتركة عبر المعماريّات، بمسجّلات زائفة يربطها الـ assembler بحقيقية — لا مختصرات x86/ARM حرفية</span> ",
-  " <span>إنها assembly إنتل x86 القياسية</span> ",
-  " <span>إنها لغة عالية المستوى</span> ",
-  " <span>إنها bytecode لآلة افتراضية</span> ",
-  "<span>assembler Go (المنحدر من Plan 9) يستعمل صياغة مجرّدة بمسجّلات زائفة — FP (المعاملات/الإطار)، SP (الـ stack)، PC، SB (العالميّات) — تخفضها سلسلة الأدوات إلى كل معمارية. والمختصرات تشبه مختصرات المنصّة لكنها ليست تمامًا إيّاها، فقراءتها تتطلّب بعض التأقلم.</span>",
-  " 3.\n<span>ماذا يفعل //go:noinline ولماذا تستعمله عند قراءة الـ assembly؟</span> ",
-  " <span>يمنع المُصرِّف من دمج تلك الدالة، فتظهر كـ CALL حقيقيّ — مُسهِّلًا عزل assemblyها وسلوكها</span> ",
-  " <span>يزيل الدالة من الملف الثنائيّ</span> ",
-  " <span>يفرض الدمج</span> ",
-  " <span>يعطّل التحسين للحزمة كلها</span> ",
-  "<span>افتراضيًّا تُدمَج الدوال الصغيرة، فتختفي في مستدعيها في الـ assembly. و//go:noinline يُبقي الدالة منفصلةً ويُصدِر CALL، وهو مفيد لقياسها بمعزل أو دراسة توليد كودها القائم بذاته. وهو تعليق توجيه مُصرِّف، لا مفتاح تحسين عامّ.</span>",
-  " 4.\n<span>ما هي الـ intrinsics في المُصرِّف؟</span> ",
-  " <span>دوال يستبدلها المُصرِّف بتعليمات مضمَّنة مثلى (مثل math/bits والعمليّات الذرّية وبعض math) بدل استدعاء حقيقيّ</span> ",
-  " <span>كلمات مفتاحية مدمجة كـ if وfor</span> ",
-  " <span>ملفّات assembly تكتبها يدويًا</span> ",
-  " <span>دوال مكتبة زمن التشغيل</span> ",
-  "<span>بعض دوال المكتبة القياسية يتعرّفها المُصرِّف ويُصدِرها كتعليمات مثلى مفردة — مثلًا math/bits.TrailingZeros يصير TZCNT/CTZ، وعمليّات sync/atomic تصير تعليمات ببادئة lock. وفي الـ assembly تظهر كتعليمات مضمَّنة، لا CALLs، ولهذا هي سريعة جدًا.</span>",
-  " 5.\n<span>متى تستحقّ قراءة الـ assembly فعلًا؟</span> ",
-  " <span>نادرًا — لتأكيد أن دالة ساخنة دُمِجت، أو أن فحص حدود حُذِف، أو أن intrinsic انطلق، بعد أن أشار إليها التحليل</span> ",
-  " <span>على كل دالة تكتبها</span> ",
-  " <span>لإيجاد عِلل منطقية</span> ",
-  " <span>لاختيار أسماء المتغيّرات</span> ",
-  "<span>الـ assembly أداة الميل الأخير للمسارات الساخنة المُتحقَّق منها: هل دُمِج هذا؟ هل حُذِف فحص الحدود؟ هل انطلق الـ intrinsic؟ هل خصّص هذا؟ تذهب إليها بعد أن يحدّد pprof/benchmarks بقعةً ساخنة — لا كممارسة روتينية، ولا أبدًا لتنقيح الصحّة.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Reading the compiler’s assembly is like a chef tasting the dish the kitchen actually plated, not the recipe they were handed. The recipe (your Go) says “add a helper function here”; the plated dish (the assembly) might show that helper folded into the main course (inlining), a redundant safety step skipped (bounds-check elimination), or a fancy technique done in one practiced motion (an intrinsic). You don’t taste-test every plate — but when one dish is mysteriously slow, tasting it tells you what the kitchen really did, which the recipe alone can’t.",
+  "ar": "قراءة assembly المُصرِّف كطاهٍ يتذوّق الطبق الذي قدّمه المطبخ فعلًا، لا الوصفة التي سُلِّمت له. الوصفة (Go لديك) تقول «أضِف دالة مساعِدة هنا»؛ والطبق المُقدَّم (الـ assembly) قد يُظهِر تلك المساعِدة <em>مطويّةً في الطبق الرئيسيّ</em> (<a href=\"/internals/compile-and-link/\">الـ inlining</a>)، أو خطوة أمان زائدة مُتخطّاة (حذف فحص الحدود)، أو تقنيةً أنيقةً منجَزةً بحركة واحدة مُتقَنة (<strong>intrinsic</strong>). لا تتذوّق كل طبق — لكن حين يكون طبق ما بطيئًا بشكل غامض، تذوّقه يخبرك بما فعله المطبخ <em>حقًّا</em>، وهو ما لا تستطيعه الوصفة وحدها."
+ },
+ {
+  "en": "Seeing the output: -S",
+  "ar": "رؤية المخرجات: <code>-S</code>"
+ },
+ {
+  "en": "The compiler will show you the code it generates. Two equivalent ways:",
+  "ar": "سيُريك المُصرِّف الكود الذي يولّده. طريقتان متكافئتان:"
+ },
+ {
+  "en": "A snippet for a trivial add function looks roughly like this (amd64):",
+  "ar": "مقتطف لدالة <code>add</code> تافهة يبدو تقريبًا هكذا (amd64):"
+ },
+ {
+  "en": "It’s Go’s abstract assembly",
+  "ar": "إنه assembly <em>مجرّد</em> خاصّ بـ Go"
+ },
+ {
+  "en": "What you’re reading is not literal x86/ARM — it’s Go’s own portable assembly notation (inherited from Plan 9), shared across architectures and then lowered to the real instruction set. The giveaways are the pseudo-registers:",
+  "ar": "ما تقرؤه <strong>ليس</strong> x86/ARM حرفيًّا — إنه صياغة assembly محمولة خاصّة بـ Go (موروثة من Plan 9)، مشتركة عبر المعماريّات ثم تُخفَض إلى مجموعة التعليمات الفعلية. والدلائل هي الـ <strong>مسجّلات الزائفة (pseudo-registers)</strong>:"
+ },
+ {
+  "en": "nosplit means the function skips the stack-growth check; args/locals give frame sizes. The mnemonics (MOVQ, ADDQ, CALL) resemble the platform’s but go through Go’s assembler, so don’t expect a 1:1 match with objdump.",
+  "ar": "<code>nosplit</code> يعني أن الدالة تتخطّى فحص نموّ الـ stack؛ و<code>args</code>/<code>locals</code> يعطيان أحجام الإطار. والمختصرات (<code>MOVQ</code>، <code>ADDQ</code>، <code>CALL</code>) تشبه مختصرات المنصّة لكنها تمرّ عبر assembler Go، فلا تتوقّع تطابقًا واحدًا لواحد مع <code>objdump</code>."
+ },
+ {
+  "en": "Anchoring with runtime function info",
+  "ar": "الترسيخ بمعلومات دالة زمن التشغيل"
+ },
+ {
+  "en": "You can’t run -S inside a playground, but you can introspect compiled functions at runtime — names, entry addresses, and source positions — which is the same metadata the disassembler and stack traces use:",
+  "ar": "لا تستطيع تشغيل <code>-S</code> داخل ملعب، لكن <em>تستطيع</em> استبطان الدوال المُصرَّفة في زمن التشغيل — الأسماء، وعناوين الدخول، ومواضع المصدر — وهي البيانات الوصفية نفسها التي يستعملها المُفكِّك وآثار الـ stack:"
+ },
+ {
+  "en": "The clean, supported path is runtime.FuncForPC on a PC you already hold (here, from runtime.Callers). The takeaway: every compiled function carries name/file/line metadata and an entry address, which is exactly what go tool compile -S, panics, and pprof use to map machine code back to your source.",
+  "ar": "المسار النظيف المدعوم هو <code>runtime.FuncForPC</code> على PC تحمله أصلًا (هنا، من <code>runtime.Callers</code>). والخلاصة: كل دالة مُصرَّفة تحمل بيانات اسم/ملف/سطر وعنوان دخول، وهو بالضبط ما يستعمله <code>go tool compile -S</code> والانهيارات وpprof لربط كود الآلة بمصدرك."
+ },
+ {
+  "en": "What to look for",
+  "ar": "ما الذي تبحث عنه"
+ },
+ {
+  "en": "When you do read assembly, you’re usually checking one of a few things:",
+  "ar": "حين <em>تقرأ</em> الـ assembly فعلًا، تفحص عادةً أحد أمور قليلة:"
+ },
+ {
+  "en": "Did it inline? A small hot function should not appear as a CALL in its caller. -gcflags='-m' says “can inline X”; -S confirms it’s gone.",
+  "ar": "<strong>هل دُمِجت؟</strong> دالة ساخنة صغيرة يجب ألّا تظهر كـ <code>CALL</code> في مستدعيها. <code>-gcflags='-m'</code> يقول «يمكن دمج X»؛ و<code>-S</code> يؤكّد أنها اختفت."
+ },
+ {
+  "en": "Bounds-check elimination (BCE). Loops over slices should drop the CMP/panic-branch when the compiler can prove the index is in range. -gcflags='-d=ssa/check_bce/debug=1' reports remaining checks.",
+  "ar": "<strong>حذف فحص الحدود (BCE).</strong> الحلقات على الـ slices يجب أن تُسقِط فرع <code>CMP</code>/الانهيار حين يستطيع المُصرِّف إثبات أن الفهرس ضمن المدى. <code>-gcflags='-d=ssa/check_bce/debug=1'</code> يبلّغ عن الفحوص المتبقّية."
+ },
+ {
+  "en": "Did an intrinsic fire? math/bits.TrailingZeros, bits.OnesCount, atomics — these should be single instructions, not calls.",
+  "ar": "<strong>هل انطلق intrinsic؟</strong> <code>math/bits.TrailingZeros</code> و<code>bits.OnesCount</code> والذرّيّات — يجب أن تكون تعليمات مفردة، لا استدعاءات."
+ },
+ {
+  "en": "Did it allocate? A CALL runtime.newobject in a “fast” path means something escaped.",
+  "ar": "<strong>هل خصّص؟</strong> <code>CALL runtime.newobject</code> في مسار «سريع» يعني أن شيئًا <a href=\"/internals/escape-analysis/\">هرب</a>."
+ },
+ {
+  "en": "🐹 Read assembly to confirm, not to optimize",
+  "ar": "<span>🐹 اقرأ الـ assembly للتأكيد، لا للتحسين</span>"
+ },
+ {
+  "en": "Assembly is a verification tool, not a starting point. The workflow is always: benchmark and pprof find a genuine hot spot → you make a change (hoist an allocation, simplify a loop) → you read -S (or -m) to confirm the compiler did what you hoped (inlined, eliminated the bounds check, fired the intrinsic). Writing your own assembly (.s files) is a rare, expert move reserved for crypto and the runtime — for application code, guiding the compiler with cleaner Go almost always beats hand-rolling.",
+  "ar": "الـ assembly أداة <strong>تحقّق</strong>، لا نقطة بدء. وسير العمل دائمًا: <a href=\"/stdlib/benchmarks/\">benchmark</a> و<a href=\"/stdlib/profiling-pprof/\">pprof</a> يجدان بقعة ساخنة حقيقية ← تُجري تغييرًا (ترفع تخصيصًا، تبسّط حلقة) ← تقرأ <code>-S</code> (أو <code>-m</code>) لـ <em>تأكيد</em> أن المُصرِّف فعل ما رجوته (دمج، حذف فحص الحدود، أطلق الـ intrinsic). وكتابة assembly خاصّ بك (ملفّات <code>.s</code>) حركة نادرة خبيرة محجوزة للتعمية والـ runtime — ولكود التطبيق، توجيه المُصرِّف بـ Go أنظف يفوق دائمًا تقريبًا الصنع اليدويّ."
+ },
+ {
+  "en": "⚠️ Assembly output is version- and arch-specific, and easy to misread",
+  "ar": "<span>⚠️ مخرجات الـ assembly خاصّة بالإصدار والمعمارية، وسهلة سوء القراءة</span>"
+ },
+ {
+  "en": "Don’t over-invest. The generated code changes between Go versions (the compiler keeps improving), so conclusions you draw today may not hold next release — never hard-code assumptions about codegen. It’s also architecture-specific: amd64 and arm64 output differ, and the abstract pseudo-registers don’t map 1:1 to what a hardware disassembler (objdump) shows. And it is the wrong tool for correctness — a logic bug won’t reveal itself in -S; use tests, the race detector, and go vet. Read assembly to answer a specific, measured performance question, then close the file.",
+  "ar": "لا تُفرِط في الاستثمار. الكود المولَّد <strong>يتغيّر بين إصدارات Go</strong> (المُصرِّف يتحسّن باستمرار)، فالاستنتاجات التي تستخلصها اليوم قد لا تصمد في الإصدار التالي — لا تُثبِّت أبدًا افتراضات عن توليد الكود. وهو أيضًا <strong>خاصّ بالمعمارية</strong>: مخرجات amd64 وarm64 تختلف، والمسجّلات الزائفة المجرّدة لا تتطابق واحدًا لواحد مع ما يُظهِره مُفكِّك عتاد (<code>objdump</code>). وهو <strong>الأداة الخطأ للصحّة</strong> — عطب منطقيّ لن يكشف نفسه في <code>-S</code>؛ استعمل الاختبارات و<a href=\"/stdlib/race-detector/\">كاشف السباقات</a> و<code>go vet</code>. اقرأ الـ assembly للإجابة عن سؤال أداء <em>محدّد ومقيس</em>، ثم أغلق الملف."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "compile & link — the pipeline that produces this assembly.",
+  "ar": "<a href=\"/internals/compile-and-link/\">التصريف والربط</a> — الخطّ الذي ينتج هذا الـ assembly."
+ },
+ {
+  "en": "escape analysis — spotting runtime.newobject calls that mean an allocation.",
+  "ar": "<a href=\"/internals/escape-analysis/\">escape analysis</a> — رصد استدعاءات <code>runtime.newobject</code> التي تعني تخصيصًا."
+ },
+ {
+  "en": "memory layout & alignment — why field offsets show up as (FP) displacements.",
+  "ar": "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — لماذا تظهر إزاحات الحقول كإزاحات <code>(FP)</code>."
+ },
+ {
+  "en": "benchmarks (stdlib) — the measurement that should precede any assembly reading.",
+  "ar": "<a href=\"/stdlib/benchmarks/\">benchmarks (المكتبة القياسية)</a> — القياس الذي يجب أن يسبق أي قراءة assembly."
+ },
+ {
+  "en": "Next: the whole track on one page — the internals cheat-sheet.",
+  "ar": "التالي: المسار كله في صفحة واحدة — <a href=\"/internals/internals-cheatsheet/\">ورقة البنية الداخلية المرجعية</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How do you see the assembly the Go compiler generates for a package?",
+  "ar": " 1.\n<span>كيف ترى الـ assembly الذي يولّده مُصرِّف Go لحزمة؟</span> "
+ },
+ {
+  "en": "go tool compile -S file.go (or go build -gcflags=-S ./...)",
+  "ar": " <span>go tool compile -S file.go  (أو go build -gcflags=-S ./...)</span> "
+ },
+ {
+  "en": "go disassemble",
+  "ar": " <span>go disassemble</span> "
+ },
+ {
+  "en": "GODEBUG=asm=1",
+  "ar": " <span>GODEBUG=asm=1</span> "
+ },
+ {
+  "en": "go tool pprof -asm",
+  "ar": " <span>go tool pprof -asm</span> "
+ },
+ {
+  "en": "go tool compile -S prints the generated assembly to stderr; go build -gcflags=-S does the same as part of a build. The output is Go's own portable assembly notation, not raw platform assembly, though it maps closely to machine instructions.",
+  "ar": "<span>go tool compile -S يطبع الـ assembly المولَّد إلى stderr؛ وgo build -gcflags=-S يفعل المثل كجزء من بناء. والمخرجات صياغة assembly محمولة خاصّة بـ Go، لا assembly منصّة خام، رغم أنها تنطبق بقرب على تعليمات الآلة.</span>"
+ },
+ {
+  "en": "2.Go's assembler uses a portable, abstract syntax with pseudo-registers like SP, FP, and PC. What does this mean?",
+  "ar": " 2.\n<span>assembler Go يستعمل صياغة مجرّدة محمولة بمسجّلات زائفة كـ SP وFP وPC. ماذا يعني ذلك؟</span> "
+ },
+ {
+  "en": "It's a semi-abstract assembly shared across architectures, with pseudo-registers the assembler maps to real ones — not literal x86/ARM mnemonics",
+  "ar": " <span>إنها assembly شبه مجرّدة مشتركة عبر المعماريّات، بمسجّلات زائفة يربطها الـ assembler بحقيقية — لا مختصرات x86/ARM حرفية</span> "
+ },
+ {
+  "en": "It's standard Intel x86 assembly",
+  "ar": " <span>إنها assembly إنتل x86 القياسية</span> "
+ },
+ {
+  "en": "It's a high-level language",
+  "ar": " <span>إنها لغة عالية المستوى</span> "
+ },
+ {
+  "en": "It's bytecode for a VM",
+  "ar": " <span>إنها bytecode لآلة افتراضية</span> "
+ },
+ {
+  "en": "Go's assembler (descended from Plan 9) uses an abstract syntax with pseudo-registers — FP (args/frame), SP (stack), PC, SB (globals) — that the toolchain lowers to each architecture. The mnemonics resemble but aren't exactly the platform's, so reading it takes a little acclimatization.",
+  "ar": "<span>assembler Go (المنحدر من Plan 9) يستعمل صياغة مجرّدة بمسجّلات زائفة — FP (المعاملات/الإطار)، SP (الـ stack)، PC، SB (العالميّات) — تخفضها سلسلة الأدوات إلى كل معمارية. والمختصرات تشبه مختصرات المنصّة لكنها ليست تمامًا إيّاها، فقراءتها تتطلّب بعض التأقلم.</span>"
+ },
+ {
+  "en": "3.What does //go:noinline do and why use it when reading assembly?",
+  "ar": " 3.\n<span>ماذا يفعل //go:noinline ولماذا تستعمله عند قراءة الـ assembly؟</span> "
+ },
+ {
+  "en": "It prevents the compiler from inlining that function, so it appears as a real CALL — making its assembly and behavior easy to isolate",
+  "ar": " <span>يمنع المُصرِّف من دمج تلك الدالة، فتظهر كـ CALL حقيقيّ — مُسهِّلًا عزل الـ assembly الخاصة بها وسلوكها</span> "
+ },
+ {
+  "en": "It removes the function from the binary",
+  "ar": " <span>يزيل الدالة من الملف الثنائيّ</span> "
+ },
+ {
+  "en": "It forces inlining",
+  "ar": " <span>يفرض الدمج</span> "
+ },
+ {
+  "en": "It disables optimization for the whole package",
+  "ar": " <span>يعطّل التحسين للحزمة كلها</span> "
+ },
+ {
+  "en": "By default small functions are inlined, so they vanish into their callers in the assembly. //go:noinline keeps the function separate and emits a CALL, which is handy for benchmarking it in isolation or studying its standalone codegen. It's a compiler directive comment, not a general optimization switch.",
+  "ar": "<span>افتراضيًّا تُدمَج الدوال الصغيرة، فتختفي في مستدعيها في الـ assembly. و//go:noinline يُبقي الدالة منفصلةً ويُصدِر CALL، وهو مفيد لقياسها بمعزل أو دراسة توليد كودها القائم بذاته. وهو تعليق توجيه مُصرِّف، لا مفتاح تحسين عامّ.</span>"
+ },
+ {
+  "en": "4.What are compiler intrinsics?",
+  "ar": " 4.\n<span>ما هي الـ intrinsics في المُصرِّف؟</span> "
+ },
+ {
+  "en": "Functions the compiler replaces with optimal inline instructions (e.g. math/bits, atomic ops, some math) instead of a real call",
+  "ar": " <span>دوال يستبدلها المُصرِّف بتعليمات مضمَّنة مثلى (مثل math/bits والعمليّات الذرّية وبعض math) بدل استدعاء حقيقيّ</span> "
+ },
+ {
+  "en": "Built-in keywords like if and for",
+  "ar": " <span>كلمات مفتاحية مدمجة كـ if وfor</span> "
+ },
+ {
+  "en": "Assembly files you write by hand",
+  "ar": " <span>ملفّات assembly تكتبها يدويًا</span> "
+ },
+ {
+  "en": "Runtime library functions",
+  "ar": " <span>دوال مكتبة زمن التشغيل</span> "
+ },
+ {
+  "en": "Certain standard-library functions are recognized by the compiler and emitted as single optimal instructions — e.g. math/bits.TrailingZeros becomes a TZCNT/CTZ, sync/atomic ops become lock-prefixed instructions. In the assembly they appear as inline instructions, not CALLs, which is why they're so fast.",
+  "ar": "<span>بعض دوال المكتبة القياسية يتعرّفها المُصرِّف ويُصدِرها كتعليمات مثلى مفردة — مثلًا math/bits.TrailingZeros يصير TZCNT/CTZ، وعمليّات sync/atomic تصير تعليمات ببادئة lock. وفي الـ assembly تظهر كتعليمات مضمَّنة، لا CALLs، ولهذا هي سريعة جدًا.</span>"
+ },
+ {
+  "en": "5.When is reading assembly actually worth it?",
+  "ar": " 5.\n<span>متى تستحقّ قراءة الـ assembly فعلًا؟</span> "
+ },
+ {
+  "en": "Rarely — to confirm a hot function inlined, a bounds check was eliminated, or an intrinsic fired, after profiling pointed you there",
+  "ar": " <span>نادرًا — لتأكيد أن دالة ساخنة دُمِجت، أو أن فحص حدود حُذِف، أو أن intrinsic انطلق، بعد أن أشار إليها التحليل</span> "
+ },
+ {
+  "en": "On every function you write",
+  "ar": " <span>على كل دالة تكتبها</span> "
+ },
+ {
+  "en": "To find logic bugs",
+  "ar": " <span>لإيجاد عِلل منطقية</span> "
+ },
+ {
+  "en": "To choose variable names",
+  "ar": " <span>لاختيار أسماء المتغيّرات</span> "
+ },
+ {
+  "en": "Assembly is a last-mile tool for verified hot paths: did this inline? did the bounds check get eliminated? did the intrinsic kick in? did this allocate? You go there after pprof/benchmarks identify a hot spot — not as a routine practice, and never to debug correctness.",
+  "ar": "<span>الـ assembly أداة الميل الأخير للمسارات الساخنة المُتحقَّق منها: هل دُمِج هذا؟ هل حُذِف فحص الحدود؟ هل انطلق الـ intrinsic؟ هل خصّص هذا؟ تذهب إليها بعد أن يحدّد pprof/benchmarks بقعةً ساخنة — لا كممارسة روتينية، ولا أبدًا لتنقيح الصحّة.</span>"
+ }
 ]

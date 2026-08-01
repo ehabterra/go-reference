@@ -1,59 +1,230 @@
 [
-  "<span>🐒 تشبيه</span>",
-  "تخيّل ألف قرد يحشرون مفاتيح عشوائية في فتحة إدخال برنامجك — لكن قرودًا ذكية: كلما عثر أحدها على ضغطة تجعل البرنامج يفعل شيئًا <em>جديدًا</em>، نسخها الآخرون وبنوا عليها. ذلك fuzzer مُوجَّه بالتغطية. لا يفهم صيغتك؛ بل يستكشف بلا هوادة، وهو أصبر وأكثر إبداعًا في المدخلات المُشوَّهة من أي مختبِر بشريّ. والأعطال التي يجدها علل حقيقية، في كل مرّة.",
-  "ماذا يجد الـ Fuzzing",
-  "يستهدف الـ Fuzzing الحدّ حيث <strong>تلتقي المدخلات غير الموثوقة بكودك</strong> — المُحلِّلات، والمُفكِّكات، ومعالِجات الطلبات. يتفوّق في العلل التي يتخطّاها البشر:",
-  "علل <strong>الثقة بالطول</strong> — حقل طول يقطّع تجاوزًا للعازِل (panic في Go؛ تجاوز في C).",
-  "<strong>أخطاء بمقدار واحد والحدود</strong> — إدخال فارغ، بايت واحد، أقصى قيمة لـ <code>int</code>.",
-  "<strong>حلقات لانهائية / إدخال مَرَضيّ</strong> — «قنبلة zip» من بِنى متداخلة، تراجع regex كارثيّ.",
-  "<strong>أعطال منطقية</strong> — إلغاء مرجع <code>nil</code> وتأكيدات نوع على بيانات مُشوَّهة.",
-  "شاهِده: fuzzer تطفير يجد علّةً حقيقية",
-  "<code>parseFrame</code> فيه علّة الثقة-بالطول الكلاسيكية. هذا الـ fuzzer الصغير يطفّر بذرةً صالحة حتى يكتشف إدخالًا يُعطِّلها — ويُبلِغ عن البايتات بالضبط. يعمل هنا (مولِّد عشوائيّ مبذور، فالمُخرَج حتميّ):",
-  "يسلّم الـ fuzzer <code>parseFrame</code> بايت طول أكبر من البيانات فيُصاب تعبير التقطيع بـ panic — علّة حجب خدمة في Go، علّة إفساد ذاكرة في C. نادرًا ما يفكّر بشريّ يكتب حالات اختبار في تجربة «الطول يقول 200، البيانات بايتان». الـ fuzzer يجرّبها في أجزاء من الثانية.",
-  "الـ Fuzzing المُوجَّه بالتغطية المدمج في Go",
-  "التطفير المصنوع يدويًّا أعمى. ومنذ Go 1.18 تشحن السلسلة fuzzing <strong>مُوجَّهًا بالتغطية</strong> — يُجهِّز كودك، ويحتفظ بالمدخلات التي تبلغ فروعًا جديدة، ويُصغّر أي عطل يجده إلى اختبار انحدار محفوظ. الحامل اختبار عاديّ (مُسيَّج — <code>go test -fuzz</code> لا يعمل في الملعب):",
-  "شغّله بـ <code>go test -fuzz=FuzzParseFrame</code>. وعند عطل، تكتب Go الإدخال المُصغَّر إلى <code>testdata/fuzz/FuzzParseFrame/...</code> فيصير اختبار وحدة دائمًا — أصلِح العلّة وتحرس المجموعة ضد الانحدارات إلى الأبد. انظر <a href=\"/stdlib/fuzzing/\">الـ Fuzzing في مسار المكتبة القياسية</a> للسير الكامل.",
-  "الـ Fuzzing أفضل دفاعك",
-  "<span>🐹 افحص كل حدّ مدخلات غير موثوقة، في CI</span>",
-  "اللاتناظر يحابي المدافع: لديك المصدر، فيمكنك الـ fuzzing <em>باستمرار</em>. ضع هدف <code>Fuzz</code> على كل مكان تدخل فيه بايتات غير موثوقة — مُفكِّكات JSON/protobuf، ومُحلِّلات صيغ الملفّات، وتحليل URL/الترويسات، ومُحلِّلات البروتوكولات المخصّصة — وشغّلها في CI. <a href=\"/stdlib/fuzzing/\">الـ Fuzzing الأصليّ</a> في Go يجعل هذا شبه مجانيّ، وOSS-Fuzz يشغّله على نطاق واسع للمشاريع الكبرى. العلل التي تجدها الاثنين هي التي لا يجدها مهاجم الجمعة.",
-  "<span>⚠️ الـ panic حجب خدمة</span>",
-  "في Go، العلل التي يجدها الـ fuzzing عادةً <em>أعطال</em>، لا إفساد ذاكرة — فحوص حدود وقت التشغيل تحوّل تجاوز عازِل محتملًا إلى panic. ذلك مكسب أمان هائل على C، لكن panic في معالِج طلب لا يزال يُسقِط تلك الـ goroutine، وpanic غير مُتعافى منه في المكان الخطأ يُسقِط <em>العملية</em>. فـ panic وجده fuzzer على إدخال يتحكّم به المهاجم ثغرة حجب خدمة حقيقية قابلة للاستغلال — لا «مجرّد عطل». تحقّق من الإدخال كي لا يحدث الـ panic؛ لا تكتفِ بـ <code>recover</code> وإخفائه.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/fuzzing/\">الـ Fuzzing (مسار المكتبة القياسية)</a> — السير الكامل لـ <code>go test -fuzz</code> وإدارة المجموعة.",
-  "<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات وصدّ الحقن</a> — إصلاح العلل التي يجدها الـ fuzzing.",
-  "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — إيجاد حدود الإدخال للـ fuzzing.",
-  "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — تغليف fuzzer في أداة.",
-  "التالي: قراءة البايتات الخام على السلك — <a href=\"/security/packet-analysis/\">تحليل الحِزَم</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو الـ Fuzzing، في جملة واحدة؟</span> ",
-  " <span>تغذية برنامج آليًّا بكثير من المدخلات المُشوَّهة/العشوائية لإيجاد التي تُعطِّله أو تُطلِق سلوكًا غير متوقّع</span> ",
-  " <span>تعمية الإدخال كي لا يستطيع المُحلِّل قراءته</span> ",
-  " <span>إبطاء خادم بطلبات كثيرة جدًّا</span> ",
-  " <span>تخمين كلمات المرور من قائمة كلمات</span> ",
-  " <span>يولّد الـ fuzzer سيلًا من المدخلات — مُطفَّرة من بذور أو مُوجَّهة بتغطية الكود — ويشغّل الهدف على كلٍّ، مراقبًا الـ panics أو التعلّقات أو إخفاقات التأكيد. وهو بارع للغاية في إيجاد حالات حدّية يفوّتها البشر: أخطاء بمقدار واحد، وتجاوزات أعداد صحيحة، وعلل الثقة-بالطول التي تبتلي المُحلِّلات.</span> ",
-  " 2.\n<span>ما الذي يجعل `go test -fuzz` المدمج في Go 'مُوجَّهًا بالتغطية'؟</span> ",
-  " <span>يُجهِّز الكود ويحتفظ بالمدخلات التي تبلغ مسارات كود جديدة، متطوّرًا نحو مدخلات تمارس أكثر من البرنامج</span> ",
-  " <span>يفحص فقط الدوال المُسمّاة Coverage</span> ",
-  " <span>يقيس نسبة تغطية الاختبار ويتوقّف عند 100%</span> ",
-  " <span>يتطلّب أن تسرد كل مسار كود يدويًّا</span> ",
-  " <span>الـ fuzzing المُوجَّه بالتغطية (كـ libFuzzer، المدمج في سلسلة Go منذ 1.18) يتتبّع أي فروع يبلغها كل إدخال. المدخلات التي تكتشف تغطية جديدة تُحفَظ وتُطفَّر أكثر، فيتعلّم الـ fuzzer تجاوز فحوص الطول وبوّابات البايتات السحرية أسرع بكثير من التطفير العشوائيّ الأعمى. والإدخال المُعطِّل يُحفَظ في testdata/fuzz كاختبار انحدار دائم.</span> ",
-  " 3.\n<span>علّة مُحلِّل كلاسيكية يجدها الـ fuzzer فورًا هي علّة 'الثقة بالطول'. ما هي؟</span> ",
-  " <span>قراءة حقل طول من الإدخال وتقطيع ذلك العدد من البايتات دون فحص ملاءمته — طول خبيث يُطلِق panic خارج الحدود (أو أسوأ، في C، تجاوز عازِل)</span> ",
-  " <span>استخدام متغيّر مُسمّى length</span> ",
-  " <span>جعل السلاسل أطول من أن تتّسع في الذاكرة</span> ",
-  " <span>عدّ البايتات بدل الـ runes</span> ",
-  " <span>الصيغ المسبوقة بالطول في كل مكان (بروتوكولات شبكة، صيغ ملفّات). العلّة: `n := int(b[0]); return b[1:1+n]` يثق بالطول المُورَّد من المهاجم. إن تجاوز n البايتات المتبقية، تُصاب Go بـ panic (عطل/حجب خدمة)؛ وفي C النمط نفسه تجاوز كومة وتنفيذ كود عن بُعد محتمل. تحقّق دائمًا من الطول مقابل الإدخال المتبقي الفعليّ.</span> ",
-  " 4.\n<span>لماذا الـ Fuzzing تقنية دفاعية بالأساس؟</span> ",
-  " <span>أعلى استخدام قيمةً هو فحص مُحلِّلاتك ومُفكِّكاتك أنت في CI لإيجاد وإصلاح الأعطال قبل أن يفعل المهاجمون</span> ",
-  " <span>يمكن تشغيله على آلتك فقط</span> ",
-  " <span>الـ fuzzers لا تجد عللًا حقيقية أبدًا</span> ",
-  " <span>المهاجمون لا يستطيعون استخدام الـ fuzzers</span> ",
-  " <span>نعم، يفحص المهاجمون الأهداف — لكن اللاتناظر يحابي الدفاع: لديك المصدر، وتستطيع تشغيل fuzzing مُوجَّه بالتغطية باستمرار في CI، وتُصلِح ما تجد. فحص كل حدّ مدخلات غير موثوقة (مُحلِّلات ملفّات، مُفكِّكات شبكة، معالِجات طلبات) من أعلى ممارسات الأمن عائدًا، ولهذا شحنته Go في السلسلة القياسية.</span> ",
-  " 5.\n<span>ماذا ينبغي أن تفحص أولًا في خدمة Go؟</span> ",
-  " <span>أي شيء يحلّل مدخلات غير موثوقة — المُفكِّكات، ومُزيلات التسلسل، ومُحلِّلات الطلبات/البروتوكولات، وقارئات الصيغ</span> ",
-  " <span>الدالة main()</span> ",
-  " <span>دوال محضة بلا مدخلات</span> ",
-  " <span>حزمة التسجيل</span> ",
-  " <span>الـ Fuzzing يُجدي حيث تدخل بايتات غير موثوقة برنامجك: مُفكِّكات JSON/protobuf/مخصّصة، ومُحلِّلات صيغ الملفّات، وتحليل URL/الترويسات/الاستعلام، وأي شيء يأخذ []byte أو string من الشبكة. تلك الحدود حيث يصير الإدخال المُشوَّه panic أو حلقة لانهائية أو علّة أمنية — فهناك يكتسب الـ fuzzing المُوجَّه بالتغطية قيمته.</span> "
+ {
+  "en": "🐒 Analogy",
+  "ar": "<span>🐒 تشبيه</span>"
+ },
+ {
+  "en": "Imagine a thousand monkeys jamming random keys into your program’s input slot — but smart monkeys: whenever one stumbles onto a keystroke that makes the program do something new, the others copy and build on it. That’s a coverage-guided fuzzer. It doesn’t understand your format; it just relentlessly explores, and it’s far more patient and creative about malformed input than any human tester. Crashes it finds are real bugs, every time.",
+  "ar": "تخيّل ألف قرد يحشرون مفاتيح عشوائية في فتحة إدخال برنامجك — لكن قرودًا ذكية: كلما عثر أحدها على ضغطة تجعل البرنامج يفعل شيئًا <em>جديدًا</em>، نسخها الآخرون وبنوا عليها. ذلك fuzzer مُوجَّه بالتغطية. لا يفهم صيغتك؛ بل يستكشف بلا هوادة، وهو أصبر وأكثر إبداعًا في المدخلات المُشوَّهة من أي مختبِر بشريّ. والأعطال التي يجدها علل حقيقية، في كل مرّة."
+ },
+ {
+  "en": "What fuzzing finds",
+  "ar": "ماذا يجد الـ Fuzzing"
+ },
+ {
+  "en": "Fuzzing targets the boundary where untrusted input meets your code — parsers, decoders, request handlers. It excels at the bugs humans skip past:",
+  "ar": "يستهدف الـ Fuzzing الحدّ حيث <strong>تلتقي المدخلات غير الموثوقة بكودك</strong> — المُحلِّلات، والمُفكِّكات، ومعالِجات الطلبات. يتفوّق في العلل التي يتخطّاها البشر:"
+ },
+ {
+  "en": "Trust-the-length bugs — a length field that slices past the buffer (panic in Go; overflow in C).",
+  "ar": "علل <strong>الثقة بالطول</strong> — حقل طول يقطّع تجاوزًا للعازِل (panic في Go؛ تجاوز في C)."
+ },
+ {
+  "en": "Off-by-ones and bounds — empty input, one byte, the maximum value of an int.",
+  "ar": "<strong>أخطاء بمقدار واحد والحدود</strong> — إدخال فارغ، بايت واحد، أقصى قيمة لـ <code>int</code>."
+ },
+ {
+  "en": "Infinite loops / pathological input — a “zip bomb” of nested structures, catastrophic regex backtracking.",
+  "ar": "<strong>حلقات لانهائية / إدخال مَرَضيّ</strong> — «قنبلة zip» من بِنى متداخلة، تراجع regex كارثيّ."
+ },
+ {
+  "en": "Logic crashes — nil derefs and type assertions on malformed data.",
+  "ar": "<strong>أعطال منطقية</strong> — إلغاء مرجع <code>nil</code> وتأكيدات نوع على بيانات مُشوَّهة."
+ },
+ {
+  "en": "See it: a mutation fuzzer that finds a real bug",
+  "ar": "شاهِده: fuzzer تطفير يجد علّةً حقيقية"
+ },
+ {
+  "en": "parseFrame has the classic trust-the-length bug. This little fuzzer mutates a valid seed until it discovers an input that crashes it — and reports the exact bytes. It runs here (seeded RNG, so the output is deterministic):",
+  "ar": "<code>parseFrame</code> فيه علّة الثقة-بالطول الكلاسيكية. هذا الـ fuzzer الصغير يطفّر بذرةً صالحة حتى يكتشف إدخالًا يُعطِّلها — ويُبلِغ عن البايتات بالضبط. يعمل هنا (مولِّد عشوائيّ مبذور، فالمُخرَج حتميّ):"
+ },
+ {
+  "en": "The fuzzer hands parseFrame a length byte that’s larger than the data and the slice expression panics — a denial-of-service bug in Go, a memory-corruption bug in C. A human writing test cases rarely thinks to try “length says 200, data is 2 bytes.” The fuzzer tries it in milliseconds.",
+  "ar": "يسلّم الـ fuzzer <code>parseFrame</code> بايت طول أكبر من البيانات فيُصاب تعبير التقطيع بـ panic — علّة حجب خدمة في Go، علّة إفساد ذاكرة في C. نادرًا ما يفكّر بشريّ يكتب حالات اختبار في تجربة «الطول يقول 200، البيانات بايتان». الـ fuzzer يجرّبها في أجزاء من الثانية."
+ },
+ {
+  "en": "Go’s built-in coverage-guided fuzzing",
+  "ar": "الـ Fuzzing المُوجَّه بالتغطية المدمج في Go"
+ },
+ {
+  "en": "Hand-rolled mutation is blind. Since Go 1.18 the toolchain ships coverage-guided fuzzing — it instruments your code, keeps inputs that reach new branches, and minimizes any crash it finds into a saved regression test. The harness is a normal test (fenced — go test -fuzz can’t run in the playground):",
+  "ar": "التطفير المصنوع يدويًّا أعمى. ومنذ Go 1.18 تشحن السلسلة fuzzing <strong>مُوجَّهًا بالتغطية</strong> — يُجهِّز كودك، ويحتفظ بالمدخلات التي تبلغ فروعًا جديدة، ويُصغّر أي عطل يجده إلى اختبار انحدار محفوظ. الحامل اختبار عاديّ (مُسيَّج — <code>go test -fuzz</code> لا يعمل في الملعب):"
+ },
+ {
+  "en": "Run it with go test -fuzz=FuzzParseFrame. On a crash, Go writes the minimized input to testdata/fuzz/FuzzParseFrame/... so it becomes a permanent unit test — fix the bug and the corpus guards against regressions forever. See fuzzing in the stdlib track for the full workflow.",
+  "ar": "شغّله بـ <code>go test -fuzz=FuzzParseFrame</code>. وعند عطل، تكتب Go الإدخال المُصغَّر إلى <code>testdata/fuzz/FuzzParseFrame/...</code> فيصير اختبار وحدة دائمًا — أصلِح العلّة وتحرس المجموعة ضد الانحدارات إلى الأبد. انظر <a href=\"/stdlib/fuzzing/\">الـ Fuzzing في مسار المكتبة القياسية</a> للسير الكامل."
+ },
+ {
+  "en": "Fuzzing is your best defense",
+  "ar": "الـ Fuzzing أفضل دفاعك"
+ },
+ {
+  "en": "🐹 Fuzz every untrusted-input boundary, in CI",
+  "ar": "<span>🐹 افحص كل حدّ مدخلات غير موثوقة، في CI</span>"
+ },
+ {
+  "en": "The asymmetry favors the defender: you have the source, so you can fuzz continuously. Put a Fuzz target on every place untrusted bytes enter — your JSON/protobuf decoders, file-format parsers, URL/header parsing, custom protocol readers — and run them in CI. Go’s native fuzzing makes this nearly free, and OSS-Fuzz runs it at scale for major projects. The bugs you find on Monday are the ones an attacker doesn’t find on Friday.",
+  "ar": "اللاتناظر يحابي المدافع: لديك المصدر، فيمكنك الـ fuzzing <em>باستمرار</em>. ضع هدف <code>Fuzz</code> على كل مكان تدخل فيه بايتات غير موثوقة — مُفكِّكات JSON/protobuf، ومُحلِّلات صيغ الملفّات، وتحليل URL/الترويسات، ومُحلِّلات البروتوكولات المخصّصة — وشغّلها في CI. <a href=\"/stdlib/fuzzing/\">الـ Fuzzing الأصليّ</a> في Go يجعل هذا شبه مجانيّ، وOSS-Fuzz يشغّله على نطاق واسع للمشاريع الكبرى. العلل التي تجدها الاثنين هي التي لا يجدها مهاجم الجمعة."
+ },
+ {
+  "en": "⚠️ A panic is a denial of service",
+  "ar": "<span>⚠️ الـ panic حجب خدمة</span>"
+ },
+ {
+  "en": "In Go, the bugs fuzzing finds are usually crashes, not memory corruption — the runtime’s bounds checks turn a would-be buffer overflow into a panic. That’s a huge safety win over C, but a panic in a request handler still takes down that goroutine, and an unrecovered panic in the wrong place takes down the process. So a fuzzer-found panic on attacker-controlled input is a real, exploitable denial-of-service vulnerability — not “just a crash.” Validate the input so the panic can’t happen; don’t just recover and hide it.",
+  "ar": "في Go، العلل التي يجدها الـ fuzzing عادةً <em>أعطال</em>، لا إفساد ذاكرة — فحوص حدود وقت التشغيل تحوّل تجاوز عازِل محتملًا إلى panic. ذلك مكسب أمان هائل على C، لكن panic في معالِج طلب لا يزال يُسقِط تلك الـ goroutine، وpanic غير مُتعافى منه في المكان الخطأ يُسقِط <em>العملية</em>. فـ panic وجده fuzzer على إدخال يتحكّم به المهاجم ثغرة حجب خدمة حقيقية قابلة للاستغلال — لا «مجرّد عطل». تحقّق من الإدخال كي لا يحدث الـ panic؛ لا تكتفِ بـ <code>recover</code> وإخفائه."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Fuzzing (stdlib track) — the full go test -fuzz workflow and corpus management.",
+  "ar": "<a href=\"/stdlib/fuzzing/\">الـ Fuzzing (مسار المكتبة القياسية)</a> — السير الكامل لـ <code>go test -fuzz</code> وإدارة المجموعة."
+ },
+ {
+  "en": "Input validation & injection defense — fixing the bugs fuzzing finds.",
+  "ar": "<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات وصدّ الحقن</a> — إصلاح العلل التي يجدها الـ fuzzing."
+ },
+ {
+  "en": "HTTP recon — finding the input boundaries to fuzz.",
+  "ar": "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — إيجاد حدود الإدخال للـ fuzzing."
+ },
+ {
+  "en": "Building security tools — wrapping a fuzzer in a tool.",
+  "ar": "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — تغليف fuzzer في أداة."
+ },
+ {
+  "en": "Next: reading the raw bytes on the wire — packet analysis.",
+  "ar": "التالي: قراءة البايتات الخام على السلك — <a href=\"/security/packet-analysis/\">تحليل الحِزَم</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is fuzzing, in one sentence?",
+  "ar": " 1.\n<span>ما هو الـ Fuzzing، في جملة واحدة؟</span> "
+ },
+ {
+  "en": "Automatically feeding a program many malformed/random inputs to find ones that crash it or trigger unexpected behavior",
+  "ar": " <span>تغذية برنامج آليًّا بكثير من المدخلات المُشوَّهة/العشوائية لإيجاد التي تُعطِّله أو تُطلِق سلوكًا غير متوقّع</span> "
+ },
+ {
+  "en": "Encrypting input so the parser can't read it",
+  "ar": " <span>تعمية الإدخال كي لا يستطيع المُحلِّل قراءته</span> "
+ },
+ {
+  "en": "Slowing a server with too many requests",
+  "ar": " <span>إبطاء خادم بطلبات كثيرة جدًّا</span> "
+ },
+ {
+  "en": "Guessing passwords from a wordlist",
+  "ar": " <span>تخمين كلمات المرور من قائمة كلمات</span> "
+ },
+ {
+  "en": "A fuzzer generates a flood of inputs — mutated from seeds or guided by code coverage — and runs the target on each, watching for panics, hangs, or assertion failures. It's spectacularly good at finding edge cases humans miss: off-by-ones, integer overflows, and the trust-the-length bugs that plague parsers.",
+  "ar": " <span>يولّد الـ fuzzer سيلًا من المدخلات — مُطفَّرة من بذور أو مُوجَّهة بتغطية الكود — ويشغّل الهدف على كلٍّ، مراقبًا الـ panics أو التعلّقات أو إخفاقات التأكيد. وهو بارع للغاية في إيجاد حالات حدّية يفوّتها البشر: أخطاء بمقدار واحد، وتجاوزات أعداد صحيحة، وعلل الثقة-بالطول التي تبتلي المُحلِّلات.</span> "
+ },
+ {
+  "en": "2.What makes Go's built-in `go test -fuzz` 'coverage-guided'?",
+  "ar": " 2.\n<span>ما الذي يجعل `go test -fuzz` المدمج في Go 'مُوجَّهًا بالتغطية'؟</span> "
+ },
+ {
+  "en": "It instruments the code and keeps inputs that reach NEW code paths, evolving toward inputs that exercise more of the program",
+  "ar": " <span>يُجهِّز الكود ويحتفظ بالمدخلات التي تبلغ مسارات كود جديدة، متطوّرًا نحو مدخلات تمارس أكثر من البرنامج</span> "
+ },
+ {
+  "en": "It only fuzzes functions named Coverage",
+  "ar": " <span>يفحص فقط الدوال المُسمّاة Coverage</span> "
+ },
+ {
+  "en": "It measures test coverage percentage and stops at 100%",
+  "ar": " <span>يقيس نسبة تغطية الاختبار ويتوقّف عند 100%</span> "
+ },
+ {
+  "en": "It requires you to list every code path manually",
+  "ar": " <span>يتطلّب أن تسرد كل مسار كود يدويًّا</span> "
+ },
+ {
+  "en": "Coverage-guided fuzzing (like libFuzzer, built into the Go toolchain since 1.18) tracks which branches each input hits. Inputs that discover new coverage are kept and mutated further, so the fuzzer 'learns' to get past length checks and magic-byte gates far faster than blind random mutation. A crashing input is saved to testdata/fuzz as a permanent regression test.",
+  "ar": " <span>الـ fuzzing المُوجَّه بالتغطية (كـ libFuzzer، المدمج في سلسلة Go منذ 1.18) يتتبّع أي فروع يبلغها كل إدخال. المدخلات التي تكتشف تغطية جديدة تُحفَظ وتُطفَّر أكثر، فيتعلّم الـ fuzzer تجاوز فحوص الطول وبوّابات البايتات السحرية أسرع بكثير من التطفير العشوائيّ الأعمى. والإدخال المُعطِّل يُحفَظ في testdata/fuzz كاختبار انحدار دائم.</span> "
+ },
+ {
+  "en": "3.A classic parser bug a fuzzer finds instantly is the 'trust the length' bug. What is it?",
+  "ar": " 3.\n<span>علّة مُحلِّل كلاسيكية يجدها الـ fuzzer فورًا هي علّة 'الثقة بالطول'. ما هي؟</span> "
+ },
+ {
+  "en": "Reading a length field from input and slicing that many bytes without checking it fits — a malicious length triggers an out-of-bounds panic (or worse, in C, a buffer overflow)",
+  "ar": " <span>قراءة حقل طول من الإدخال وتقطيع ذلك العدد من البايتات دون فحص ملاءمته — طول خبيث يُطلِق panic خارج الحدود (أو أسوأ، في C، تجاوز عازِل)</span> "
+ },
+ {
+  "en": "Using a variable named length",
+  "ar": " <span>استخدام متغيّر مُسمّى length</span> "
+ },
+ {
+  "en": "Making strings too long for memory",
+  "ar": " <span>جعل السلاسل أطول من أن تتّسع في الذاكرة</span> "
+ },
+ {
+  "en": "Counting bytes instead of runes",
+  "ar": " <span>عدّ البايتات بدل الـ runes</span> "
+ },
+ {
+  "en": "Length-prefixed formats are everywhere (network protocols, file formats). The bug: `n := int(b[0]); return b[1:1+n]` trusts the attacker-supplied length. If n exceeds the remaining bytes, Go panics (a crash/DoS); in C the same pattern is a heap overflow and a potential RCE. Always validate the length against the actual remaining input.",
+  "ar": " <span>الصيغ المسبوقة بالطول في كل مكان (بروتوكولات شبكة، صيغ ملفّات). العلّة: `n := int(b[0]); return b[1:1+n]` يثق بالطول المُورَّد من المهاجم. إن تجاوز n البايتات المتبقية، تُصاب Go بـ panic (عطل/حجب خدمة)؛ وفي C النمط نفسه تجاوز كومة وتنفيذ كود عن بُعد محتمل. تحقّق دائمًا من الطول مقابل الإدخال المتبقي الفعليّ.</span> "
+ },
+ {
+  "en": "4.Why is fuzzing primarily a DEFENSIVE technique?",
+  "ar": " 4.\n<span>لماذا الـ Fuzzing تقنية دفاعية بالأساس؟</span> "
+ },
+ {
+  "en": "The highest-value use is fuzzing your OWN parsers and decoders in CI to find and fix crashes before attackers do",
+  "ar": " <span>أعلى استخدام قيمةً هو فحص مُحلِّلاتك ومُفكِّكاتك أنت في CI لإيجاد وإصلاح الأعطال قبل أن يفعل المهاجمون</span> "
+ },
+ {
+  "en": "It can only run on your own machine",
+  "ar": " <span>يمكن تشغيله على آلتك فقط</span> "
+ },
+ {
+  "en": "Fuzzers never find real bugs",
+  "ar": " <span>الـ fuzzers لا تجد عللًا حقيقية أبدًا</span> "
+ },
+ {
+  "en": "Attackers cannot use fuzzers",
+  "ar": " <span>المهاجمون لا يستطيعون استخدام الـ fuzzers</span> "
+ },
+ {
+  "en": "Yes, attackers fuzz targets — but the asymmetry favors defense: you have the source, can run continuous coverage-guided fuzzing in CI, and fix what you find. Fuzzing every untrusted-input boundary (file parsers, network decoders, request handlers) is one of the highest-ROI security practices, which is why Go shipped it in the standard toolchain.",
+  "ar": " <span>نعم، يفحص المهاجمون الأهداف — لكن اللاتناظر يحابي الدفاع: لديك المصدر، وتستطيع تشغيل fuzzing مُوجَّه بالتغطية باستمرار في CI، وتُصلِح ما تجد. فحص كل حدّ مدخلات غير موثوقة (مُحلِّلات ملفّات، مُفكِّكات شبكة، معالِجات طلبات) من أعلى ممارسات الأمن عائدًا، ولهذا شحنته Go في السلسلة القياسية.</span> "
+ },
+ {
+  "en": "5.What should you fuzz first in a Go service?",
+  "ar": " 5.\n<span>ماذا ينبغي أن تفحص أولًا في خدمة Go؟</span> "
+ },
+ {
+  "en": "Anything that parses untrusted input — decoders, deserializers, request/protocol parsers, and format readers",
+  "ar": " <span>أي شيء يحلّل مدخلات غير موثوقة — المُفكِّكات، ومُزيلات التسلسل، ومُحلِّلات الطلبات/البروتوكولات، وقارئات الصيغ</span> "
+ },
+ {
+  "en": "The main() function",
+  "ar": " <span>الدالة main()</span> "
+ },
+ {
+  "en": "Pure functions with no inputs",
+  "ar": " <span>دوال محضة بلا مدخلات</span> "
+ },
+ {
+  "en": "The logging package",
+  "ar": " <span>حزمة التسجيل</span> "
+ },
+ {
+  "en": "Fuzzing pays off where untrusted bytes enter your program: JSON/protobuf/custom decoders, file-format parsers, URL/header/query parsing, anything taking a []byte or string from the network. Those boundaries are where malformed input becomes a panic, an infinite loop, or a security bug — so that's where coverage-guided fuzzing earns its keep.",
+  "ar": " <span>الـ Fuzzing يُجدي حيث تدخل بايتات غير موثوقة برنامجك: مُفكِّكات JSON/protobuf/مخصّصة، ومُحلِّلات صيغ الملفّات، وتحليل URL/الترويسات/الاستعلام، وأي شيء يأخذ []byte أو string من الشبكة. تلك الحدود حيث يصير الإدخال المُشوَّه panic أو حلقة لانهائية أو علّة أمنية — فهناك يكتسب الـ fuzzing المُوجَّه بالتغطية قيمته.</span> "
+ }
 ]

@@ -1,55 +1,214 @@
 [
-  "<span>📦 تشبيه تقريبي</span>",
-  "<strong>التسلسل (Serialization)</strong> هو حزم حقيبة سفر. قيمتك في الذاكرة — struct مليء بالمؤشرات والشرائح — لا يستطيع السفر كما هو؛ فتُسطّحه إلى تدفّق بايتات منظّم (تحزم الحقيبة)، وترسله أو تخزّنه، ثم تعيد بناء الأصل في الجانب البعيد (تفكّ الحزم). و<strong>RPC</strong> هو الساعي فوق ذلك: يحزم وسائطك، ويشحنها إلى دالة بعيدة، ويفكّ حزم الردّ — فيبدو استدعاء عبر الشبكة <em>كاستدعاء دالة محلية</em>.",
-  "ما هو التسلسل",
-  "كل قيمة تعيش في الذاكرة كمؤشرات ورؤوس وتخطيط يفهمه البرنامج العامل. ولحفظها في ملفّ أو إرسالها عبر اتصال يجب تحويلها إلى <strong>تدفّق بايتات</strong> مسطّح (encode/marshal) وإعادة بنائها لاحقًا (decode/unmarshal). وتسود ثلاث صيغ في Go، كلٌّ مقايضة مختلفة:",
-  "دورة gob كاملة في الذاكرة",
-  "<code>gob</code> هو الترميز الذي تلجأ إليه Go حين يكون الطرفان Go. إليك دورة كاملة <strong>بلا أي شبكة</strong> — رمّز قيمة في <code>bytes.Buffer</code>، فُكّها مباشرةً، وأكّد أن القيمة نجت. وهذا يعمل في أي مكان:",
-  "بدّل <code>gob</code> بـ <code>json</code> فالكود متطابق تقريبًا — <code>json.NewEncoder(&amp;buf).Encode(v)</code> ثم <code>json.NewDecoder(&amp;buf).Decode(&amp;out)</code> — لكنك ستحصل على نصّ قابل للقراءة بدل ثنائيّ مدمج، بثمن الحجم والسرعة.",
-  "net/rpc و JSON-RPC",
-  "تشحن Go إطار RPC في المكتبة القياسية: <code>net/rpc</code>. تسجّل نوعًا تتبع دواله شكلًا واحدًا — <code>func (t *T) Method(args A, reply *B) error</code> — ويعرضها الخادم عبر اتصال. ثم يستدعي عميل <code>client.Call(\"T.Method\", args, &amp;reply)</code> فيبدو كاستدعاء محليّ. والصيغة السلكية افتراضيًا <strong>gob</strong>؛ ويبدّل <code>net/rpc/jsonrpc</code> بـ <strong>JSON-RPC</strong> فيستطيع عملاء غير Go التحدّث إليه.",
-  "يتّصل العميل، ثم يستدعي طريقة مُسجَّلة بالاسم ويستعيد ردًّا ذا نوع:",
-  "دورة RPC كاملة داخل العملية",
-  "لا تحتاج شبكة لترى <code>net/rpc</code> يعمل — فـ <code>net.Pipe</code> يعطي طرفي <code>net.Conn</code> متّصلين، فيستطيع الخادم والعميل التحدّث <strong>في العملية نفسها</strong>. هذا يسجّل خدمة، ويخدمها على طرف، ويستدعيها من الآخر:",
-  "<code>net/rpc</code> Go-إلى-Go وفي وضع الصيانة — للخدمات عبر اللغات الجديدة فضّل <a href=\"/web/grpc/\">gRPC</a>، الذي يمنحك إحساس «استدعِ طريقة بعيدة» نفسه بعقد ذي نوع، وتدفّق، وصيغة سلكية متعدّدة اللغات.",
-  "<span>⚠️ طابِق المُرمِّز بالمُفكِّك، وسجّل أنواعك الملموسة</span>",
-  "القاعدة الذهبية للتسلسل: <strong>يجب أن يستعمل الطرفان الصيغة نفسها</strong>. فتدفّق مُرمَّز بـ <code>gob</code> عديم المعنى لمُفكِّك JSON، والعكس — ولا اكتشاف تلقائيّ. ومع <code>gob</code>، حين يكون حقل نوعَ واجهة يجب أن تسجّل بـ <code>gob.Register</code> كل نوع ملموس قد يظهر، وإلا فشل الفكّ وقت التشغيل. و gob <strong>Go-فقط</strong>: في اللحظة التي يحتاج فيها متصفّح أو لغة أخرى قراءة الحمولة، انتقل إلى JSON أو protobuf. أبقِ الصيغة اختيارًا متعمَّدًا، لا صدفة أيّ مُرمِّز أمسكت أولًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/grpc/\">gRPC</a> — الخَلَف الحديث ذو النوع متعدّد اللغات لـ <code>net/rpc</code>.",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — البديل العالميّ القابل للقراءة البشرية لـ gob.",
-  "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — ما تفعله أُطُر RPC لك تحت الغطاء.",
-  "<a href=\"/web/websockets/\">WebSockets</a> — حين تحتاج تدفّقًا ثنائي الاتجاه بدل طلب/ردّ.",
-  "التالي: تخزين البيانات بـ <a href=\"/web/database-sql/\">database/sql</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يفعل التسلسل (الترميز)؟</span> ",
-  " <span>يحوّل قيمة في الذاكرة إلى تدفّق بايتات يمكن تخزينه أو إرساله، والعكس</span> ",
-  " <span>يشفّر البيانات كي لا تُقرأ</span> ",
-  " <span>يضغط الملفّات على القرص</span> ",
-  " <span>يشغّل دوال على آلة بعيدة</span> ",
-  "<span>يحوّل التسلسل قيمة (struct، شريحة، خريطة) إلى تسلسل بايتات مسطّح — لملفّ أو شبكة — ويعيد فكّ التسلسل بناء القيمة. وهو عن التمثيل لا السرّية؛ والتشفير اهتمام منفصل.</span>",
-  " 2.\n<span>متى يكون encoding/gob الخيار الصحيح على JSON؟</span> ",
-  " <span>الطرفان Go وتريد صيغة سريعة مدمجة ذاتية الوصف</span> ",
-  " <span>متصفّح أو لغة أخرى يجب أن يقرأ البيانات</span> ",
-  " <span>تحتاج إنسانًا ليقرأ الحمولة</span> ",
-  " <span>تحتاج أصغر صيغة سلكية عبر اللغات ممكنة</span> ",
-  "<span>gob خاصّ بـ Go: سريع ومريح حين يكون الطرفان برنامجَي Go. وللمستهلكين عبر اللغات أو المتصفّحات استعمل JSON (عالميّ، قابل للقراءة)؛ ولأكثر صيغة ثنائية مدمجة عبر اللغات استعمل protobuf.</span>",
-  " 3.\n<span>ماذا يتيح لك net/rpc؟</span> ",
-  " <span>استدعاء طريقة على كائن Go بعيد كأنها محلية تقريبًا، عبر اتصال</span> ",
-  " <span>خدمة واجهة REST تلقائيًا</span> ",
-  " <span>توليد كود protobuf</span> ",
-  " <span>فتح WebSocket</span> ",
-  "<span>يعرض net/rpc دوال نوع Go المؤهّلة فيستطيع عميل استدعاءها عبر اتصال بالاسم، مُمرِّرًا وسيطًا ومُستقبِلًا ردًّا. ويستعمل ترميز gob افتراضيًا لكنه يستطيع JSON-RPC عبر net/rpc/jsonrpc.</span>",
-  " 4.\n<span>أي شكل دالة يجب أن يعرضه نوع ليخدمه net/rpc؟</span> ",
-  " <span>func (t *T) Method(args A, reply *B) error — مُصدَّرة، وسيطان (الثاني مؤشر)، تعيد error</span> ",
-  " <span>أي دالة مُصدَّرة أيًّا كانت</span> ",
-  " <span>func (t *T) Method(ctx context.Context) (B, error)</span> ",
-  " <span>يجب أن تحقّق واجهة Rpc</span> ",
-  "<span>يسجّل net/rpc فقط الدوال بالشكل func (t *T) M(args A, reply *B) error: دالة مُصدَّرة على نوع مُصدَّر، وسيطان بالضبط الثاني مؤشر تملؤه الدالة، تعيد error واحدًا. وأي شيء آخر يُتخطّى بصمت.</span>",
-  " 5.\n<span>لماذا يحتاج protobuf مخطّط .proto وتوليد كود، بينما gob و JSON لا؟</span> ",
-  " <span>protobuf مدفوع بالمخطّط — يولّد protoc structs ذات نوع ومُرمِّزات مدمجة موسومة الحقول للتشغيل البينيّ عبر اللغات؛ بينما gob/json ينعكسان على أنواع Go وقت التشغيل</span> ",
-  " <span>protobuf مكتوب بـ C</span> ",
-  " <span>gob و JSON ليسا تسلسلًا فعلًا</span> ",
-  " <span>protobuf لا يمكن استعماله من Go</span> ",
-  "<span>يقايض protobuf الراحة بالسرعة والوصول متعدّد اللغات: تعلن الرسائل في ملفّ .proto، وتشغّل protoc لتوليد أنواع Go (أو Python، Java…)، وتستعمل الصيغة السلكية حقولًا مرقّمة — صغيرة ومحايدة لغويًا. أما gob و encoding/json فيستعملان الانعكاس على أنواع Go القائمة وقت التشغيل، فلا توليد كود، لكن Go-فقط (gob) أو أكبر/نصّيّ (JSON).</span>"
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Serialization is packing a suitcase. Your in-memory value — a struct full of pointers and slices — can’t travel as-is; you flatten it into an orderly stream of bytes (pack the case), send or store it, then rebuild the original on the far side (unpack). RPC is the courier on top: it packs your arguments, ships them to a remote function, and unpacks the reply — so a call across the network looks like a local function call.",
+  "ar": "<strong>التسلسل (Serialization)</strong> هو حزم حقيبة سفر. قيمتك في الذاكرة — struct مليء بالمؤشرات والشرائح — لا يستطيع السفر كما هو؛ فتُسطّحه إلى تدفّق بايتات منظّم (تحزم الحقيبة)، وترسله أو تخزّنه، ثم تعيد بناء الأصل في الجانب البعيد (تفكّ الحزم). و<strong>RPC</strong> هو الساعي فوق ذلك: يحزم وسائطك، ويشحنها إلى دالة بعيدة، ويفكّ حزم الردّ — فيبدو استدعاء عبر الشبكة <em>كاستدعاء دالة محلية</em>."
+ },
+ {
+  "en": "What serialization is",
+  "ar": "ما هو التسلسل"
+ },
+ {
+  "en": "Every value lives in memory as pointers, headers, and layout the running program understands. To save it to a file or send it across a connection you must turn it into a flat byte stream (encode/marshal) and later reconstruct it (decode/unmarshal). Three formats dominate in Go, each a different trade-off:",
+  "ar": "كل قيمة تعيش في الذاكرة كمؤشرات ورؤوس وتخطيط يفهمه البرنامج العامل. ولحفظها في ملفّ أو إرسالها عبر اتصال يجب تحويلها إلى <strong>تدفّق بايتات</strong> مسطّح (encode/marshal) وإعادة بنائها لاحقًا (decode/unmarshal). وتسود ثلاث صيغ في Go، كلٌّ مقايضة مختلفة:"
+ },
+ {
+  "en": "A gob round-trip, in memory",
+  "ar": "دورة gob كاملة في الذاكرة"
+ },
+ {
+  "en": "gob is the encoding Go reaches for when both sides are Go. Here’s a complete round-trip with no network at all — encode a value into a bytes.Buffer, decode it straight back, and confirm the value survived. This runs anywhere:",
+  "ar": "<code>gob</code> هو الترميز الذي تلجأ إليه Go حين يكون الطرفان Go. إليك دورة كاملة <strong>بلا أي شبكة</strong> — رمّز قيمة في <code>bytes.Buffer</code>، فُكّها مباشرةً، وأكّد أن القيمة نجت. وهذا يعمل في أي مكان:"
+ },
+ {
+  "en": "Swap gob for json and the code is nearly identical — json.NewEncoder(&buf).Encode(v) then json.NewDecoder(&buf).Decode(&out) — but you’d get readable text instead of compact binary, at the cost of size and speed.",
+  "ar": "بدّل <code>gob</code> بـ <code>json</code> فالكود متطابق تقريبًا — <code>json.NewEncoder(&amp;buf).Encode(v)</code> ثم <code>json.NewDecoder(&amp;buf).Decode(&amp;out)</code> — لكنك ستحصل على نصّ قابل للقراءة بدل ثنائيّ مدمج، بثمن الحجم والسرعة."
+ },
+ {
+  "en": "net/rpc and JSON-RPC",
+  "ar": "net/rpc و JSON-RPC"
+ },
+ {
+  "en": "Go ships an RPC framework in the standard library: net/rpc. You register a type whose methods follow one shape — func (t *T) Method(args A, reply *B) error — and the server exposes them over a connection. A client then calls client.Call(\"T.Method\", args, &reply) and it feels like a local call. By default the wire format is gob; net/rpc/jsonrpc swaps in JSON-RPC so non-Go clients can talk to it.",
+  "ar": "تشحن Go إطار RPC في المكتبة القياسية: <code>net/rpc</code>. تسجّل نوعًا تتبع دواله شكلًا واحدًا — <code>func (t *T) Method(args A, reply *B) error</code> — ويعرضها الخادم عبر اتصال. ثم يستدعي عميل <code>client.Call(\"T.Method\", args, &amp;reply)</code> فيبدو كاستدعاء محليّ. والصيغة السلكية افتراضيًا <strong>gob</strong>؛ ويبدّل <code>net/rpc/jsonrpc</code> بـ <strong>JSON-RPC</strong> فيستطيع عملاء غير Go التحدّث إليه."
+ },
+ {
+  "en": "A client dials, then calls a registered method by name and gets a typed reply back:",
+  "ar": "يتّصل العميل، ثم يستدعي طريقة مُسجَّلة بالاسم ويستعيد ردًّا ذا نوع:"
+ },
+ {
+  "en": "A full RPC round-trip, in-process",
+  "ar": "دورة RPC كاملة داخل العملية"
+ },
+ {
+  "en": "You don’t need a network to see net/rpc work — net.Pipe gives two connected net.Conn ends, so the server and client can talk in the same process. This registers a service, serves it on one end, and calls it from the other:",
+  "ar": "لا تحتاج شبكة لترى <code>net/rpc</code> يعمل — فـ <code>net.Pipe</code> يعطي طرفي <code>net.Conn</code> متّصلين، فيستطيع الخادم والعميل التحدّث <strong>في العملية نفسها</strong>. هذا يسجّل خدمة، ويخدمها على طرف، ويستدعيها من الآخر:"
+ },
+ {
+  "en": "net/rpc is Go-to-Go and is in maintenance mode — for new cross-language services prefer gRPC, which gives you the same “call a remote method” feel with a typed contract, streaming, and a polyglot wire format.",
+  "ar": "<code>net/rpc</code> Go-إلى-Go وفي وضع الصيانة — للخدمات عبر اللغات الجديدة فضّل <a href=\"/web/grpc/\">gRPC</a>، الذي يمنحك إحساس «استدعِ طريقة بعيدة» نفسه بعقد ذي نوع، وتدفّق، وصيغة سلكية متعدّدة اللغات."
+ },
+ {
+  "en": "⚠️ Match encoder to decoder, and register your concrete types",
+  "ar": "<span>⚠️ طابِق المُرمِّز بالمُفكِّك، وسجّل أنواعك الملموسة</span>"
+ },
+ {
+  "en": "The cardinal rule of serialization: both sides must use the same format. A gob-encoded stream is meaningless to a JSON decoder, and vice-versa — there’s no auto-detection. With gob, when a field is an interface type you must gob.Register each concrete type that can appear, or decoding fails at runtime. And gob is Go-only: the moment a browser or another language needs to read the payload, switch to JSON or protobuf. Keep the format a deliberate choice, not an accident of whichever encoder you grabbed first.",
+  "ar": "القاعدة الذهبية للتسلسل: <strong>يجب أن يستعمل الطرفان الصيغة نفسها</strong>. فتدفّق مُرمَّز بـ <code>gob</code> عديم المعنى لمُفكِّك JSON، والعكس — ولا اكتشاف تلقائيّ. ومع <code>gob</code>، حين يكون حقل نوعَ واجهة يجب أن تسجّل بـ <code>gob.Register</code> كل نوع ملموس قد يظهر، وإلا فشل الفكّ وقت التشغيل. و gob <strong>Go-فقط</strong>: في اللحظة التي يحتاج فيها متصفّح أو لغة أخرى قراءة الحمولة، انتقل إلى JSON أو protobuf. أبقِ الصيغة اختيارًا متعمَّدًا، لا صدفة أيّ مُرمِّز أمسكت أولًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "gRPC — the modern, typed, cross-language successor to net/rpc.",
+  "ar": "<a href=\"/web/grpc/\">gRPC</a> — الخَلَف الحديث ذو النوع متعدّد اللغات لـ <code>net/rpc</code>."
+ },
+ {
+  "en": "encoding/json — the universal, human-readable alternative to gob.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — البديل العالميّ القابل للقراءة البشرية لـ gob."
+ },
+ {
+  "en": "framing & custom protocols — what RPC frameworks do for you under the hood.",
+  "ar": "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — ما تفعله أُطُر RPC لك تحت الغطاء."
+ },
+ {
+  "en": "WebSockets — when you need bidirectional streaming instead of request/reply.",
+  "ar": "<a href=\"/web/websockets/\">WebSockets</a> — حين تحتاج تدفّقًا ثنائي الاتجاه بدل طلب/ردّ."
+ },
+ {
+  "en": "Next: persisting data with database/sql.",
+  "ar": "التالي: تخزين البيانات بـ <a href=\"/web/database-sql/\">database/sql</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does serialization (encoding) do?",
+  "ar": " 1.\n<span>ماذا يفعل التسلسل (الترميز)؟</span> "
+ },
+ {
+  "en": "Converts an in-memory value into a byte stream that can be stored or sent, and back again",
+  "ar": " <span>يحوّل قيمة في الذاكرة إلى تدفّق بايتات يمكن تخزينه أو إرساله، والعكس</span> "
+ },
+ {
+  "en": "Encrypts data so it can't be read",
+  "ar": " <span>يشفّر البيانات كي لا تُقرأ</span> "
+ },
+ {
+  "en": "Compresses files on disk",
+  "ar": " <span>يضغط الملفّات على القرص</span> "
+ },
+ {
+  "en": "Runs functions on a remote machine",
+  "ar": " <span>يشغّل دوال على آلة بعيدة</span> "
+ },
+ {
+  "en": "Serialization turns a value (a struct, slice, map) into a flat sequence of bytes — for a file or a network — and deserialization rebuilds the value. It is about representation, not secrecy; encryption is a separate concern.",
+  "ar": "<span>يحوّل التسلسل قيمة (struct، شريحة، خريطة) إلى تسلسل بايتات مسطّح — لملفّ أو شبكة — ويعيد فكّ التسلسل بناء القيمة. وهو عن التمثيل لا السرّية؛ والتشفير اهتمام منفصل.</span>"
+ },
+ {
+  "en": "2.When is encoding/gob the right choice over JSON?",
+  "ar": " 2.\n<span>متى يكون encoding/gob الخيار الصحيح على JSON؟</span> "
+ },
+ {
+  "en": "Both ends are Go and you want a fast, compact, self-describing format",
+  "ar": " <span>الطرفان Go وتريد صيغة سريعة مدمجة ذاتية الوصف</span> "
+ },
+ {
+  "en": "A browser or another language must read the data",
+  "ar": " <span>متصفّح أو لغة أخرى يجب أن يقرأ البيانات</span> "
+ },
+ {
+  "en": "You need a human to read the payload",
+  "ar": " <span>تحتاج إنسانًا ليقرأ الحمولة</span> "
+ },
+ {
+  "en": "You need the smallest possible cross-language wire format",
+  "ar": " <span>تحتاج أصغر صيغة سلكية عبر اللغات ممكنة</span> "
+ },
+ {
+  "en": "gob is Go-specific: it's fast and convenient when both sides are Go programs. For cross-language or browser consumers use JSON (universal, readable); for the most compact cross-language binary use protobuf.",
+  "ar": "<span>gob خاصّ بـ Go: سريع ومريح حين يكون الطرفان برنامجَي Go. وللمستهلكين عبر اللغات أو المتصفّحات استعمل JSON (عالميّ، قابل للقراءة)؛ ولأكثر صيغة ثنائية مدمجة عبر اللغات استعمل protobuf.</span>"
+ },
+ {
+  "en": "3.What does net/rpc let you do?",
+  "ar": " 3.\n<span>ماذا يتيح لك net/rpc؟</span> "
+ },
+ {
+  "en": "Call a method on a remote Go object almost as if it were local, over a connection",
+  "ar": " <span>استدعاء طريقة على كائن Go بعيد كأنها محلية تقريبًا، عبر اتصال</span> "
+ },
+ {
+  "en": "Serve a REST API automatically",
+  "ar": " <span>خدمة واجهة REST تلقائيًا</span> "
+ },
+ {
+  "en": "Generate protobuf code",
+  "ar": " <span>توليد كود protobuf</span> "
+ },
+ {
+  "en": "Open a WebSocket",
+  "ar": " <span>فتح WebSocket</span> "
+ },
+ {
+  "en": "net/rpc exposes a Go type's eligible methods so a client can invoke them across a connection by name, passing an argument and receiving a reply. It defaults to gob encoding but can use JSON-RPC via net/rpc/jsonrpc.",
+  "ar": "<span>يعرض net/rpc دوال نوع Go المؤهّلة فيستطيع عميل استدعاءها عبر اتصال بالاسم، مُمرِّرًا وسيطًا ومُستقبِلًا ردًّا. ويستعمل ترميز gob افتراضيًا لكنه يستطيع JSON-RPC عبر net/rpc/jsonrpc.</span>"
+ },
+ {
+  "en": "4.What method shape must a type expose to be served by net/rpc?",
+  "ar": " 4.\n<span>أي شكل دالة يجب أن يعرضه نوع ليخدمه net/rpc؟</span> "
+ },
+ {
+  "en": "func (t *T) Method(args A, reply *B) error — exported, two args (the second a pointer), returning error",
+  "ar": " <span>func (t *T) Method(args A, reply *B) error — مُصدَّرة، وسيطان (الثاني مؤشر)، تعيد error</span> "
+ },
+ {
+  "en": "Any exported method at all",
+  "ar": " <span>أي دالة مُصدَّرة أيًّا كانت</span> "
+ },
+ {
+  "en": "func (t *T) Method(ctx context.Context) (B, error)",
+  "ar": " <span>func (t *T) Method(ctx context.Context) (B, error)</span> "
+ },
+ {
+  "en": "It must implement an Rpc interface",
+  "ar": " <span>يجب أن تحقّق واجهة Rpc</span> "
+ },
+ {
+  "en": "net/rpc only registers methods of the form func (t *T) M(args A, reply *B) error: exported method on an exported type, exactly two arguments where the second is a pointer the method fills in, returning a single error. Anything else is silently skipped.",
+  "ar": "<span>يسجّل net/rpc فقط الدوال بالشكل func (t *T) M(args A, reply *B) error: دالة مُصدَّرة على نوع مُصدَّر، وسيطان بالضبط الثاني مؤشر تملؤه الدالة، تعيد error واحدًا. وأي شيء آخر يُتخطّى بصمت.</span>"
+ },
+ {
+  "en": "5.Why does protobuf need a .proto schema and code generation, while gob and JSON don't?",
+  "ar": " 5.\n<span>لماذا يحتاج protobuf مخطّط .proto وتوليد كود، بينما gob و JSON لا؟</span> "
+ },
+ {
+  "en": "protobuf is schema-driven — protoc generates typed structs and compact field-tagged encoders for cross-language interop; gob/json reflect over Go types at runtime",
+  "ar": " <span>protobuf مدفوع بالمخطّط — يولّد protoc structs ذات نوع ومُرمِّزات مدمجة موسومة الحقول للتشغيل البينيّ عبر اللغات؛ بينما gob/json ينعكسان على أنواع Go وقت التشغيل</span> "
+ },
+ {
+  "en": "protobuf is written in C",
+  "ar": " <span>protobuf مكتوب بـ C</span> "
+ },
+ {
+  "en": "gob and JSON aren't really serialization",
+  "ar": " <span>gob و JSON ليسا تسلسلًا فعلًا</span> "
+ },
+ {
+  "en": "protobuf can't be used from Go",
+  "ar": " <span>protobuf لا يمكن استعماله من Go</span> "
+ },
+ {
+  "en": "Protobuf trades convenience for speed and polyglot reach: you declare messages in a .proto file, run protoc to generate Go (or Python, Java…) types, and the wire format uses numbered fields — tiny and language-neutral. gob and encoding/json instead use reflection over existing Go types at runtime, so no codegen, but Go-only (gob) or larger/text (JSON).",
+  "ar": "<span>يقايض protobuf الراحة بالسرعة والوصول متعدّد اللغات: تعلن الرسائل في ملفّ .proto، وتشغّل protoc لتوليد أنواع Go (أو Python، Java…)، وتستعمل الصيغة السلكية حقولًا مرقّمة — صغيرة ومحايدة لغويًا. أما gob و encoding/json فيستعملان الانعكاس على أنواع Go القائمة وقت التشغيل، فلا توليد كود، لكن Go-فقط (gob) أو أكبر/نصّيّ (JSON).</span>"
+ }
 ]

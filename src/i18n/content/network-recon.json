@@ -1,57 +1,222 @@
 [
-  "<span>🧭 تشبيه</span>",
-  "<a href=\"/security/port-scanning/\">فحص المنافذ</a> يخبرك أي الأبواب غير مقفولة. والاستطلاع هو السير في الداخل ومعرفة ما هي كل غرفة <em>فعلًا</em> — هذه مطبخ (SSH 8.2)، وتلك مخزن قديم بمزلاج مكسور (خدمة غير مُرقَّعة)، والمبنى كله تفوح منه رائحة جهاز Linux من 2018. المنافذ المفتوحة نقاط بيانات؛ والاستطلاع يحوّلها إلى خريطة يستطيع مهاجم (أو مدافع) التفكير بها.",
-  "من المنافذ المفتوحة إلى خريطة خدمات",
-  "معرفة أن المنفذ 22 مفتوح بالكاد مفيدة — أي شيء يستطيع الإصغاء على أي منفذ. <strong>كشف الخدمة</strong> يحدّد البرمجيّة وإصدارها الفعليَّين، وهو ما يرتبط بالثغرات:",
-  "تقنيتان تؤدّيان معظم العمل:",
-  "<strong>سبر البانر والبروتوكول.</strong> اقرأ ما تعلنه خدمة عند الاتصال، أو أرسل طلبًا خاصًّا بالبروتوكول واقرأ الرد. SSH وSMTP يحيّيانك بإصدار؛ وHTTP يجيب <code>HEAD</code> بترويسة <code>Server</code>. (<a href=\"/security/port-scanning/\">فحص المنافذ</a> أظهر قراءة البانر الخام.)",
-  "<strong>بصم نظام التشغيل.</strong> مكدّس TCP/IP لمضيف يسرّب نظام تشغيله عبر افتراضات: الـ <strong>TTL</strong> الابتدائيّ (≈64 Linux/macOS، ≈128 Windows)، و<strong>حجم النافذة</strong> الافتراضيّ، و<strong>ترتيب خيارات</strong> TCP. لاحِظها وغالبًا تستطيع تخمين نظام التشغيل — سلبيًّا، بلا حزمة غير معتادة.",
-  "شاهِده: ابنِ تقرير استطلاع",
-  "الاستطلاع تركيب — اربط الملاحظات في صورة وأعلِم ما هو خطِر. هذا يعمل هنا: يصنّف الخدمات من ملاحظات (منفذ، بانر)، ويستنتج نظام التشغيل من TTL، ويُبلِغ عن البرمجيّات القديمة، بالضبط كما يفعل طور مُخرَج أداة استطلاع:",
-  "يُعلِم التقرير <strong>OpenSSH قديمًا</strong> و<strong>قاعدة بيانات مكشوفة للشبكة</strong> — أكثر اكتشافين يريد المدافع إظهارهما. الأدوات الحقيقية (nmap مع <code>-sV</code>/<code>-O</code>) تؤتمت السبر؛ والقيمة التي تضيفها هي الربط والترتيب بالأولوية.",
-  "الارتكاز (Pivoting) ووكيل TCP",
-  "<strong>وكيل TCP</strong> ينسخ البايتات ثنائيّ الاتجاه بين اتصالين — <code>io.Copy</code> في كل اتجاه. إنه لبنة مشروعة (أنفاق، موازِنات حِمل، وكلاء تطوير)، وهو أيضًا كيف يرتكز (<strong>pivots</strong>) مهاجم اخترق مضيفًا للوصول إلى أنظمة داخلية بالتمرير عبر موطئ قدمه (مُسيَّج — يحتاج مقابس حقيقية):",
-  "معرفة هذا الشكل تساعد المدافعين أيضًا: اتصال صادر من خادم ويب في DMZ إلى قاعدة بيانات داخلية، مُمرَّر عبر عملية لا ينبغي أن توكِّل، توقيع ارتكاز كلاسيكيّ يستحقّ التنبيه عليه.",
-  "<span>🐹 الاستطلاع الجيد ربط، لا ماسح أكبر</span>",
-  "المهارة القابلة للنقل هنا ليست إرسال حِزَم أكثر — بل <em>التركيب</em>. اجمع <a href=\"/security/port-scanning/\">فحصك</a>، و<a href=\"/security/dns-enumeration/\">DNS</a>، و<a href=\"/security/http-recon/\">بصمات HTTP</a>، والمصادر السلبية (شفافية الشهادات، Shodan)، أزِل التكرار، تحقّق متقاطعًا، ورتّب بالخطورة. تقرير استطلاع يقول «هذه الخدمة القديمة على هذا المضيف المواجه للإنترنت فيها CVE معروف» يساوي ألف سطر منافذ مفتوحة خام. تزامن Go يجعل الجمع رخيصًا؛ وحكمك يجعله مفيدًا.",
-  "<span>⚠️ البصمات تكذب، والسبر النشط تطفّليّ</span>",
-  "بصمات الخدمة ونظام التشغيل <em>تخمينات</em>: يمكن تزييف البانرات، ووكيل عكسيّ يخفي الخلفية الحقيقية، ومضيف مُقوّى يزوّر TTL. لا تعامل بصمةً كحقيقة مطلقة — تحقّق قبل التصرّف بناءً عليها. وتذكّر أن كشف الإصدار النشط (إرسال سبور بروتوكول، وحِزَم كشف نظام تشغيل) أصخب وأكثر تطفّلًا من فحص اتصال عاديّ؛ وبعض السبور قد يُعطِّل خدمات مُضمَّنة هشّة. في الاختبار المُصرَّح به، اكبح، وفضّل التقنيات السلبية أولًا، وابقَ ضمن <a href=\"/security/security-mindset-and-ethics/\">قواعد اشتباكك</a>.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — إيجاد المنافذ المفتوحة التي يصفها الاستطلاع بعدها.",
-  "<a href=\"/security/dns-enumeration/\">تعداد DNS</a> — أسماء المضيفين التي تُكمِل الخريطة.",
-  "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — كشف خدمة عميق لخوادم الويب.",
-  "<a href=\"/security/packet-analysis/\">تحليل الحِزَم</a> — إشارات TTL/النافذة وراء بصم نظام التشغيل.",
-  "التالي: اكتشاف المضيفين والأسماء التي تشكّل هدفًا — <a href=\"/security/dns-enumeration/\">تعداد DNS</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يضيف 'كشف الخدمة' فوق معرفة أن منفذًا مفتوح؟</span> ",
-  " <span>يحدّد أي برمجيّة وإصدار تُصغي — محوّلًا 'المنفذ 22 مفتوح' إلى 'OpenSSH 8.2'، الذي يرتبط بثغرات معروفة محدّدة</span> ",
-  " <span>يغلق المنفذ</span> ",
-  " <span>يعمّي الاتصال</span> ",
-  " <span>يخبرك كلمة مرور المستخدم</span> ",
-  " <span>رقم المنفذ مجرّد تلميح (22 عادةً SSH، لكن أي شيء يستطيع الإصغاء في أي مكان). كشف الخدمة/الإصدار يسبر البرمجيّة الفعلية — قارئًا البانرات، مرسِلًا طلبات خاصّة بالبروتوكول — لتحديدها بدقّة. 'OpenSSH 8.2p1' أو 'nginx 1.18' هو ما يربطه المهاجم بقائمة CVE ويستخدمه المدافع لإيجاد ما يحتاج ترقيعًا.</span> ",
-  " 2.\n<span>كيف يخمّن بصم نظام التشغيل السلبيّ نظام تشغيل مضيف؟</span> ",
-  " <span>من افتراضات دقيقة في مكدّس TCP/IP — الـ TTL الابتدائيّ، وحجم نافذة TCP، وترتيب الخيارات تختلف بين Linux وWindows وBSD</span> ",
-  " <span>بقراءة اسم نظام التشغيل من ترويسة HTTP</span> ",
-  " <span>بسؤال المضيف بأدب</span> ",
-  " <span>يستحيل تخمين نظام التشغيل</span> ",
-  " <span>أنظمة التشغيل المختلفة تشحن افتراضات مكدّس TCP/IP مختلفة: الـ TTL الابتدائيّ (64 لـ Linux/macOS، 128 لـ Windows)، وحجم نافذة TCP الافتراضيّ، وترتيب خيارات TCP. ملاحظة هذه في حِزَم مضيف تتيح لأدوات كـ p0f/nmap تخمين نظام التشغيل دون إرسال شيء غير معتاد. إنها بصمة، لا ضمان — لكنها دقيقة غالبًا.</span> ",
-  " 3.\n<span>لماذا تجمع عدة مصادر استطلاع (فحص + بانرات + DNS + بيانات سلبية)؟</span> ",
-  " <span>لكل مصدر بقع عمياء؛ ومعًا يبنون خريطة أوفى ومُتحقَّقًا منها متقاطعًا لمساحة الهجوم من أي واحد وحده</span> ",
-  " <span>لإرسال حِزَم أكثر</span> ",
-  " <span>لأن مصدرًا واحدًا دائمًا خاطئ</span> ",
-  " <span>مطلوب قانونيًّا</span> ",
-  " <span>فحص المنافذ يجد الخدمات المُصغية لا المُضيفات الافتراضية؛ وDNS يجد أسماء المضيفين لا أيّها حيّ؛ وشفافية الشهادات تجد أسماء لن تخمّنها أبدًا؛ والبانرات تكشف الإصدارات. ربطها — وملاحظة الخلافات — يُنتج صورةً أغنى بكثير ويلتقط ما تفوّته تقنية واحدة. الاستطلاع الجيد تركيب، لا أداة واحدة.</span> ",
-  " 4.\n<span>يريد مدافع كشف أقلّ لكشف الخدمة. ما أنجع خطوة؟</span> ",
-  " <span>قلّل مساحة الهجوم (خدمات مكشوفة أقلّ) ورقّع — تعميم البانرات ثانويّ بجانب مجرّد امتلاك ما يُوجَد أقلّ ولا شيء قديم</span> ",
-  " <span>غيّر سلسلة بانر SSH إلى 'nope'</span> ",
-  " <span>احجب ICMP فقط</span> ",
-  " <span>شغّل الخدمات على منافذ عالية عشوائية</span> ",
-  " <span>تعمية البانرات والمنافذ الغريبة غموض — تُبطئ ماسحًا قليلًا لكنها لا توقف كشف الإصدار (سلوك البروتوكول لا يزال يبصم البرمجيّة). المكاسب الحقيقية هي تقليل التعرّض (أغلِق/احجب الخدمات، ضعها خلف VPN) والترقيع كي لا تجد حتى بصمة مثالية شيئًا قابلًا للاستغلال. الغموض طبقة إضافية رقيقة، لا الدفاع.</span> ",
-  " 5.\n<span>فيمَ يُستخدَم وكيل TCP / مُحوِّل منافذ في سياق شبكيّ؟</span> ",
-  " <span>تمرير الحركة بين عميل ووجهة — مشروعًا للأنفاق/موازنة الحِمل، ومن المهاجمين للارتكاز عبر مضيف مُخترَق</span> ",
-  " <span>تعمية كل حركة الشبكة افتراضيًّا</span> ",
-  " <span>فحص المنافذ أسرع</span> ",
-  " <span>توليد شهادات TLS</span> ",
-  " <span>وكيل TCP ينسخ البايتات ثنائيّ الاتجاه بين اتصالين (io.Copy في كل اتجاه). إنه أساس أدوات مشروعة (أنفاق، موازِنات حِمل، وكلاء تطوير) و — لمهاجم اخترق مضيفًا — طريقة لـ'الارتكاز': الوصول إلى أنظمة داخلية بالتمرير عبر موطئ القدم. وفهمه يساعد المدافعين على رصد الارتكاز (اتصالات داخلية غير متوقّعة من مضيف DMZ).</span> "
+ {
+  "en": "🧭 Analogy",
+  "ar": "<span>🧭 تشبيه</span>"
+ },
+ {
+  "en": "A port scan tells you which doors are unlocked. Recon is walking through and figuring out what each room is — this one’s a kitchen (SSH 8.2), that one’s an old storeroom with a broken latch (an unpatched service), and the whole building smells like a 2018 Linux box. Open ports are data points; recon turns them into a map an attacker (or defender) can reason about.",
+  "ar": "<a href=\"/security/port-scanning/\">فحص المنافذ</a> يخبرك أي الأبواب غير مقفولة. والاستطلاع هو السير في الداخل ومعرفة ما هي كل غرفة <em>فعلًا</em> — هذه مطبخ (SSH 8.2)، وتلك مخزن قديم بمزلاج مكسور (خدمة غير مُرقَّعة)، والمبنى كله تفوح منه رائحة جهاز Linux من 2018. المنافذ المفتوحة نقاط بيانات؛ والاستطلاع يحوّلها إلى خريطة يستطيع مهاجم (أو مدافع) التفكير بها."
+ },
+ {
+  "en": "From open ports to a service map",
+  "ar": "من المنافذ المفتوحة إلى خريطة خدمات"
+ },
+ {
+  "en": "Knowing port 22 is open is barely useful — anything can listen on any port. Service detection identifies the actual software and version, which is what maps to vulnerabilities:",
+  "ar": "معرفة أن المنفذ 22 مفتوح بالكاد مفيدة — أي شيء يستطيع الإصغاء على أي منفذ. <strong>كشف الخدمة</strong> يحدّد البرمجيّة وإصدارها الفعليَّين، وهو ما يرتبط بالثغرات:"
+ },
+ {
+  "en": "Two techniques do most of the work:",
+  "ar": "تقنيتان تؤدّيان معظم العمل:"
+ },
+ {
+  "en": "Banner & protocol probing. Read what a service announces on connect, or send a protocol-specific request and read the reply. SSH and SMTP greet you with a version; HTTP answers a HEAD with a Server header. (port scanning showed the raw banner read.)",
+  "ar": "<strong>سبر البانر والبروتوكول.</strong> اقرأ ما تعلنه خدمة عند الاتصال، أو أرسل طلبًا خاصًّا بالبروتوكول واقرأ الرد. SSH وSMTP يحيّيانك بإصدار؛ وHTTP يجيب <code>HEAD</code> بترويسة <code>Server</code>. (<a href=\"/security/port-scanning/\">فحص المنافذ</a> أظهر قراءة البانر الخام.)"
+ },
+ {
+  "en": "OS fingerprinting. A host’s TCP/IP stack leaks its OS through defaults: initial TTL (≈64 Linux/macOS, ≈128 Windows), default window size, and TCP option ordering. Observe those and you can often guess the OS — passively, without an unusual packet.",
+  "ar": "<strong>بصم نظام التشغيل.</strong> مكدّس TCP/IP لمضيف يسرّب نظام تشغيله عبر افتراضات: الـ <strong>TTL</strong> الابتدائيّ (≈64 Linux/macOS، ≈128 Windows)، و<strong>حجم النافذة</strong> الافتراضيّ، و<strong>ترتيب خيارات</strong> TCP. لاحِظها وغالبًا تستطيع تخمين نظام التشغيل — سلبيًّا، بلا حزمة غير معتادة."
+ },
+ {
+  "en": "See it: build a recon report",
+  "ar": "شاهِده: ابنِ تقرير استطلاع"
+ },
+ {
+  "en": "Recon is synthesis — correlate observations into a picture and flag what’s risky. This runs here: it classifies services from (port, banner) observations, infers the OS from a TTL, and reports outdated software, exactly as a recon tool’s output stage does:",
+  "ar": "الاستطلاع تركيب — اربط الملاحظات في صورة وأعلِم ما هو خطِر. هذا يعمل هنا: يصنّف الخدمات من ملاحظات (منفذ، بانر)، ويستنتج نظام التشغيل من TTL، ويُبلِغ عن البرمجيّات القديمة، بالضبط كما يفعل طور مُخرَج أداة استطلاع:"
+ },
+ {
+  "en": "The report flags an outdated OpenSSH and a database exposed to the network — the two findings a defender most wants surfaced. Real tools (nmap with -sV/-O) automate the probing; the value you add is correlation and prioritization.",
+  "ar": "يُعلِم التقرير <strong>OpenSSH قديمًا</strong> و<strong>قاعدة بيانات مكشوفة للشبكة</strong> — أكثر اكتشافين يريد المدافع إظهارهما. الأدوات الحقيقية (nmap مع <code>-sV</code>/<code>-O</code>) تؤتمت السبر؛ والقيمة التي تضيفها هي الربط والترتيب بالأولوية."
+ },
+ {
+  "en": "Pivoting and the TCP proxy",
+  "ar": "الارتكاز (Pivoting) ووكيل TCP"
+ },
+ {
+  "en": "A TCP proxy copies bytes bidirectionally between two connections — io.Copy in each direction. It’s a legitimate building block (tunnels, load balancers, dev proxies), and it’s also how an attacker who has compromised one host pivots to reach internal systems by relaying through their foothold (fenced — needs real sockets):",
+  "ar": "<strong>وكيل TCP</strong> ينسخ البايتات ثنائيّ الاتجاه بين اتصالين — <code>io.Copy</code> في كل اتجاه. إنه لبنة مشروعة (أنفاق، موازِنات حِمل، وكلاء تطوير)، وهو أيضًا كيف يرتكز (<strong>pivots</strong>) مهاجم اخترق مضيفًا للوصول إلى أنظمة داخلية بالتمرير عبر موطئ قدمه (مُسيَّج — يحتاج مقابس حقيقية):"
+ },
+ {
+  "en": "Knowing this shape helps defenders too: an outbound connection from a DMZ web server to an internal database, relayed through a process that shouldn’t be proxying, is a classic pivot signature worth alerting on.",
+  "ar": "معرفة هذا الشكل تساعد المدافعين أيضًا: اتصال صادر من خادم ويب في DMZ إلى قاعدة بيانات داخلية، مُمرَّر عبر عملية لا ينبغي أن توكِّل، توقيع ارتكاز كلاسيكيّ يستحقّ التنبيه عليه."
+ },
+ {
+  "en": "🐹 Good recon is correlation, not a bigger scanner",
+  "ar": "<span>🐹 الاستطلاع الجيد ربط، لا ماسح أكبر</span>"
+ },
+ {
+  "en": "The transferable skill here isn’t sending more packets — it’s synthesis. Combine your scan, DNS, HTTP fingerprints, and passive sources (certificate transparency, Shodan), dedupe, cross-validate, and prioritize by risk. A recon report that says “this old service on this internet-facing host has a known CVE” is worth a thousand raw open-port lines. Go’s concurrency makes gathering cheap; your judgment makes it useful.",
+  "ar": "المهارة القابلة للنقل هنا ليست إرسال حِزَم أكثر — بل <em>التركيب</em>. اجمع <a href=\"/security/port-scanning/\">فحصك</a>، و<a href=\"/security/dns-enumeration/\">DNS</a>، و<a href=\"/security/http-recon/\">بصمات HTTP</a>، والمصادر السلبية (شفافية الشهادات، Shodan)، أزِل التكرار، تحقّق متقاطعًا، ورتّب بالخطورة. تقرير استطلاع يقول «هذه الخدمة القديمة على هذا المضيف المواجه للإنترنت فيها CVE معروف» يساوي ألف سطر منافذ مفتوحة خام. تزامن Go يجعل الجمع رخيصًا؛ وحكمك يجعله مفيدًا."
+ },
+ {
+  "en": "⚠️ Fingerprints lie, and active probing is intrusive",
+  "ar": "<span>⚠️ البصمات تكذب، والسبر النشط تطفّليّ</span>"
+ },
+ {
+  "en": "Service and OS fingerprints are guesses: banners can be faked, a reverse proxy hides the real backend, and a hardened host spoofs its TTL. Don’t treat a fingerprint as ground truth — verify before acting on it. And remember active version detection (sending protocol probes, OS-detection packets) is louder and more intrusive than a plain connect scan; some probes can even crash fragile embedded services. In authorized testing, throttle, prefer passive techniques first, and stay within your rules of engagement.",
+  "ar": "بصمات الخدمة ونظام التشغيل <em>تخمينات</em>: يمكن تزييف البانرات، ووكيل عكسيّ يخفي الخلفية الحقيقية، ومضيف مُقوّى يزوّر TTL. لا تعامل بصمةً كحقيقة مطلقة — تحقّق قبل التصرّف بناءً عليها. وتذكّر أن كشف الإصدار النشط (إرسال سبور بروتوكول، وحِزَم كشف نظام تشغيل) أصخب وأكثر تطفّلًا من فحص اتصال عاديّ؛ وبعض السبور قد يُعطِّل خدمات مُضمَّنة هشّة. في الاختبار المُصرَّح به، اكبح، وفضّل التقنيات السلبية أولًا، وابقَ ضمن <a href=\"/security/security-mindset-and-ethics/\">قواعد اشتباكك</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Port scanning — finding the open ports recon then characterizes.",
+  "ar": "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — إيجاد المنافذ المفتوحة التي يصفها الاستطلاع بعدها."
+ },
+ {
+  "en": "DNS enumeration — the hostnames that complete the map.",
+  "ar": "<a href=\"/security/dns-enumeration/\">تعداد DNS</a> — أسماء المضيفين التي تُكمِل الخريطة."
+ },
+ {
+  "en": "HTTP recon — deep service detection for web servers.",
+  "ar": "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — كشف خدمة عميق لخوادم الويب."
+ },
+ {
+  "en": "Packet analysis — the TTL/window signals behind OS fingerprinting.",
+  "ar": "<a href=\"/security/packet-analysis/\">تحليل الحِزَم</a> — إشارات TTL/النافذة وراء بصم نظام التشغيل."
+ },
+ {
+  "en": "Next: discovering the hosts and names that make up a target — DNS enumeration.",
+  "ar": "التالي: اكتشاف المضيفين والأسماء التي تشكّل هدفًا — <a href=\"/security/dns-enumeration/\">تعداد DNS</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does 'service detection' add on top of knowing a port is open?",
+  "ar": " 1.\n<span>ماذا يضيف 'كشف الخدمة' فوق معرفة أن منفذًا مفتوح؟</span> "
+ },
+ {
+  "en": "It identifies WHICH software and version is listening — turning 'port 22 open' into 'OpenSSH 8.2', which maps to specific known vulnerabilities",
+  "ar": " <span>يحدّد أي برمجيّة وإصدار تُصغي — محوّلًا 'المنفذ 22 مفتوح' إلى 'OpenSSH 8.2'، الذي يرتبط بثغرات معروفة محدّدة</span> "
+ },
+ {
+  "en": "It closes the port",
+  "ar": " <span>يغلق المنفذ</span> "
+ },
+ {
+  "en": "It encrypts the connection",
+  "ar": " <span>يعمّي الاتصال</span> "
+ },
+ {
+  "en": "It tells you the user's password",
+  "ar": " <span>يخبرك كلمة مرور المستخدم</span> "
+ },
+ {
+  "en": "A port number is only a hint (22 is usually SSH, but anything can listen anywhere). Service/version detection probes the actual software — reading banners, sending protocol-specific requests — to identify it precisely. 'OpenSSH 8.2p1' or 'nginx 1.18' is what an attacker maps to a CVE list and a defender uses to find what needs patching.",
+  "ar": " <span>رقم المنفذ مجرّد تلميح (22 عادةً SSH، لكن أي شيء يستطيع الإصغاء في أي مكان). كشف الخدمة/الإصدار يسبر البرمجيّة الفعلية — قارئًا البانرات، مرسِلًا طلبات خاصّة بالبروتوكول — لتحديدها بدقّة. 'OpenSSH 8.2p1' أو 'nginx 1.18' هو ما يربطه المهاجم بقائمة CVE ويستخدمه المدافع لإيجاد ما يحتاج ترقيعًا.</span> "
+ },
+ {
+  "en": "2.How does passive OS fingerprinting guess a host's operating system?",
+  "ar": " 2.\n<span>كيف يخمّن بصم نظام التشغيل السلبيّ نظام تشغيل مضيف؟</span> "
+ },
+ {
+  "en": "From subtle defaults in its TCP/IP stack — initial TTL, TCP window size, and option ordering differ between Linux, Windows, and BSD",
+  "ar": " <span>من افتراضات دقيقة في مكدّس TCP/IP — الـ TTL الابتدائيّ، وحجم نافذة TCP، وترتيب الخيارات تختلف بين Linux وWindows وBSD</span> "
+ },
+ {
+  "en": "By reading the OS name from an HTTP header",
+  "ar": " <span>بقراءة اسم نظام التشغيل من ترويسة HTTP</span> "
+ },
+ {
+  "en": "By asking the host politely",
+  "ar": " <span>بسؤال المضيف بأدب</span> "
+ },
+ {
+  "en": "It is impossible to guess the OS",
+  "ar": " <span>يستحيل تخمين نظام التشغيل</span> "
+ },
+ {
+  "en": "Different OSes ship different TCP/IP stack defaults: initial TTL (64 for Linux/macOS, 128 for Windows), default TCP window size, and the order of TCP options. Observing these in a host's packets lets tools like p0f/nmap guess the OS without sending anything unusual. It's a fingerprint, not a guarantee — but often accurate.",
+  "ar": " <span>أنظمة التشغيل المختلفة تشحن افتراضات مكدّس TCP/IP مختلفة: الـ TTL الابتدائيّ (64 لـ Linux/macOS، 128 لـ Windows)، وحجم نافذة TCP الافتراضيّ، وترتيب خيارات TCP. ملاحظة هذه في حِزَم مضيف تتيح لأدوات كـ p0f/nmap تخمين نظام التشغيل دون إرسال شيء غير معتاد. إنها بصمة، لا ضمان — لكنها دقيقة غالبًا.</span> "
+ },
+ {
+  "en": "3.Why combine multiple recon sources (scan + banners + DNS + passive data)?",
+  "ar": " 3.\n<span>لماذا تجمع عدة مصادر استطلاع (فحص + بانرات + DNS + بيانات سلبية)؟</span> "
+ },
+ {
+  "en": "Each source has blind spots; together they build a fuller, cross-validated map of the attack surface than any one alone",
+  "ar": " <span>لكل مصدر بقع عمياء؛ ومعًا يبنون خريطة أوفى ومُتحقَّقًا منها متقاطعًا لمساحة الهجوم من أي واحد وحده</span> "
+ },
+ {
+  "en": "To send more packets",
+  "ar": " <span>لإرسال حِزَم أكثر</span> "
+ },
+ {
+  "en": "Because one source is always wrong",
+  "ar": " <span>لأن مصدرًا واحدًا دائمًا خاطئ</span> "
+ },
+ {
+  "en": "It is required by law",
+  "ar": " <span>مطلوب قانونيًّا</span> "
+ },
+ {
+  "en": "A port scan finds listening services but not vhosts; DNS finds hostnames but not which are alive; certificate-transparency finds names you'd never guess; banners reveal versions. Correlating them — and noting disagreements — produces a far richer picture and catches things a single technique misses. Good recon is synthesis, not a single tool.",
+  "ar": " <span>فحص المنافذ يجد الخدمات المُصغية لا المُضيفات الافتراضية؛ وDNS يجد أسماء المضيفين لا أيّها حيّ؛ وشفافية الشهادات تجد أسماء لن تخمّنها أبدًا؛ والبانرات تكشف الإصدارات. ربطها — وملاحظة الخلافات — يُنتج صورةً أغنى بكثير ويلتقط ما تفوّته تقنية واحدة. الاستطلاع الجيد تركيب، لا أداة واحدة.</span> "
+ },
+ {
+  "en": "4.A defender wants to reveal less to service detection. What's the most effective step?",
+  "ar": " 4.\n<span>يريد مدافع كشف أقلّ لكشف الخدمة. ما أنجع خطوة؟</span> "
+ },
+ {
+  "en": "Reduce the attack surface (fewer exposed services) and patch — genericizing banners is minor next to simply having less to find and nothing outdated",
+  "ar": " <span>قلّل مساحة الهجوم (خدمات مكشوفة أقلّ) ورقّع — تعميم البانرات ثانويّ بجانب مجرّد امتلاك ما يُوجَد أقلّ ولا شيء قديم</span> "
+ },
+ {
+  "en": "Change the SSH banner string to 'nope'",
+  "ar": " <span>غيّر سلسلة بانر SSH إلى 'nope'</span> "
+ },
+ {
+  "en": "Block ICMP only",
+  "ar": " <span>احجب ICMP فقط</span> "
+ },
+ {
+  "en": "Run services on random high ports",
+  "ar": " <span>شغّل الخدمات على منافذ عالية عشوائية</span> "
+ },
+ {
+  "en": "Banner obfuscation and odd ports are obscurity — they slow a scanner slightly but don't stop version detection (protocol behavior still fingerprints the software). The real wins are reducing exposure (close/firewall services, put them behind a VPN) and patching so that even a perfect fingerprint finds nothing exploitable. Obscurity is a thin extra layer, not the defense.",
+  "ar": " <span>تعمية البانرات والمنافذ الغريبة غموض — تُبطئ ماسحًا قليلًا لكنها لا توقف كشف الإصدار (سلوك البروتوكول لا يزال يبصم البرمجيّة). المكاسب الحقيقية هي تقليل التعرّض (أغلِق/احجب الخدمات، ضعها خلف VPN) والترقيع كي لا تجد حتى بصمة مثالية شيئًا قابلًا للاستغلال. الغموض طبقة إضافية رقيقة، لا الدفاع.</span> "
+ },
+ {
+  "en": "5.What is a TCP proxy / port forwarder used for in a network context?",
+  "ar": " 5.\n<span>فيمَ يُستخدَم وكيل TCP / مُحوِّل منافذ في سياق شبكيّ؟</span> "
+ },
+ {
+  "en": "Relaying traffic between a client and a destination — legitimately for tunneling/load-balancing, and by attackers for pivoting through a compromised host",
+  "ar": " <span>تمرير الحركة بين عميل ووجهة — مشروعًا للأنفاق/موازنة الحِمل، ومن المهاجمين للارتكاز عبر مضيف مُخترَق</span> "
+ },
+ {
+  "en": "Encrypting all network traffic by default",
+  "ar": " <span>تعمية كل حركة الشبكة افتراضيًّا</span> "
+ },
+ {
+  "en": "Scanning ports faster",
+  "ar": " <span>فحص المنافذ أسرع</span> "
+ },
+ {
+  "en": "Generating TLS certificates",
+  "ar": " <span>توليد شهادات TLS</span> "
+ },
+ {
+  "en": "A TCP proxy copies bytes bidirectionally between two connections (io.Copy in each direction). It's the basis of legitimate tools (tunnels, load balancers, dev proxies) and, for an attacker who's compromised a host, a way to 'pivot' — reach internal systems by relaying through the foothold. Understanding it helps defenders spot pivoting (unexpected internal connections from a DMZ host).",
+  "ar": " <span>وكيل TCP ينسخ البايتات ثنائيّ الاتجاه بين اتصالين (io.Copy في كل اتجاه). إنه أساس أدوات مشروعة (أنفاق، موازِنات حِمل، وكلاء تطوير) و — لمهاجم اخترق مضيفًا — طريقة لـ'الارتكاز': الوصول إلى أنظمة داخلية بالتمرير عبر موطئ القدم. وفهمه يساعد المدافعين على رصد الارتكاز (اتصالات داخلية غير متوقّعة من مضيف DMZ).</span> "
+ }
 ]

@@ -1,59 +1,230 @@
 [
-  "<span>📞 تشبيه</span>",
-  "REST/JSON كتابة رسالة بلغة عادية: يستطيع أي أحد قراءتها، تعمل في كل مكان، لكنها مُسهَبة وتحلّلها يدويًّا. وgRPC مكالمة هاتفية على خطّ خاصّ بمفردات مشتركة دقيقة اتّفقتما عليها مقدّمًا (الـ .proto): سريع، مُدمَج، يستحيل سوء فهم نوع حقل — لكن ليس شيئًا يلتقطه غريب بمتصفّح. داخل مؤسستك، الخطّ الخاصّ رائع؛ وعند الباب الأماميّ العامّ، الرسالة المقروءة عالميًّا تفوز.",
-  "gRPC مقابل REST",
-  "كلاهما طرق لاستدعاء الخدمات بعضها؛ ويلائمان أماكن مختلفة:",
-  "النمط الشائع: <strong>gRPC داخليًّا</strong>، <strong>REST عند الحافة</strong>.",
-  "العقد هو الـ .proto",
-  "خدمة gRPC تبدأ من مخطّط يولّد الجانبين — لا يمكن أن ينحرفا على الأنواع (مُسيَّج — يحتاج protoc وruntime gRPC):",
-  "gRPC يدعم أربعة أنواع استدعاء فوق HTTP/2: <strong>أحاديّ (unary)</strong>، <strong>تدفّق-خادم</strong>، <strong>تدفّق-عميل</strong>، و<strong>تدفّق ثنائيّ الاتجاه</strong>. انظر <a href=\"/web/grpc/\">gRPC في مسار الويب</a> للإعداد الكامل.",
-  "شاهِده: عقد مُنمَّط بتحقّق",
-  "الجوهر — طلب/رد مُنمَّط بتحقّق — Go محض. هذا يعمل هنا، مُنمذِجًا حدّ العقد الذي يعبره كل استدعاء خدمة:",
-  "طلب مُنمَّط، رد مُنمَّط، إدخال مُتحقَّق منه، أخطاء صريحة — gRPC وREST كلاهما يضع هذا العقد على السلك فقط. والانضباط (تحقّق عند الحدّ، أعِد أخطاءً مُنمَّطة) نفسه أيًّا كان النقل الذي تختار.",
-  "متزامن أم لامتزامن؟",
-  "الخيار الأعمق ليس gRPC-مقابل-REST، بل <strong>متزامن مقابل لامتزامن</strong>:",
-  "<strong>متزامن</strong> (gRPC/REST) — تحصل على جواب <em>الآن</em>، لكنك مقترن بتوافر وكُمون المُستدعَى، ويجب أن تعالج المهلات/إعادات المحاولة. استخدمه حين تحتاج النتيجة لتُكمِل.",
-  "<strong>لامتزامن</strong> (<a href=\"/cloud/message-queues/\">مراسلة</a>) — أطلِق حدثًا وامضِ؛ مفكوك الاقتران وماصّ للحِمل، لكن متّسق نهائيًّا. استخدمه حين ينبغي أن <em>يتفاعل</em> آخرون مع شيء.",
-  "<span>🐹 كل استدعاء بعيد يحتاج موعدًا نهائيًّا ومسار خطأ</span>",
-  "لحظة يصير استدعاء دالة استدعاء شبكة، يمكن أن يتعلّق أو يفشل أو يعود بطيئًا — فلُفّ كلًّا في <a href=\"/concurrency/context/\">context بمهلة</a> (gRPC ينشر الموعد للخادم ويلغي عمله)، وعالِج الخطأ صراحةً (لا تستطيع التظاهر بأن استدعاءً بعيدًا ينجح دائمًا). واصطلاح <code>ctx</code>-أولًا في Go موجود لهذا بالضبط: الموعد والإلغاء يتدفّقان عبر رسم الاستدعاء. واستدعاء متزامن بلا مهلة انقطاع مستقبليّ — اعتمادية بطيئة واحدة تكدّس الـ goroutines حتى تسقط الخدمة كلها (انظر <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>).",
-  "<span>⚠️ لا تبنِ وحدة متراصّة موزّعة من استدعاءات متزامنة</span>",
-  "نمط مضادّ مُغرٍ: اقسِم إلى خدمات مصغّرة لكن وصّلها بسلاسل طويلة من استدعاءات <em>متزامنة</em> (A تستدعي B تستدعي C تستدعي D، كلها حاجبة). الآن كُمون طلب واحد مجموع كل قفزة، وأي خدمة مُعطَّلة تُفشِل السلسلة كلها — أبقيت اقتران وحدة متراصّة وأضفت هشاشة شبكة ('وحدة متراصّة موزّعة'). فضّل أحداثًا لامتزامنة حيث تحتاج خدمة فقط أن <em>تتفاعل</em> (لا تحجب على نتيجة)، وزّع الاستدعاءات المستقلّة بالتوازي لا بالتسلسل، وأبقِ السلاسل المتزامنة قصيرة. هدف القسمة كان الاستقلال — لا تعِد اقترانه عبر الشبكة.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة</a> — متى تقسِم وكيف تحدّ الخدمات.",
-  "<a href=\"/web/grpc/\">gRPC (مسار الويب)</a> — إعداد protobuf + gRPC الخادم/العميل الكامل.",
-  "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — البديل اللامتزامن للاستدعاءات المتزامنة.",
-  "<a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a> — تتبّع الاستدعاءات عبر حدود الخدمات.",
-  "التالي: إبقاء النظام قائمًا حين تفشل اعتمادية — <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يستخدم gRPC لعقده وصيغة سلكه؟</span> ",
-  " <span>Protocol Buffers (protobuf) — مخطّط مُنمَّط (.proto) يولّد كود عميل/خادم، مُسلسَل كثنائيّ مُدمَج فوق HTTP/2</span> ",
-  " <span>JSON فوق HTTP/1.1، كـ REST</span> ",
-  " <span>نصّ عاديّ فوق TCP</span> ",
-  " <span>XML فوق SOAP</span> ",
-  " <span>gRPC يعرّف الخدمات والرسائل في ملفّ .proto؛ وprotoc يولّد كعوب Go عميل وخادم مُنمَّطة بقوّة. والرسائل مُسلسَلة كـ protobuf ثنائيّ مُدمَج ومُرسَلة فوق HTTP/2 (مُمكِّنًا المُضاعَفة والتدفّق). والـ .proto مصدر الحقيقة الواحد للعقد — يولّد الجانبان منه، فلا ينحرفان على أنواع الحقول.</span> ",
-  " 2.\n<span>متى يكون gRPC ملاءمةً أفضل من واجهة JSON/REST؟</span> ",
-  " <span>استدعاءات الخدمة-للخدمة الداخلية حيث تريد تنميطًا قويًّا، وتوليد كود، وكُمونًا منخفضًا، وتدفّقًا — REST/JSON أفضل للواجهات العامّة المواجهة للمتصفّح القابلة للتنقيح بشريًّا</span> ",
-  " <span>gRPC دائمًا أفضل من REST في كل مكان</span> ",
-  " <span>لوصول قاعدة البيانات فقط</span> ",
-  " <span>REST أسرع من gRPC في كل حالة</span> ",
-  " <span>gRPC يتألق داخل نظام: عقود مُنمَّطة، عملاء مولَّدون، ثنائيّ مُدمَج، مُضاعَفة HTTP/2، وتدفّق مدمج تجعله رائعًا للاستدعاءات الداخلية عالية الحجم. وREST/JSON يفوز للواجهات العامّة (دعم متصفّح بلا grpc-web، مقروء بشريًّا، قابل لـ curl، مدعوم عالميًّا، سهل الإصدار). وكثير من الأنظمة تستخدم gRPC داخليًّا وتكشف REST عند الحافة.</span> ",
-  " 3.\n<span>ما أنواع استدعاء gRPC الأربعة؟</span> ",
-  " <span>أحاديّ (طلب واحد ← رد واحد)، تدفّق-خادم، تدفّق-عميل، وتدفّق ثنائيّ الاتجاه</span> ",
-  " <span>GET، POST، PUT، DELETE</span> ",
-  " <span>متزامن، لامتزامن، دُفعيّ، وكسول</span> ",
-  " <span>طلب/رد فقط</span> ",
-  " <span>gRPC فوق HTTP/2 يدعم: أحاديًّا (الـ RPC المألوف واحد-لواحد)، وتدفّق-خادم (طلب واحد، تيار ردود — مثلًا تغذية)، وتدفّق-عميل (تيار طلبات، رد واحد — مثلًا رفع)، وتدفّقًا ثنائيّ الاتجاه (كلاهما يتدفّق باستقلال — مثلًا محادثة). وGo تربط هذه بتواقيع توابع بمعاملات تدفّق. وREST واقعيًّا يفعل الشكل الأحاديّ فقط.</span> ",
-  " 4.\n<span>ما المقايضة المفتاحية بين التواصل المتزامن (gRPC/REST) واللامتزامن (طابور)؟</span> ",
-  " <span>المتزامن يعطي ردًّا فوريًّا لكنه يقرن المُستدعِي بتوافر وكُمون المُستدعَى؛ واللامتزامن (أحداث/طوابير) يفكّ الاقتران ويمتصّ الحِمل لكنه متّسق نهائيًّا</span> ",
-  " <span>اللامتزامن أفضل دائمًا</span> ",
-  " <span>إنهما متبادلان بلا مقايضات</span> ",
-  " <span>المتزامن لا يستطيع إعادة أخطاء</span> ",
-  " <span>استدعاء متزامن (gRPC/REST) بسيط ويعطي جوابًا الآن، لكن المُستدعِي يفشل إن كان المُستدعَى مُعطَّلًا أو بطيئًا (ويجب أن يعالج المهلات/إعادات المحاولة). والمراسلة اللامتزامنة تفكّ اقترانهما — المنتِج لا ينتظر، الدفقات مُخزَّنة، أي جانب يمكن أن يكون مُعطَّلًا — بكلفة كُمون مُضاف واتّساق نهائيّ. استخدم المتزامن لـ 'أحتاج الجواب لأُكمِل'، واللامتزامن لـ 'تفاعل مع هذا حين تستطيع'.</span> ",
-  " 5.\n<span>لماذا يجب أن يحمل كل استدعاء بعيد متزامن context بمهلة/موعد نهائيّ؟</span> ",
-  " <span>بدونه، مُستدعَى بطيء أو معلّق يحجب المُستدعِي إلى أجل غير مسمّى وقد يُتالي الإخفاقات للأعلى؛ والموعد يقيّد الانتظار وينشر الإلغاء</span> ",
-  " <span>يجعل الاستدعاء مُعمّى</span> ",
-  " <span>المهلات تُحتاج لقواعد البيانات فقط</span> ",
-  " <span>gRPC لا مفهوم لديه عن المواعيد النهائية</span> ",
-  " <span>استدعاء بعيد يرث مغالطات الشبكة — يمكن أن يتعلّق إلى الأبد. وتمرير context.Context بموعد (gRPC ينشره للخادم تلقائيًّا) يقيّد الانتظار، ويحرّر goroutine المُستدعِي، ويشير للخادم بإيقاف العمل المهدور. وبلا مواعيد، اعتمادية بطيئة واحدة تسبّب تكدّسات تُتالي إلى انقطاعات للأعلى — النمط الفاشل الذي تعالجه أنماط المرونة.</span> "
+ {
+  "en": "📞 Analogy",
+  "ar": "<span>📞 تشبيه</span>"
+ },
+ {
+  "en": "REST/JSON is writing a letter in plain language: anyone can read it, it works everywhere, but it’s verbose and you parse it by hand. gRPC is a phone call on a private line with a shared, precise vocabulary you both agreed on in advance (the .proto): fast, compact, impossible to misunderstand a field’s type — but not something a stranger with a browser can just pick up. Inside your own organization, the private line is great; at the public front door, the universally-readable letter wins.",
+  "ar": "REST/JSON كتابة رسالة بلغة عادية: يستطيع أي أحد قراءتها، تعمل في كل مكان، لكنها مُسهَبة وتحلّلها يدويًّا. وgRPC مكالمة هاتفية على خطّ خاصّ بمفردات مشتركة دقيقة اتّفقتما عليها مقدّمًا (الـ .proto): سريع، مُدمَج، يستحيل سوء فهم نوع حقل — لكن ليس شيئًا يلتقطه غريب بمتصفّح. داخل مؤسستك، الخطّ الخاصّ رائع؛ وعند الباب الأماميّ العامّ، الرسالة المقروءة عالميًّا تفوز."
+ },
+ {
+  "en": "gRPC vs REST",
+  "ar": "gRPC مقابل REST"
+ },
+ {
+  "en": "Both are ways for services to call each other; they suit different places:",
+  "ar": "كلاهما طرق لاستدعاء الخدمات بعضها؛ ويلائمان أماكن مختلفة:"
+ },
+ {
+  "en": "The common pattern: gRPC internally, REST at the edge.",
+  "ar": "النمط الشائع: <strong>gRPC داخليًّا</strong>، <strong>REST عند الحافة</strong>."
+ },
+ {
+  "en": "The contract is the .proto",
+  "ar": "العقد هو الـ .proto"
+ },
+ {
+  "en": "A gRPC service starts from a schema that generates both sides — they can’t drift apart on types (fenced — needs protoc and the gRPC runtime):",
+  "ar": "خدمة gRPC تبدأ من مخطّط يولّد الجانبين — لا يمكن أن ينحرفا على الأنواع (مُسيَّج — يحتاج protoc وruntime gRPC):"
+ },
+ {
+  "en": "gRPC supports four call types over HTTP/2: unary, server-streaming, client-streaming, and bidirectional streaming. See gRPC in the web track for the full setup.",
+  "ar": "gRPC يدعم أربعة أنواع استدعاء فوق HTTP/2: <strong>أحاديّ (unary)</strong>، <strong>تدفّق-خادم</strong>، <strong>تدفّق-عميل</strong>، و<strong>تدفّق ثنائيّ الاتجاه</strong>. انظر <a href=\"/web/grpc/\">gRPC في مسار الويب</a> للإعداد الكامل."
+ },
+ {
+  "en": "See it: a typed contract with validation",
+  "ar": "شاهِده: عقد مُنمَّط بتحقّق"
+ },
+ {
+  "en": "The essence — a typed request/response with validation — is plain Go. This runs here, modeling the contract boundary every service call crosses:",
+  "ar": "الجوهر — طلب/رد مُنمَّط بتحقّق — Go محض. هذا يعمل هنا، مُنمذِجًا حدّ العقد الذي يعبره كل استدعاء خدمة:"
+ },
+ {
+  "en": "Typed request, typed response, validated input, explicit errors — gRPC and REST both just put this contract on the wire. The discipline (validate at the boundary, return typed errors) is the same whichever transport you choose.",
+  "ar": "طلب مُنمَّط، رد مُنمَّط، إدخال مُتحقَّق منه، أخطاء صريحة — gRPC وREST كلاهما يضع هذا العقد على السلك فقط. والانضباط (تحقّق عند الحدّ، أعِد أخطاءً مُنمَّطة) نفسه أيًّا كان النقل الذي تختار."
+ },
+ {
+  "en": "Synchronous or asynchronous?",
+  "ar": "متزامن أم لامتزامن؟"
+ },
+ {
+  "en": "The deeper choice isn’t gRPC-vs-REST, it’s sync vs async:",
+  "ar": "الخيار الأعمق ليس gRPC-مقابل-REST، بل <strong>متزامن مقابل لامتزامن</strong>:"
+ },
+ {
+  "en": "Synchronous (gRPC/REST) — you get an answer now, but you’re coupled to the callee’s availability and latency, and must handle timeouts/retries. Use when you need the result to continue.",
+  "ar": "<strong>متزامن</strong> (gRPC/REST) — تحصل على جواب <em>الآن</em>، لكنك مقترن بتوافر وكُمون المُستدعَى، ويجب أن تعالج المهلات/إعادات المحاولة. استخدمه حين تحتاج النتيجة لتُكمِل."
+ },
+ {
+  "en": "Asynchronous (messaging) — fire an event and move on; decoupled and load-absorbing, but eventually consistent. Use when others should react to something.",
+  "ar": "<strong>لامتزامن</strong> (<a href=\"/cloud/message-queues/\">مراسلة</a>) — أطلِق حدثًا وامضِ؛ مفكوك الاقتران وماصّ للحِمل، لكن متّسق نهائيًّا. استخدمه حين ينبغي أن <em>يتفاعل</em> آخرون مع شيء."
+ },
+ {
+  "en": "🐹 Every remote call needs a deadline and an error path",
+  "ar": "<span>🐹 كل استدعاء بعيد يحتاج موعدًا نهائيًّا ومسار خطأ</span>"
+ },
+ {
+  "en": "The moment a function call becomes a network call, it can hang, fail, or return slowly — so wrap each one in a context with a timeout (gRPC propagates the deadline to the server and cancels its work), and handle the error explicitly (you can’t pretend a remote call always succeeds). Go’s ctx-first convention exists for exactly this: the deadline and cancellation flow through the call graph. A synchronous call without a timeout is a future outage — one slow dependency backs up goroutines until the whole service falls over (see resilience patterns).",
+  "ar": "لحظة يصير استدعاء دالة استدعاء شبكة، يمكن أن يتعلّق أو يفشل أو يعود بطيئًا — فلُفّ كلًّا في <a href=\"/concurrency/context/\">context بمهلة</a> (gRPC ينشر الموعد للخادم ويلغي عمله)، وعالِج الخطأ صراحةً (لا تستطيع التظاهر بأن استدعاءً بعيدًا ينجح دائمًا). واصطلاح <code>ctx</code>-أولًا في Go موجود لهذا بالضبط: الموعد والإلغاء يتدفّقان عبر رسم الاستدعاء. واستدعاء متزامن بلا مهلة انقطاع مستقبليّ — اعتمادية بطيئة واحدة تكدّس الـ goroutines حتى تسقط الخدمة كلها (انظر <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>)."
+ },
+ {
+  "en": "⚠️ Don't build a distributed monolith of synchronous calls",
+  "ar": "<span>⚠️ لا تبنِ وحدة متراصّة موزّعة من استدعاءات متزامنة</span>"
+ },
+ {
+  "en": "A tempting anti-pattern: split into microservices but wire them with long chains of synchronous calls (A calls B calls C calls D, all blocking). Now a single request’s latency is the sum of every hop, and any one service being down fails the whole chain — you’ve kept the coupling of a monolith but added network fragility (a ‘distributed monolith’). Prefer asynchronous events where a service only needs to react (not block on a result), fan out independent calls in parallel rather than in series, and keep synchronous chains short. The goal of splitting was independence — don’t re-couple it over the network.",
+  "ar": "نمط مضادّ مُغرٍ: اقسِم إلى خدمات مصغّرة لكن وصّلها بسلاسل طويلة من استدعاءات <em>متزامنة</em> (A تستدعي B تستدعي C تستدعي D، كلها حاجبة). الآن كُمون طلب واحد مجموع كل قفزة، وأي خدمة مُعطَّلة تُفشِل السلسلة كلها — أبقيت اقتران وحدة متراصّة وأضفت هشاشة شبكة ('وحدة متراصّة موزّعة'). فضّل أحداثًا لامتزامنة حيث تحتاج خدمة فقط أن <em>تتفاعل</em> (لا تحجب على نتيجة)، وزّع الاستدعاءات المستقلّة بالتوازي لا بالتسلسل، وأبقِ السلاسل المتزامنة قصيرة. هدف القسمة كان الاستقلال — لا تعِد اقترانه عبر الشبكة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Microservices basics — when to split and how to bound services.",
+  "ar": "<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة</a> — متى تقسِم وكيف تحدّ الخدمات."
+ },
+ {
+  "en": "gRPC (web track) — the full protobuf + gRPC server/client setup.",
+  "ar": "<a href=\"/web/grpc/\">gRPC (مسار الويب)</a> — إعداد protobuf + gRPC الخادم/العميل الكامل."
+ },
+ {
+  "en": "Message queues — the asynchronous alternative to synchronous calls.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — البديل اللامتزامن للاستدعاءات المتزامنة."
+ },
+ {
+  "en": "Distributed tracing — following calls across service boundaries.",
+  "ar": "<a href=\"/cloud/distributed-tracing/\">التتبّع الموزّع</a> — تتبّع الاستدعاءات عبر حدود الخدمات."
+ },
+ {
+  "en": "Next: keeping the system up when a dependency fails — resilience patterns.",
+  "ar": "التالي: إبقاء النظام قائمًا حين تفشل اعتمادية — <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does gRPC use for its contract and wire format?",
+  "ar": " 1.\n<span>ماذا يستخدم gRPC لعقده وصيغة سلكه؟</span> "
+ },
+ {
+  "en": "Protocol Buffers (protobuf) — a typed schema (.proto) that generates client/server code, serialized as compact binary over HTTP/2",
+  "ar": " <span>Protocol Buffers (protobuf) — مخطّط مُنمَّط (.proto) يولّد كود عميل/خادم، مُسلسَل كثنائيّ مُدمَج فوق HTTP/2</span> "
+ },
+ {
+  "en": "JSON over HTTP/1.1, like REST",
+  "ar": " <span>JSON فوق HTTP/1.1، كـ REST</span> "
+ },
+ {
+  "en": "Plain text over TCP",
+  "ar": " <span>نصّ عاديّ فوق TCP</span> "
+ },
+ {
+  "en": "XML over SOAP",
+  "ar": " <span>XML فوق SOAP</span> "
+ },
+ {
+  "en": "gRPC defines services and messages in a .proto file; protoc generates strongly-typed Go client and server stubs. Messages are serialized as compact binary protobuf and sent over HTTP/2 (enabling multiplexing and streaming). The .proto is the single source of truth for the contract — both sides generate from it, so they can't drift apart on field types.",
+  "ar": " <span>gRPC يعرّف الخدمات والرسائل في ملفّ .proto؛ وprotoc يولّد كعوب Go عميل وخادم مُنمَّطة بقوّة. والرسائل مُسلسَلة كـ protobuf ثنائيّ مُدمَج ومُرسَلة فوق HTTP/2 (مُمكِّنًا المُضاعَفة والتدفّق). والـ .proto مصدر الحقيقة الواحد للعقد — يولّد الجانبان منه، فلا ينحرفان على أنواع الحقول.</span> "
+ },
+ {
+  "en": "2.When is gRPC a better fit than a JSON/REST API?",
+  "ar": " 2.\n<span>متى يكون gRPC ملاءمةً أفضل من واجهة JSON/REST؟</span> "
+ },
+ {
+  "en": "Internal service-to-service calls where you want strong typing, code generation, low latency, and streaming — REST/JSON is better for public, browser-facing, human-debuggable APIs",
+  "ar": " <span>استدعاءات الخدمة-للخدمة الداخلية حيث تريد تنميطًا قويًّا، وتوليد كود، وكُمونًا منخفضًا، وتدفّقًا — REST/JSON أفضل للواجهات العامّة المواجهة للمتصفّح القابلة للتنقيح بشريًّا</span> "
+ },
+ {
+  "en": "gRPC is always better than REST everywhere",
+  "ar": " <span>gRPC دائمًا أفضل من REST في كل مكان</span> "
+ },
+ {
+  "en": "Only for database access",
+  "ar": " <span>لوصول قاعدة البيانات فقط</span> "
+ },
+ {
+  "en": "REST is faster than gRPC in every case",
+  "ar": " <span>REST أسرع من gRPC في كل حالة</span> "
+ },
+ {
+  "en": "gRPC shines inside a system: typed contracts, generated clients, compact binary, HTTP/2 multiplexing, and built-in streaming make it great for high-volume internal calls. REST/JSON wins for public APIs (browser support without grpc-web, human-readable, curl-able, universally supported, easy versioning). Many systems use gRPC internally and expose REST at the edge.",
+  "ar": " <span>gRPC يتألق داخل نظام: عقود مُنمَّطة، عملاء مولَّدون، ثنائيّ مُدمَج، مُضاعَفة HTTP/2، وتدفّق مدمج تجعله رائعًا للاستدعاءات الداخلية عالية الحجم. وREST/JSON يفوز للواجهات العامّة (دعم متصفّح بلا grpc-web، مقروء بشريًّا، قابل لـ curl، مدعوم عالميًّا، سهل الإصدار). وكثير من الأنظمة تستخدم gRPC داخليًّا وتكشف REST عند الحافة.</span> "
+ },
+ {
+  "en": "3.What are the four gRPC call types?",
+  "ar": " 3.\n<span>ما أنواع استدعاء gRPC الأربعة؟</span> "
+ },
+ {
+  "en": "Unary (one request → one response), server-streaming, client-streaming, and bidirectional streaming",
+  "ar": " <span>أحاديّ (طلب واحد ← رد واحد)، تدفّق-خادم، تدفّق-عميل، وتدفّق ثنائيّ الاتجاه</span> "
+ },
+ {
+  "en": "GET, POST, PUT, DELETE",
+  "ar": " <span>GET، POST، PUT، DELETE</span> "
+ },
+ {
+  "en": "Sync, async, batch, and lazy",
+  "ar": " <span>متزامن، لامتزامن، دُفعيّ، وكسول</span> "
+ },
+ {
+  "en": "Only request/response",
+  "ar": " <span>طلب/رد فقط</span> "
+ },
+ {
+  "en": "gRPC over HTTP/2 supports: unary (the familiar one-to-one RPC), server-streaming (one request, a stream of responses — e.g. a feed), client-streaming (a stream of requests, one response — e.g. an upload), and bidirectional streaming (both stream independently — e.g. a chat). Go maps these to method signatures with stream parameters. REST realistically only does the unary shape.",
+  "ar": " <span>gRPC فوق HTTP/2 يدعم: أحاديًّا (الـ RPC المألوف واحد-لواحد)، وتدفّق-خادم (طلب واحد، تيار ردود — مثلًا تغذية)، وتدفّق-عميل (تيار طلبات، رد واحد — مثلًا رفع)، وتدفّقًا ثنائيّ الاتجاه (كلاهما يتدفّق باستقلال — مثلًا محادثة). وGo تربط هذه بتواقيع توابع بمعاملات تدفّق. وREST واقعيًّا يفعل الشكل الأحاديّ فقط.</span> "
+ },
+ {
+  "en": "4.What's the key trade-off between synchronous (gRPC/REST) and asynchronous (queue) communication?",
+  "ar": " 4.\n<span>ما المقايضة المفتاحية بين التواصل المتزامن (gRPC/REST) واللامتزامن (طابور)؟</span> "
+ },
+ {
+  "en": "Sync gives an immediate response but couples caller to callee's availability and latency; async (events/queues) decouples and absorbs load but is eventually consistent",
+  "ar": " <span>المتزامن يعطي ردًّا فوريًّا لكنه يقرن المُستدعِي بتوافر وكُمون المُستدعَى؛ واللامتزامن (أحداث/طوابير) يفكّ الاقتران ويمتصّ الحِمل لكنه متّسق نهائيًّا</span> "
+ },
+ {
+  "en": "Async is always better",
+  "ar": " <span>اللامتزامن أفضل دائمًا</span> "
+ },
+ {
+  "en": "They are interchangeable with no trade-offs",
+  "ar": " <span>إنهما متبادلان بلا مقايضات</span> "
+ },
+ {
+  "en": "Sync can't return errors",
+  "ar": " <span>المتزامن لا يستطيع إعادة أخطاء</span> "
+ },
+ {
+  "en": "A synchronous call (gRPC/REST) is simple and gives an answer now, but the caller fails if the callee is down or slow (and must handle timeouts/retries). Asynchronous messaging decouples them — the producer doesn't wait, bursts are buffered, either can be down — at the cost of added latency and eventual consistency. Use sync for 'I need the answer to continue', async for 'react to this when you can'.",
+  "ar": " <span>استدعاء متزامن (gRPC/REST) بسيط ويعطي جوابًا الآن، لكن المُستدعِي يفشل إن كان المُستدعَى مُعطَّلًا أو بطيئًا (ويجب أن يعالج المهلات/إعادات المحاولة). والمراسلة اللامتزامنة تفكّ اقترانهما — المنتِج لا ينتظر، الدفقات مُخزَّنة، أي جانب يمكن أن يكون مُعطَّلًا — بكلفة كُمون مُضاف واتّساق نهائيّ. استخدم المتزامن لـ 'أحتاج الجواب لأُكمِل'، واللامتزامن لـ 'تفاعل مع هذا حين تستطيع'.</span> "
+ },
+ {
+  "en": "5.Why must every synchronous remote call carry a context with a timeout/deadline?",
+  "ar": " 5.\n<span>لماذا يجب أن يحمل كل استدعاء بعيد متزامن context بمهلة/موعد نهائيّ؟</span> "
+ },
+ {
+  "en": "Without one, a slow or hung callee blocks the caller indefinitely and can cascade failures upstream; the deadline bounds the wait and propagates cancellation",
+  "ar": " <span>بدونه، مُستدعَى بطيء أو معلّق يحجب المُستدعِي إلى أجل غير مسمّى وقد يُتالي الإخفاقات للأعلى؛ والموعد يقيّد الانتظار وينشر الإلغاء</span> "
+ },
+ {
+  "en": "It makes the call encrypted",
+  "ar": " <span>يجعل الاستدعاء مُعمّى</span> "
+ },
+ {
+  "en": "Timeouts are only needed for databases",
+  "ar": " <span>المهلات تُحتاج لقواعد البيانات فقط</span> "
+ },
+ {
+  "en": "gRPC has no concept of deadlines",
+  "ar": " <span>gRPC لا مفهوم لديه عن المواعيد النهائية</span> "
+ },
+ {
+  "en": "A remote call inherits the network fallacies — it can hang forever. Passing a context.Context with a deadline (gRPC propagates it to the server automatically) bounds the wait, frees the caller's goroutine, and signals the server to stop wasted work. Without deadlines, one slow dependency causes pile-ups that cascade into upstream outages — the failure mode resilience patterns address.",
+  "ar": " <span>استدعاء بعيد يرث مغالطات الشبكة — يمكن أن يتعلّق إلى الأبد. وتمرير context.Context بموعد (gRPC ينشره للخادم تلقائيًّا) يقيّد الانتظار، ويحرّر goroutine المُستدعِي، ويشير للخادم بإيقاف العمل المهدور. وبلا مواعيد، اعتمادية بطيئة واحدة تسبّب تكدّسات تُتالي إلى انقطاعات للأعلى — النمط الفاشل الذي تعالجه أنماط المرونة.</span> "
+ }
 ]

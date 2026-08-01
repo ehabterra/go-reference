@@ -1,56 +1,218 @@
 [
-  "<span>📻 تشبيه تقريبي</span>",
-  "Server-Sent Events بثٌّ إذاعيّ: تضبط الموجة مرّة (تفتح طلب HTTP واحدًا)، وتظلّ المحطّة تبثّ إليك التحديثات ما دمت تستمع. ولا تستطيع الردّ على تلك القناة — ولذلك تتّصل هاتفيًا (طلب منفصل، أو <a href=\"/web/websockets/\">WebSockets</a>). وللنتائج الحيّة والإشعارات ولوحات المعلومات، الاستماع كل ما تحتاجه.",
-  "اتصال واحد، أحداث كثيرة",
-  "يُجري العميل <code>GET</code> عاديًا؛ ويُبقي الخادم الاستجابة <strong>مفتوحة</strong> ويكتب أُطُر <code>text/event-stream</code> عبر الوقت. ويحلّلها <code>EventSource</code> المُدمَج في المتصفّح و<strong>يعيد الاتصال تلقائيًا</strong> إن انقطع الرابط:",
-  "كل حدث مجرّد نصّ — أسطر <code>data:</code> منتهية بسطر فارغ؛ واختياريًا <code>event:</code> (اسم) و<code>id:</code> (للاستئناف):",
-  "بثّ الأحداث من مُعالِج",
-  "مُعالِج SSE يضبط نوع المحتوى، ثم يكتب-و<strong>يُفرِغ (flushes)</strong> كل حدث. نستطيع تشغيل المُعالِج نفسه بالضبط داخل العملية والتقاط التدفّق الذي يُنتجه:",
-  "على خادم حقيقيّ",
-  "يشغّل الملعب أعلاه المُعالِج داخل العملية؛ وفي الإنتاج يسجّل على مسار عاديّ و<strong>يدور</strong> — دافعًا حدثًا كلما وصلت بيانات جديدة على channel، وعائدًا لحظة قطع العميل الاتصال (فتُحرِّر علامة تبويب مغلقة الـ goroutine).",
-  "من أين يأتي ذلك الـ channel؟ تحتاج شيئًا يوزّع مصدر تحديثات واحدًا على كل عميل متّصل — <strong>مركز pub/sub</strong> (الوسيط من <a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a>). يعيد <code>broker.Subscribe()</code> <em>channel جديدًا لهذا العميل</em>، ويغلقه <code>broker.Unsubscribe</code> حين يغادر:",
-  "<code>Broker</code> مجرّد مجموعة channels مشتركين محروسة بـ mutex بدوال <code>Subscribe</code>/<code>Unsubscribe</code>/<code>Publish</code> — انظر <a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> لتحقيق كامل.",
-  "يستهلكه المتصفّح بـ <code>EventSource</code> المُدمَج، الذي يحلّل الأُطُر و<strong>يعيد الاتصال من تلقائه</strong>:",
-  "اضبط المُهَل بعناية كي لا تُقطَع الاستجابة طويلة العمر، وصرّف بنظافة عند الإغلاق (انظر <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>).",
-  "SSE مقابل WebSockets مقابل polling",
-  "<span>⚠️ أفرِغ، واحذر الوسطاء، وراعِ ميزانية الاتصالات</span>",
-  "نسيان <code>Flush()</code> هو عطب SSE الأول — تتخزّن الأحداث ولا يرى العميل شيئًا. وبعض الوسطاء يخزّنون <code>text/event-stream</code> أيضًا؛ عطّله (مثل <code>X-Accel-Buffering: no</code> لـ nginx). وكل عميل SSE يحتجز اتصالًا مفتوحًا، فللخادم ميزانية محدودة — حُدّها واطرح الحمل. ويحمل SSE <strong>نصًّا فقط</strong>؛ رمّز الثنائيّ بـ base64 أو JSON. وتذكّر أن المتصفّح يعيد الاتصال تلقائيًا ويعيد التشغيل من <code>Last-Event-ID</code>، فاجعل الأحداث مُتَّسِقة أو قابلة للاستئناف.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/websockets/\">WebSockets</a> — حين تحتاج العميل أن يرسل أيضًا.",
-  "<a href=\"/web/polling/\">polling</a> — الخيار الأدنى تقنيةً للتحديثات النادرة.",
-  "<a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> — الوسيط الذي يوزّع التحديثات على كل مُشترِك.",
-  "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — تصريف التدفّقات طويلة العمر عند الخروج.",
-  "التالي: أبسط نهج على الإطلاق — <a href=\"/web/polling/\">polling</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف يختلف Server-Sent Events عن WebSockets؟</span> ",
-  " <span>SSE أحاديّ الاتجاه (خادم → عميل) فوق استجابة HTTP عادية طويلة العمر؛ و WebSockets كاملة الازدواج فوق اتصال مُرقَّى</span> ",
-  " <span>SSE ثنائيّ، و WebSockets نصّيّة</span> ",
-  " <span>SSE يحتاج بروتوكولًا خاصًّا؛ و WebSockets تستعمل HTTP</span> ",
-  " <span>إنهما متطابقان</span> ",
-  "<span>SSE خادم-إلى-عميل فقط، يعمل فوق HTTP عاديّ (text/event-stream)، ويعيد EventSource في المتصفّح الاتصال تلقائيًا. و WebSockets ثنائية الاتجاه لكنها تحتاج مصافحة الترقية. وللوحات المعلومات/التدفّقات/الإشعارات، SSE أبسط.</span>",
-  " 2.\n<span>ما الصيغة السلكية لرسالة SSE؟</span> ",
-  " <span>أسطر نصّية مثل `data: hello` منتهية بسطر فارغ (\\n\\n)</span> ",
-  " <span>JSON فقط</span> ",
-  " <span>إطار ثنائيّ ببادئة طول</span> ",
-  " <span>أيًّا كان Content-Type الذي تضبطه</span> ",
-  "<span>كل حدث نصّ UTF-8: أسطر `event:` و`id:` اختيارية، وسطر `data:` أو أكثر، ثم سطر فارغ لإرساله. و Content-Type يجب أن يكون text/event-stream والخادم يُفرِغ بعد كل حدث.</span>",
-  " 3.\n<span>لماذا يجب أن يستدعي مُعالِج SSE الدالة Flush() (http.Flusher) بعد كتابة حدث؟</span> ",
-  " <span>وإلا يجلس الحدث في مخزن الخادم بدل دفعه إلى العميل فورًا</span> ",
-  " <span>Flush تغلق الاتصال</span> ",
-  " <span>Flush مطلوبة لضبط رمز الحالة</span> ",
-  " <span>غير لازمة</span> ",
-  "<span>تبقى الاستجابة مفتوحة والأحداث تتسرّب عبر الوقت، فيجب أن تُفرِغ كلًّا أو تتخزّن. أكّد نوع الـ ResponseWriter إلى http.Flusher واستدعِ Flush() بعد كل حدث.</span>",
-  " 4.\n<span>فيمَ يُستعمل حقل id:، وكيف يستعمله المتصفّح عند إعادة الاتصال؟</span> ",
-  " <span>يَسِم كل حدث؛ وعند إعادة الاتصال يرسل EventSource آخر id كترويسة Last-Event-ID فيستأنف الخادم من هناك</span> ",
-  " <span>إنه مُعرّف اتصال فريد</span> ",
-  " <span>يضبط رمز حالة HTTP</span> ",
-  " <span>لا أثر له</span> ",
-  "<span>يستطيع كل حدث حمل id:. ويتذكّر المتصفّح آخره، وبعد إعادة اتصال تلقائية، يرسله كترويسة طلب Last-Event-ID. ويستطيع مُعالِجك قراءتها وإعادة تشغيل الأحداث التي فوّتها العميل فقط — فصمّم الأحداث قابلة للاستئناف أو مُتَّسِقة.</span>",
-  " 5.\n<span>يعمل تدفّق SSE محليًا لكن الأحداث تصل دفعات (أو أبدًا) خلف nginx. السبب المرجّح؟</span> ",
-  " <span>وسيط يخزّن text/event-stream؛ عطّله (مثل X-Accel-Buffering: no) كي تمرّ الأحداث فورًا</span> ",
-  " <span>SSE لا يعمل خلف الوسطاء إطلاقًا</span> ",
-  " <span>نسيت ضبط رمز الحالة</span> ",
-  " <span>المتصفّح يخزّن الأحداث مؤقتًا</span> ",
-  "<span>غالبًا ما تخزّن الوسطاء العكسية الاستجابات، مُبطلةً تسليم SSE التدريجيّ. اضبط X-Accel-Buffering: no (nginx) أو مكافئ الوسيط، وتأكّد من عدم تخزين gzip، واستمرّ في الإفراغ على جانب Go — فـ Flush() لديك لا يفيد إلا إن لم يُعِد شيء أسفل المجرى التخزين.</span>"
+ {
+  "en": "📻 Analogy",
+  "ar": "<span>📻 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Server-Sent Events is a radio broadcast: you tune in once (open one HTTP request), and the station keeps transmitting updates to you for as long as you listen. You can’t talk back on that channel — for that you’d phone in (a separate request, or WebSockets). For live scores, notifications and dashboards, listening is all you need.",
+  "ar": "Server-Sent Events بثٌّ إذاعيّ: تضبط الموجة مرّة (تفتح طلب HTTP واحدًا)، وتظلّ المحطّة تبثّ إليك التحديثات ما دمت تستمع. ولا تستطيع الردّ على تلك القناة — ولذلك تتّصل هاتفيًا (طلب منفصل، أو <a href=\"/web/websockets/\">WebSockets</a>). وللنتائج الحيّة والإشعارات ولوحات المعلومات، الاستماع كل ما تحتاجه."
+ },
+ {
+  "en": "One connection, many events",
+  "ar": "اتصال واحد، أحداث كثيرة"
+ },
+ {
+  "en": "The client makes a normal GET; the server keeps the response open and writes text/event-stream frames over time. The browser’s built-in EventSource parses them and auto-reconnects if the link drops:",
+  "ar": "يُجري العميل <code>GET</code> عاديًا؛ ويُبقي الخادم الاستجابة <strong>مفتوحة</strong> ويكتب أُطُر <code>text/event-stream</code> عبر الوقت. ويحلّلها <code>EventSource</code> المُدمَج في المتصفّح و<strong>يعيد الاتصال تلقائيًا</strong> إن انقطع الرابط:"
+ },
+ {
+  "en": "Each event is just text — data: lines ended by a blank line; optional event: (a name) and id: (for resume):",
+  "ar": "كل حدث مجرّد نصّ — أسطر <code>data:</code> منتهية بسطر فارغ؛ واختياريًا <code>event:</code> (اسم) و<code>id:</code> (للاستئناف):"
+ },
+ {
+  "en": "Stream events from a handler",
+  "ar": "بثّ الأحداث من مُعالِج"
+ },
+ {
+  "en": "An SSE handler sets the content type, then writes-and-flushes each event. We can run the exact handler in-process and capture the stream it produces:",
+  "ar": "مُعالِج SSE يضبط نوع المحتوى، ثم يكتب-و<strong>يُفرِغ (flushes)</strong> كل حدث. نستطيع تشغيل المُعالِج نفسه بالضبط داخل العملية والتقاط التدفّق الذي يُنتجه:"
+ },
+ {
+  "en": "On a real server",
+  "ar": "على خادم حقيقيّ"
+ },
+ {
+  "en": "The playground above runs the handler in-process; in production it registers on a normal route and loops — pushing an event whenever new data arrives on a channel, and returning the moment the client disconnects (so a closed tab frees the goroutine).",
+  "ar": "يشغّل الملعب أعلاه المُعالِج داخل العملية؛ وفي الإنتاج يسجّل على مسار عاديّ و<strong>يدور</strong> — دافعًا حدثًا كلما وصلت بيانات جديدة على channel، وعائدًا لحظة قطع العميل الاتصال (فتُحرِّر علامة تبويب مغلقة الـ goroutine)."
+ },
+ {
+  "en": "Where does that channel come from? You need something that fans one source of updates out to every connected client — a pub/sub hub (the broker from the Pub/Sub pattern). broker.Subscribe() returns a new channel for this client, and broker.Unsubscribe closes it when they leave:",
+  "ar": "من أين يأتي ذلك الـ channel؟ تحتاج شيئًا يوزّع مصدر تحديثات واحدًا على كل عميل متّصل — <strong>مركز pub/sub</strong> (الوسيط من <a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a>). يعيد <code>broker.Subscribe()</code> <em>channel جديدًا لهذا العميل</em>، ويغلقه <code>broker.Unsubscribe</code> حين يغادر:"
+ },
+ {
+  "en": "Broker is just a mutex-guarded set of subscriber channels with Subscribe/Unsubscribe/Publish methods — see the Pub/Sub pattern for a full implementation.",
+  "ar": "<code>Broker</code> مجرّد مجموعة channels مشتركين محروسة بـ mutex بدوال <code>Subscribe</code>/<code>Unsubscribe</code>/<code>Publish</code> — انظر <a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> لتحقيق كامل."
+ },
+ {
+  "en": "The browser consumes it with the built-in EventSource, which parses the frames and reconnects on its own:",
+  "ar": "يستهلكه المتصفّح بـ <code>EventSource</code> المُدمَج، الذي يحلّل الأُطُر و<strong>يعيد الاتصال من تلقائه</strong>:"
+ },
+ {
+  "en": "Set timeouts carefully so the long-lived response isn’t cut off, and drain cleanly on shutdown (see graceful shutdown).",
+  "ar": "اضبط المُهَل بعناية كي لا تُقطَع الاستجابة طويلة العمر، وصرّف بنظافة عند الإغلاق (انظر <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>)."
+ },
+ {
+  "en": "SSE vs WebSockets vs polling",
+  "ar": "SSE مقابل WebSockets مقابل polling"
+ },
+ {
+  "en": "⚠️ Flush, watch for proxies, and mind the connection budget",
+  "ar": "<span>⚠️ أفرِغ، واحذر الوسطاء، وراعِ ميزانية الاتصالات</span>"
+ },
+ {
+  "en": "Forgetting Flush() is the #1 SSE bug — events buffer and the client sees nothing. Some proxies buffer text/event-stream too; disable it (e.g. X-Accel-Buffering: no for nginx). Each SSE client holds an open connection, so a server has a finite budget — bound it and shed load. SSE carries text only; base64 or JSON-encode binary. And remember the browser auto-reconnects and replays from Last-Event-ID, so make events idempotent or resumable.",
+  "ar": "نسيان <code>Flush()</code> هو عطب SSE الأول — تتخزّن الأحداث ولا يرى العميل شيئًا. وبعض الوسطاء يخزّنون <code>text/event-stream</code> أيضًا؛ عطّله (مثل <code>X-Accel-Buffering: no</code> لـ nginx). وكل عميل SSE يحتجز اتصالًا مفتوحًا، فللخادم ميزانية محدودة — حُدّها واطرح الحمل. ويحمل SSE <strong>نصًّا فقط</strong>؛ رمّز الثنائيّ بـ base64 أو JSON. وتذكّر أن المتصفّح يعيد الاتصال تلقائيًا ويعيد التشغيل من <code>Last-Event-ID</code>، فاجعل الأحداث مُتَّسِقة أو قابلة للاستئناف."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "WebSockets — when you need the client to send too.",
+  "ar": "<a href=\"/web/websockets/\">WebSockets</a> — حين تحتاج العميل أن يرسل أيضًا."
+ },
+ {
+  "en": "polling — the lowest-tech option for infrequent updates.",
+  "ar": "<a href=\"/web/polling/\">polling</a> — الخيار الأدنى تقنيةً للتحديثات النادرة."
+ },
+ {
+  "en": "Pub/Sub pattern — the broker that fans updates out to each subscriber.",
+  "ar": "<a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> — الوسيط الذي يوزّع التحديثات على كل مُشترِك."
+ },
+ {
+  "en": "graceful shutdown — draining long-lived streams on exit.",
+  "ar": "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — تصريف التدفّقات طويلة العمر عند الخروج."
+ },
+ {
+  "en": "Next: the simplest approach of all — polling.",
+  "ar": "التالي: أبسط نهج على الإطلاق — <a href=\"/web/polling/\">polling</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How does Server-Sent Events differ from WebSockets?",
+  "ar": " 1.\n<span>كيف يختلف Server-Sent Events عن WebSockets؟</span> "
+ },
+ {
+  "en": "SSE is one-way (server → client) over a normal long-lived HTTP response; WebSockets are full-duplex over an upgraded connection",
+  "ar": " <span>SSE أحاديّ الاتجاه (خادم → عميل) فوق استجابة HTTP عادية طويلة العمر؛ و WebSockets كاملة الازدواج فوق اتصال مُرقَّى</span> "
+ },
+ {
+  "en": "SSE is binary, WebSockets are text",
+  "ar": " <span>SSE ثنائيّ، و WebSockets نصّيّة</span> "
+ },
+ {
+  "en": "SSE needs a special protocol; WebSockets use HTTP",
+  "ar": " <span>SSE يحتاج بروتوكولًا خاصًّا؛ و WebSockets تستعمل HTTP</span> "
+ },
+ {
+  "en": "They're identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "SSE is server-to-client only, runs over ordinary HTTP (text/event-stream), and the browser's EventSource auto-reconnects. WebSockets are bidirectional but need the Upgrade handshake. For dashboards/feeds/notifications, SSE is simpler.",
+  "ar": "<span>SSE خادم-إلى-عميل فقط، يعمل فوق HTTP عاديّ (text/event-stream)، ويعيد EventSource في المتصفّح الاتصال تلقائيًا. و WebSockets ثنائية الاتجاه لكنها تحتاج مصافحة الترقية. وللوحات المعلومات/التدفّقات/الإشعارات، SSE أبسط.</span>"
+ },
+ {
+  "en": "2.What is the wire format of an SSE message?",
+  "ar": " 2.\n<span>ما الصيغة السلكية لرسالة SSE؟</span> "
+ },
+ {
+  "en": "Text lines like `data: hello` terminated by a blank line (\\n\\n)",
+  "ar": " <span>أسطر نصّية مثل `data: hello` منتهية بسطر فارغ (\\n\\n)</span> "
+ },
+ {
+  "en": "JSON only",
+  "ar": " <span>JSON فقط</span> "
+ },
+ {
+  "en": "A binary frame with a length prefix",
+  "ar": " <span>إطار ثنائيّ ببادئة طول</span> "
+ },
+ {
+  "en": "Whatever Content-Type you set",
+  "ar": " <span>أيًّا كان Content-Type الذي تضبطه</span> "
+ },
+ {
+  "en": "Each event is UTF-8 text: optional `event:` and `id:` lines, one or more `data:` lines, then a blank line to dispatch it. Content-Type must be text/event-stream and the server flushes after each event.",
+  "ar": "<span>كل حدث نصّ UTF-8: أسطر `event:` و`id:` اختيارية، وسطر `data:` أو أكثر، ثم سطر فارغ لإرساله. و Content-Type يجب أن يكون text/event-stream والخادم يُفرِغ بعد كل حدث.</span>"
+ },
+ {
+  "en": "3.Why must an SSE handler call Flush() (http.Flusher) after writing an event?",
+  "ar": " 3.\n<span>لماذا يجب أن يستدعي مُعالِج SSE الدالة Flush() (http.Flusher) بعد كتابة حدث؟</span> "
+ },
+ {
+  "en": "Otherwise the event sits in the server's buffer instead of being pushed to the client immediately",
+  "ar": " <span>وإلا يجلس الحدث في مخزن الخادم بدل دفعه إلى العميل فورًا</span> "
+ },
+ {
+  "en": "Flush closes the connection",
+  "ar": " <span>Flush تغلق الاتصال</span> "
+ },
+ {
+  "en": "Flush is required to set the status code",
+  "ar": " <span>Flush مطلوبة لضبط رمز الحالة</span> "
+ },
+ {
+  "en": "It isn't needed",
+  "ar": " <span>غير لازمة</span> "
+ },
+ {
+  "en": "The response stays open and events trickle out over time, so you must flush each one or it buffers. Type-assert the ResponseWriter to http.Flusher and call Flush() after every event.",
+  "ar": "<span>تبقى الاستجابة مفتوحة والأحداث تتسرّب عبر الوقت، فيجب أن تُفرِغ كلًّا أو تتخزّن. أكّد نوع الـ ResponseWriter إلى http.Flusher واستدعِ Flush() بعد كل حدث.</span>"
+ },
+ {
+  "en": "4.What is the id: field for, and how does the browser use it on reconnect?",
+  "ar": " 4.\n<span>فيمَ يُستعمل حقل id:، وكيف يستعمله المتصفّح عند إعادة الاتصال؟</span> "
+ },
+ {
+  "en": "It tags each event; on reconnect EventSource sends the last id back as the Last-Event-ID header so the server can resume from there",
+  "ar": " <span>يَسِم كل حدث؛ وعند إعادة الاتصال يرسل EventSource آخر id كترويسة Last-Event-ID فيستأنف الخادم من هناك</span> "
+ },
+ {
+  "en": "It's a unique connection identifier",
+  "ar": " <span>إنه مُعرّف اتصال فريد</span> "
+ },
+ {
+  "en": "It sets the HTTP status code",
+  "ar": " <span>يضبط رمز حالة HTTP</span> "
+ },
+ {
+  "en": "It has no effect",
+  "ar": " <span>لا أثر له</span> "
+ },
+ {
+  "en": "Each event can carry id:. The browser remembers the last one and, after an auto-reconnect, sends it as the Last-Event-ID request header. Your handler can read that and replay only events the client missed — so design events to be resumable or idempotent.",
+  "ar": "<span>يستطيع كل حدث حمل id:. ويتذكّر المتصفّح آخره، وبعد إعادة اتصال تلقائية، يرسله كترويسة طلب Last-Event-ID. ويستطيع مُعالِجك قراءتها وإعادة تشغيل الأحداث التي فوّتها العميل فقط — فصمّم الأحداث قابلة للاستئناف أو مُتَّسِقة.</span>"
+ },
+ {
+  "en": "5.An SSE stream works locally but events arrive in bursts (or never) behind nginx. Likely cause?",
+  "ar": " 5.\n<span>يعمل تدفّق SSE محليًا لكن الأحداث تصل دفعات (أو أبدًا) خلف nginx. السبب المرجّح؟</span> "
+ },
+ {
+  "en": "A proxy is buffering text/event-stream; disable it (e.g. X-Accel-Buffering: no) so events pass through immediately",
+  "ar": " <span>وسيط يخزّن text/event-stream؛ عطّله (مثل X-Accel-Buffering: no) كي تمرّ الأحداث فورًا</span> "
+ },
+ {
+  "en": "SSE doesn't work behind proxies at all",
+  "ar": " <span>SSE لا يعمل خلف الوسطاء إطلاقًا</span> "
+ },
+ {
+  "en": "You forgot to set the status code",
+  "ar": " <span>نسيت ضبط رمز الحالة</span> "
+ },
+ {
+  "en": "The browser caches events",
+  "ar": " <span>المتصفّح يخزّن الأحداث مؤقتًا</span> "
+ },
+ {
+  "en": "Reverse proxies often buffer responses, which defeats SSE's incremental delivery. Set X-Accel-Buffering: no (nginx) or the proxy's equivalent, ensure no gzip buffering, and keep flushing on the Go side — your Flush() only helps if nothing downstream re-buffers.",
+  "ar": "<span>غالبًا ما تخزّن الوسطاء العكسية الاستجابات، مُبطلةً تسليم SSE التدريجيّ. اضبط X-Accel-Buffering: no (nginx) أو مكافئ الوسيط، وتأكّد من عدم تخزين gzip، واستمرّ في الإفراغ على جانب Go — فـ Flush() لديك لا يفيد إلا إن لم يُعِد شيء أسفل المجرى التخزين.</span>"
+ }
 ]

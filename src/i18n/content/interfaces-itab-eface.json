@@ -1,64 +1,250 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "قيمة الـ interface كـ <strong>ملصق شحن على صندوق</strong>. الصندوق (الـ <strong>data</strong>) يحمل المحتوى الفعليّ — قيمة concrete. والملصق (الـ <strong>itab</strong>) لا يحوي البضاعة؛ بل يسجّل <em>أي نوع من الأشياء هذا</em> و<em>أي تعليمات مناولة تنطبق</em> — دليلٌ صغير لـ «لفعل X، استدعِ هذا الإجراء». وحين تطلب من الـ interface فعل شيء (<code>r.Read(...)</code>)، تقرأ التعليمة عن الملصق وتتبعها إلى الإجراء الصحيح. وصندوقان من النوع نفسه يتشاركان تصميم الملصق المطبوع نفسه (الـ itab مُخبّأ لكل نوع)، فالوسم رخيص بعد الأول.",
-  "هذه الصفحة تذهب <em>أعمق</em> من <a href=\"/fundamentals/interfaces/\">صفحة interfaces في الأساسيات</a>، التي تغطّي ما هي الـ interfaces وكيف تستعملها. هنا نفتح الصندوق وننظر في التمثيل في زمن التشغيل.",
-  "كلمتان: iface وeface",
-  "كل قيمة interface هي بالضبط <strong>كلمتا آلة</strong> (16 بايت على آلة 64-بت — أكّده بنفسك أدناه). وهناك شكلان داخليّان:",
-  "<strong><code>eface</code></strong> — الـ interface <em>الفارغ</em> (<code>any</code> / <code>interface{}</code>). وهو <code>(مؤشّر نوع، مؤشّر بيانات)</code>: <code>*_type</code> يصف النوع الديناميكيّ، ومؤشّر إلى القيمة.",
-  "<strong><code>iface</code></strong> — أي interface <em>غير فارغ</em> (له methods، كـ <code>io.Reader</code>). وهو <code>(مؤشّر itab، مؤشّر بيانات)</code>: كلمة البيانات نفسها، لكن كلمة النوع تشير إلى <strong>itab</strong>.",
-  "الـ itab: حيث تحيا الـ methods",
-  "الـ <strong>itab</strong> يصف كيف يحقّق <em>نوع concrete واحد</em> <em>interface واحدًا</em>. ويحمل:",
-  "نوع الـ interface والنوع الـ concrete (الديناميكيّ)،",
-  "‏hash لتبديلات النوع السريعة،",
-  "و<strong>جدول الـ methods</strong>: مؤشّرات محلولة إلى تطبيقات النوع الـ concrete لـ methods الـ interface، بترتيب ثابت في وقت التصريف.",
-  "يبني الـ runtime ‏itab في <strong>أول مرّة</strong> يُحوَّل فيها زوج <code>(interface، نوع concrete)</code> مُعطًى، ثم <strong>يخبّئه</strong> في جدول عالميّ مُفهرَس بذلك الزوج. فأول <code>var r io.Reader = myFile</code> يُجري عملًا حقيقيًّا؛ وكل تحويل لاحق لـ <code>*os.File</code> إلى <code>io.Reader</code> بحثٌ مُخبّأ رخيص.",
-  "الإرسال الديناميكيّ وتأكيدات النوع والحجم",
-  "هذا البرنامج يثبت حجم الكلمتين، ويمرّن الإرسال الديناميكيّ (الاستدعاء يمرّ عبر مؤشّر method في الـ itab)، ويُظهر تأكيد نوع وتبديل نوع يستعيدان النوع الـ concrete:",
-  "الاستدعاء <code>sp.Speak()</code> لا يبحث بالاسم — بل يحمّل مؤشّر <code>Speak</code> من itab الخاصّ بـ <code>sp</code> ويقفز. توجيه واحد، إزاحة معلومة.",
-  "فخّ الـ nil المُنمَّط",
-  "لأن الـ interface هو <code>(نوع، بيانات)</code>، فهو <code>nil</code> <strong>فقط حين تكون الكلمتان nil</strong>. أسنِد مؤشّر nil مُنمَّطًا فتُضبَط كلمة النوع، فيقارَن الـ interface بأنه <strong>غير nil</strong> — أشهر مزلق في Go على الإطلاق:",
-  "<code>err == nil</code> هو <strong>false</strong> رغم عدم حدوث خطأ، لأن الـ interface يحمل النوع <code>*MyError</code>. والإصلاح هو إرجاع <code>nil</code> حرفيّ في مسار النجاح (أو عدم تمرير مؤشّرات nil مُنمَّطة إلى الـ interfaces).",
-  "مرجع",
-  "<span>🐹 الـ interfaces تكلّف قليلًا — وأنواع القيم والـ generics تكلّف أقلّ</span>",
-  "استدعاء الـ interface توجيه واحد إضافةً إلى تخصيص heap محتمل (القيمة عادةً <a href=\"/internals/escape-analysis/\">تهرب</a>) ويمنع الـ inlining. وللأغلبية الساحقة من الكود ذلك غير ذي صلة — فالـ interfaces هي كيف تبقى Go مفكوكة الارتباط. لكن في حلقة ساخنة، بديلان أرخص: <strong>نوع concrete</strong> (استدعاءات مباشرة قابلة للدمج، بلا تعليب) أو <strong>generics</strong> (<code>[T any]</code>)، التي تُحوَّل أحاديًّا دون التوجيه لكل استدعاء أو هروب التعليب. الجأ إلى الـ interfaces للمرونة عند الحدود؛ والجأ إلى الأنواع الـ concrete أو الـ generics في المسارات الساخنة المقيسة.",
-  "<span>⚠️ الـ nil المُنمَّط، وانهيار مقارنة الـ interfaces</span>",
-  "حافّتان حادّتان. الـ <strong>interface ‏nil مُنمَّط</strong> أعلاه يكسر بصمت فحوص <code>err != nil</code> — أرجِع دائمًا <code>nil</code> مجرّدًا، واحذر إسناد أنواع مؤشّرات concrete إلى إرجاعات <code>error</code>/<code>any</code>. و<strong>مقارنة الـ interfaces قد تنهار في زمن التشغيل</strong>: <code>==</code> على interfaceين نوعهما الديناميكيّ <em>غير قابل للمقارنة</em> (مثلًا يحمل slice أو map أو func) ينهار بـ «comparing uncomparable type». وهذا يلدغ حين تُستعمَل قيم الـ interface كمفاتيح map أو تُقارَن في الاختبارات — احرس بتبديل نوع إن كان النوع الديناميكيّ قد يكون غير قابل للمقارنة.",
-  "اطّلع أيضًا",
-  "<a href=\"/fundamentals/interfaces/\">الـ interfaces (الأساسيات)</a> — ما هي الـ interfaces وكيف تستعملها.",
-  "<a href=\"/internals/escape-analysis/\">escape analysis</a> — لماذا إسناد الـ interface يخصّص على الـ heap.",
-  "<a href=\"/internals/unsafe-and-pointers/\">unsafe والمؤشّرات</a> — اختلاس النظر إلى تمثيل الكلمتين.",
-  "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — حجم الكلمتين، 16 بايت.",
-  "التالي: كيف تصعد الـ goroutines فعلًا إلى المعالج — <a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف تُمثَّل قيمة interface غير فارغ (مثل io.Reader) في زمن التشغيل؟</span> ",
-  " <span>زوج من كلمتين: مؤشّر إلى itab (نوع + جدول methods) ومؤشّر إلى البيانات الأساسية</span> ",
-  " <span>مؤشّر واحد إلى القيمة الـ concrete</span> ",
-  " <span>نسخة من القيمة الـ concrete مضمَّنة</span> ",
-  " <span>سلسلة تسمّي النوع</span> ",
-  "<span>الـ interface غير الفارغ هو iface: كلمتا آلة — واحدة تشير إلى itab (يحمل النوع الديناميكيّ وجدول مؤشّرات الـ methods لزوج الـ interface/النوع هذا)، وواحدة تشير إلى البيانات. والـ interface الفارغ (any) هو eface: مؤشّر نوع إضافةً إلى مؤشّر بيانات.</span>",
-  " 2.\n<span>ما هو الـ itab ولماذا يُخبّأ؟</span> ",
-  " <span>جدول مؤشّرات methods لكل (نوع interface، نوع concrete)؛ يُبنى مرّة ويُخبّأ كي تكون التحويلات والاستدعاءات المتكرّرة رخيصة</span> ",
-  " <span>جدول بكل الأنواع في البرنامج</span> ",
-  " <span>مؤشّر بيانات الـ interface</span> ",
-  " <span>بنية جمع مهملات</span> ",
-  "<span>الـ itab يصف كيف يحقّق نوع concrete واحد interface واحدًا: يخزّن النوع الديناميكيّ ومؤشّرات الـ methods المحلولة. ويحسبه الـ runtime أول مرّة يُحوَّل فيها زوج (نوع interface، نوع) مُعطًى، ثم يخبّئه في جدول عالميّ، فالتحويلات اللاحقة بحثٌ سريع والاستدعاءات قفزة غير مباشرة.</span>",
-  " 3.\n<span>كيف يُرسَل استدعاء method عبر interface؟</span> ",
-  " <span>استدعاء غير مباشر: حمّل مؤشّر الـ method من الـ itab، ثم اقفز إليه</span> ",
-  " <span>بحث خطّيّ عن كل الـ methods بالاسم في زمن التشغيل</span> ",
-  " <span>بحث hash-map بالاسم عند كل استدعاء</span> ",
-  " <span>يُحلّ كليًّا في وقت التصريف كاستدعاء مباشر</span> ",
-  "<span>الـ itab يحمل مؤشّرات الـ methods بترتيب ثابت معلوم في وقت التصريف، فاستدعاء الـ interface مجرّد 'حمّل itab.fun[k]؛ استدعِه' — توجيه واحد، بلا بحث بالاسم. وهو أغلى قليلًا من استدعاء مباشر وقد يمنع الـ inlining، لكنه بعيد جدًا عن بحث قاموس.</span>",
-  " 4.\n<span>لماذا قد يكون interface غير nil حتى حين يحمل مؤشّر nil؟</span> ",
-  " <span>الـ interface يخزّن (نوع، بيانات)؛ ومؤشّر *T ‏nil يعطي كلمة نوع غير nil، فالـ interface != nil رغم أن البيانات nil</span> ",
-  " <span>لا يمكن — هذا مستحيل</span> ",
-  " <span>لأن مؤشّرات nil هي فعلًا غير nil</span> ",
-  " <span>بسبب جامع المهملات</span> ",
-  "<span>الـ interface ‏nil فقط حين تكون كلمتا نوعه وبياناته nil كلتاهما. وإسناد مؤشّر nil مُنمَّط (var p *T = nil; var i I = p) يضبط كلمة النوع إلى *T، فـ i != nil. وهذا عطب 'إرجاع err كـ *MyError concrete هو nil' الكلاسيكيّ — فحص المستدعي err != nil ينجح بشكل غير متوقَّع.</span>",
-  " 5.\n<span>لماذا يسبّب وضع قيمة في interface غالبًا هروبها إلى الـ heap؟</span> ",
-  " <span>كلمة بيانات الـ interface مؤشّر، فالقيمة تحتاج عمومًا عنوانًا يعيش أطول من الاستدعاء — مُجبِرًا على تخصيص heap</span> ",
-  " <span>الـ interfaces تنسخ القيمة كلها عند كل استدعاء</span> ",
-  " <span>الـ GC يتطلّب ذلك</span> ",
-  " <span>لا يفعل — الـ interfaces لا تخصّص أبدًا</span> ",
-  "<span>لأن كلمة البيانات تحمل مؤشّرًا إلى القيمة الأساسية، يتطلّب تخزين قيمة concrete في interface عادةً أخذ عنوانها؛ وإن عاش الـ interface أطول من الدالة فيجب أن تعيش القيمة كذلك، فتُخصَّص على الـ heap. ولهذا تظهر fmt وواجهات any باستمرار في مخرجات escape analysis.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "An interface value is like a shipping label stuck on a box. The box (the data) holds the actual contents — a concrete value. The label (the itab) doesn’t contain the goods; it records what kind of thing this is and which handling instructions apply — a little directory of “to do X, call this procedure.” When you ask the interface to do something (r.Read(...)), you read the instruction off the label and follow it to the right procedure. Two boxes of the same kind share the same printed label design (the itab is cached per type), so labeling is cheap after the first one.",
+  "ar": "قيمة الـ interface كـ <strong>ملصق شحن على صندوق</strong>. الصندوق (الـ <strong>data</strong>) يحمل المحتوى الفعليّ — قيمة concrete. والملصق (الـ <strong>itab</strong>) لا يحوي البضاعة؛ بل يسجّل <em>أي نوع من الأشياء هذا</em> و<em>أي تعليمات مناولة تنطبق</em> — دليلٌ صغير لـ «لفعل X، استدعِ هذا الإجراء». وحين تطلب من الـ interface فعل شيء (<code>r.Read(...)</code>)، تقرأ التعليمة عن الملصق وتتبعها إلى الإجراء الصحيح. وصندوقان من النوع نفسه يتشاركان تصميم الملصق المطبوع نفسه (الـ itab مُخبّأ لكل نوع)، فالوسم رخيص بعد الأول."
+ },
+ {
+  "en": "This page goes below the fundamentals interfaces page, which covers what interfaces are and how to use them. Here we open the box and look at the runtime representation.",
+  "ar": "هذه الصفحة تذهب <em>أعمق</em> من <a href=\"/fundamentals/interfaces/\">صفحة interfaces في الأساسيات</a>، التي تغطّي ما هي الـ interfaces وكيف تستعملها. هنا نفتح الصندوق وننظر في التمثيل في زمن التشغيل."
+ },
+ {
+  "en": "Two words: iface and eface",
+  "ar": "كلمتان: iface وeface"
+ },
+ {
+  "en": "Every interface value is exactly two machine words (16 bytes on a 64-bit machine — confirm it yourself below). There are two internal shapes:",
+  "ar": "كل قيمة interface هي بالضبط <strong>كلمتا آلة</strong> (16 بايت على آلة 64-بت — أكّده بنفسك أدناه). وهناك شكلان داخليّان:"
+ },
+ {
+  "en": "eface — the empty interface (any / interface{}). It’s (type pointer, data pointer): a *_type describing the dynamic type, and a pointer to the value.",
+  "ar": "<strong><code>eface</code></strong> — الـ interface <em>الفارغ</em> (<code>any</code> / <code>interface{}</code>). وهو <code>(مؤشّر نوع، مؤشّر بيانات)</code>: <code>*_type</code> يصف النوع الديناميكيّ، ومؤشّر إلى القيمة."
+ },
+ {
+  "en": "iface — any non-empty interface (has methods, like io.Reader). It’s (itab pointer, data pointer): the data word is the same, but the type word points at an itab.",
+  "ar": "<strong><code>iface</code></strong> — أي interface <em>غير فارغ</em> (له methods، كـ <code>io.Reader</code>). وهو <code>(مؤشّر itab، مؤشّر بيانات)</code>: كلمة البيانات نفسها، لكن كلمة النوع تشير إلى <strong>itab</strong>."
+ },
+ {
+  "en": "The itab: where methods live",
+  "ar": "الـ itab: حيث تحيا الـ methods"
+ },
+ {
+  "en": "An itab describes how one concrete type satisfies one interface. It holds:",
+  "ar": "الـ <strong>itab</strong> يصف كيف يحقّق <em>نوع concrete واحد</em> <em>interface واحدًا</em>. ويحمل:"
+ },
+ {
+  "en": "the interface type and the concrete (dynamic) type,",
+  "ar": "نوع الـ interface والنوع الـ concrete (الديناميكيّ)،"
+ },
+ {
+  "en": "a hash for fast type switches,",
+  "ar": "‏hash لتبديلات النوع السريعة،"
+ },
+ {
+  "en": "and the method table: resolved pointers to the concrete type’s implementations of the interface’s methods, in a fixed compile-time order.",
+  "ar": "و<strong>جدول الـ methods</strong>: مؤشّرات محلولة إلى تطبيقات النوع الـ concrete لـ methods الـ interface، بترتيب ثابت في وقت التصريف."
+ },
+ {
+  "en": "The runtime builds an itab the first time a given (interface, concrete type) pair is converted, then caches it in a global table keyed by that pair. So the first var r io.Reader = myFile does real work; every subsequent conversion of an *os.File to io.Reader is a cheap cached lookup.",
+  "ar": "يبني الـ runtime ‏itab في <strong>أول مرّة</strong> يُحوَّل فيها زوج <code>(interface، نوع concrete)</code> مُعطًى، ثم <strong>يخبّئه</strong> في جدول عالميّ مُفهرَس بذلك الزوج. فأول <code>var r io.Reader = myFile</code> يُجري عملًا حقيقيًّا؛ وكل تحويل لاحق لـ <code>*os.File</code> إلى <code>io.Reader</code> بحثٌ مُخبّأ رخيص."
+ },
+ {
+  "en": "Dynamic dispatch, type assertions, and size",
+  "ar": "الإرسال الديناميكيّ وتأكيدات النوع والحجم"
+ },
+ {
+  "en": "This program proves the two-word size, exercises dynamic dispatch (the call goes through the itab’s method pointer), and shows a type assertion and a type switch recovering the concrete type:",
+  "ar": "هذا البرنامج يثبت حجم الكلمتين، ويمرّن الإرسال الديناميكيّ (الاستدعاء يمرّ عبر مؤشّر method في الـ itab)، ويُظهر تأكيد نوع وتبديل نوع يستعيدان النوع الـ concrete:"
+ },
+ {
+  "en": "The call sp.Speak() doesn’t search by name — it loads the Speak pointer from sp’s itab and jumps. One indirection, known offset.",
+  "ar": "الاستدعاء <code>sp.Speak()</code> لا يبحث بالاسم — بل يحمّل مؤشّر <code>Speak</code> من itab الخاصّ بـ <code>sp</code> ويقفز. توجيه واحد، إزاحة معلومة."
+ },
+ {
+  "en": "The typed-nil trap",
+  "ar": "فخّ الـ nil المُنمَّط"
+ },
+ {
+  "en": "Because an interface is (type, data), it is nil only when both words are nil. Assign a typed nil pointer and the type word is set, so the interface compares non-nil — the single most infamous Go gotcha:",
+  "ar": "لأن الـ interface هو <code>(نوع، بيانات)</code>، فهو <code>nil</code> <strong>فقط حين تكون الكلمتان nil</strong>. أسنِد مؤشّر nil مُنمَّطًا فتُضبَط كلمة النوع، فيقارَن الـ interface بأنه <strong>غير nil</strong> — أشهر مزلق في Go على الإطلاق:"
+ },
+ {
+  "en": "err == nil is false even though no error occurred, because the interface carries the type *MyError. The fix is to return a literal nil on the success path (or not funnel typed-nil pointers into interfaces).",
+  "ar": "<code>err == nil</code> هو <strong>false</strong> رغم عدم حدوث خطأ، لأن الـ interface يحمل النوع <code>*MyError</code>. والإصلاح هو إرجاع <code>nil</code> حرفيّ في مسار النجاح (أو عدم تمرير مؤشّرات nil مُنمَّطة إلى الـ interfaces)."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 Interfaces cost a little — value types and generics cost less",
+  "ar": "<span>🐹 الـ interfaces تكلّف قليلًا — وأنواع القيم والـ generics تكلّف أقلّ</span>"
+ },
+ {
+  "en": "An interface call is one indirection plus a possible heap allocation (the value usually escapes) and it blocks inlining. For the vast majority of code that’s irrelevant — interfaces are how Go stays decoupled. But in a hot loop, two alternatives are cheaper: a concrete type (direct, inlinable calls, no boxing) or generics ([T any]), which monomorphize without the per-call indirection or the boxing escape. Reach for interfaces for flexibility at boundaries; reach for concrete types or generics in measured hot paths.",
+  "ar": "استدعاء الـ interface توجيه واحد إضافةً إلى تخصيص heap محتمل (القيمة عادةً <a href=\"/internals/escape-analysis/\">تهرب</a>) ويمنع الـ inlining. وللأغلبية الساحقة من الكود ذلك غير ذي صلة — فالـ interfaces هي كيف تبقى Go مفكوكة الارتباط. لكن في حلقة ساخنة، بديلان أرخص: <strong>نوع concrete</strong> (استدعاءات مباشرة قابلة للدمج، بلا تعليب) أو <strong>generics</strong> (<code>[T any]</code>)، التي تُحوَّل أحاديًّا دون التوجيه لكل استدعاء أو هروب التعليب. الجأ إلى الـ interfaces للمرونة عند الحدود؛ والجأ إلى الأنواع الـ concrete أو الـ generics في المسارات الساخنة المقيسة."
+ },
+ {
+  "en": "⚠️ Typed nil, and interface comparison panics",
+  "ar": "<span>⚠️ الـ nil المُنمَّط، وانهيار مقارنة الـ interfaces</span>"
+ },
+ {
+  "en": "Two sharp edges. The typed-nil interface above silently breaks err != nil checks — always return a bare nil, and be wary of assigning concrete pointer types into error/any returns. And comparing interfaces can panic at runtime: == on two interfaces whose dynamic type is not comparable (e.g. holds a slice, map, or func) panics with “comparing uncomparable type”. This bites when interface values are used as map keys or compared in tests — guard with a type switch if the dynamic type might be uncomparable.",
+  "ar": "حافّتان حادّتان. الـ <strong>interface ‏nil مُنمَّط</strong> أعلاه يكسر بصمت فحوص <code>err != nil</code> — أرجِع دائمًا <code>nil</code> مجرّدًا، واحذر إسناد أنواع مؤشّرات concrete إلى إرجاعات <code>error</code>/<code>any</code>. و<strong>مقارنة الـ interfaces قد تنهار في زمن التشغيل</strong>: <code>==</code> على اثنين من الـ interfaces نوعهما الديناميكيّ <em>غير قابل للمقارنة</em> (مثلًا يحمل slice أو map أو func) ينهار بـ «comparing uncomparable type». وهذا يلدغ حين تُستعمَل قيم الـ interface كمفاتيح map أو تُقارَن في الاختبارات — احرس بتبديل نوع إن كان النوع الديناميكيّ قد يكون غير قابل للمقارنة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "interfaces (fundamentals) — what interfaces are and how to use them.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">الـ interfaces (الأساسيات)</a> — ما هي الـ interfaces وكيف تستعملها."
+ },
+ {
+  "en": "escape analysis — why interface assignment heap-allocates.",
+  "ar": "<a href=\"/internals/escape-analysis/\">escape analysis</a> — لماذا إسناد الـ interface يخصّص على الـ heap."
+ },
+ {
+  "en": "unsafe & pointers — peeking at the two-word representation.",
+  "ar": "<a href=\"/internals/unsafe-and-pointers/\">unsafe والمؤشّرات</a> — اختلاس النظر إلى تمثيل الكلمتين."
+ },
+ {
+  "en": "memory layout & alignment — the two-word, 16-byte size.",
+  "ar": "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — حجم الكلمتين، 16 بايت."
+ },
+ {
+  "en": "Next: how goroutines actually get on a CPU — scheduler internals.",
+  "ar": "التالي: كيف تصعد الـ goroutines فعلًا إلى المعالج — <a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How is a non-empty interface value (e.g. io.Reader) represented at runtime?",
+  "ar": " 1.\n<span>كيف تُمثَّل قيمة interface غير فارغ (مثل io.Reader) في زمن التشغيل؟</span> "
+ },
+ {
+  "en": "A two-word pair: a pointer to an itab (type + method table) and a pointer to the underlying data",
+  "ar": " <span>زوج من كلمتين: مؤشّر إلى itab (نوع + جدول methods) ومؤشّر إلى البيانات الأساسية</span> "
+ },
+ {
+  "en": "A single pointer to the concrete value",
+  "ar": " <span>مؤشّر واحد إلى القيمة الـ concrete</span> "
+ },
+ {
+  "en": "A copy of the concrete value inline",
+  "ar": " <span>نسخة من القيمة الـ concrete مضمَّنة</span> "
+ },
+ {
+  "en": "A string naming the type",
+  "ar": " <span>سلسلة تسمّي النوع</span> "
+ },
+ {
+  "en": "A non-empty interface is an iface: two machine words — one pointing to an itab (which holds the dynamic type and the method-pointer table for this interface/type pair), and one pointing to the data. The empty interface (any) is an eface: a type pointer plus a data pointer.",
+  "ar": "<span>الـ interface غير الفارغ هو iface: كلمتا آلة — واحدة تشير إلى itab (يحمل النوع الديناميكيّ وجدول مؤشّرات الـ methods لزوج الـ interface/النوع هذا)، وواحدة تشير إلى البيانات. والـ interface الفارغ (any) هو eface: مؤشّر نوع إضافةً إلى مؤشّر بيانات.</span>"
+ },
+ {
+  "en": "2.What is an itab and why is it cached?",
+  "ar": " 2.\n<span>ما هو الـ itab ولماذا يُخبّأ؟</span> "
+ },
+ {
+  "en": "A per (interface type, concrete type) table of method pointers; it's built once and cached so repeated conversions and calls are cheap",
+  "ar": " <span>جدول مؤشّرات methods لكل (نوع interface، نوع concrete)؛ يُبنى مرّة ويُخبّأ كي تكون التحويلات والاستدعاءات المتكرّرة رخيصة</span> "
+ },
+ {
+  "en": "A table of all types in the program",
+  "ar": " <span>جدول بكل الأنواع في البرنامج</span> "
+ },
+ {
+  "en": "The interface's data pointer",
+  "ar": " <span>مؤشّر بيانات الـ interface</span> "
+ },
+ {
+  "en": "A garbage-collection structure",
+  "ar": " <span>بنية جمع مهملات</span> "
+ },
+ {
+  "en": "An itab describes how one concrete type satisfies one interface: it stores the dynamic type and the resolved method pointers. The runtime computes it the first time a given (itype, type) pair is converted, then caches it in a global table, so subsequent conversions are a fast lookup and calls are an indirect jump.",
+  "ar": "<span>الـ itab يصف كيف يحقّق نوع concrete واحد interface واحدًا: يخزّن النوع الديناميكيّ ومؤشّرات الـ methods المحلولة. ويحسبه الـ runtime أول مرّة يُحوَّل فيها زوج (نوع interface، نوع) مُعطًى، ثم يخبّئه في جدول عالميّ، فالتحويلات اللاحقة بحثٌ سريع والاستدعاءات قفزة غير مباشرة.</span>"
+ },
+ {
+  "en": "3.How does a method call through an interface dispatch?",
+  "ar": " 3.\n<span>كيف يُرسَل استدعاء method عبر interface؟</span> "
+ },
+ {
+  "en": "An indirect call: load the method pointer from the itab, then jump to it",
+  "ar": " <span>استدعاء غير مباشر: حمّل مؤشّر الـ method من الـ itab، ثم اقفز إليه</span> "
+ },
+ {
+  "en": "A linear search of all methods by name at runtime",
+  "ar": " <span>بحث خطّيّ عن كل الـ methods بالاسم في زمن التشغيل</span> "
+ },
+ {
+  "en": "A hash-map lookup by method name every call",
+  "ar": " <span>بحث hash-map بالاسم عند كل استدعاء</span> "
+ },
+ {
+  "en": "It's resolved entirely at compile time like a direct call",
+  "ar": " <span>يُحلّ كليًّا في وقت التصريف كاستدعاء مباشر</span> "
+ },
+ {
+  "en": "The itab holds method pointers in a fixed order known at compile time, so an interface call is just 'load itab.fun[k]; call it' — one indirection, no name lookup. It's slightly more expensive than a direct call and can block inlining, but it's far from a dictionary lookup.",
+  "ar": "<span>الـ itab يحمل مؤشّرات الـ methods بترتيب ثابت معلوم في وقت التصريف، فاستدعاء الـ interface مجرّد 'حمّل itab.fun[k]؛ استدعِه' — توجيه واحد، بلا بحث بالاسم. وهو أغلى قليلًا من استدعاء مباشر وقد يمنع الـ inlining، لكنه بعيد جدًا عن بحث قاموس.</span>"
+ },
+ {
+  "en": "4.Why can an interface be non-nil even when it holds a nil pointer?",
+  "ar": " 4.\n<span>لماذا قد يكون interface غير nil حتى حين يحمل مؤشّر nil؟</span> "
+ },
+ {
+  "en": "The interface stores (type, data); a nil *T gives a non-nil type word, so the interface != nil even though the data is nil",
+  "ar": " <span>الـ interface يخزّن (نوع، بيانات)؛ ومؤشّر *T ‏nil يعطي كلمة نوع غير nil، فالـ interface != nil رغم أن البيانات nil</span> "
+ },
+ {
+  "en": "It can't — that's impossible",
+  "ar": " <span>لا يمكن — هذا مستحيل</span> "
+ },
+ {
+  "en": "Because nil pointers are actually non-nil",
+  "ar": " <span>لأن مؤشّرات nil هي فعلًا غير nil</span> "
+ },
+ {
+  "en": "Because of the garbage collector",
+  "ar": " <span>بسبب جامع المهملات</span> "
+ },
+ {
+  "en": "An interface is nil only when BOTH its type and data words are nil. Assigning a typed nil pointer (var p *T = nil; var i I = p) sets the type word to *T, so i != nil. This is the classic 'return err as a concrete *MyError that's nil' bug — the caller's err != nil check passes unexpectedly.",
+  "ar": "<span>الـ interface ‏nil فقط حين تكون كلمتا نوعه وبياناته nil كلتاهما. وإسناد مؤشّر nil مُنمَّط (var p *T = nil; var i I = p) يضبط كلمة النوع إلى *T، فـ i != nil. وهذا عطب 'إرجاع err كـ *MyError concrete هو nil' الكلاسيكيّ — فحص المستدعي err != nil ينجح بشكل غير متوقَّع.</span>"
+ },
+ {
+  "en": "5.Why does putting a value into an interface often cause it to escape to the heap?",
+  "ar": " 5.\n<span>لماذا يسبّب وضع قيمة في interface غالبًا هروبها إلى الـ heap؟</span> "
+ },
+ {
+  "en": "The interface's data word is a pointer, so the value generally needs an address that outlives the call — forcing a heap allocation",
+  "ar": " <span>كلمة بيانات الـ interface مؤشّر، فالقيمة تحتاج عمومًا عنوانًا يعيش أطول من الاستدعاء — مُجبِرًا على تخصيص heap</span> "
+ },
+ {
+  "en": "Interfaces copy the whole value every call",
+  "ar": " <span>الـ interfaces تنسخ القيمة كلها عند كل استدعاء</span> "
+ },
+ {
+  "en": "The GC requires it",
+  "ar": " <span>الـ GC يتطلّب ذلك</span> "
+ },
+ {
+  "en": "It doesn't — interfaces never allocate",
+  "ar": " <span>لا يفعل — الـ interfaces لا تخصّص أبدًا</span> "
+ },
+ {
+  "en": "Because the data word holds a pointer to the underlying value, storing a concrete value in an interface usually requires taking its address; if the interface outlives the function, the value must too, so it's heap-allocated. This is why fmt and any-taking APIs show up constantly in escape-analysis output.",
+  "ar": "<span>لأن كلمة البيانات تحمل مؤشّرًا إلى القيمة الأساسية، يتطلّب تخزين قيمة concrete في interface عادةً أخذ عنوانها؛ وإن عاش الـ interface أطول من الدالة فيجب أن تعيش القيمة كذلك، فتُخصَّص على الـ heap. ولهذا تظهر fmt وواجهات any باستمرار في مخرجات escape analysis.</span>"
+ }
 ]

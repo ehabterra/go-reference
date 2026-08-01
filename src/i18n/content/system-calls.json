@@ -1,71 +1,278 @@
 [
-  "<span>🎟️ تشبيه تقريبي</span>",
-  "يعيش برنامجك في بهو محروس (فضاء المستخدم) ولا يستطيع الدخول إلى الخزنة (النواة، العتاد، ذاكرة العمليّات الأخرى) بمفرده. ولإنجاز أي شيء — قراءة ملفّ، إرسال بايتات، تفريخ عملية — يمرّر طلبًا عبر نافذة محروسة واحدة: <strong>نداء النظام</strong>. الحارس (النواة) يفحص الأذونات، ويُجري العملية المُمتازة، ويعيد نتيجة. كل <code>os.Open</code>، وكل <code>conn.Write</code>، هو في النهاية قسيمة تُمرَّر عبر تلك النافذة.",
-  "حدّ المستخدم/النواة",
-  "الكود الذي تكتبه يعمل في <strong>فضاء المستخدم</strong>، الذي لا يستطيع لمس العتاد أو ذاكرة النواة أو عملية أخرى مباشرةً. ويكشف نظام التشغيل خدماته عبر <strong>نداءات النظام</strong> — مداخل مضبوطة <em>تقفز</em> إلى <strong>فضاء النواة</strong>، تُجري العمل المُمتاز، ثم تعود. فتح ملفّ (<code>open</code>)، قراءة بايتات (<code>read</code>)، إنشاء عملية (<code>fork</code>/<code>exec</code>)، تعيين ذاكرة (<code>mmap</code>): كلها نداءات نظام.",
-  "نادرًا ما تُصدِر النداءات يدويًا — <code>os</code> و<code>io</code> و<code>net</code> تغلّفها محمولًا. لكن معرفة وجود الطبقة يفسّر <em>كل شيء</em> تحتها: ما واصف الملفّ، ولماذا قد يحجب الإدخال/الإخراج، وما يُظهره <code>strace</code>.",
-  "إجراء نداءات النظام مباشرةً",
-  "لا <em>تحتاج</em> إلى استدعاء نداءات النظام يدويًا، لكن فعلها مرّة يجسّد الحدّ. حزمة <code>syscall</code> تكشف أغلفة محمولة رفيعة — هنا نستدعي <code>write(2)</code> مباشرةً إلى fd 1، ونُطلِق <code>errno</code> حقيقيًّا، ونطلب من النواة <code>pipe(2)</code>، ونقرأ معرّفنا (PID). كل سطر أدناه قفزةٌ فعلية إلى النواة، وهو يعمل هنا مباشرةً:",
-  "<code>strace</code> على ذلك البرنامج سيُظهر أسطر <code>write</code> و<code>pipe2</code> و<code>read</code> و<code>getpid</code>. وحزمة <code>os</code> تغلّف هذه النداءات بالضبط، مضيفةً إعادات محاولة <code>EINTR</code>، ومعالجة الإدخال/الإخراج الجزئيّ، و<code>*os.File</code> حول الـ fd الصحيح الخام — ولهذا تستعمل عادةً <code>os.WriteFile</code> بدل <code>syscall.Write</code>.",
-  "نموذج الأخطاء: errno",
-  "نداء النظام لا يُرجِع <code>error</code> في Go — بل تُرجِع النواة عددًا صحيحًا صغيرًا هو <strong>errno</strong> عند الإخفاق. وتمثّله Go كـ <a href=\"https://pkg.go.dev/syscall#Errno\"><code>syscall.Errno</code></a>، الذي يطبّق <code>error</code>، فتقارن مقابل ثوابت مسمّاة بـ <code>errors.Is</code>:",
-  "أغلفة <code>os</code>/<code>io</code> المحمولة تتولّى إعادات محاولة <code>EINTR</code> نيابةً عنك — سبب آخر لتفضيلها. وحين <em>تمسك</em> خطأً خامًا، فـ <code>errors.Is(err, syscall.E…)</code> هو كيف تتفرّع عليه.",
-  "Syscall وRawSyscall والمجدوِل",
-  "تحت الأغلفة يقع بدائيّان: <code>syscall.Syscall(trap, a1, a2, a3)</code> و<code>syscall.RawSyscall</code>. والفرق Go أنظمة خالصة، ويرتبط مباشرةً بـ <a href=\"/internals/scheduler-internals/\">المجدوِل</a>:",
-  "<strong><code>Syscall</code></strong> يغلّف النداء بـ <code>runtime.entersyscall</code> / <code>exitsyscall</code>. قبل نداء <em>قد يحجب</em>، يخبر الـ runtime «أنا على وشك الحجب في النواة»، فيستطيع المجدوِل <strong>فصل P الخاصّ بهذه الـ goroutine وتسليمه لخيط آخر</strong> — فتظلّ goroutineاتك الأخرى تعمل. وعند العودة يعيد اكتساب P.",
-  "<strong><code>RawSyscall</code></strong> يتخطّى ذلك المسك. وهو آمن فقط للنداءات التي <em>لا</em> تحجب أبدًا (كـ <code>getpid</code>)، لأن ركن P وإعادة اكتسابه بلا داعٍ سيكلّف الإنتاجية.",
-  "ذلك التسليم هو بالضبط لماذا «نداء نظام محجوب لا يُجمِّد كل شيء» — فالآليّة مطبَّقة هنا تمامًا عند حدّ نداء النظام.",
-  "واصفات الملفّات والتدفّقات القياسية",
-  "تُعرّف النواة كل ملفّ أو مقبس أو أنبوب مفتوح بعدد صحيح صغير: <strong>واصف ملفّ (fd)</strong>. وكل عملية تبدأ بثلاثة، اصطلاحًا:",
-  "ولهذا تذهب التشخيصات إلى fd 2 (كي لا تلوّث stdout المُوجَّه بأنبوب)، ولهذا يُرجِع <code>os.Stdin.Fd()</code> القيمة <code>0</code>. هذا يعمل في أي مكان:",
-  "ولأنها قيم <code>*os.File</code> عادية، يمكنك إعادة توجيهها، أو تسليمها لعملية ابنة، أو بناء <a href=\"/stdlib/cli-with-flag/\">CLI قابل للاختبار</a> بحقن كاتبيك الخاصّين بدل تثبيت <code>os.Stdout</code>.",
-  "النزول إلى طبقة النداءات",
-  "حين لا تكشف الواجهة المحمولة ما تحتاجه، تستدعي نظام التشغيل مباشرةً. حزمة <code>syscall</code> القياسية <strong>مُجمَّدة</strong>؛ والموطن المُصان هو <code>golang.org/x/sys/unix</code> (و<code>/windows</code>):",
-  "لاحظ <strong>وسم البناء</strong> (<code>//go:build linux</code>): النداءات الخام خاصّة بالمنصّة، فتعزلها في ملفّها الخاصّ وتوفّر بديلًا محمولًا لأنظمة التشغيل الأخرى.",
-  "نداءات النظام الشائعة وأغلفتها في Go",
-  "كل شيء في هذا المسار تقريبًا نداء نظام تحت اسم أودّ:",
-  "رؤية النداءات: strace / dtrace",
-  "أفضل طريقة لفهم ما يطلبه برنامجك من النواة هي مراقبته:",
-  "<span>🐹 ابقَ محمولًا؛ وانزِل بتعمّد</span>",
-  "طريقة Go أن تعيش في الطبقة المحمولة (<code>os</code>، <code>io</code>، <code>net</code>) وتعامل النداءات الخام كخيار متعمَّد معزول. وحين تحتاجها فعلًا، فضّل <code>golang.org/x/sys</code> على حزمة <code>syscall</code> المُجمَّدة، وضع الكود خلف وسوم بناء، وغلّفه في واجهة محمولة صغيرة كي لا تهتمّ بقيّة برنامجك بأي نظام تشغيل يعمل عليه. ومعظم لحظات «أحتاج نداء نظام» يتبيّن أن لها مساعِد <code>os</code>/<code>x/sys</code> أصلًا.",
-  "<span>⚠️ نداءات النظام خاصّة بالمنصّة ومعرّضة للأخطاء</span>",
-  "النداءات الخام تتجاوز محمولية Go وبعض أمانها. <strong>الثوابت والتواقيع تختلف بحسب نظام التشغيل</strong> (رايات <code>O_*</code>، أرقام <code>ioctl</code>)، فيجب وسم كود النداءات ببناء لكل منصّة وإلا لم يُصرَّف في غيرها. <strong>افحص دائمًا الخطأ والعدد المُرجَع</strong> — فـ <code>write</code> قد ينجح جزئيًّا. و<strong>الواصفات تتسرّب</strong>: كل <code>Open</code> يحتاج <code>Close</code> مقابلًا (استعمل <code>defer</code>)، وإلا استنزفت حدّ fd للعملية. وعند الشكّ، استعمل غلاف <code>os</code>، الذي يتولّى إعادات المحاولة (<code>EINTR</code>) والإدخال/الإخراج الجزئيّ ومُنهيات (finalizers) نيابةً عنك.",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/why-go-for-systems/\">لماذا Go لأعمال الأنظمة</a> — الطبقة المحمولة التي تجلس تحتها هذه النداءات.",
-  "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — أغلفة <code>os</code> فوق نداءات الملفّات.",
-  "<a href=\"/systems/pipes/\">الأنابيب</a> — واصفات موصولة بين العمليّات.",
-  "<a href=\"/internals/scheduler-internals/\">المجدوِل (البنية الداخلية)</a> — نداءات <code>futex</code>/<code>epoll</code> التي يكشفها <code>strace</code>.",
-  "التالي: أول مورد نظام ستعمل معه — <a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو نداء النظام؟</span> ",
-  " <span>الآليّة التي يستعملها برنامج لطلب خدمة من نواة نظام التشغيل — فتح ملفّ، كتابة بايتات، إنشاء عملية — عابرًا من فضاء المستخدم إلى فضاء النواة</span> ",
-  " <span>استدعاء دالة في حزمة Go أخرى</span> ",
-  " <span>طلب شبكة</span> ",
-  " <span>استدعاء لجامع المهملات</span> ",
-  " <span>كود فضاء المستخدم لا يستطيع لمس العتاد أو بُنى بيانات النواة مباشرةً. ونداء النظام هو المدخل المضبوط: يقفز إلى النواة، التي تُجري العملية المُمتازة (إدخال/إخراج، إنشاء عملية، تعيين ذاكرة) ثم تعود. وos.Open وos.Read وغيرهما أغلفة رفيعة فوق نداءات النظام.</span> ",
-  " 2.\n<span>في Go، ماذا تستعمل عادةً بدل استدعاء نداءات النظام مباشرةً؟</span> ",
-  " <span>حزم os وio وnet — أغلفة محمولة؛ تنزل إلى syscall/x/sys فقط للنداءات الخاصّة بالمنصّة</span> ",
-  " <span>دائمًا حزمة syscall الخام</span> ",
-  " <span>cgo ودوال C</span> ",
-  " <span>assembly مضمّن</span> ",
-  " <span>os.Open وos.ReadFile وnet.Dial وأخواتها تغلّف النداءات محمولًا. والجأ إلى حزمة syscall أو golang.org/x/sys/unix فقط حين تحتاج ما لا تكشفه الواجهة المحمولة (راية بعينها، ioctl) — واحرسه بوسوم بناء.</span> ",
-  " 3.\n<span>ما هي واصفات الملفّات 0 و1 و2؟</span> ",
-  " <span>الإدخال القياسيّ، والإخراج القياسيّ، والخطأ القياسيّ — التدفّقات الثلاثة التي تبدأ بها كل عملية</span> ",
-  " <span>أول ثلاثة ملفّات في المجلّد الحاليّ</span> ",
-  " <span>رموز أخطاء</span> ",
-  " <span>مسجّلات المعالج</span> ",
-  " <span>واصف الملفّ عدد صحيح صغير تستعمله النواة لتعريف ملفّ مفتوح (أو مقبس أو أنبوب أو جهاز). واصطلاحًا تبدأ كل عملية بـ 0 = stdin، 1 = stdout، 2 = stderr — ولهذا os.Stdin.Fd() هو 0 وتكتب الأخطاء إلى fd 2.</span> ",
-  " 4.\n<span>لماذا يُفضَّل golang.org/x/sys على حزمة syscall القياسية للكود الجديد؟</span> ",
-  " <span>حزمة syscall القياسية مُجمَّدة؛ وx/sys مُصانة وأكمل وتتابع ميزات النواة الجديدة</span> ",
-  " <span>x/sys أسرع في زمن التشغيل</span> ",
-  " <span>syscall لم تعد تعمل إطلاقًا</span> ",
-  " <span>x/sys يُزيل الحاجة إلى وسوم البناء</span> ",
-  " <span>حزمة syscall في المكتبة القياسية مُجمَّدة فعليًّا (تُبقى للتوافق). وgolang.org/x/sys/unix (و/windows) هي الموطن المُصان بنشاط للنداءات والثوابت منخفضة المستوى، فالكود الجديد الخاصّ بالمنصّة ينبغي أن يستعملها.</span> ",
-  " 5.\n<span>كيف ترى بالضبط أي نداءات نظام يُجريها برنامج؟</span> ",
-  " <span>strace على Linux (أو dtruss على macOS) يتتبّع النداءات التي تُصدِرها عملية</span> ",
-  " <span>go vet -syscalls</span> ",
-  " <span>GODEBUG=syscalls=1</span> ",
-  " <span>لا تستطيع رصد نداءات النظام</span> ",
-  " <span>strace -f ./prog (Linux) أو sudo dtruss ./prog (macOS) يطبع كل نداء بمعاملاته ونتيجته — لا يُقدَّر بثمن لرؤية نداءات mmap لـ stacks الـ goroutines، وfutex للجدولة، وepoll للإدخال/الإخراج، وما يفعله كود ملفّاتك/شبكتك فعلًا.</span> "
+ {
+  "en": "🎟️ Analogy",
+  "ar": "<span>🎟️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Your program lives in a guarded lobby (user space) and can’t walk into the vault (the kernel, hardware, other processes’ memory) on its own. To get anything done — read a file, send bytes, spawn a process — it slides a request through a single guarded window: a system call. The guard (the kernel) checks permissions, performs the privileged operation, and hands back a result. Every os.Open, every conn.Write, is ultimately a slip passed through that window.",
+  "ar": "يعيش برنامجك في بهو محروس (فضاء المستخدم) ولا يستطيع الدخول إلى الخزنة (النواة، العتاد، ذاكرة العمليّات الأخرى) بمفرده. ولإنجاز أي شيء — قراءة ملفّ، إرسال بايتات، تفريخ عملية — يمرّر طلبًا عبر نافذة محروسة واحدة: <strong>نداء النظام</strong>. الحارس (النواة) يفحص الأذونات، ويُجري العملية المُمتازة، ويعيد نتيجة. كل <code>os.Open</code>، وكل <code>conn.Write</code>، هو في النهاية قسيمة تُمرَّر عبر تلك النافذة."
+ },
+ {
+  "en": "The user/kernel boundary",
+  "ar": "حدّ المستخدم/النواة"
+ },
+ {
+  "en": "Code you write runs in user space, which can’t directly touch hardware, kernel memory, or another process. The OS exposes its services through system calls — controlled entry points that trap into kernel space, do the privileged work, and return. Opening a file (open), reading bytes (read), creating a process (fork/exec), mapping memory (mmap): all syscalls.",
+  "ar": "الكود الذي تكتبه يعمل في <strong>فضاء المستخدم</strong>، الذي لا يستطيع لمس العتاد أو ذاكرة النواة أو عملية أخرى مباشرةً. ويكشف نظام التشغيل خدماته عبر <strong>نداءات النظام</strong> — مداخل مضبوطة <em>تقفز</em> إلى <strong>فضاء النواة</strong>، تُجري العمل المُمتاز، ثم تعود. فتح ملفّ (<code>open</code>)، قراءة بايتات (<code>read</code>)، إنشاء عملية (<code>fork</code>/<code>exec</code>)، تعيين ذاكرة (<code>mmap</code>): كلها نداءات نظام."
+ },
+ {
+  "en": "You rarely issue syscalls by hand — os, io, and net wrap them portably. But knowing the layer exists explains everything underneath: what a file descriptor is, why I/O can block, and what strace shows you.",
+  "ar": "نادرًا ما تُصدِر النداءات يدويًا — <code>os</code> و<code>io</code> و<code>net</code> تغلّفها محمولًا. لكن معرفة وجود الطبقة يفسّر <em>كل شيء</em> تحتها: ما واصف الملفّ، ولماذا قد يحجب الإدخال/الإخراج، وما يُظهره <code>strace</code>."
+ },
+ {
+  "en": "Making syscalls directly",
+  "ar": "إجراء نداءات النظام مباشرةً"
+ },
+ {
+  "en": "You don’t need to call syscalls by hand, but doing it once makes the boundary concrete. The syscall package exposes thin portable wrappers — here we call write(2) straight to fd 1, trigger a real errno, ask the kernel for a pipe(2), and read our PID. Every line below is a genuine trap into the kernel, and it runs right here:",
+  "ar": "لا <em>تحتاج</em> إلى استدعاء نداءات النظام يدويًا، لكن فعلها مرّة يجسّد الحدّ. حزمة <code>syscall</code> تكشف أغلفة محمولة رفيعة — هنا نستدعي <code>write(2)</code> مباشرةً إلى fd 1، ونُطلِق <code>errno</code> حقيقيًّا، ونطلب من النواة <code>pipe(2)</code>، ونقرأ معرّفنا (PID). كل سطر أدناه قفزةٌ فعلية إلى النواة، وهو يعمل هنا مباشرةً:"
+ },
+ {
+  "en": "strace on that program would show write, pipe2, read, and getpid lines. The os package wraps exactly these calls, adding EINTR retries, partial-I/O handling, and a *os.File around the bare integer fd — which is why you normally use os.WriteFile instead of syscall.Write.",
+  "ar": "<code>strace</code> على ذلك البرنامج سيُظهر أسطر <code>write</code> و<code>pipe2</code> و<code>read</code> و<code>getpid</code>. وحزمة <code>os</code> تغلّف هذه النداءات بالضبط، مضيفةً إعادات محاولة <code>EINTR</code>، ومعالجة الإدخال/الإخراج الجزئيّ، و<code>*os.File</code> حول الـ fd الصحيح الخام — ولهذا تستعمل عادةً <code>os.WriteFile</code> بدل <code>syscall.Write</code>."
+ },
+ {
+  "en": "The error model: errno",
+  "ar": "نموذج الأخطاء: errno"
+ },
+ {
+  "en": "A syscall doesn’t return a Go error — the kernel returns a small integer errno on failure. Go represents it as syscall.Errno, which implements error, so you compare against named constants with errors.Is:",
+  "ar": "نداء النظام لا يُرجِع <code>error</code> في Go — بل تُرجِع النواة عددًا صحيحًا صغيرًا هو <strong>errno</strong> عند الإخفاق. وتمثّله Go كـ <a href=\"https://pkg.go.dev/syscall#Errno\"><code>syscall.Errno</code></a>، الذي يطبّق <code>error</code>، فتقارن مقابل ثوابت مسمّاة بـ <code>errors.Is</code>:"
+ },
+ {
+  "en": "The portable os/io wrappers handle EINTR retries for you — another reason to prefer them. When you do hold a raw error, errors.Is(err, syscall.E…) is how you branch on it.",
+  "ar": "أغلفة <code>os</code>/<code>io</code> المحمولة تتولّى إعادات محاولة <code>EINTR</code> نيابةً عنك — سبب آخر لتفضيلها. وحين <em>تمسك</em> خطأً خامًا، فـ <code>errors.Is(err, syscall.E…)</code> هو كيف تتفرّع عليه."
+ },
+ {
+  "en": "Syscall, RawSyscall, and the scheduler",
+  "ar": "Syscall وRawSyscall والمجدوِل"
+ },
+ {
+  "en": "Under the wrappers sit two primitives: syscall.Syscall(trap, a1, a2, a3) and syscall.RawSyscall. The difference is pure systems Go, and it ties straight to the scheduler:",
+  "ar": "تحت الأغلفة يقع بدائيّان: <code>syscall.Syscall(trap, a1, a2, a3)</code> و<code>syscall.RawSyscall</code>. والفرق Go أنظمة خالصة، ويرتبط مباشرةً بـ <a href=\"/internals/scheduler-internals/\">المجدوِل</a>:"
+ },
+ {
+  "en": "Syscall wraps the call in runtime.entersyscall / exitsyscall. Before a potentially blocking call it tells the runtime “I’m about to block in the kernel,” so the scheduler can detach this goroutine’s P and hand it to another thread — your other goroutines keep running. On return it re-acquires a P.",
+  "ar": "<strong><code>Syscall</code></strong> يغلّف النداء بـ <code>runtime.entersyscall</code> / <code>exitsyscall</code>. قبل نداء <em>قد يحجب</em>، يخبر الـ runtime «أنا على وشك الحجب في النواة»، فيستطيع المجدوِل <strong>فصل P الخاصّ بهذه الـ goroutine وتسليمه لخيط آخر</strong> — فتظلّ بقيّة الـ goroutines الخاصة بك تعمل. وعند العودة يعيد اكتساب P."
+ },
+ {
+  "en": "RawSyscall skips that bookkeeping. It’s only safe for calls that never block (like getpid), because parking and re-acquiring a P needlessly would cost throughput.",
+  "ar": "<strong><code>RawSyscall</code></strong> يتخطّى ذلك المسك. وهو آمن فقط للنداءات التي <em>لا</em> تحجب أبدًا (كـ <code>getpid</code>)، لأن ركن P وإعادة اكتسابه بلا داعٍ سيكلّف الإنتاجية."
+ },
+ {
+  "en": "That handoff is exactly why “a blocking syscall doesn’t stall everything” — the mechanism is implemented right here at the syscall boundary.",
+  "ar": "ذلك التسليم هو بالضبط لماذا «نداء نظام محجوب لا يُجمِّد كل شيء» — فالآليّة مطبَّقة هنا تمامًا عند حدّ نداء النظام."
+ },
+ {
+  "en": "File descriptors and the standard streams",
+  "ar": "واصفات الملفّات والتدفّقات القياسية"
+ },
+ {
+  "en": "The kernel identifies every open file, socket, or pipe by a small integer: a file descriptor (fd). Every process starts with three, by convention:",
+  "ar": "تُعرّف النواة كل ملفّ أو مقبس أو أنبوب مفتوح بعدد صحيح صغير: <strong>واصف ملفّ (fd)</strong>. وكل عملية تبدأ بثلاثة، اصطلاحًا:"
+ },
+ {
+  "en": "That’s why diagnostics go to fd 2 (so they don’t pollute piped stdout), and why os.Stdin.Fd() returns 0. This runs anywhere:",
+  "ar": "ولهذا تذهب التشخيصات إلى fd 2 (كي لا تلوّث stdout المُوجَّه بأنبوب)، ولهذا يُرجِع <code>os.Stdin.Fd()</code> القيمة <code>0</code>. هذا يعمل في أي مكان:"
+ },
+ {
+  "en": "Because they’re ordinary *os.File values, you can redirect them, hand them to a child process, or build a testable CLI by injecting your own writers instead of hard-coding os.Stdout.",
+  "ar": "ولأنها قيم <code>*os.File</code> عادية، يمكنك إعادة توجيهها، أو تسليمها لعملية ابنة، أو بناء <a href=\"/stdlib/cli-with-flag/\">CLI قابل للاختبار</a> بحقن كاتبيك الخاصّين بدل تثبيت <code>os.Stdout</code>."
+ },
+ {
+  "en": "Dropping to the syscall layer",
+  "ar": "النزول إلى طبقة النداءات"
+ },
+ {
+  "en": "When the portable API doesn’t expose what you need, you call the OS directly. The standard syscall package is frozen; the maintained home is golang.org/x/sys/unix (and /windows):",
+  "ar": "حين لا تكشف الواجهة المحمولة ما تحتاجه، تستدعي نظام التشغيل مباشرةً. حزمة <code>syscall</code> القياسية <strong>مُجمَّدة</strong>؛ والموطن المُصان هو <code>golang.org/x/sys/unix</code> (و<code>/windows</code>):"
+ },
+ {
+  "en": "Note the build tag (//go:build linux): raw syscalls are platform-specific, so you isolate them in their own file and provide a portable fallback for other OSes.",
+  "ar": "لاحظ <strong>وسم البناء</strong> (<code>//go:build linux</code>): النداءات الخام خاصّة بالمنصّة، فتعزلها في ملفّها الخاصّ وتوفّر بديلًا محمولًا لأنظمة التشغيل الأخرى."
+ },
+ {
+  "en": "Common syscalls and their Go wrappers",
+  "ar": "نداءات النظام الشائعة وأغلفتها في Go"
+ },
+ {
+  "en": "Almost everything in this track is a syscall under a friendlier name:",
+  "ar": "كل شيء في هذا المسار تقريبًا نداء نظام تحت اسم أودّ:"
+ },
+ {
+  "en": "Seeing the calls: strace / dtrace",
+  "ar": "رؤية النداءات: strace / dtrace"
+ },
+ {
+  "en": "The best way to understand what your program asks of the kernel is to watch it:",
+  "ar": "أفضل طريقة لفهم ما يطلبه برنامجك من النواة هي مراقبته:"
+ },
+ {
+  "en": "🐹 Stay portable; reach down deliberately",
+  "ar": "<span>🐹 ابقَ محمولًا؛ وانزِل بتعمّد</span>"
+ },
+ {
+  "en": "The Go way is to live in the portable layer (os, io, net) and treat raw syscalls as a deliberate, isolated choice. When you do need them, prefer golang.org/x/sys over the frozen syscall package, put the code behind build tags, and wrap it in a small portable interface so the rest of your program doesn’t care which OS it’s on. Most “I need a syscall” moments turn out to have an os/x/sys helper already.",
+  "ar": "طريقة Go أن تعيش في الطبقة المحمولة (<code>os</code>، <code>io</code>، <code>net</code>) وتعامل النداءات الخام كخيار متعمَّد معزول. وحين تحتاجها فعلًا، فضّل <code>golang.org/x/sys</code> على حزمة <code>syscall</code> المُجمَّدة، وضع الكود خلف وسوم بناء، وغلّفه في واجهة محمولة صغيرة كي لا تهتمّ بقيّة برنامجك بأي نظام تشغيل يعمل عليه. ومعظم لحظات «أحتاج نداء نظام» يتبيّن أن لها مساعِد <code>os</code>/<code>x/sys</code> أصلًا."
+ },
+ {
+  "en": "⚠️ Syscalls are platform-specific and error-prone",
+  "ar": "<span>⚠️ نداءات النظام خاصّة بالمنصّة ومعرّضة للأخطاء</span>"
+ },
+ {
+  "en": "Raw calls bypass Go’s portability and some of its safety. Constants and signatures differ by OS (O_* flags, ioctl numbers), so syscall code must be build-tagged per platform or it won’t compile elsewhere. Always check the error and the returned count — a write can succeed partially. And descriptors leak: every Open needs a matching Close (use defer), or you’ll exhaust the process’s fd limit. When in doubt, use the os wrapper, which handles retries (EINTR), partial I/O, and finalizers for you.",
+  "ar": "النداءات الخام تتجاوز محمولية Go وبعض أمانها. <strong>الثوابت والتواقيع تختلف بحسب نظام التشغيل</strong> (رايات <code>O_*</code>، أرقام <code>ioctl</code>)، فيجب وسم كود النداءات ببناء لكل منصّة وإلا لم يُصرَّف في غيرها. <strong>افحص دائمًا الخطأ والعدد المُرجَع</strong> — فـ <code>write</code> قد ينجح جزئيًّا. و<strong>الواصفات تتسرّب</strong>: كل <code>Open</code> يحتاج <code>Close</code> مقابلًا (استعمل <code>defer</code>)، وإلا استنزفت حدّ fd للعملية. وعند الشكّ، استعمل غلاف <code>os</code>، الذي يتولّى إعادات المحاولة (<code>EINTR</code>) والإدخال/الإخراج الجزئيّ ومُنهيات (finalizers) نيابةً عنك."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "why Go for systems — the portable layer these calls sit beneath.",
+  "ar": "<a href=\"/systems/why-go-for-systems/\">لماذا Go لأعمال الأنظمة</a> — الطبقة المحمولة التي تجلس تحتها هذه النداءات."
+ },
+ {
+  "en": "files & directories — the os wrappers over file syscalls.",
+  "ar": "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — أغلفة <code>os</code> فوق نداءات الملفّات."
+ },
+ {
+  "en": "pipes — fds wired between processes.",
+  "ar": "<a href=\"/systems/pipes/\">الأنابيب</a> — واصفات موصولة بين العمليّات."
+ },
+ {
+  "en": "the scheduler (internals) — the futex/epoll calls strace reveals.",
+  "ar": "<a href=\"/internals/scheduler-internals/\">المجدوِل (البنية الداخلية)</a> — نداءات <code>futex</code>/<code>epoll</code> التي يكشفها <code>strace</code>."
+ },
+ {
+  "en": "Next: the first system resource you’ll work with — files & directories.",
+  "ar": "التالي: أول مورد نظام ستعمل معه — <a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is a system call?",
+  "ar": " 1.\n<span>ما هو نداء النظام؟</span> "
+ },
+ {
+  "en": "The mechanism a program uses to request a service from the OS kernel — open a file, write bytes, create a process — crossing from user space to kernel space",
+  "ar": " <span>الآليّة التي يستعملها برنامج لطلب خدمة من نواة نظام التشغيل — فتح ملفّ، كتابة بايتات، إنشاء عملية — عابرًا من فضاء المستخدم إلى فضاء النواة</span> "
+ },
+ {
+  "en": "A function call to another Go package",
+  "ar": " <span>استدعاء دالة في حزمة Go أخرى</span> "
+ },
+ {
+  "en": "A network request",
+  "ar": " <span>طلب شبكة</span> "
+ },
+ {
+  "en": "A call to the garbage collector",
+  "ar": " <span>استدعاء لجامع المهملات</span> "
+ },
+ {
+  "en": "User-space code can't touch hardware or kernel data structures directly. A syscall is the controlled doorway: it traps into the kernel, which performs the privileged operation (I/O, process creation, memory mapping) and returns. os.Open, os.Read, etc. are thin wrappers over syscalls.",
+  "ar": " <span>كود فضاء المستخدم لا يستطيع لمس العتاد أو بُنى بيانات النواة مباشرةً. ونداء النظام هو المدخل المضبوط: يقفز إلى النواة، التي تُجري العملية المُمتازة (إدخال/إخراج، إنشاء عملية، تعيين ذاكرة) ثم تعود. وos.Open وos.Read وغيرهما أغلفة رفيعة فوق نداءات النظام.</span> "
+ },
+ {
+  "en": "2.In Go, what do you normally use instead of calling syscalls directly?",
+  "ar": " 2.\n<span>في Go، ماذا تستعمل عادةً بدل استدعاء نداءات النظام مباشرةً؟</span> "
+ },
+ {
+  "en": "The os, io, and net packages — portable wrappers; you drop to syscall/x/sys only for platform-specific calls",
+  "ar": " <span>حزم os وio وnet — أغلفة محمولة؛ تنزل إلى syscall/x/sys فقط للنداءات الخاصّة بالمنصّة</span> "
+ },
+ {
+  "en": "Always the raw syscall package",
+  "ar": " <span>دائمًا حزمة syscall الخام</span> "
+ },
+ {
+  "en": "cgo and C functions",
+  "ar": " <span>cgo ودوال C</span> "
+ },
+ {
+  "en": "Inline assembly",
+  "ar": " <span>assembly مضمّن</span> "
+ },
+ {
+  "en": "os.Open, os.ReadFile, net.Dial and friends wrap the syscalls portably. Reach for the syscall package or golang.org/x/sys/unix only when you need something the portable API doesn't expose (a specific flag, an ioctl) — and guard it with build tags.",
+  "ar": " <span>os.Open وos.ReadFile وnet.Dial وأخواتها تغلّف النداءات محمولًا. والجأ إلى حزمة syscall أو golang.org/x/sys/unix فقط حين تحتاج ما لا تكشفه الواجهة المحمولة (راية بعينها، ioctl) — واحرسه بوسوم بناء.</span> "
+ },
+ {
+  "en": "3.What are file descriptors 0, 1, and 2?",
+  "ar": " 3.\n<span>ما هي واصفات الملفّات 0 و1 و2؟</span> "
+ },
+ {
+  "en": "Standard input, standard output, and standard error — the three streams every process starts with",
+  "ar": " <span>الإدخال القياسيّ، والإخراج القياسيّ، والخطأ القياسيّ — التدفّقات الثلاثة التي تبدأ بها كل عملية</span> "
+ },
+ {
+  "en": "The first three files in the current directory",
+  "ar": " <span>أول ثلاثة ملفّات في المجلّد الحاليّ</span> "
+ },
+ {
+  "en": "Error codes",
+  "ar": " <span>رموز أخطاء</span> "
+ },
+ {
+  "en": "CPU registers",
+  "ar": " <span>مسجّلات المعالج</span> "
+ },
+ {
+  "en": "A file descriptor is a small integer the kernel uses to identify an open file (or socket, pipe, device). By convention every process starts with 0 = stdin, 1 = stdout, 2 = stderr — which is why os.Stdin.Fd() is 0 and you write errors to fd 2.",
+  "ar": " <span>واصف الملفّ عدد صحيح صغير تستعمله النواة لتعريف ملفّ مفتوح (أو مقبس أو أنبوب أو جهاز). واصطلاحًا تبدأ كل عملية بـ 0 = stdin، 1 = stdout، 2 = stderr — ولهذا os.Stdin.Fd() هو 0 وتكتب الأخطاء إلى fd 2.</span> "
+ },
+ {
+  "en": "4.Why is golang.org/x/sys preferred over the standard syscall package for new code?",
+  "ar": " 4.\n<span>لماذا يُفضَّل golang.org/x/sys على حزمة syscall القياسية للكود الجديد؟</span> "
+ },
+ {
+  "en": "The std syscall package is frozen; x/sys is maintained, more complete, and tracks new kernel features",
+  "ar": " <span>حزمة syscall القياسية مُجمَّدة؛ وx/sys مُصانة وأكمل وتتابع ميزات النواة الجديدة</span> "
+ },
+ {
+  "en": "x/sys is faster at runtime",
+  "ar": " <span>x/sys أسرع في زمن التشغيل</span> "
+ },
+ {
+  "en": "syscall doesn't work at all anymore",
+  "ar": " <span>syscall لم تعد تعمل إطلاقًا</span> "
+ },
+ {
+  "en": "x/sys removes the need for build tags",
+  "ar": " <span>x/sys يُزيل الحاجة إلى وسوم البناء</span> "
+ },
+ {
+  "en": "The standard library's syscall package is effectively frozen (kept for compatibility). golang.org/x/sys/unix (and /windows) is the actively-maintained home for low-level OS calls and constants, so new platform-specific code should use it.",
+  "ar": " <span>حزمة syscall في المكتبة القياسية مُجمَّدة فعليًّا (تُبقى للتوافق). وgolang.org/x/sys/unix (و/windows) هي الموطن المُصان بنشاط للنداءات والثوابت منخفضة المستوى، فالكود الجديد الخاصّ بالمنصّة ينبغي أن يستعملها.</span> "
+ },
+ {
+  "en": "5.How do you see exactly which system calls a program makes?",
+  "ar": " 5.\n<span>كيف ترى بالضبط أي نداءات نظام يُجريها برنامج؟</span> "
+ },
+ {
+  "en": "strace on Linux (or dtruss on macOS) traces the syscalls a process issues",
+  "ar": " <span>strace على Linux (أو dtruss على macOS) يتتبّع النداءات التي تُصدِرها عملية</span> "
+ },
+ {
+  "en": "go vet -syscalls",
+  "ar": " <span>go vet -syscalls</span> "
+ },
+ {
+  "en": "GODEBUG=syscalls=1",
+  "ar": " <span>GODEBUG=syscalls=1</span> "
+ },
+ {
+  "en": "You can't observe syscalls",
+  "ar": " <span>لا تستطيع رصد نداءات النظام</span> "
+ },
+ {
+  "en": "strace -f ./prog (Linux) or sudo dtruss ./prog (macOS) prints every syscall with its arguments and result — invaluable for seeing the mmap calls for goroutine stacks, futex for scheduling, epoll for I/O, and what your file/network code actually does.",
+  "ar": " <span>strace -f ./prog (Linux) أو sudo dtruss ./prog (macOS) يطبع كل نداء بمعاملاته ونتيجته — لا يُقدَّر بثمن لرؤية نداءات mmap لـ stacks الـ goroutines، وfutex للجدولة، وepoll للإدخال/الإخراج، وما يفعله كود ملفّاتك/شبكتك فعلًا.</span> "
+ }
 ]

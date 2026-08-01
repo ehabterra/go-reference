@@ -1,66 +1,258 @@
 [
-  "<span>🪂 تشبيه تقريبي</span>",
-  "فكّر في <code>defer</code> كحزمك للمظلّة لحظة صعودك إلى الطائرة: تجهّز التنظيف مبكرًا بحيث <em>ينتشر دائمًا</em> أثناء الهبوط، أيًّا كانت نهاية الرحلة. والـ <code>panic</code> هو شدّ مقعد القذف — كل شيء يتفكّك (unwind) بسرعة، لكن كل مظلّة محزومة (<code>defer</code>) لا تزال تنفتح في طريق الخروج. أما <code>recover</code>، المخبوء داخل defer، فهو الشخص الوحيد الذي يستطيع أن يمسك بالمقود في منتصف السقوط ويُهبط الطائرة بدلًا من تحطّمها.",
-  "defer: تنظيف يعمل دائمًا",
-  "الـ <code>defer</code> يجدول استدعاء دالة لِما بعد أن <strong>تعود الدالة المُحيطة</strong> — مهما كانت <em>كيفية</em> عودتها: <code>return</code> عادي، أو <code>return</code> من عمق فرع، أو panic يتفكّك من خلالها. وهذا الضمان هو السبب في أن <code>defer</code> هو الموضع الاصطلاحي للتحرير-بعد-الاكتساب: افتح ثم <code>defer Close</code>، اقفل ثم <code>defer Unlock</code>. يجلس التنظيف جنبًا إلى جنب مع الاكتساب، ولا يمكنك أن تنساه على مسار عودة مبكرة ما.",
-  "قاعدتان تحكمان <em>ما</em> يراه الاستدعاء المؤجّل، وهما تُوقِعان الناس باستمرار:",
-  "<strong>ترتيب LIFO.</strong> الاستدعاءات المؤجّلة تعمل آخِرها-جدولةً-أولًا، مثل stack. اكتسِب A ثم B، فيُحرَّران B ثم A — ترتيب التداخل الطبيعي.",
-  "<strong>الوسائط تُقيَّم في وقت الـ defer.</strong> في اللحظة التي يُنفَّذ فيها <code>defer f(x)</code>، يُقرَأ <code>x</code> ويُجمَّد؛ ولا ينتظر إلا الـ <em>استدعاء</em> حتى العودة. والـ <strong>closure</strong> المؤجّل بلا وسائط هو الاستثناء — فهو يقرأ المتغيّرات حين يعمل فعلًا، فيرصد قيمها النهائية.",
-  "اقرأ المُخرَج بعناية: السطران غير المؤجّلين يُطبَعان أولًا، ثم تُطلَق الـ defers بالعكس. الـ <code>snapshot:</code> يُظهر <code>first</code> (الوسيطة مُجمَّدة في وقت الـ defer)، بينما <code>closure sees:</code> يُظهر <code>final</code> (الـ closure يقرأ <code>x</code> حين يعمل).",
-  "الدواخل: stack defer لكل دالة",
-  "كل goroutine تحمل قائمة بالـ defers المُعلَّقة للدوال الموجودة حاليًا على stack خاصّتها. وعبارة <code>defer</code> تدفع مُدخَلًا (الدالة بالإضافة إلى وسائطها المُقيَّمة سلفًا)؛ ويُخرِجها return أو panic ويُشغّلها بترتيب LIFO. وتجعل Go الحديثة (1.14+) الحالة الشائعة — عدد ثابت من الـ defers في دالة — شبه مجّانية بتخصيص السجلّات سطريًّا على الـ stack بدلًا من الـ heap، فيكون <code>defer</code> رخيصًا بما يكفي للمسارات الساخنة. ولا تزال الـ defers في حلقة (loop) تتراكم حتى تعود الدالة، فالتأجيل داخل حلقة طويلة العمل هو الموضع الوحيد الذي يُنتبَه إليه (انقل العمل إلى دالة مساعدة تعود في كل تكرار، أو استدعِ صراحةً).",
-  "panic يتفكّك، recover يلتقط",
-  "الـ <code>panic</code> يُوقف التنفيذ العادي ويبدأ <strong>تفكيك</strong> (unwinding) الـ stack — لكنه يُشغّل كل <code>defer</code> مُعلَّق في طريقه للأعلى، بترتيب LIFO، تمامًا كما تفعل عودة نظيفة. وإن استدعت دالة مؤجّلة <code>recover()</code>، توقّف التفكيك <strong>هناك</strong>: يُرجِع <code>recover</code> القيمة المُمرَّرة إلى <code>panic</code>، ويستأنف التنفيذ <em>عاديًا</em> في مُستدعي الدالة التي استردّت (يُتخطّى بقية جسدها، لكن تظل defers الأخرى تعمل). وإن لم يسترد شيء، يبلغ الـ panic قمة stack الـ goroutine ويتحطّم البرنامج مع stack trace.",
-  "أهمّ قاعدة على الإطلاق: <strong>الـ <code>recover()</code> لا يفعل شيئًا إلا داخل دالة مؤجّلة أثناء panic.</strong> فإن استُدعي في أي مكان آخر — في الجسد العادي، أو حين لا يوجد panic — فإنه يُرجِع <code>nil</code> فقط. وأنفع تطبيق هو الاسترداد عند <strong>حدّ</strong> (boundary): تحويل panic إلى <code>error</code> عادي مُرجَع، كي تظل الطبقة فوقه (خادم، أو worker pool، أو CLI) تعمل. وقيمة الإرجاع المُسمّاة (named return) هي المفتاح — فالـ closure المؤجّل يُسنِد إليها بعد أن يكون <code>return</code> قد ضبطها:",
-  "الـ closures المؤجّلة وقِيَم الإرجاع المُسمّاة",
-  "نمط الحدّ يعتمد على ميزة أعمق: يستطيع الـ closure المؤجّل أن <strong>يقرأ ويُعدّل قِيَم الإرجاع المُسمّاة</strong> بعد أن تُنفَّذ عبارة <code>return</code>. فـ <code>return n</code> أولًا <em>يُسنِد</em> إلى النتيجة المُسمّاة، ثم تُطلَق الـ defers، ثم تُسلَّم القيمة (المُعاد كتابتها ربّما) إلى المُستدعي. وهذا مفيد أحيانًا فيما يتجاوز recover — مثلًا، لفّ كل خطأ تُرجِعه دالة بتعليق مشترك واحد:",
-  "نمط الاسترداد-عند-الحدّ",
-  "الأنظمة الحقيقية تضع recover واحدًا بالضبط عند كل <em>نقطة دخول</em> إلى عمل غير موثوق أو قابل للفشل — مُعالِج HTTP لكل طلب، أو مهمّة لكل عمل في worker pool. فوحدة واحدة يمكن أن تنفجر دون أن تُسقط البقية. وهنا <code>guard</code> صغير يلفّ كل مهمّة كي تُحتوى مهمّة تُسبّب panic وتستمرّ الحلقة:",
-  "لاحظ ما <em>لا</em> يفعله recover هنا: ما إن يسترد <code>guard</code> المهمّة <code>b</code> حتى يُتخطّى بقية جسد <code>guard</code> (طباعة «ok») — فالاسترداد يستأنف بعد الدالة المؤجّلة، في مُستدعي <code>guard</code>، وهو الحلقة. والمهمّة <code>c</code> لا تزال تعمل لأن كل استدعاء حدّ خاصّ به. وإن أردت أن تسترد، وتقوم بتنظيف جزئي، ثم <em>تظل</em> تفشل بصوت عالٍ، فيمكنك <strong>إعادة panic</strong> باستدعاء <code>panic(r)</code> ثانيةً داخل الدالة المؤجّلة بعد المعالجة.",
-  "<span>⚠️ panic في goroutine لا تستردّه يُحطّم البرنامج كلّه</span>",
-  "الـ <code>recover</code> يعمل فقط على stack <strong>الـ goroutine الخاصّة به</strong>. فـ recover مؤجّل في <code>main</code> (أو أي goroutine أخرى) لا يمكنه التقاط panic مُثار في goroutine مختلفة:",
-  "لا يوجد أب يلتقطه. كل goroutine تُشغّل كودًا قد يُسبّب panic تحتاج إلى recover مؤجّل <strong>خاصّ بها</strong> في قمّتها. وهذا هو سبب أن worker pools وأُطر الخوادم تلفّ جسد كل goroutine في recover — انسَه، فتُسقط مهمّة سيّئة واحدة الخادم.",
-  "متى (لا) تُسبّب panic",
-  "الجأ إلى <code>panic</code> فقط حين تكون المتابعة بلا معنى:",
-  "المكتبة القياسية تتّبع هذا: الدوال تُرجِع أخطاء لحالات الفشل المتوقَّعة، وبواني <code>Must…</code> (<code>regexp.MustCompile</code>، <code>template.Must</code>) تُسبّب panic — لكن فقط لأنها مُعدّة للتهيئة على مستوى الحزمة حيث يكون ثابت سيّئ <em>هو</em> خطأ مبرمِج ينبغي أن يُوقف البرنامج فورًا.",
-  "<span>⚠️ لا تستخدم panic/recover كاستثناءات</span>",
-  "Go ليست لغة استثناءات عن قصد. واستخدام <code>panic</code>/<code>recover</code> لتدفّق التحكّم العادي يجعل الكود مفاجئًا وصعب المتابعة — يصير مسار الفشل خفيًّا، وهو بالضبط ما تتجنّبه قِيَم <code>error</code> في Go. أبقِ حالات panic نادرة، واستردّها عند حدّ واحد (مُعالِج طلب، أو نقطة دخول goroutine)، وحوّلها إلى <code>error</code> هناك. ولكل شيء آخر، أرجِع <code>error</code> — انظر <a href=\"/fundamentals/errors/\">الأخطاء</a>.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/errors/\">الأخطاء</a> — القِيَم التي ينبغي أن تُرجِعها لحالات الفشل <em>المتوقَّعة</em> بدلًا من إحداث panic.",
-  "<a href=\"/fundamentals/functions/\">الدوال</a> — قِيَم الإرجاع المُسمّاة، التي يعتمد عليها نمط recover.",
-  "<a href=\"/fundamentals/control-flow/\">تدفّق التحكّم</a> — كيف يندرج <code>defer</code> جنبًا إلى جنب مع <code>return</code> والحلقات والفروع.",
-  "<a href=\"/concurrency/goroutines/\">التزامن: الـ goroutines</a> — لماذا تحتاج كل goroutine إلى recover خاصّ بها.",
-  "التالي: تنظيم الكود في وحدات قابلة لإعادة الاستخدام يمكنك استيرادها وإصدارها — <a href=\"/fundamentals/packages-and-modules/\">الحزم والوحدات</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>متى تُقيَّم وسائط الاستدعاء المؤجّل؟</span> ",
-  " <span>فورًا، حين تعمل عبارة `defer` — لا حين تعود الدالة</span> ",
-  " <span>حين يُطلَق الاستدعاء المؤجّل فعلًا، في وقت العودة</span> ",
-  " <span>مرّتين — مرّة عند defer ومرّة عند return</span> ",
-  " <span>أبدًا؛ فـ defer لا يأخذ وسائط</span> ",
-  "<span>وسائط الاستدعاء المؤجّل تُقيَّم لحظة تنفيذ `defer`؛ والاستدعاء نفسه يعمل لاحقًا (LIFO) عند العودة. والـ *closure* المؤجّل مختلف — فهو يقرأ المتغيّرات حين يعمل، فيرى قيمها النهائية.</span>",
-  " 2.\n<span>أين يُوقف `recover()` فعلًا panic؟</span> ",
-  " <span>فقط حين يُستدعى مباشرةً داخل دالة مؤجّلة</span> ",
-  " <span>في أي مكان في جسد الدالة</span> ",
-  " <span>في أي دالة على stack الاستدعاء في أي وقت</span> ",
-  " <span>داخل استدعاء `panic()` نفسه</span> ",
-  "<span>الـ `recover()` يكون له أثر فقط حين يُستدعى من داخل دالة مؤجّلة أثناء panic. فإن استُدعي في أي مكان آخر أرجع nil ولم يفعل شيئًا. وذلك الاستدعاء المؤجّل يُوقف التفكيك ويستأنف التدفّق العادي في المُستدعي.</span>",
-  " 3.\n<span>أيّ موقف هو استخدام مناسب لـ `panic`؟</span> ",
-  " <span>خطأ مبرمِج غير قابل للاسترداد حقًّا — مثلًا حالة مستحيلة أو تهيئة مطلوبة فشلت</span> ",
-  " <span>ملف لم يُعثَر عليه</span> ",
-  " <span>إدخال مستخدم غير صالح في نموذج ويب</span> ",
-  " <span>في أي وقت تُرجِع فيه دالة خطأً</span> ",
-  "<span>الـ panic للأخطاء البرمجية والحالات غير القابلة للاسترداد، لا لحالات الفشل العادية. فالمشكلات المتوقَّعة (إدخال سيّئ، ملفات مفقودة، أخطاء شبكة) تُرجَع كقِيَم `error`. احتفظ بـ panic لـ «هذا لا ينبغي أن يحدث أبدًا».</span>",
-  " 4.\n<span>goroutine تُسبّب panic ولا يستردّها شيء. ماذا يحدث؟</span> ",
-  " <span>يتحطّم البرنامج كلّه — وrecover في main أو goroutine أخرى لا يمكنه التقاطه</span> ",
-  " <span>تموت تلك الـ goroutine فقط؛ ويستمرّ البرنامج</span> ",
-  " <span>يُرجَع الـ panic كخطأ من `go`</span> ",
-  " <span>يُتجاهَل بصمت</span> ",
-  "<span>الـ panic غير المُستردّ يُفكّك stack الـ goroutine الخاصّ به ثم يُسقط العملية بأكملها. وrecover يعمل فقط على stack الـ goroutine ذاتها، فكل goroutine قد تُسبّب panic تحتاج إلى recover مؤجّل خاصّ بها.</span>",
-  " 5.\n<span>closure مؤجّل يُسنِد إلى قيمة الإرجاع المُسمّاة (NAMED) لدالة. هل يُغيّر ما يراه المُستدعي؟</span> ",
-  " <span>نعم — فالـ defer يعمل بعد أن يضبط `return` القيمة المُسمّاة، فيمكنه إعادة كتابة النتيجة المُرجَعة</span> ",
-  " <span>لا — فقيمة الإرجاع تُنسَخ خارجًا قبل أن تعمل الـ defers</span> ",
-  " <span>فقط إن سبّبت الدالة panic أيضًا</span> ",
-  " <span>يُسبّب خطأ تصريف (compile error)</span> ",
-  "<span>مع قِيَم الإرجاع المُسمّاة، `return x` يُسنِد إلى المتغيّر المُسمّى، *ثم* تعمل الدوال المؤجّلة ويمكنها أن تُعدّله قبل أن تُسلَّم القيمة. وهذا بالضبط كيف يحوّل recover مؤجّل panic إلى خطأ مُرجَع.</span>"
+ {
+  "en": "🪂 Analogy",
+  "ar": "<span>🪂 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Think of defer as packing a parachute the moment you board: you set up the cleanup early so it always deploys on the way down, however the flight ends. A panic is pulling the ejector seat — everything unwinds fast, but each packed parachute (defer) still opens on the way out. And recover, tucked inside a defer, is the one person who can grab the controls mid-fall and land the plane instead of crashing.",
+  "ar": "فكّر في <code>defer</code> كحزمك للمظلّة لحظة صعودك إلى الطائرة: تجهّز التنظيف مبكرًا بحيث <em>ينتشر دائمًا</em> أثناء الهبوط، أيًّا كانت نهاية الرحلة. والـ <code>panic</code> هو شدّ مقعد القذف — كل شيء يتفكّك (unwind) بسرعة، لكن كل مظلّة محزومة (<code>defer</code>) لا تزال تنفتح في طريق الخروج. أما <code>recover</code>، المخبوء داخل defer، فهو الشخص الوحيد الذي يستطيع أن يمسك بالمقود في منتصف السقوط ويُهبط الطائرة بدلًا من تحطّمها."
+ },
+ {
+  "en": "defer: cleanup that always runs",
+  "ar": "defer: تنظيف يعمل دائمًا"
+ },
+ {
+  "en": "A defer schedules a function call for when the surrounding function returns — no matter how it returns: a normal return, a return from deep in a branch, or a panic unwinding through it. That guarantee is why defer is the idiomatic place for release-after-acquire: open then defer Close, lock then defer Unlock. The cleanup sits right next to the acquisition, and you can’t forget it on some early-return path.",
+  "ar": "الـ <code>defer</code> يجدول استدعاء دالة لِما بعد أن <strong>تعود الدالة المُحيطة</strong> — مهما كانت <em>كيفية</em> عودتها: <code>return</code> عادي، أو <code>return</code> من عمق فرع، أو panic يتفكّك من خلالها. وهذا الضمان هو السبب في أن <code>defer</code> هو الموضع الاصطلاحي للتحرير-بعد-الاكتساب: افتح ثم <code>defer Close</code>، اقفل ثم <code>defer Unlock</code>. يجلس التنظيف جنبًا إلى جنب مع الاكتساب، ولا يمكنك أن تنساه على مسار عودة مبكرة ما."
+ },
+ {
+  "en": "Two rules govern what a deferred call sees, and they trip people up constantly:",
+  "ar": "قاعدتان تحكمان <em>ما</em> يراه الاستدعاء المؤجّل، وهما تُوقِعان الناس باستمرار:"
+ },
+ {
+  "en": "LIFO order. Deferred calls run last-scheduled-first, like a stack. Acquire A then B, and they release B then A — the natural nesting order.",
+  "ar": "<strong>ترتيب LIFO.</strong> الاستدعاءات المؤجّلة تعمل آخِرها-جدولةً-أولًا، مثل stack. اكتسِب A ثم B، فيُحرَّران B ثم A — ترتيب التداخل الطبيعي."
+ },
+ {
+  "en": "Arguments are evaluated at defer time. The instant defer f(x) executes, x is read and frozen; only the call waits until return. A deferred closure with no arguments is the exception — it reads variables when it actually runs, so it observes their final values.",
+  "ar": "<strong>الوسائط تُقيَّم في وقت الـ defer.</strong> في اللحظة التي يُنفَّذ فيها <code>defer f(x)</code>، يُقرَأ <code>x</code> ويُجمَّد؛ ولا ينتظر إلا الـ <em>استدعاء</em> حتى العودة. والـ <strong>closure</strong> المؤجّل بلا وسائط هو الاستثناء — فهو يقرأ المتغيّرات حين يعمل فعلًا، فيرصد قيمها النهائية."
+ },
+ {
+  "en": "Read the output carefully: the two non-deferred lines print first, then defers fire in reverse. snapshot: shows first (argument frozen at defer time), while closure sees: shows final (closure reads x when it runs).",
+  "ar": "اقرأ المُخرَج بعناية: السطران غير المؤجّلين يُطبَعان أولًا، ثم تُطلَق الـ defers بالعكس. الـ <code>snapshot:</code> يُظهر <code>first</code> (الوسيطة مُجمَّدة في وقت الـ defer)، بينما <code>closure sees:</code> يُظهر <code>final</code> (الـ closure يقرأ <code>x</code> حين يعمل)."
+ },
+ {
+  "en": "Internals: a per-function defer stack",
+  "ar": "الدواخل: stack defer لكل دالة"
+ },
+ {
+  "en": "Each goroutine carries a list of pending defers for the functions currently on its stack. A defer statement pushes an entry (the function plus its already-evaluated arguments); a return or a panic pops and runs them in LIFO order. Modern Go (1.14+) makes the common case — a fixed number of defers in a function — nearly free by allocating the records inline on the stack rather than the heap, so defer is cheap enough for hot paths. Defers in a loop still accumulate until the function returns, so deferring inside a long-running loop is the one place to watch (move the work into a helper that returns each iteration, or call explicitly).",
+  "ar": "كل goroutine تحمل قائمة بالـ defers المُعلَّقة للدوال الموجودة حاليًا على stack خاصّتها. وعبارة <code>defer</code> تدفع مُدخَلًا (الدالة بالإضافة إلى وسائطها المُقيَّمة سلفًا)؛ ويُخرِجها return أو panic ويُشغّلها بترتيب LIFO. وتجعل Go الحديثة (1.14+) الحالة الشائعة — عدد ثابت من الـ defers في دالة — شبه مجّانية بتخصيص السجلّات سطريًّا على الـ stack بدلًا من الـ heap، فيكون <code>defer</code> رخيصًا بما يكفي للمسارات الساخنة. ولا تزال الـ defers في حلقة (loop) تتراكم حتى تعود الدالة، فالتأجيل داخل حلقة طويلة العمل هو الموضع الوحيد الذي يُنتبَه إليه (انقل العمل إلى دالة مساعدة تعود في كل تكرار، أو استدعِ صراحةً)."
+ },
+ {
+  "en": "panic unwinds, recover catches",
+  "ar": "panic يتفكّك، recover يلتقط"
+ },
+ {
+  "en": "A panic stops normal execution and starts unwinding the stack — but it runs every pending defer on the way up, in LIFO order, exactly as a clean return would. If a deferred function calls recover(), the unwinding stops there: recover returns the value passed to panic, and execution resumes normally in the caller of the function that recovered (its remaining body is skipped, but its other defers still run). If nothing recovers, the panic reaches the top of the goroutine’s stack and the program crashes with a stack trace.",
+  "ar": "الـ <code>panic</code> يُوقف التنفيذ العادي ويبدأ <strong>تفكيك</strong> (unwinding) الـ stack — لكنه يُشغّل كل <code>defer</code> مُعلَّق في طريقه للأعلى، بترتيب LIFO، تمامًا كما تفعل عودة نظيفة. وإن استدعت دالة مؤجّلة <code>recover()</code>، توقّف التفكيك <strong>هناك</strong>: يُرجِع <code>recover</code> القيمة المُمرَّرة إلى <code>panic</code>، ويستأنف التنفيذ <em>عاديًا</em> في مُستدعي الدالة التي استردّت (يُتخطّى بقية جسدها، لكن تظل defers الأخرى تعمل). وإن لم يسترد شيء، يبلغ الـ panic قمة stack الـ goroutine ويتحطّم البرنامج مع stack trace."
+ },
+ {
+  "en": "The single most important rule: recover() only does something inside a deferred function during a panic. Called anywhere else — in the normal body, or when there is no panic — it just returns nil. The most useful application is recovering at a boundary: turning a panic into an ordinary returned error, so the layer above (a server, a worker pool, a CLI) keeps running. The named return value is the key — the deferred closure assigns to it after return would have set it:",
+  "ar": "أهمّ قاعدة على الإطلاق: <strong>الـ <code>recover()</code> لا يفعل شيئًا إلا داخل دالة مؤجّلة أثناء panic.</strong> فإن استُدعي في أي مكان آخر — في الجسد العادي، أو حين لا يوجد panic — فإنه يُرجِع <code>nil</code> فقط. وأنفع تطبيق هو الاسترداد عند <strong>حدّ</strong> (boundary): تحويل panic إلى <code>error</code> عادي مُرجَع، كي تظل الطبقة فوقه (خادم، أو worker pool، أو CLI) تعمل. وقيمة الإرجاع المُسمّاة (named return) هي المفتاح — فالـ closure المؤجّل يُسنِد إليها بعد أن يكون <code>return</code> قد ضبطها:"
+ },
+ {
+  "en": "Deferred closures and named returns",
+  "ar": "الـ closures المؤجّلة وقِيَم الإرجاع المُسمّاة"
+ },
+ {
+  "en": "The boundary pattern relies on a deeper feature: a deferred closure can read and modify the named return values after the return statement runs. return n first assigns to the named result, then the defers fire, then the (possibly rewritten) value is handed to the caller. This is occasionally useful beyond recover — for instance, wrapping every error a function returns with one shared annotation:",
+  "ar": "نمط الحدّ يعتمد على ميزة أعمق: يستطيع الـ closure المؤجّل أن <strong>يقرأ ويُعدّل قِيَم الإرجاع المُسمّاة</strong> بعد أن تُنفَّذ عبارة <code>return</code>. فـ <code>return n</code> أولًا <em>يُسنِد</em> إلى النتيجة المُسمّاة، ثم تُطلَق الـ defers، ثم تُسلَّم القيمة (المُعاد كتابتها ربّما) إلى المُستدعي. وهذا مفيد أحيانًا فيما يتجاوز recover — مثلًا، لفّ كل خطأ تُرجِعه دالة بتعليق مشترك واحد:"
+ },
+ {
+  "en": "The recover-at-a-boundary pattern",
+  "ar": "نمط الاسترداد-عند-الحدّ"
+ },
+ {
+  "en": "Real systems put exactly one recover at each entry point into untrusted or fallible work — an HTTP handler per request, a job per task in a worker pool. One unit can blow up without taking down the others. Here a tiny guard wraps each job so a panicking job is contained and the loop keeps going:",
+  "ar": "الأنظمة الحقيقية تضع recover واحدًا بالضبط عند كل <em>نقطة دخول</em> إلى عمل غير موثوق أو قابل للفشل — مُعالِج HTTP لكل طلب، أو مهمّة لكل عمل في worker pool. فوحدة واحدة يمكن أن تنفجر دون أن تُسقط البقية. وهنا <code>guard</code> صغير يلفّ كل مهمّة كي تُحتوى مهمّة تُسبّب panic وتستمرّ الحلقة:"
+ },
+ {
+  "en": "Note what recover does not do here: once guard recovers job b, the rest of guard’s body (the “ok” print) is skipped — recovery resumes after the deferred function, in guard’s caller, which is the loop. Job c still runs because each call is its own boundary. If you want to recover, do partial cleanup, and then still fail loudly, you can re-panic by calling panic(r) again inside the deferred function after handling.",
+  "ar": "لاحظ ما <em>لا</em> يفعله recover هنا: ما إن يسترد <code>guard</code> المهمّة <code>b</code> حتى يُتخطّى بقية جسد <code>guard</code> (طباعة «ok») — فالاسترداد يستأنف بعد الدالة المؤجّلة، في مُستدعي <code>guard</code>، وهو الحلقة. والمهمّة <code>c</code> لا تزال تعمل لأن كل استدعاء حدّ خاصّ به. وإن أردت أن تسترد، وتقوم بتنظيف جزئي، ثم <em>تظل</em> تفشل بصوت عالٍ، فيمكنك <strong>إعادة panic</strong> باستدعاء <code>panic(r)</code> ثانيةً داخل الدالة المؤجّلة بعد المعالجة."
+ },
+ {
+  "en": "⚠️ A panic in a goroutine you don't recover crashes the WHOLE program",
+  "ar": "<span>⚠️ panic في goroutine لا تستردّه يُحطّم البرنامج كلّه</span>"
+ },
+ {
+  "en": "recover only works on its own goroutine’s stack. A deferred recover in main (or any other goroutine) cannot catch a panic raised in a different goroutine:",
+  "ar": "الـ <code>recover</code> يعمل فقط على stack <strong>الـ goroutine الخاصّة به</strong>. فـ recover مؤجّل في <code>main</code> (أو أي goroutine أخرى) لا يمكنه التقاط panic مُثار في goroutine مختلفة:"
+ },
+ {
+  "en": "There is no parent to catch it. Every goroutine that runs code which might panic needs its own deferred recover at its top. This is why worker pools and server frameworks wrap each goroutine’s body in a recover — forget it, and one bad task takes down the server.",
+  "ar": "لا يوجد أب يلتقطه. كل goroutine تُشغّل كودًا قد يُسبّب panic تحتاج إلى recover مؤجّل <strong>خاصّ بها</strong> في قمّتها. وهذا هو سبب أن worker pools وأُطر الخوادم تلفّ جسد كل goroutine في recover — انسَه، فتُسقط مهمّة سيّئة واحدة الخادم."
+ },
+ {
+  "en": "When (not) to panic",
+  "ar": "متى (لا) تُسبّب panic"
+ },
+ {
+  "en": "Reach for panic only when continuing makes no sense:",
+  "ar": "الجأ إلى <code>panic</code> فقط حين تكون المتابعة بلا معنى:"
+ },
+ {
+  "en": "The standard library follows this: functions return errors for expected failures, and the Must… constructors (regexp.MustCompile, template.Must) panic — but only because they are meant for package-level initialization where a bad constant is a programmer bug that should stop the program immediately.",
+  "ar": "المكتبة القياسية تتّبع هذا: الدوال تُرجِع أخطاء لحالات الفشل المتوقَّعة، وبواني <code>Must…</code> (<code>regexp.MustCompile</code>، <code>template.Must</code>) تُسبّب panic — لكن فقط لأنها مُعدّة للتهيئة على مستوى الحزمة حيث يكون ثابت سيّئ <em>هو</em> خطأ مبرمِج ينبغي أن يُوقف البرنامج فورًا."
+ },
+ {
+  "en": "⚠️ Don't use panic/recover as exceptions",
+  "ar": "<span>⚠️ لا تستخدم panic/recover كاستثناءات</span>"
+ },
+ {
+  "en": "Go is deliberately not an exception language. Using panic/recover for ordinary control flow makes code surprising and hard to follow — the failure path becomes invisible, the very thing Go’s error values avoid. Keep panics rare, recover them at a single boundary (a request handler, a goroutine entry point), and convert to an error there. For everything else, return an error — see errors.",
+  "ar": "Go ليست لغة استثناءات عن قصد. واستخدام <code>panic</code>/<code>recover</code> لتدفّق التحكّم العادي يجعل الكود مفاجئًا وصعب المتابعة — يصير مسار الفشل خفيًّا، وهو بالضبط ما تتجنّبه قِيَم <code>error</code> في Go. أبقِ حالات panic نادرة، واستردّها عند حدّ واحد (مُعالِج طلب، أو نقطة دخول goroutine)، وحوّلها إلى <code>error</code> هناك. ولكل شيء آخر، أرجِع <code>error</code> — انظر <a href=\"/fundamentals/errors/\">الأخطاء</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Errors — the values you should return for expected failures instead of panicking.",
+  "ar": "<a href=\"/fundamentals/errors/\">الأخطاء</a> — القِيَم التي ينبغي أن تُرجِعها لحالات الفشل <em>المتوقَّعة</em> بدلًا من إحداث panic."
+ },
+ {
+  "en": "Functions — named return values, which the recover pattern depends on.",
+  "ar": "<a href=\"/fundamentals/functions/\">الدوال</a> — قِيَم الإرجاع المُسمّاة، التي يعتمد عليها نمط recover."
+ },
+ {
+  "en": "Control flow — how defer fits alongside return, loops, and branches.",
+  "ar": "<a href=\"/fundamentals/control-flow/\">تدفّق التحكّم</a> — كيف يندرج <code>defer</code> جنبًا إلى جنب مع <code>return</code> والحلقات والفروع."
+ },
+ {
+  "en": "Concurrency: goroutines — why each goroutine needs its own recover.",
+  "ar": "<a href=\"/concurrency/goroutines/\">التزامن: الـ goroutines</a> — لماذا تحتاج كل goroutine إلى recover خاصّ بها."
+ },
+ {
+  "en": "Next: organizing code into reusable units you can import and version — packages & modules.",
+  "ar": "التالي: تنظيم الكود في وحدات قابلة لإعادة الاستخدام يمكنك استيرادها وإصدارها — <a href=\"/fundamentals/packages-and-modules/\">الحزم والوحدات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.When are a deferred call's arguments evaluated?",
+  "ar": " 1.\n<span>متى تُقيَّم وسائط الاستدعاء المؤجّل؟</span> "
+ },
+ {
+  "en": "Immediately, when the `defer` statement runs — not when the function returns",
+  "ar": " <span>فورًا، حين تعمل عبارة `defer` — لا حين تعود الدالة</span> "
+ },
+ {
+  "en": "When the deferred call actually fires, at return time",
+  "ar": " <span>حين يُطلَق الاستدعاء المؤجّل فعلًا، في وقت العودة</span> "
+ },
+ {
+  "en": "Twice — once at defer and once at return",
+  "ar": " <span>مرّتين — مرّة عند defer ومرّة عند return</span> "
+ },
+ {
+  "en": "Never; defer takes no arguments",
+  "ar": " <span>أبدًا؛ فـ defer لا يأخذ وسائط</span> "
+ },
+ {
+  "en": "Arguments to a deferred call are evaluated the moment `defer` executes; the call itself runs later (LIFO) at return. A deferred *closure* is different — it reads variables when it runs, so it sees their final values.",
+  "ar": "<span>وسائط الاستدعاء المؤجّل تُقيَّم لحظة تنفيذ `defer`؛ والاستدعاء نفسه يعمل لاحقًا (LIFO) عند العودة. والـ *closure* المؤجّل مختلف — فهو يقرأ المتغيّرات حين يعمل، فيرى قيمها النهائية.</span>"
+ },
+ {
+  "en": "2.Where does `recover()` actually stop a panic?",
+  "ar": " 2.\n<span>أين يُوقف `recover()` فعلًا panic؟</span> "
+ },
+ {
+  "en": "Only when called directly inside a deferred function",
+  "ar": " <span>فقط حين يُستدعى مباشرةً داخل دالة مؤجّلة</span> "
+ },
+ {
+  "en": "Anywhere in the function body",
+  "ar": " <span>في أي مكان في جسد الدالة</span> "
+ },
+ {
+  "en": "In any function on the call stack at any time",
+  "ar": " <span>في أي دالة على stack الاستدعاء في أي وقت</span> "
+ },
+ {
+  "en": "Inside the `panic()` call itself",
+  "ar": " <span>داخل استدعاء `panic()` نفسه</span> "
+ },
+ {
+  "en": "`recover()` has an effect only when called from within a deferred function during a panic. Called anywhere else it returns nil and does nothing. That deferred call stops the unwinding and resumes normal flow in the caller.",
+  "ar": "<span>الـ `recover()` يكون له أثر فقط حين يُستدعى من داخل دالة مؤجّلة أثناء panic. فإن استُدعي في أي مكان آخر أرجع nil ولم يفعل شيئًا. وذلك الاستدعاء المؤجّل يُوقف التفكيك ويستأنف التدفّق العادي في المُستدعي.</span>"
+ },
+ {
+  "en": "3.Which situation is an appropriate use of `panic`?",
+  "ar": " 3.\n<span>أيّ موقف هو استخدام مناسب لـ `panic`؟</span> "
+ },
+ {
+  "en": "A truly unrecoverable programmer bug — e.g. an impossible state or a failed required init",
+  "ar": " <span>خطأ مبرمِج غير قابل للاسترداد حقًّا — مثلًا حالة مستحيلة أو تهيئة مطلوبة فشلت</span> "
+ },
+ {
+  "en": "A file that wasn't found",
+  "ar": " <span>ملف لم يُعثَر عليه</span> "
+ },
+ {
+  "en": "Invalid user input in a web form",
+  "ar": " <span>إدخال مستخدم غير صالح في نموذج ويب</span> "
+ },
+ {
+  "en": "Any time a function returns an error",
+  "ar": " <span>في أي وقت تُرجِع فيه دالة خطأً</span> "
+ },
+ {
+  "en": "Panic is for bugs and unrecoverable conditions, not ordinary failures. Expected problems (bad input, missing files, network errors) are returned as `error` values. Reserve panic for 'this should never happen'.",
+  "ar": "<span>الـ panic للأخطاء البرمجية والحالات غير القابلة للاسترداد، لا لحالات الفشل العادية. فالمشكلات المتوقَّعة (إدخال سيّئ، ملفات مفقودة، أخطاء شبكة) تُرجَع كقِيَم `error`. احتفظ بـ panic لـ «هذا لا ينبغي أن يحدث أبدًا».</span>"
+ },
+ {
+  "en": "4.A goroutine panics and nothing recovers it. What happens?",
+  "ar": " 4.\n<span>goroutine تُسبّب panic ولا يستردّها شيء. ماذا يحدث؟</span> "
+ },
+ {
+  "en": "The whole program crashes — a recover in main or another goroutine cannot catch it",
+  "ar": " <span>يتحطّم البرنامج كلّه — وrecover في main أو goroutine أخرى لا يمكنه التقاطه</span> "
+ },
+ {
+  "en": "Only that goroutine dies; the program keeps running",
+  "ar": " <span>تموت تلك الـ goroutine فقط؛ ويستمرّ البرنامج</span> "
+ },
+ {
+  "en": "The panic is returned as an error from `go`",
+  "ar": " <span>يُرجَع الـ panic كخطأ من `go`</span> "
+ },
+ {
+  "en": "It is silently ignored",
+  "ar": " <span>يُتجاهَل بصمت</span> "
+ },
+ {
+  "en": "An unrecovered panic unwinds its own goroutine's stack and then takes down the entire process. recover only works on the same goroutine's stack, so each goroutine that might panic needs its own deferred recover.",
+  "ar": "<span>الـ panic غير المُستردّ يُفكّك stack الـ goroutine الخاصّ به ثم يُسقط العملية بأكملها. وrecover يعمل فقط على stack الـ goroutine ذاتها، فكل goroutine قد تُسبّب panic تحتاج إلى recover مؤجّل خاصّ بها.</span>"
+ },
+ {
+  "en": "5.A deferred closure assigns to a function's NAMED return value. Does it change what the caller sees?",
+  "ar": " 5.\n<span>closure مؤجّل يُسنِد إلى قيمة الإرجاع المُسمّاة (NAMED) لدالة. هل يُغيّر ما يراه المُستدعي؟</span> "
+ },
+ {
+  "en": "Yes — the defer runs after `return` sets the named value, so it can rewrite the returned result",
+  "ar": " <span>نعم — فالـ defer يعمل بعد أن يضبط `return` القيمة المُسمّاة، فيمكنه إعادة كتابة النتيجة المُرجَعة</span> "
+ },
+ {
+  "en": "No — the return value is already copied out before defers run",
+  "ar": " <span>لا — فقيمة الإرجاع تُنسَخ خارجًا قبل أن تعمل الـ defers</span> "
+ },
+ {
+  "en": "Only if the function also panics",
+  "ar": " <span>فقط إن سبّبت الدالة panic أيضًا</span> "
+ },
+ {
+  "en": "It causes a compile error",
+  "ar": " <span>يُسبّب خطأ تصريف (compile error)</span> "
+ },
+ {
+  "en": "With named returns, `return x` assigns to the named variable, *then* deferred functions run and can still modify it before the value is handed back. This is exactly how a deferred recover converts a panic into a returned error.",
+  "ar": "<span>مع قِيَم الإرجاع المُسمّاة، `return x` يُسنِد إلى المتغيّر المُسمّى، *ثم* تعمل الدوال المؤجّلة ويمكنها أن تُعدّله قبل أن تُسلَّم القيمة. وهذا بالضبط كيف يحوّل recover مؤجّل panic إلى خطأ مُرجَع.</span>"
+ }
 ]

@@ -1,67 +1,262 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "بناء برنامج Go كإنتاج كتاب من مخطوطة. الـ <strong>مُصرِّف</strong> هو المحرّر يعمل فصلًا فصلًا (حزمةً حزمة): يدقّق القواعد (<strong>التحليل + فحص الأنواع</strong>)، ويعيد الكتابة للوضوح في مسوّدة عمل نظيفة (<strong>SSA + التحسين</strong>)، ويُنضِّد كل فصل في صفحات جاهزة للطبع (<strong>كود الآلة</strong>، ملف كائن لكل حزمة). والـ <strong>رابط</strong> هو دار التجليد: يجمع كل فصل مُنضَّد <em>إضافةً إلى المقدّمة القياسية التي يحتاجها الجميع</em> (الـ <strong>runtime</strong> — المجدوِل، الـ GC، المُخصِّص)، ويُسقِط الفصول التي لا يشير إليها أحد (<strong>حذف الكود الميّت</strong>)، ويجلّدها كلها في مجلّد واحد قائم بذاته (<strong>الملف الثنائيّ السكونيّ</strong>) تسلّمه لأي أحد بلا أجزاء إضافية.",
-  "<code>go build</code> خطّ أنابيب",
-  "<code>go build</code> ينسّق أداتين: الـ <strong>مُصرِّف</strong> (<code>go tool compile</code>)، الذي يحوّل مصدر كل حزمة إلى ملف كائن، والـ <strong>رابط</strong> (<code>go tool link</code>)، الذي يدمج كل ملفّات الكائنات — ملفّاتك وملفّات اعتمادياتك وملفّات الـ runtime — في تنفيذيّ واحد. ويعمل المُصرِّف لكل حزمة، بترتيب التبعيّة، ويخبّئ النتائج (<code>go build</code> تراكميّ).",
-  "داخل المُصرِّف",
-  "لكل حزمة يقوم المُصرِّف بـ:",
-  "<strong>التحليل اللفظيّ والإعرابيّ</strong> للمصدر إلى شجرة صياغة مجرّدة (AST).",
-  "<strong>فحص الأنواع</strong> — تكتسب الـ AST أنواعًا؛ وهنا تظهر معظم أخطائك.",
-  "<strong>الخفض إلى IR ثم SSA</strong> (الإسناد الأحاديّ السكونيّ) — الصيغة التي يسهل فيها التعبير عن التحسينات: <a href=\"/internals/reading-assembly/\">الـ inlining</a>، و<a href=\"/internals/escape-analysis/\">escape analysis</a>، وحذف التخزين الميّت، وحذف فحص الحدود، وطيّ الثوابت.",
-  "<strong>توليد كود الآلة</strong> للـ <code>GOARCH</code> الهدف، مكتوبًا في أرشيف كائن.",
-  "داخل الرابط",
-  "الرابط يحلّ الرموز عبر كل الكائنات، ويُجري <strong>حذف الكود الميّت</strong> (يُسقِط كل ما لا يمكن الوصول إليه من <code>main</code>/<code>init</code>)، ويرتّب الملف الثنائيّ النهائيّ، ويُضمِّن الـ runtime والبيانات الوصفية. والنتيجة <strong>مربوطة سكونيًّا افتراضيًّا</strong> — لا مكتبة Go مشتركة لتشحنها.",
-  "ماذا في الملف الثنائيّ",
-  "تنفيذيّ Go حزمة قائمة بذاتها:",
-  "كودك المُصرَّف وكود كل حزمة مستوردة،",
-  "الـ <strong>runtime</strong>: الـ <a href=\"/internals/scheduler-internals/\">مجدوِل</a>، و<a href=\"/internals/garbage-collector/\">جامع المهملات</a>، و<a href=\"/internals/memory-allocator/\">المُخصِّص</a>،",
-  "بيانات وصفية للأنواع لأجل الانعكاس وإرسال الـ interface،",
-  "جدول الرموز ومعلومات تنقيح DWARF (قابلة للتجريد)،",
-  "ملفّات مُضمَّنة (<code>//go:embed</code>) ومعلومات بناء.",
-  "ولهذا حتى «hello world» بضعة ميغابايت — ولهذا النشر مجرّد <em>نسخ الملف الثنائيّ</em>. ويمكنك قراءة معلومات البناء المُضمَّنة في زمن التشغيل:",
-  "<code>debug.ReadBuildInfo</code> هو كيف تُظهر أدوات كـ <code>go version -m ./binary</code> رسم الوحدات وختم نظام التحكّم بالإصدارات المخبوز في أي ثنائيّ Go.",
-  "أوامر بناء مفيدة",
-  "مرجع",
-  "<span>🐹 الملفّات الثنائية السكونية قوّة Go الخارقة في النشر</span>",
-  "المكسب الأبرز: <code>CGO_ENABLED=0 go build</code> يمنحك <strong>ملفًّا سكونيًّا واحدًا يعمل على حاوية <code>scratch</code> أو <code>distroless</code></strong> بلا أي شيء آخر مثبَّت — لا libc، ولا مفسّر، ولا جحيم اعتماديات. ادمجه مع التصريف العابر (<code>GOOS</code>/<code>GOARCH</code>) فتبني صورة إنتاج Linux/arm64 من حاسوب macOS المحمول بأمر واحد. وللإصدارات، أضِف <code>-ldflags=\"-s -w\"</code> لتقليصه و<code>-X</code> لختم إصدار فيه. وهذا جزء كبير من سبب هيمنة Go على أدوات السحابة الأصلية — راجع مسار <a href=\"/web/\">الشبكات والويب</a> لبناء الخدمات التي تُشحَن بهذه الطريقة.",
-  "<span>⚠️ cgo والانعكاس والرموز المجرَّدة لها مفاضلات</span>",
-  "ثلاثة أمور تلدغ الناس. <strong>cgo يعيد تشغيل الربط الديناميكيّ بصمت</strong> — استيراد حزمة تستعمل cgo (بعض برامج تشغيل قواعد البيانات، أي <code>net</code> بمحلّل C) قد ينتج ثنائيًّا يحتاج libc على الهدف؛ اضبط <code>CGO_ENABLED=0</code> (واختبر على صورة النشر) حين تريد سكونيًّا حقيقيًّا. و<strong>حذف الكود الميّت لا يرى عبر الانعكاس</strong> — الكود المبلوغ فقط عبر <code>reflect</code> أو المسجَّل في <code>init</code> قد يُحتفَظ به حتى حين لا يُستعمَل، أو بالعكس، قد تحتاج الإضافات/<code>reflect.New</code> رموزًا كان الرابط سيُسقِطها. و<strong><code>-s -w</code> يجرّد جدول الرموز وDWARF</strong>، فآثار stack الإنتاج ما زالت تعمل (Go يُضمِّن ما يكفي لذلك) لكن ترميز <code>dlv</code>/<code>pprof</code> و<code>go tool nm</code> يتدهوران — احتفظ بنسخة غير مجرَّدة للتنقيح.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/reading-assembly/\">قراءة الـ assembly</a> — كود الآلة الذي يُصدِره هذا الخطّ.",
-  "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>debug.ReadBuildInfo</code> وإعداد زمن التشغيل.",
-  "<a href=\"/internals/escape-analysis/\">escape analysis</a> — قرار في طور الـ SSA يمكنك فحصه بـ <code>-gcflags=-m</code>.",
-  "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go (المكتبة القياسية)</a> — <code>go build</code> والوحدات ومجموعة الأوامر الأوسع.",
-  "التالي: قراءة كود الآلة الذي يُصدِره المُصرِّف — <a href=\"/internals/reading-assembly/\">قراءة الـ assembly</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>تقريبًا، أي مراحل يُجري مُصرِّف Go على حزمة؟</span> ",
-  " <span>تحليل ← فحص أنواع ← بناء SSA ← تحسين ← توليد كود آلة (ملف كائن)، ثم يدمج الرابط الكائنات</span> ",
-  " <span>يفسّر المصدر مباشرةً بلا تصريف</span> ",
-  " <span>يحوّله إلى C ويستدعي gcc</span> ",
-  " <span>يفحص الصياغة فقط ويشحن المصدر</span> ",
-  "<span>go build يُشغّل المُصرِّف لكل حزمة: تحليل لفظيّ/إعرابيّ إلى AST، وفحص أنواع، وخفض إلى صيغة وسيطة ثم SSA (الإسناد الأحاديّ السكونيّ) للتحسين، وإصدار كود آلة خاصّ بالمعمارية في أرشيف كائن. ثم يخيط الرابط كل كائنات الحزم (إضافةً إلى الـ runtime) في تنفيذيّ واحد.</span>",
-  " 2.\n<span>لماذا ملفّات Go الثنائية كبيرة ومربوطة سكونيًّا افتراضيًّا؟</span> ",
-  " <span>تُضمِّن الـ runtime (المجدوِل، الـ GC، المُخصِّص) وكل الاعتماديات، فالملف الثنائيّ قائم بذاته بلا مكتبات مشتركة خارجية</span> ",
-  " <span>لأن Go لا تُحسِّن</span> ",
-  " <span>لأنها تتضمّن الكود المصدريّ</span> ",
-  " <span>بسبب رموز التنقيح فقط</span> ",
-  "<span>ثنائيّ Go يحزم كودك وكل الحزم المستوردة وruntime Go في تنفيذيّ سكونيّ واحد — لا libgo.so لتشحنه. ولهذا برنامج صغير بضعة ميغابايت، ولهذا النشر مجرّد 'نسخ الملف الثنائيّ'. وCGO_ENABLED=0 يُبقيه سكونيًّا بالكامل حتى حين قد تسحب net/os/user مكتبة libc.</span>",
-  " 3.\n<span>ماذا يفعل حذف الكود الميّت لدى الرابط؟</span> ",
-  " <span>يُسقِط الدوال والبيانات التي لا يمكن الوصول إليها أبدًا من main/init، مقلّصًا الملف الثنائيّ</span> ",
-  " <span>يزيل كودك الميّت في زمن التشغيل</span> ",
-  " <span>يحذف ملفّات المصدر غير المستعمَلة</span> ",
-  " <span>يحرّر الذاكرة أثناء الـ GC</span> ",
-  "<span>الرابط يحسب إمكان الوصول من نقاط الدخول ويتخلّص من الرموز غير المُشار إليها، فاستيراد حزمة كبيرة لكن استعمال دالة واحدة لا يجرّ الكلّ. (الانعكاس وبعض آثار init الجانبية قد تُبقي الكود 'قابلًا للوصول' حتى إن لم تستدعِه مباشرةً.)</span>",
-  " 4.\n<span>كيف تصنع ملفًّا ثنائيًّا إصداريًّا أصغر بتجريد الرموز؟</span> ",
-  " <span>go build -ldflags=\"-s -w\" (يحذف جدول الرموز ومعلومات تنقيح DWARF)</span> ",
-  " <span>go build -strip</span> ",
-  " <span>go build -O3</span> ",
-  " <span>لا سبيل لتقليصه</span> ",
-  "<span>-ldflags=\"-s -w\" يخبر الرابط بإسقاط جدول الرموز (-s) ومعلومات تنقيح DWARF (-w)، قاطعًا حجم الملف الثنائيّ بشكل ملحوظ. والمقايضة تنقيح أصعب وترميز آثار stack أسوأ، فهو خيار بناء إصداريّ.</span>",
-  " 5.\n<span>ما هو CGO ولماذا يهمّ CGO_ENABLED=0 للنشر؟</span> ",
-  " <span>CGO يتيح لـ Go استدعاء C؛ وتعطيله ينتج ثنائيًّا سكونيًّا خالص-Go بلا اعتمادية libc، مثاليّ للحاويات الأدنى/scratch</span> ",
-  " <span>CGO هو جامع مهملات Go</span> ",
-  " <span>CGO_ENABLED=0 يعطّل التحسينات</span> ",
-  " <span>يتحكّم في عدد المعالجات</span> ",
-  "<span>cgo يجسر Go وC، لكنه يجعل البناء يعتمد على سلسلة أدوات C وقد يربط libc ديناميكيًّا، كاسرًا نشر 'نسخ إلى صورة scratch'. وضبط CGO_ENABLED=0 يفرض تطبيقات خالص-Go (مثل محلّل DNS في Go) وثنائيًّا سكونيًّا بالكامل يعمل في أي مكان.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Building a Go program is like producing a book from a manuscript. The compiler is the editor working chapter by chapter (package by package): it proofreads grammar (parse + type-check), rewrites for clarity into a clean working draft (SSA + optimization), and typesets each chapter into print-ready pages (machine code, one object file per package). The linker is the bindery: it gathers every typeset chapter plus the standard front-matter everyone needs (the runtime — scheduler, GC, allocator), drops the chapters nobody references (dead-code elimination), and binds it all into a single self-contained volume (the static binary) you can hand to anyone with no extra parts.",
+  "ar": "بناء برنامج Go كإنتاج كتاب من مخطوطة. الـ <strong>مُصرِّف</strong> هو المحرّر يعمل فصلًا فصلًا (حزمةً حزمة): يدقّق القواعد (<strong>التحليل + فحص الأنواع</strong>)، ويعيد الكتابة للوضوح في مسوّدة عمل نظيفة (<strong>SSA + التحسين</strong>)، ويُنضِّد كل فصل في صفحات جاهزة للطبع (<strong>كود الآلة</strong>، ملف كائن لكل حزمة). والـ <strong>رابط</strong> هو دار التجليد: يجمع كل فصل مُنضَّد <em>إضافةً إلى المقدّمة القياسية التي يحتاجها الجميع</em> (الـ <strong>runtime</strong> — المجدوِل، الـ GC، المُخصِّص)، ويُسقِط الفصول التي لا يشير إليها أحد (<strong>حذف الكود الميّت</strong>)، ويجلّدها كلها في مجلّد واحد قائم بذاته (<strong>الملف الثنائيّ السكونيّ</strong>) تسلّمه لأي أحد بلا أجزاء إضافية."
+ },
+ {
+  "en": "go build is a pipeline",
+  "ar": "<code>go build</code> خطّ أنابيب"
+ },
+ {
+  "en": "go build orchestrates two tools: the compiler (go tool compile), which turns each package’s source into an object file, and the linker (go tool link), which combines all object files — yours, your dependencies’, and the runtime’s — into one executable. The compiler runs per package, in dependency order, and caches results (go build is incremental).",
+  "ar": "<code>go build</code> ينسّق أداتين: الـ <strong>مُصرِّف</strong> (<code>go tool compile</code>)، الذي يحوّل مصدر كل حزمة إلى ملف كائن، والـ <strong>رابط</strong> (<code>go tool link</code>)، الذي يدمج كل ملفّات الكائنات — ملفّاتك وملفّات اعتمادياتك وملفّات الـ runtime — في تنفيذيّ واحد. ويعمل المُصرِّف لكل حزمة، بترتيب التبعيّة، ويخبّئ النتائج (<code>go build</code> تراكميّ)."
+ },
+ {
+  "en": "Inside the compiler",
+  "ar": "داخل المُصرِّف"
+ },
+ {
+  "en": "For each package the compiler:",
+  "ar": "لكل حزمة يقوم المُصرِّف بـ:"
+ },
+ {
+  "en": "Lexes and parses the source into an abstract syntax tree (AST).",
+  "ar": "<strong>التحليل اللفظيّ والإعرابيّ</strong> للمصدر إلى شجرة صياغة مجرّدة (AST)."
+ },
+ {
+  "en": "Type-checks — the AST gets types; this is where most of your errors surface.",
+  "ar": "<strong>فحص الأنواع</strong> — تكتسب الـ AST أنواعًا؛ وهنا تظهر معظم أخطائك."
+ },
+ {
+  "en": "Lowers to an IR and then SSA (static single assignment) — the form where optimizations are easy to express: inlining, escape analysis, dead-store elimination, bounds-check elimination, constant folding.",
+  "ar": "<strong>الخفض إلى IR ثم SSA</strong> (الإسناد الأحاديّ السكونيّ) — الصيغة التي يسهل فيها التعبير عن التحسينات: <a href=\"/internals/reading-assembly/\">الـ inlining</a>، و<a href=\"/internals/escape-analysis/\">escape analysis</a>، وحذف التخزين الميّت، وحذف فحص الحدود، وطيّ الثوابت."
+ },
+ {
+  "en": "Generates machine code for the target GOARCH, written into an object archive.",
+  "ar": "<strong>توليد كود الآلة</strong> للـ <code>GOARCH</code> الهدف، مكتوبًا في أرشيف كائن."
+ },
+ {
+  "en": "Inside the linker",
+  "ar": "داخل الرابط"
+ },
+ {
+  "en": "The linker resolves symbols across all objects, performs dead-code elimination (drops everything unreachable from main/init), lays out the final binary, and embeds the runtime and metadata. The result is statically linked by default — no shared Go library to ship.",
+  "ar": "الرابط يحلّ الرموز عبر كل الكائنات، ويُجري <strong>حذف الكود الميّت</strong> (يُسقِط كل ما لا يمكن الوصول إليه من <code>main</code>/<code>init</code>)، ويرتّب الملف الثنائيّ النهائيّ، ويُضمِّن الـ runtime والبيانات الوصفية. والنتيجة <strong>مربوطة سكونيًّا افتراضيًّا</strong> — لا مكتبة Go مشتركة لتشحنها."
+ },
+ {
+  "en": "What’s in the binary",
+  "ar": "ماذا في الملف الثنائيّ"
+ },
+ {
+  "en": "A Go executable is a self-contained bundle:",
+  "ar": "تنفيذيّ Go حزمة قائمة بذاتها:"
+ },
+ {
+  "en": "your compiled code and every imported package’s code,",
+  "ar": "كودك المُصرَّف وكود كل حزمة مستوردة،"
+ },
+ {
+  "en": "the runtime: the scheduler, garbage collector, and allocator,",
+  "ar": "الـ <strong>runtime</strong>: الـ <a href=\"/internals/scheduler-internals/\">مجدوِل</a>، و<a href=\"/internals/garbage-collector/\">جامع المهملات</a>، و<a href=\"/internals/memory-allocator/\">المُخصِّص</a>،"
+ },
+ {
+  "en": "type metadata for reflection and interface dispatch,",
+  "ar": "بيانات وصفية للأنواع لأجل الانعكاس وإرسال الـ interface،"
+ },
+ {
+  "en": "the symbol table and DWARF debug info (strippable),",
+  "ar": "جدول الرموز ومعلومات تنقيح DWARF (قابلة للتجريد)،"
+ },
+ {
+  "en": "embedded files (//go:embed) and build info.",
+  "ar": "ملفّات مُضمَّنة (<code>//go:embed</code>) ومعلومات بناء."
+ },
+ {
+  "en": "That’s why even “hello world” is a few megabytes — and why deployment is just copy the binary. You can read the embedded build info at runtime:",
+  "ar": "ولهذا حتى «hello world» بضعة ميغابايت — ولهذا النشر مجرّد <em>نسخ الملف الثنائيّ</em>. ويمكنك قراءة معلومات البناء المُضمَّنة في زمن التشغيل:"
+ },
+ {
+  "en": "debug.ReadBuildInfo is how tools like go version -m ./binary show the module graph and VCS stamp baked into any Go binary.",
+  "ar": "<code>debug.ReadBuildInfo</code> هو كيف تُظهر أدوات كـ <code>go version -m ./binary</code> رسم الوحدات وختم نظام التحكّم بالإصدارات المخبوز في أي ثنائيّ Go."
+ },
+ {
+  "en": "Useful build commands",
+  "ar": "أوامر بناء مفيدة"
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 Static binaries are Go's deployment superpower",
+  "ar": "<span>🐹 الملفّات الثنائية السكونية قوّة Go الخارقة في النشر</span>"
+ },
+ {
+  "en": "The headline win: CGO_ENABLED=0 go build gives you one static file that runs on a scratch or distroless container with nothing else installed — no libc, no interpreter, no dependency hell. Combine it with cross-compilation (GOOS/GOARCH) and you build a Linux/arm64 production image from your macOS laptop with one command. For releases, add -ldflags=\"-s -w\" to shrink it and -X to stamp in a version. This is a big part of why Go dominates cloud-native tooling — see the networking & web track for building the services that get shipped this way.",
+  "ar": "المكسب الأبرز: <code>CGO_ENABLED=0 go build</code> يمنحك <strong>ملفًّا سكونيًّا واحدًا يعمل على حاوية <code>scratch</code> أو <code>distroless</code></strong> بلا أي شيء آخر مثبَّت — لا libc، ولا مفسّر، ولا جحيم اعتماديات. ادمجه مع التصريف العابر (<code>GOOS</code>/<code>GOARCH</code>) فتبني صورة إنتاج Linux/arm64 من حاسوب macOS المحمول بأمر واحد. وللإصدارات، أضِف <code>-ldflags=\"-s -w\"</code> لتقليصه و<code>-X</code> لختم إصدار فيه. وهذا جزء كبير من سبب هيمنة Go على أدوات السحابة الأصلية — راجع مسار <a href=\"/web/\">الشبكات والويب</a> لبناء الخدمات التي تُشحَن بهذه الطريقة."
+ },
+ {
+  "en": "⚠️ cgo, reflection, and stripped symbols have trade-offs",
+  "ar": "<span>⚠️ cgo والانعكاس والرموز المجرَّدة لها مفاضلات</span>"
+ },
+ {
+  "en": "Three things bite people. cgo silently re-enables dynamic linking — importing a package that uses cgo (some DB drivers, anything net with the C resolver) can produce a binary that needs libc on the target; set CGO_ENABLED=0 (and test on the deploy image) when you want true static. Dead-code elimination can’t see through reflection — code only reached via reflect or registered in an init may be kept even when unused, or, conversely, plugins/reflect.New may need symbols the linker would otherwise drop. And -s -w strips the symbol table and DWARF, so production stack traces still work (Go embeds enough for that) but dlv/pprof symbolization and go tool nm degrade — keep an unstripped copy for debugging.",
+  "ar": "ثلاثة أمور تلدغ الناس. <strong>cgo يعيد تشغيل الربط الديناميكيّ بصمت</strong> — استيراد حزمة تستعمل cgo (بعض برامج تشغيل قواعد البيانات، أي <code>net</code> بمحلّل C) قد ينتج ثنائيًّا يحتاج libc على الهدف؛ اضبط <code>CGO_ENABLED=0</code> (واختبر على صورة النشر) حين تريد سكونيًّا حقيقيًّا. و<strong>حذف الكود الميّت لا يرى عبر الانعكاس</strong> — الكود المبلوغ فقط عبر <code>reflect</code> أو المسجَّل في <code>init</code> قد يُحتفَظ به حتى حين لا يُستعمَل، أو بالعكس، قد تحتاج الإضافات/<code>reflect.New</code> رموزًا كان الرابط سيُسقِطها. و<strong><code>-s -w</code> يجرّد جدول الرموز وDWARF</strong>، فآثار stack الإنتاج ما زالت تعمل (Go يُضمِّن ما يكفي لذلك) لكن ترميز <code>dlv</code>/<code>pprof</code> و<code>go tool nm</code> يتدهوران — احتفظ بنسخة غير مجرَّدة للتنقيح."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "reading assembly — the machine code this pipeline emits.",
+  "ar": "<a href=\"/internals/reading-assembly/\">قراءة الـ assembly</a> — كود الآلة الذي يُصدِره هذا الخطّ."
+ },
+ {
+  "en": "runtime introspection — debug.ReadBuildInfo and runtime config.",
+  "ar": "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>debug.ReadBuildInfo</code> وإعداد زمن التشغيل."
+ },
+ {
+  "en": "escape analysis — an SSA-stage decision you can inspect with -gcflags=-m.",
+  "ar": "<a href=\"/internals/escape-analysis/\">escape analysis</a> — قرار في طور الـ SSA يمكنك فحصه بـ <code>-gcflags=-m</code>."
+ },
+ {
+  "en": "the go toolchain (stdlib) — go build, modules, and the wider command set.",
+  "ar": "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go (المكتبة القياسية)</a> — <code>go build</code> والوحدات ومجموعة الأوامر الأوسع."
+ },
+ {
+  "en": "Next: reading the machine code the compiler emits — reading assembly.",
+  "ar": "التالي: قراءة كود الآلة الذي يُصدِره المُصرِّف — <a href=\"/internals/reading-assembly/\">قراءة الـ assembly</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Roughly what stages does the Go compiler run on a package?",
+  "ar": " 1.\n<span>تقريبًا، أي مراحل يُجري مُصرِّف Go على حزمة؟</span> "
+ },
+ {
+  "en": "Parse → type-check → build SSA → optimize → generate machine code (object file), then the linker combines objects",
+  "ar": " <span>تحليل ← فحص أنواع ← بناء SSA ← تحسين ← توليد كود آلة (ملف كائن)، ثم يدمج الرابط الكائنات</span> "
+ },
+ {
+  "en": "It interprets the source directly with no compilation",
+  "ar": " <span>يفسّر المصدر مباشرةً بلا تصريف</span> "
+ },
+ {
+  "en": "It transpiles to C and calls gcc",
+  "ar": " <span>يحوّله إلى C ويستدعي gcc</span> "
+ },
+ {
+  "en": "It only checks syntax and ships the source",
+  "ar": " <span>يفحص الصياغة فقط ويشحن المصدر</span> "
+ },
+ {
+  "en": "go build runs the compiler per package: lex/parse to an AST, type-check, lower to an intermediate form and then SSA (static single assignment) for optimization, and emit architecture-specific machine code into an object archive. The linker then stitches all package objects (plus the runtime) into one executable.",
+  "ar": "<span>go build يُشغّل المُصرِّف لكل حزمة: تحليل لفظيّ/إعرابيّ إلى AST، وفحص أنواع، وخفض إلى صيغة وسيطة ثم SSA (الإسناد الأحاديّ السكونيّ) للتحسين، وإصدار كود آلة خاصّ بالمعمارية في أرشيف كائن. ثم يخيط الرابط كل كائنات الحزم (إضافةً إلى الـ runtime) في تنفيذيّ واحد.</span>"
+ },
+ {
+  "en": "2.Why are Go binaries large and statically linked by default?",
+  "ar": " 2.\n<span>لماذا ملفّات Go الثنائية كبيرة ومربوطة سكونيًّا افتراضيًّا؟</span> "
+ },
+ {
+  "en": "They embed the runtime (scheduler, GC, allocator) and all dependencies, so the binary is self-contained with no external shared libraries",
+  "ar": " <span>تُضمِّن الـ runtime (المجدوِل، الـ GC، المُخصِّص) وكل الاعتماديات، فالملف الثنائيّ قائم بذاته بلا مكتبات مشتركة خارجية</span> "
+ },
+ {
+  "en": "Because Go doesn't optimize",
+  "ar": " <span>لأن Go لا تُحسِّن</span> "
+ },
+ {
+  "en": "Because they include the source code",
+  "ar": " <span>لأنها تتضمّن الكود المصدريّ</span> "
+ },
+ {
+  "en": "Because of debug symbols only",
+  "ar": " <span>بسبب رموز التنقيح فقط</span> "
+ },
+ {
+  "en": "A Go binary bundles your code, all imported packages, and the Go runtime into one static executable — there's no libgo.so to ship. That's why a tiny program is a few MB, and why deployment is just 'copy the binary'. CGO_ENABLED=0 keeps it fully static even when net/os/user might otherwise pull in libc.",
+  "ar": "<span>ثنائيّ Go يحزم كودك وكل الحزم المستوردة وruntime Go في تنفيذيّ سكونيّ واحد — لا libgo.so لتشحنه. ولهذا برنامج صغير بضعة ميغابايت، ولهذا النشر مجرّد 'نسخ الملف الثنائيّ'. وCGO_ENABLED=0 يُبقيه سكونيًّا بالكامل حتى حين قد تسحب net/os/user مكتبة libc.</span>"
+ },
+ {
+  "en": "3.What does the linker's dead-code elimination do?",
+  "ar": " 3.\n<span>ماذا يفعل حذف الكود الميّت لدى الرابط؟</span> "
+ },
+ {
+  "en": "Drops functions and data that are never reachable from main/init, shrinking the binary",
+  "ar": " <span>يُسقِط الدوال والبيانات التي لا يمكن الوصول إليها أبدًا من main/init، مقلّصًا الملف الثنائيّ</span> "
+ },
+ {
+  "en": "Removes your dead code at runtime",
+  "ar": " <span>يزيل كودك الميّت في زمن التشغيل</span> "
+ },
+ {
+  "en": "Deletes unused source files",
+  "ar": " <span>يحذف ملفّات المصدر غير المستعمَلة</span> "
+ },
+ {
+  "en": "Frees memory during GC",
+  "ar": " <span>يحرّر الذاكرة أثناء الـ GC</span> "
+ },
+ {
+  "en": "The linker computes reachability from the entry points and discards unreferenced symbols, so importing a big package but using one function doesn't drag in the whole thing. (Reflection and some init side effects can keep code 'reachable' even if you don't call it directly.)",
+  "ar": "<span>الرابط يحسب إمكان الوصول من نقاط الدخول ويتخلّص من الرموز غير المُشار إليها، فاستيراد حزمة كبيرة لكن استعمال دالة واحدة لا يجرّ الكلّ. (الانعكاس وبعض آثار init الجانبية قد تُبقي الكود 'قابلًا للوصول' حتى إن لم تستدعِه مباشرةً.)</span>"
+ },
+ {
+  "en": "4.How do you make a smaller release binary by stripping symbols?",
+  "ar": " 4.\n<span>كيف تصنع ملفًّا ثنائيًّا إصداريًّا أصغر بتجريد الرموز؟</span> "
+ },
+ {
+  "en": "go build -ldflags=\"-s -w\" (omit the symbol table and DWARF debug info)",
+  "ar": " <span>go build -ldflags=\"-s -w\" (يحذف جدول الرموز ومعلومات تنقيح DWARF)</span> "
+ },
+ {
+  "en": "go build -strip",
+  "ar": " <span>go build -strip</span> "
+ },
+ {
+  "en": "go build -O3",
+  "ar": " <span>go build -O3</span> "
+ },
+ {
+  "en": "There's no way to shrink it",
+  "ar": " <span>لا سبيل لتقليصه</span> "
+ },
+ {
+  "en": "-ldflags=\"-s -w\" tells the linker to drop the symbol table (-s) and DWARF debugging information (-w), cutting binary size noticeably. The trade-off is harder debugging and worse stack-trace symbolization, so it's a release-build choice.",
+  "ar": "<span>-ldflags=\"-s -w\" يخبر الرابط بإسقاط جدول الرموز (-s) ومعلومات تنقيح DWARF (-w)، قاطعًا حجم الملف الثنائيّ بشكل ملحوظ. والمقايضة تنقيح أصعب وترميز آثار stack أسوأ، فهو خيار بناء إصداريّ.</span>"
+ },
+ {
+  "en": "5.What is CGO and why does CGO_ENABLED=0 matter for deployment?",
+  "ar": " 5.\n<span>ما هو CGO ولماذا يهمّ CGO_ENABLED=0 للنشر؟</span> "
+ },
+ {
+  "en": "CGO lets Go call C; disabling it produces a pure-Go static binary with no libc dependency, ideal for minimal/scratch containers",
+  "ar": " <span>CGO يتيح لـ Go استدعاء C؛ وتعطيله ينتج ثنائيًّا سكونيًّا خالص-Go بلا اعتمادية libc، مثاليّ للحاويات الأدنى/scratch</span> "
+ },
+ {
+  "en": "CGO is the Go garbage collector",
+  "ar": " <span>CGO هو جامع مهملات Go</span> "
+ },
+ {
+  "en": "CGO_ENABLED=0 disables optimizations",
+  "ar": " <span>CGO_ENABLED=0 يعطّل التحسينات</span> "
+ },
+ {
+  "en": "It controls the number of CPUs",
+  "ar": " <span>يتحكّم في عدد المعالجات</span> "
+ },
+ {
+  "en": "cgo bridges Go and C, but it makes the build depend on a C toolchain and can dynamically link libc, breaking 'copy to a scratch image' deployment. Setting CGO_ENABLED=0 forces pure-Go implementations (e.g. the Go DNS resolver) and a fully static binary that runs anywhere.",
+  "ar": "<span>cgo يجسر Go وC، لكنه يجعل البناء يعتمد على سلسلة أدوات C وقد يربط libc ديناميكيًّا، كاسرًا نشر 'نسخ إلى صورة scratch'. وضبط CGO_ENABLED=0 يفرض تطبيقات خالص-Go (مثل محلّل DNS في Go) وثنائيًّا سكونيًّا بالكامل يعمل في أي مكان.</span>"
+ }
 ]

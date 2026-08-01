@@ -1,61 +1,238 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "<code>unsafe</code> هو <strong>باب «للموظّفين فقط»</strong> خلف نظام الأنواع. عادةً تفحص Go هويّتك عند كل مدخل: لا تستطيع تمرير <code>*User</code> عبر باب موسوم <code>*Order</code>. أما باب <code>unsafe.Pointer</code> فبلا فحص — يمكنك حمل أي مؤشّر عبره وإعادة وسمه بأي شيء. وذلك قويّ للمهامّ القليلة التي تحتاجه (التحدّث إلى النواة، إعادة تفسير البايتات الخام)، وخطير بقدر ما يبدو تمامًا: لا مُصرِّف يقف حارسًا، فالخطوة الخاطئة فساد ذاكرة صامت، لا رسالة خطأ ودودة. وقاعدة فوق الكلّ: <strong>لا تضع أبدًا تصريحك الحقيقيّ (<code>Pointer</code>) وتحمل رقمه فقط (<code>uintptr</code>)</strong> عبر المبنى — فعامل النظافة (الـ GC) قد ينقل الغرفة بينما تحمل الرقم فقط.",
-  "منفذ الهروب من نظام الأنواع",
-  "حزمة <code>unsafe</code> تتيح لك فعل ثلاثة أمور تحرّمها اللغة عادةً:",
-  "سؤال تخطيط نوع: <code>Sizeof</code> و<code>Alignof</code> و<code>Offsetof</code> (ثوابت وقت تصريف — راجع <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة</a>)؛",
-  "تحويل أي <code>*T</code> إلى <code>unsafe.Pointer</code> ثم إلى أي <code>*U</code>، <strong>مُعيدًا تفسير</strong> البايتات نفسها كنوع مختلف؛",
-  "تحويل <code>unsafe.Pointer</code> ↔ <code>uintptr</code> لإجراء حساب المؤشّرات.",
-  "الأول غير ضارّ. والثاني والثالث حيث تحيا القوّة والخطر. والمُصرِّف يتوقّف عن فحص الأنواع عبر <code>unsafe.Pointer</code>، فصحّة إعادة التفسير ضمانك أنت بالكامل.",
-  "Pointer مقابل uintptr: التمييز الحاسم",
-  "هذه هي اللعبة كلها:",
-  "<strong><code>unsafe.Pointer</code></strong> <em>مؤشّر حقيقيّ</em>. جامع المهملات يعرفه — يُبقي الكائن المُشار إليه حيًّا، وللكائنات على الـ stack يحدّثه إن تحرّك الـ stack.",
-  "<strong><code>uintptr</code></strong> مجرّد <em>عدد صحيح</em> يحمل صدفةً عنوانًا. والـ GC يعامله كرقم: <strong>لا</strong> يُبقي شيئًا حيًّا، و<strong>لا</strong> يصحّحه إن تحرّك الكائن.",
-  "فتخزين <code>uintptr(unsafe.Pointer(&amp;x))</code> في متغيّر عطبٌ كامن: بين تلك العبارة واستعمالها، قد ينقل الـ GC أو يجمع <code>x</code>، تاركًا لك رقمًا بائتًا. وقواعد <code>unsafe</code> الرسمية تتطلّب أن تحدث أي رحلة <code>Pointer ← uintptr ← حساب ← Pointer</code> في <strong>تعبير واحد</strong>، بلا توقّف يلاحظه الـ GC في الوسط.",
-  "الأنماط الصالحة، قابلة للتشغيل",
-  "هذا البرنامج يُظهر الاستعمالات المشروعة اليومية الثلاثة: إعادة تفسير نوع بالتخطيط نفسه، وبلوغ حقل struct بالإزاحة (تعبير واحد!)، وتحويل <code>string</code>/<code>[]byte</code> بلا نسخ عبر مساعدات <code>unsafe.String</code>/<code>unsafe.Slice</code> الحديثة.",
-  "كل تحويل هنا آمن للتخطيط ويحترم قاعدة التعبير الواحد لحساب <code>uintptr</code>. شغّله فترى الـ pixel المُعاد تفسيره، والحقل المكتوب عبر إزاحة خام، وسلسلةً تتشارك بايتات الـ slice بلا نسخ.",
-  "مرجع",
-  "<span>🐹 التحسين الوحيد الذي يستعمل أكثر الناس unsafe لأجله</span>",
-  "أكثر استعمال مبرَّر لـ <code>unsafe</code> شيوعًا هو <strong>تحويل <code>[]byte</code> ↔ <code>string</code> بلا نسخ</strong>. التحويل العاديّ <code>string(b)</code> ينسخ البايتات (كي لا تُطفَر السلسلة الثابتة عبر الـ slice). وفي مسار ساخن قد يهيمن ذلك النسخ، فتستعمل المكتبات عالية الأداء <code>unsafe.String</code>/<code>unsafe.StringData</code> لمشاركة البايتات بدلًا منه. وهو آمن <em>فقط</em> إن لم تطفر الـ slice بعدها — فالسلسلة يجب أن تبقى ثابتة. وحين لا تكون في مسار ساخن مقيس، استعمل التحويل العاديّ؛ فالنسخ رخيص وصحيح.",
-  "<span>⚠️ unsafe يحوّل أخطاء الأنواع إلى فساد ذاكرة</span>",
-  "لا شبكة أمان هنا. <strong>التخطيطات غير المتطابقة</strong> (إعادة تفسير أنواع ليست متطابقة فعلًا، أو افتراض تخطيط يختلف بـ <code>GOARCH</code>) تقرأ أو تكتب البايتات الخطأ — بصمت. و<strong>طفر بايتات سلسلة الداعمة</strong> عبر منظور <code>unsafe.Slice</code> سلوك غير معرَّف وقد يفسد السلاسل المُجمَّعة (interned) أو الثوابت. و<strong>uintptr مُحتجَز عبر عبارة</strong> قد يتدلّى حين ينقل الـ GC ‏stack أو يحرّر كائنًا. عامِل كل كتلة <code>unsafe</code> كحسّاسة أمنيًّا: أبقِها صغيرة، علّق الثابتة، غطِّها باختبارات، وشغّلها تحت <a href=\"/stdlib/race-detector/\">كاشف السباقات</a> و<code>go vet</code> (الذي يرصد بعض إساءة استعمال Pointer)، وفضّل الـ API الآمن ما لم يُثبِت تحليلٌ أنك تحتاج هذا.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — ثوابت <code>Sizeof</code>/<code>Offsetof</code> ولماذا يجب أن يتطابق التخطيط.",
-  "<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a> — بنية الـ interface الداخلية التي يمكنك فحصها بـ <code>unsafe</code>.",
-  "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — لماذا <code>uintptr</code> ليس مرجعًا.",
-  "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات (الويب)</a> — استعمل <code>encoding/binary</code>، لا بايتات الـ struct الخام، للسلك.",
-  "التالي: كيف تُمثَّل الـ interfaces فعلًا — <a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو unsafe.Pointer؟</span> ",
-  " <span>مؤشّر بلا نوع يمكن تحويله إلى ومن أي *T، يتيح لك إعادة تفسير الذاكرة وتجاوز نظام الأنواع</span> ",
-  " <span>مؤشّر يُحرَّر تلقائيًا</span> ",
-  " <span>مؤشّر nil</span> ",
-  " <span>مؤشّر إلى حزمة unsafe</span> ",
-  "<span>unsafe.Pointer هو منفذ هروب Go من أمان الأنواع: أي *T يتحوّل إلى unsafe.Pointer ثم إلى أي *U. وهو كيف تعيد تفسير البايتات نفسها كنوع مختلف. والمُصرِّف يتوقّف عن فحص الأنواع عبره، فالصحّة عليك وحدك.</span>",
-  " 2.\n<span>لماذا تحويل unsafe.Pointer إلى uintptr وتخزينه في متغيّر خطير؟</span> ",
-  " <span>‏uintptr مجرّد رقم لا مرجع — الـ GC لن يُبقي الكائن حيًّا ولا يحدّث القيمة إن تحرّك، فقد يصير العنوان غير صالح</span> ",
-  " <span>‏uintptr أصغر من أن يحمل عنوانًا</span> ",
-  " <span>ينهار دائمًا</span> ",
-  " <span>‏uintptr لا يستطيع حمل المؤشّرات إطلاقًا</span> ",
-  "<span>unsafe.Pointer مؤشّر حقيقيّ يتتبّعه الـ GC؛ وuintptr عدد صحيح عاديّ. والـ GC لا يعامل uintptr كمُبقٍ لشيء حيًّا، و(للـ stacks التي قد تتحرّك) لن يصحّحه. وحساب Pointer↔uintptr يجب أن يحدث في تعبير واحد كي لا تشهد لحظةٌ مرئية للـ GC ‏uintptr مجرّدًا يشير إلى ذاكرة حيّة.</span>",
-  " 3.\n<span>ما الطريقة الصحيحة لحساب مؤشّر إلى حقل struct بـ unsafe؟</span> ",
-  " <span>أجرِ الحساب في تعبير واحد: unsafe.Pointer(uintptr(unsafe.Pointer(&amp;s)) + unsafe.Offsetof(s.f))</span> ",
-  " <span>خزّن uintptr(unsafe.Pointer(&amp;s)) في متغيّر، ثم أضِف الإزاحة لاحقًا</span> ",
-  " <span>حوّل &amp;s مباشرةً إلى نوع الحقل</span> ",
-  " <span>استعمل reflect فقط</span> ",
-  "<span>تحويل pointer←uintptr←جمع←Pointer يجب أن يكون تعبيرًا واحدًا كي لا توجد نقطة يشير فيها uintptr وحده إلى الكائن (الذي قد ينقله الـ GC أو يجمعه). وتقسيمه عبر عبارات هو بالضبط العطب الذي تحذّر منه قواعد unsafe.</span>",
-  " 4.\n<span>متى يكون اللجوء إلى unsafe مبرَّرًا فعلًا؟</span> ",
-  " <span>تحويل []byte↔string بلا نسخ في المسارات الساخنة، أو تخطيط structs لـ C/syscall، أو إعادة تفسير أنواع بالتخطيط نفسه — حين يُظهر التحليل أهمّيته وقد تحقّقت من التخطيط</span> ",
-  " <span>كلما أردت تسريعًا صغيرًا</span> ",
-  " <span>لتفادي كتابة الـ interfaces</span> ",
-  " <span>أبدًا، تحت أي ظرف</span> ",
-  "<span>لـ unsafe استعمالات مشروعة: تفادي نسخة في تحويل string/[]byte، والتشغيل البينيّ مع C أو syscalls، وإعادة تفسير البايتات بين أنواع متوافقة التخطيط. والعتبة عالية — منفعة قابلة للقياس، وتخطيط مُتحقَّق منه، واختبارات — لأن الأخطاء عِلل فساد ذاكرة، لا أخطاء تصريف.</span>",
-  " 5.\n<span>ماذا توفّر unsafe.Slice وunsafe.String (Go 1.17/1.20+) فوق حيلة reflect.SliceHeader القديمة؟</span> ",
-  " <span>مساعدات أأمن وموثَّقة لبناء slice/string من مؤشّر بيانات وطول دون بناء ترويسة يدويًا</span> ",
-  " <span>تجعل كود unsafe مفحوص الأنواع</span> ",
-  " <span>تخصّص ذاكرة جديدة</span> ",
-  " <span>لا شيء — إنها متطابقة</span> ",
-  "<span>unsafe.Slice(ptr, len) وunsafe.String(ptr, len) وunsafe.SliceData وunsafe.StringData حلّت محلّ نمط reflect.SliceHeader/StringHeader المعرّض للأخطاء (الذي كانت حقوله uintptr وسهلة الإساءة). وتعبّر عن القصد نفسه بمزالق أقلّ ودلالات GC أوضح.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "unsafe is the “staff only” door behind the type system. Normally Go checks your ID at every doorway: you can’t walk a *User through a door marked *Order. The unsafe.Pointer door has no check — you can carry any pointer through and re-label it as anything. That’s powerful for the few jobs that need it (talking to the kernel, reinterpreting raw bytes), and it’s exactly as dangerous as it sounds: there’s no compiler standing guard, so a wrong turn is silent memory corruption, not a friendly error message. And one rule above all: never set down your real pass (a Pointer) and carry only its number (a uintptr) through the building — the janitor (the GC) might move the room while you’re holding just the number.",
+  "ar": "<code>unsafe</code> هو <strong>باب «للموظّفين فقط»</strong> خلف نظام الأنواع. عادةً تفحص Go هويّتك عند كل مدخل: لا تستطيع تمرير <code>*User</code> عبر باب موسوم <code>*Order</code>. أما باب <code>unsafe.Pointer</code> فبلا فحص — يمكنك حمل أي مؤشّر عبره وإعادة وسمه بأي شيء. وذلك قويّ للمهامّ القليلة التي تحتاجه (التحدّث إلى النواة، إعادة تفسير البايتات الخام)، وخطير بقدر ما يبدو تمامًا: لا مُصرِّف يقف حارسًا، فالخطوة الخاطئة فساد ذاكرة صامت، لا رسالة خطأ ودودة. وقاعدة فوق الكلّ: <strong>لا تضع أبدًا تصريحك الحقيقيّ (<code>Pointer</code>) وتحمل رقمه فقط (<code>uintptr</code>)</strong> عبر المبنى — فعامل النظافة (الـ GC) قد ينقل الغرفة بينما تحمل الرقم فقط."
+ },
+ {
+  "en": "The escape hatch from the type system",
+  "ar": "منفذ الهروب من نظام الأنواع"
+ },
+ {
+  "en": "The unsafe package lets you do three things the language otherwise forbids:",
+  "ar": "حزمة <code>unsafe</code> تتيح لك فعل ثلاثة أمور تحرّمها اللغة عادةً:"
+ },
+ {
+  "en": "ask a type’s layout: Sizeof, Alignof, Offsetof (compile-time constants — see memory layout);",
+  "ar": "سؤال تخطيط نوع: <code>Sizeof</code> و<code>Alignof</code> و<code>Offsetof</code> (ثوابت وقت تصريف — راجع <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة</a>)؛"
+ },
+ {
+  "en": "convert any *T to unsafe.Pointer and back to any *U, reinterpreting the same bytes as a different type;",
+  "ar": "تحويل أي <code>*T</code> إلى <code>unsafe.Pointer</code> ثم إلى أي <code>*U</code>، <strong>مُعيدًا تفسير</strong> البايتات نفسها كنوع مختلف؛"
+ },
+ {
+  "en": "convert unsafe.Pointer ↔ uintptr to do pointer arithmetic.",
+  "ar": "تحويل <code>unsafe.Pointer</code> ↔ <code>uintptr</code> لإجراء حساب المؤشّرات."
+ },
+ {
+  "en": "The first is harmless. The second and third are where the power and the danger live. The compiler stops type-checking through an unsafe.Pointer, so the correctness of the reinterpretation is entirely yours to guarantee.",
+  "ar": "الأول غير ضارّ. والثاني والثالث حيث تحيا القوّة والخطر. والمُصرِّف يتوقّف عن فحص الأنواع عبر <code>unsafe.Pointer</code>، فصحّة إعادة التفسير ضمانك أنت بالكامل."
+ },
+ {
+  "en": "Pointer vs uintptr: the critical distinction",
+  "ar": "Pointer مقابل uintptr: التمييز الحاسم"
+ },
+ {
+  "en": "This is the whole game:",
+  "ar": "هذه هي اللعبة كلها:"
+ },
+ {
+  "en": "unsafe.Pointer is a real pointer. The garbage collector knows about it — it keeps the pointed-to object alive and, for stack objects, updates it if the stack moves.",
+  "ar": "<strong><code>unsafe.Pointer</code></strong> <em>مؤشّر حقيقيّ</em>. جامع المهملات يعرفه — يُبقي الكائن المُشار إليه حيًّا، وللكائنات على الـ stack يحدّثه إن تحرّك الـ stack."
+ },
+ {
+  "en": "uintptr is just an integer that happens to hold an address. The GC treats it as a number: it does not keep anything alive, and does not fix it up if the object moves.",
+  "ar": "<strong><code>uintptr</code></strong> مجرّد <em>عدد صحيح</em> يحمل صدفةً عنوانًا. والـ GC يعامله كرقم: <strong>لا</strong> يُبقي شيئًا حيًّا، و<strong>لا</strong> يصحّحه إن تحرّك الكائن."
+ },
+ {
+  "en": "So storing uintptr(unsafe.Pointer(&x)) in a variable is a latent bug: between that statement and using it, the GC could move or collect x, leaving you with a stale number. The official unsafe rules require any Pointer → uintptr → arithmetic → Pointer round-trip to happen in a single expression, with no GC-observable pause in the middle.",
+  "ar": "فتخزين <code>uintptr(unsafe.Pointer(&amp;x))</code> في متغيّر عطبٌ كامن: بين تلك العبارة واستعمالها، قد ينقل الـ GC أو يجمع <code>x</code>، تاركًا لك رقمًا بائتًا. وقواعد <code>unsafe</code> الرسمية تتطلّب أن تحدث أي رحلة <code>Pointer ← uintptr ← حساب ← Pointer</code> في <strong>تعبير واحد</strong>، بلا توقّف يلاحظه الـ GC في الوسط."
+ },
+ {
+  "en": "The valid patterns, runnable",
+  "ar": "الأنماط الصالحة، قابلة للتشغيل"
+ },
+ {
+  "en": "This program shows the three everyday legitimate uses: reinterpreting a same-layout type, reaching a struct field by offset (single expression!), and zero-copy string/[]byte conversion with the modern unsafe.String/unsafe.Slice helpers.",
+  "ar": "هذا البرنامج يُظهر الاستعمالات المشروعة اليومية الثلاثة: إعادة تفسير نوع بالتخطيط نفسه، وبلوغ حقل struct بالإزاحة (تعبير واحد!)، وتحويل <code>string</code>/<code>[]byte</code> بلا نسخ عبر مساعدات <code>unsafe.String</code>/<code>unsafe.Slice</code> الحديثة."
+ },
+ {
+  "en": "Every conversion here is layout-safe and respects the single-expression rule for the uintptr arithmetic. Run it and you’ll see the reinterpreted pixel, the field written through a raw offset, and a string that shares the slice’s bytes with no copy.",
+  "ar": "كل تحويل هنا آمن للتخطيط ويحترم قاعدة التعبير الواحد لحساب <code>uintptr</code>. شغّله فترى الـ pixel المُعاد تفسيره، والحقل المكتوب عبر إزاحة خام، وسلسلةً تتشارك بايتات الـ slice بلا نسخ."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 The one optimization most people use unsafe for",
+  "ar": "<span>🐹 التحسين الوحيد الذي يستعمل أكثر الناس unsafe لأجله</span>"
+ },
+ {
+  "en": "The single most common justified unsafe use is zero-copy []byte ↔ string. The normal conversion string(b) copies the bytes (so the immutable string can’t be mutated via the slice). In a hot path that copy can dominate, so high-performance libraries use unsafe.String/unsafe.StringData to alias the bytes instead. It’s safe only if you never mutate the slice afterward — a string must stay immutable. When you’re not in a measured hot path, just use the plain conversion; the copy is cheap and correct.",
+  "ar": "أكثر استعمال مبرَّر لـ <code>unsafe</code> شيوعًا هو <strong>تحويل <code>[]byte</code> ↔ <code>string</code> بلا نسخ</strong>. التحويل العاديّ <code>string(b)</code> ينسخ البايتات (كي لا تُطفَر السلسلة الثابتة عبر الـ slice). وفي مسار ساخن قد يهيمن ذلك النسخ، فتستعمل المكتبات عالية الأداء <code>unsafe.String</code>/<code>unsafe.StringData</code> لمشاركة البايتات بدلًا منه. وهو آمن <em>فقط</em> إن لم تطفر الـ slice بعدها — فالسلسلة يجب أن تبقى ثابتة. وحين لا تكون في مسار ساخن مقيس، استعمل التحويل العاديّ؛ فالنسخ رخيص وصحيح."
+ },
+ {
+  "en": "⚠️ unsafe turns type errors into memory corruption",
+  "ar": "<span>⚠️ unsafe يحوّل أخطاء الأنواع إلى فساد ذاكرة</span>"
+ },
+ {
+  "en": "There’s no safety net here. Mismatched layouts (reinterpreting types that aren’t actually identical, or assuming a layout that differs by GOARCH) read or write the wrong bytes — silently. Mutating a string’s backing bytes through an unsafe.Slice view is undefined behavior and can corrupt interned strings or constants. A uintptr held across a statement can dangle when the GC moves a stack or frees an object. Treat every unsafe block as security-sensitive: keep it tiny, comment the invariant, cover it with tests, run it under the race detector and go vet (which flags some Pointer misuse), and prefer the safe API unless a profile proves you need this.",
+  "ar": "لا شبكة أمان هنا. <strong>التخطيطات غير المتطابقة</strong> (إعادة تفسير أنواع ليست متطابقة فعلًا، أو افتراض تخطيط يختلف بـ <code>GOARCH</code>) تقرأ أو تكتب البايتات الخطأ — بصمت. و<strong>طفر بايتات سلسلة الداعمة</strong> عبر منظور <code>unsafe.Slice</code> سلوك غير معرَّف وقد يفسد السلاسل المُجمَّعة (interned) أو الثوابت. و<strong>uintptr مُحتجَز عبر عبارة</strong> قد يتدلّى حين ينقل الـ GC ‏stack أو يحرّر كائنًا. عامِل كل كتلة <code>unsafe</code> كحسّاسة أمنيًّا: أبقِها صغيرة، علّق الثابتة، غطِّها باختبارات، وشغّلها تحت <a href=\"/stdlib/race-detector/\">كاشف السباقات</a> و<code>go vet</code> (الذي يرصد بعض إساءة استعمال Pointer)، وفضّل الـ API الآمن ما لم يُثبِت تحليلٌ أنك تحتاج هذا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "memory layout & alignment — the Sizeof/Offsetof constants and why layout must match.",
+  "ar": "<a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a> — ثوابت <code>Sizeof</code>/<code>Offsetof</code> ولماذا يجب أن يتطابق التخطيط."
+ },
+ {
+  "en": "interfaces, itab & eface — interface internals you can inspect with unsafe.",
+  "ar": "<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a> — بنية الـ interface الداخلية التي يمكنك فحصها بـ <code>unsafe</code>."
+ },
+ {
+  "en": "the garbage collector — why uintptr isn’t a reference.",
+  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — لماذا <code>uintptr</code> ليس مرجعًا."
+ },
+ {
+  "en": "framing & protocols (web) — use encoding/binary, not raw struct bytes, for the wire.",
+  "ar": "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات (الويب)</a> — استعمل <code>encoding/binary</code>، لا بايتات الـ struct الخام، للسلك."
+ },
+ {
+  "en": "Next: how interfaces are really represented — interfaces, itab & eface.",
+  "ar": "التالي: كيف تُمثَّل الـ interfaces فعلًا — <a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is unsafe.Pointer?",
+  "ar": " 1.\n<span>ما هو unsafe.Pointer؟</span> "
+ },
+ {
+  "en": "A typeless pointer that can be converted to and from any *T, letting you reinterpret memory and bypass the type system",
+  "ar": " <span>مؤشّر بلا نوع يمكن تحويله إلى ومن أي *T، يتيح لك إعادة تفسير الذاكرة وتجاوز نظام الأنواع</span> "
+ },
+ {
+  "en": "A pointer that is automatically freed",
+  "ar": " <span>مؤشّر يُحرَّر تلقائيًا</span> "
+ },
+ {
+  "en": "A nil pointer",
+  "ar": " <span>مؤشّر nil</span> "
+ },
+ {
+  "en": "A pointer to the unsafe package",
+  "ar": " <span>مؤشّر إلى حزمة unsafe</span> "
+ },
+ {
+  "en": "unsafe.Pointer is Go's escape hatch from type safety: any *T converts to unsafe.Pointer and back to any *U. It's how you reinterpret the same bytes as a different type. The compiler stops type-checking through it, so correctness is entirely on you.",
+  "ar": "<span>unsafe.Pointer هو منفذ هروب Go من أمان الأنواع: أي *T يتحوّل إلى unsafe.Pointer ثم إلى أي *U. وهو كيف تعيد تفسير البايتات نفسها كنوع مختلف. والمُصرِّف يتوقّف عن فحص الأنواع عبره، فالصحّة عليك وحدك.</span>"
+ },
+ {
+  "en": "2.Why is converting unsafe.Pointer to uintptr and storing it in a variable dangerous?",
+  "ar": " 2.\n<span>لماذا تحويل unsafe.Pointer إلى uintptr وتخزينه في متغيّر خطير؟</span> "
+ },
+ {
+  "en": "A uintptr is just a number, not a reference — the GC won't keep the object alive or update the value if it moves, so the address can become invalid",
+  "ar": " <span>‏uintptr مجرّد رقم لا مرجع — الـ GC لن يُبقي الكائن حيًّا ولا يحدّث القيمة إن تحرّك، فقد يصير العنوان غير صالح</span> "
+ },
+ {
+  "en": "uintptr is too small to hold an address",
+  "ar": " <span>‏uintptr أصغر من أن يحمل عنوانًا</span> "
+ },
+ {
+  "en": "It always panics",
+  "ar": " <span>ينهار دائمًا</span> "
+ },
+ {
+  "en": "uintptr can't hold pointers at all",
+  "ar": " <span>‏uintptr لا يستطيع حمل المؤشّرات إطلاقًا</span> "
+ },
+ {
+  "en": "unsafe.Pointer is a real pointer the GC tracks; uintptr is a plain integer. The GC doesn't treat a uintptr as keeping anything alive, and (for stacks, which can move) won't fix it up. Pointer↔uintptr arithmetic must happen in a single expression so no GC-visible moment sees a bare uintptr referencing live memory.",
+  "ar": "<span>unsafe.Pointer مؤشّر حقيقيّ يتتبّعه الـ GC؛ وuintptr عدد صحيح عاديّ. والـ GC لا يعامل uintptr كمُبقٍ لشيء حيًّا، و(للـ stacks التي قد تتحرّك) لن يصحّحه. وحساب Pointer↔uintptr يجب أن يحدث في تعبير واحد كي لا تشهد لحظةٌ مرئية للـ GC ‏uintptr مجرّدًا يشير إلى ذاكرة حيّة.</span>"
+ },
+ {
+  "en": "3.What's the correct way to compute a pointer to a struct field with unsafe?",
+  "ar": " 3.\n<span>ما الطريقة الصحيحة لحساب مؤشّر إلى حقل struct بـ unsafe؟</span> "
+ },
+ {
+  "en": "Do the arithmetic in one expression: unsafe.Pointer(uintptr(unsafe.Pointer(&s)) + unsafe.Offsetof(s.f))",
+  "ar": " <span>أجرِ الحساب في تعبير واحد: unsafe.Pointer(uintptr(unsafe.Pointer(&amp;s)) + unsafe.Offsetof(s.f))</span> "
+ },
+ {
+  "en": "Store uintptr(unsafe.Pointer(&s)) in a variable, then add the offset later",
+  "ar": " <span>خزّن uintptr(unsafe.Pointer(&amp;s)) في متغيّر، ثم أضِف الإزاحة لاحقًا</span> "
+ },
+ {
+  "en": "Cast &s directly to the field type",
+  "ar": " <span>حوّل &amp;s مباشرةً إلى نوع الحقل</span> "
+ },
+ {
+  "en": "Use reflect only",
+  "ar": " <span>استعمل reflect فقط</span> "
+ },
+ {
+  "en": "The pointer→uintptr→add→Pointer conversion must be a single expression so there's no point where a uintptr alone references the object (which the GC could move or collect). Splitting it across statements is exactly the bug the unsafe rules warn against.",
+  "ar": "<span>تحويل pointer←uintptr←جمع←Pointer يجب أن يكون تعبيرًا واحدًا كي لا توجد نقطة يشير فيها uintptr وحده إلى الكائن (الذي قد ينقله الـ GC أو يجمعه). وتقسيمه عبر عبارات هو بالضبط العطب الذي تحذّر منه قواعد unsafe.</span>"
+ },
+ {
+  "en": "4.When is reaching for unsafe genuinely justified?",
+  "ar": " 4.\n<span>متى يكون اللجوء إلى unsafe مبرَّرًا فعلًا؟</span> "
+ },
+ {
+  "en": "Zero-copy []byte↔string conversion in hot paths, mapping C/syscall structs, or reinterpreting same-layout types — when profiling shows it matters and you've verified the layout",
+  "ar": " <span>تحويل []byte↔string بلا نسخ في المسارات الساخنة، أو تخطيط structs لـ C/syscall، أو إعادة تفسير أنواع بالتخطيط نفسه — حين يُظهر التحليل أهمّيته وقد تحقّقت من التخطيط</span> "
+ },
+ {
+  "en": "Whenever you want a small speedup",
+  "ar": " <span>كلما أردت تسريعًا صغيرًا</span> "
+ },
+ {
+  "en": "To avoid writing interfaces",
+  "ar": " <span>لتفادي كتابة الـ interfaces</span> "
+ },
+ {
+  "en": "Never, under any circumstances",
+  "ar": " <span>أبدًا، تحت أي ظرف</span> "
+ },
+ {
+  "en": "unsafe has legitimate uses: avoiding a copy in string/[]byte conversion, interoperating with C or syscalls, and reinterpreting bytes between layout-compatible types. The bar is high — measurable benefit, verified layout, and tests — because mistakes are memory-corruption bugs, not compile errors.",
+  "ar": "<span>لـ unsafe استعمالات مشروعة: تفادي نسخة في تحويل string/[]byte، والتشغيل البينيّ مع C أو syscalls، وإعادة تفسير البايتات بين أنواع متوافقة التخطيط. والعتبة عالية — منفعة قابلة للقياس، وتخطيط مُتحقَّق منه، واختبارات — لأن الأخطاء عِلل فساد ذاكرة، لا أخطاء تصريف.</span>"
+ },
+ {
+  "en": "5.What do unsafe.Slice and unsafe.String (Go 1.17/1.20+) provide over the old reflect.SliceHeader trick?",
+  "ar": " 5.\n<span>ماذا توفّر unsafe.Slice وunsafe.String (Go 1.17/1.20+) فوق حيلة reflect.SliceHeader القديمة؟</span> "
+ },
+ {
+  "en": "Safer, documented helpers to build a slice/string from a data pointer and length without manual header construction",
+  "ar": " <span>مساعدات أأمن وموثَّقة لبناء slice/string من مؤشّر بيانات وطول دون بناء ترويسة يدويًا</span> "
+ },
+ {
+  "en": "They make unsafe code type-checked",
+  "ar": " <span>تجعل كود unsafe مفحوص الأنواع</span> "
+ },
+ {
+  "en": "They allocate new memory",
+  "ar": " <span>تخصّص ذاكرة جديدة</span> "
+ },
+ {
+  "en": "Nothing — they're identical",
+  "ar": " <span>لا شيء — إنها متطابقة</span> "
+ },
+ {
+  "en": "unsafe.Slice(ptr, len), unsafe.String(ptr, len), unsafe.SliceData, and unsafe.StringData replaced the error-prone reflect.SliceHeader/StringHeader pattern (whose fields were uintptr and easy to misuse). They express the same intent with fewer footguns and clearer GC semantics.",
+  "ar": "<span>unsafe.Slice(ptr, len) وunsafe.String(ptr, len) وunsafe.SliceData وunsafe.StringData حلّت محلّ نمط reflect.SliceHeader/StringHeader المعرّض للأخطاء (الذي كانت حقوله uintptr وسهلة الإساءة). وتعبّر عن القصد نفسه بمزالق أقلّ ودلالات GC أوضح.</span>"
+ }
 ]

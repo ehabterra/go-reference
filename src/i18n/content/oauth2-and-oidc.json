@@ -1,1 +1,214 @@
-["<span>🏨 تشبيه</span>","بطاقة مفتاح الفندق هي OAuth2: مكتب الاستقبال يعطي تطبيق هاتفك بطاقةً تفتح <em>غرفتك</em> والصالة الرياضية — وصولٌ مفوَّض ومحدَّد النطاق — دون تسليم المفتاح الرئيس، ولا حتى إخبار باب الصالة من أنت. وOpenID Connect يضيف هويّةً مصوَّرة لتلك البطاقة: الآن لا يعرف الباب فقط «هذه البطاقة مسموحة»، بل يعرف «هذه آدا». OAuth2 = ما تستطيع الوصول إليه؛ OIDC = من أنت. وخلطهما — معاملة «هذه البطاقة تعمل» كإثبات هويّة — هو كيف ينتهي الشخص الخطأ في غرفتك.","التفويض (OAuth2) مقابل المصادقة (OIDC)","<strong>OAuth 2.0</strong> إطارُ <em>تفويضٍ مفوَّض</em>: يتيح لتطبيقٍ الوصول إلى موارد بالنيابة عن مستخدم (نداء واجهة التقويم، قراءة المستودع) ويُنتج <strong>رمز وصول (access token)</strong>. ولا يقول شيئًا عن الهويّة عمدًا. و<strong>OpenID Connect</strong> طبقةٌ رقيقة فوقه تضيف <em>المصادقة</em>: يُعيد <strong>رمز هويّة (ID token)</strong> — JWT موقَّع بمطالباتٍ كـ<code>sub</code> و<code>email</code> تُثبِت <em>من</em> سجّل الدخول. اقرأ المواصفات في <a href=\"https://oauth.net/2/\" target=\"_blank\" rel=\"noopener\">oauth.net</a> و<a href=\"https://openid.net/connect/\" target=\"_blank\" rel=\"noopener\">openid.net</a>.","<strong>رمز الوصول</strong> ← يُقدَّم لواجهةٍ برمجية لـ<em>الوصول</em> إلى شيء. <strong>رمز الهويّة</strong> ← يستهلكه <em>تطبيقك</em> ليعرف <em>من</em> المستخدم. لا تستعمل رمز وصولٍ عاريًا كإثبات هويّة أبدًا.","تدفّق رمز التفويض + PKCE","هذا التدفّق الموصى به لتطبيقات الصفحة الواحدة، والجوّال، وتطبيقات الخادم سواءً:","المتصفّح لا يرى إلا <strong>رمز تفويض (authorization code)</strong> قصير الأجل؛ والرموز تُجلَب من نقطة طرف <code>/token</code>. و<strong>PKCE</strong> يربط الرمز بالعميل: رمزٌ مسروق لا يمكن استبداله دون <code>code_verifier</code> الأصليّ.","شاهِده: حساب تحدّي PKCE بطريقة S256","PKCE صغيرٌ بما يكفي لتراه من طرفٍ لطرف. العميل يصنع <code>code_verifier</code> عشوائيًّا، ويشتقّ <code>code_challenge = base64url(sha256(verifier))</code>، ويرسل <em>التحدّي</em> سلفًا، ويُثبِت الحيازة بـ<em>المُتحقِّق</em> عند تبادل الرمز. وهذا يعمل هنا:","لأن SHA-256 أحاديّ الاتّجاه، فإن نشر التحدّي لا يكشف شيئًا عن المُتحقِّق — فاعتراضُ طلب التفويض لا يكسب المهاجم شيئًا.","<span>⚠️ علل الاستيلاء كلّها في التحقّق</span>","الأخطاء الخطيرة ليست في المسار السعيد — بل في الفحوص المتروكة. <strong>redirect_uri</strong> يجب أن يُطابَق <em>بالضبط</em> مقابل قائمةٍ بيضاء مسجَّلة (مطابقةٌ فضفاضة أو تحويلٌ مفتوح يتيح للمهاجم تلقّي الرمز/الرمز). وبارامتر <strong>state</strong> يجب أن يُولَّد ويُخزَّن ويُتحقَّق منه عند العودة (هو حماية CSRF للتدفّق). و<strong>رمز الهويّة</strong> يجب التحقّق من توقيعه مقابل JWKS المزوّد، زائد فحص مطالباته <code>iss</code> و<code>aud</code> و<code>exp</code> — فقبول JWT غير متحقَّق يعني قبول هويّة مزوَّرة. كل إغفالٍ مسارٌ معروف لاستيلاء الحساب.","<span>🐹 استعمل المكتبات؛ فوِّض الهويّة إلى مزوّدٍ حقيقيّ</span>","لا تصنع هذا بيدك. للتدفّق، <a href=\"https://pkg.go.dev/golang.org/x/oauth2\" target=\"_blank\" rel=\"noopener\">golang.org/x/oauth2</a> يتولّى رقصة التفويض/الرمز وتجديد الرمز؛ ولـ OIDC، <a href=\"https://github.com/coreos/go-oidc\" target=\"_blank\" rel=\"noopener\">coreos/go-oidc</a> يتحقّق من رموز الهويّة مقابل JWKS المتدوِّر للمزوّد ويفحص المطالبات القياسية لك. فوِّض الجزء الصعب — أن تكون مزوّد هويّة — إلى مزوّدٍ حقيقيّ (Keycloak، Auth0، Okta، Google، Entra). ويتقلّص عملك إلى: <a href=\"/security/secrets-management/\">إبقاء سرّ العميل آمنًا</a>، وطلب <em>نطاقاتٍ</em> بأقلّ امتياز، والتحقّق بصرامة، وضبط سياسة جلسةٍ عاقلة. البروتوكول حقل ألغام؛ دع كودًا مُصانًا يمشي فيه.","انظر أيضًا","<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الجلسات وJWTs والتحكّم في الوصول التي يبني عليها هذا.","<a href=\"/security/tls-and-pki/\">TLS وPKI</a> — أمن النقل الذي يفترضه كل تدفّق OAuth.","<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — حماية سرّ العميل والرموز.","<a href=\"https://oauth.net/2/\">OAuth 2.0</a> و<a href=\"https://openid.net/connect/\">OpenID Connect</a> — المواصفات المرجعية.","التالي: تأمين ما تُحزَم به خدمتك — <a href=\"/security/container-image-security/\">أمن صور الحاويات</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما الفرق الجوهريّ بين OAuth 2.0 وOpenID Connect (OIDC)؟</span> "," <span>OAuth 2.0 إطار تفويضٍ (وصولٌ مفوَّض إلى الموارد)؛ وOIDC طبقة مصادقةٍ مبنيّة فوقه تضيف رمز هويّةٍ قابلًا للتحقّق يُثبِت من المستخدم</span> "," <span>هما معياران متنافسان يفعلان الشيء نفسه</span> "," <span>OAuth2 للجوّال، وOIDC للويب</span> "," <span>OIDC حلّ محلّ OAuth2 تمامًا</span> ","<span>OAuth 2.0 يجيب «أمسموحٌ لهذا التطبيق الوصول إلى ذلك المورد بالنيابة عن المستخدم؟» — تفويضٌ مفوَّض، يُنتج رمز وصول. ولا يقول شيئًا عن هويّة المستخدم عمدًا. وOpenID Connect طبقةٌ رقيقة فوقه تضيف المصادقة: يُعيد رمز هويّة (JWT موقَّع بمطالباتٍ كـ sub وemail) يُثبِت من سجّل الدخول. القاعدة العامّة: OAuth2 للوصول (نداء واجهة برمجية)، OIDC لتسجيل الدخول (معرفة من المستخدم). واستعمال رمز وصول OAuth2 عاريًا كإثبات هويّة خطأٌ كلاسيكيّ خطير.</span>"," 2.\n<span>لماذا تدفّق رمز التفويض مع PKCE هو الموصى به لكل العملاء تقريبًا اليوم؟</span> "," <span>رمز التفويض يُستبدَل بالرموز خارج النطاق، وPKCE يربط الرمز بالعميل الذي بدأ التدفّق، فرمز تفويضٍ مسروق عديم النفع للمهاجم</span> "," <span>يتجنّب استعمال HTTPS</span> "," <span>يضع رمز الوصول مباشرةً في رابط التحويل</span> "," <span>يزيل الحاجة لسرّ عميلٍ في كل الحالات</span> ","<span>في تدفّق رمز التفويض لا يتلقّى المتصفّح إلا رمز تفويضٍ قصير الأجل؛ والرموز الفعلية تُجلَب من خادمٍ لخادم (أو مع PKCE). وPKCE (مفتاح إثبات لتبادل الرمز) يجعل العميل يرسل «مُتحقِّقًا» عشوائيًّا مُجزّأً في «تحدٍّ» في البداية، والمُتحقِّق نفسه عند تبادل الرمز — فحتى لو اعترض المهاجم الرمز، لا يستطيع استبداله دون المُتحقِّق. والتدفّق الضمنيّ القديم (الرموز في جزء الرابط) صار مثبَّطًا؛ ورمز التفويض + PKCE موصًى به لتطبيقات الصفحة الواحدة والجوّال والعملاء السرّيّين سواءً.</span>"," 3.\n<span>في PKCE بطريقة S256، كيف يُشتقّ code_challenge من code_verifier؟</span> "," <span>code_challenge = BASE64URL-بلا-حشو( SHA-256( code_verifier ) ) — تجزئةٌ أحادية الاتّجاه، فيمكن إرسال التحدّي علنًا دون كشف المُتحقِّق</span> "," <span>هما السلسلة العشوائية نفسها</span> "," <span>code_challenge هو المُتحقِّق مشفَّرًا بسرّ العميل</span> "," <span>code_challenge = MD5(code_verifier)</span> ","<span>العميل يولّد code_verifier عشوائيًّا عالي الإنتروبيا، ثم يحسب code_challenge = base64url(sha256(verifier)) بحذف الحشو، ويرسل التحدّي (زائد method=S256) على طلب التفويض. وعند تبادل الرمز يرسل المُتحقِّق الخام؛ والخادم يُعيد تجزئته ويفحص أنه يطابق التحدّي المخزَّن. ولأن SHA-256 أحاديّ الاتّجاه، فالتحدّي العلنيّ لا يسرّب شيئًا عن المُتحقِّق — فطلب تفويضٍ معترَض لا يمكن إعادة تشغيله.</span>"," 4.\n<span>ما خطأ تنفيذ OAuth/OIDC رقم #1 المؤدّي إلى استيلاء الحساب؟</span> "," <span>الفشل في التحقّق من redirect_uri (وstate وتوقيع الرمز/مطالباته) — مثلًا السماح بتحويلاتٍ مفتوحة فيُرسَل الرمز/الرمز إلى رابطٍ يسيطر عليه المهاجم</span> "," <span>استعمال عمر رمز وصولٍ طويل جدًّا</span> "," <span>اختيار اللون الخطأ لزرّ تسجيل الدخول</span> "," <span>طلب نطاقاتٍ قليلة جدًّا</span> ","<span>العلل عالية الخطورة تتجمّع حول التحقّق الضعيف: redirect_uri غير مطابَقٍ بصرامة (تحويلٌ مفتوح ← تهريب الرمز/الرمز)، وبارامتر state مفقودٌ/غير مفحوص (CSRF على العودة)، ورموز هويّةٍ تُقبَل دون التحقّق من التوقيع والمُصدِر (iss) والجمهور (aud) والانتهاء (exp). كلٌّ قد يسلّم المهاجم جلسة الضحية. وredirect URIs صارمةٌ مطابِقةٌ بالضبط، وstate متحقَّق، وتحقّقٌ كامل من JWT أمورٌ غير قابلة للتفاوض.</span>"," 5.\n<span>ما الطريقة الصحيحة لإضافة OAuth2/OIDC إلى خدمة Go؟</span> "," <span>استعمل مكتباتٍ موثوقة (golang.org/x/oauth2، coreos/go-oidc) ومزوّد هويّةٍ حقيقيّ — لا تصنع البروتوكول بيدك ولا تتخطَّ التحقّق من الرمز</span> "," <span>نفّذ نقطة طرف الرمز وتحليل JWT بنفسك للتحكّم الكامل</span> "," <span>خزّن سرّ العميل في JavaScript الواجهة الأمامية</span> "," <span>ثق برمز الهويّة دون فحص توقيعه لتوفير الوقت</span> ","<span>OAuth2/OIDC بروتوكولٌ بحوافّ حادّة كثيرة (التحقّق من التحويل، state، PKCE، تدوير JWKS، انحراف الساعة). استعمل مكتباتٍ مُصانة — golang.org/x/oauth2 للتدفّق وcoreos/go-oidc للتحقّق من رمز الهويّة مقابل JWKS المزوّد — وفوِّض الهويّة إلى مزوّدٍ حقيقيّ (Auth0، Okta، Keycloak، Google، إلخ). وصناعته بيدك، أو وضع الأسرار في المتصفّح، أو تخطّي التحقّق من التوقيع/المطالبات هي كيف يحدث الاستيلاء. دع كودًا مجرَّبًا يتولّى البروتوكول؛ وتولَّ أنت النطاقات وسياسة الجلسة.</span>"]
+[
+ {
+  "en": "🏨 Analogy",
+  "ar": "<span>🏨 تشبيه</span>"
+ },
+ {
+  "en": "A hotel key card is OAuth2: the front desk gives your phone-app a card that opens your room and the gym — delegated, scoped access — without handing over the master key or even telling the gym door who you are. OpenID Connect adds a photo ID to that card: now the door doesn’t just know “this card is allowed,” it knows “this is Ada.” OAuth2 = what you can access; OIDC = who you are. Mixing them up — treating “this card works” as proof of identity — is how the wrong person ends up in your room.",
+  "ar": "بطاقة مفتاح الفندق هي OAuth2: مكتب الاستقبال يعطي تطبيق هاتفك بطاقةً تفتح <em>غرفتك</em> والصالة الرياضية — وصولٌ مفوَّض ومحدَّد النطاق — دون تسليم المفتاح الرئيس، ولا حتى إخبار باب الصالة من أنت. وOpenID Connect يضيف هويّةً مصوَّرة لتلك البطاقة: الآن لا يعرف الباب فقط «هذه البطاقة مسموحة»، بل يعرف «هذه آدا». OAuth2 = ما تستطيع الوصول إليه؛ OIDC = من أنت. وخلطهما — معاملة «هذه البطاقة تعمل» كإثبات هويّة — هو كيف ينتهي الشخص الخطأ في غرفتك."
+ },
+ {
+  "en": "Authorization (OAuth2) vs authentication (OIDC)",
+  "ar": "التفويض (OAuth2) مقابل المصادقة (OIDC)"
+ },
+ {
+  "en": "OAuth 2.0 is a delegated authorization framework: it lets an app access resources on a user’s behalf (call the Calendar API, read the repo) and yields an access token. It deliberately says nothing about identity. OpenID Connect is a thin layer on top that adds authentication: it returns an ID token — a signed JWT with claims like sub and email proving who logged in. Read the specs at oauth.net and openid.net.",
+  "ar": "<strong>OAuth 2.0</strong> إطارُ <em>تفويضٍ مفوَّض</em>: يتيح لتطبيقٍ الوصول إلى موارد بالنيابة عن مستخدم (نداء واجهة التقويم، قراءة المستودع) ويُنتج <strong>رمز وصول (access token)</strong>. ولا يقول شيئًا عن الهويّة عمدًا. و<strong>OpenID Connect</strong> طبقةٌ رقيقة فوقه تضيف <em>المصادقة</em>: يُعيد <strong>رمز هويّة (ID token)</strong> — JWT موقَّع بمطالباتٍ كـ<code>sub</code> و<code>email</code> تُثبِت <em>من</em> سجّل الدخول. اقرأ المواصفات في <a href=\"https://oauth.net/2/\" target=\"_blank\" rel=\"noopener\">oauth.net</a> و<a href=\"https://openid.net/connect/\" target=\"_blank\" rel=\"noopener\">openid.net</a>."
+ },
+ {
+  "en": "Access token → presented to an API to access something. ID token → consumed by your app to learn who the user is. Never use a bare access token as proof of identity.",
+  "ar": "<strong>رمز الوصول</strong> ← يُقدَّم لواجهةٍ برمجية لـ<em>الوصول</em> إلى شيء. <strong>رمز الهويّة</strong> ← يستهلكه <em>تطبيقك</em> ليعرف <em>من</em> المستخدم. لا تستعمل رمز وصولٍ عاريًا كإثبات هويّة أبدًا."
+ },
+ {
+  "en": "The Authorization Code + PKCE flow",
+  "ar": "تدفّق رمز التفويض + PKCE"
+ },
+ {
+  "en": "This is the recommended flow for SPAs, mobile, and server apps alike:",
+  "ar": "هذا التدفّق الموصى به لتطبيقات الصفحة الواحدة، والجوّال، وتطبيقات الخادم سواءً:"
+ },
+ {
+  "en": "The browser only ever sees a short-lived authorization code; tokens are fetched at the /token endpoint. PKCE binds the code to the client: a stolen code can’t be redeemed without the original code_verifier.",
+  "ar": "المتصفّح لا يرى إلا <strong>رمز تفويض (authorization code)</strong> قصير الأجل؛ والرموز تُجلَب من نقطة طرف <code>/token</code>. و<strong>PKCE</strong> يربط الرمز بالعميل: رمزٌ مسروق لا يمكن استبداله دون <code>code_verifier</code> الأصليّ."
+ },
+ {
+  "en": "See it: computing the PKCE S256 challenge",
+  "ar": "شاهِده: حساب تحدّي PKCE بطريقة S256"
+ },
+ {
+  "en": "PKCE is small enough to see end-to-end. The client makes a random code_verifier, derives code_challenge = base64url(sha256(verifier)), sends the challenge up front, and proves possession with the verifier at token exchange. This runs here:",
+  "ar": "PKCE صغيرٌ بما يكفي لتراه من طرفٍ لطرف. العميل يصنع <code>code_verifier</code> عشوائيًّا، ويشتقّ <code>code_challenge = base64url(sha256(verifier))</code>، ويرسل <em>التحدّي</em> سلفًا، ويُثبِت الحيازة بـ<em>المُتحقِّق</em> عند تبادل الرمز. وهذا يعمل هنا:"
+ },
+ {
+  "en": "Because SHA-256 is one-way, publishing the challenge reveals nothing about the verifier — so intercepting the authorization request gains an attacker nothing.",
+  "ar": "لأن SHA-256 أحاديّ الاتّجاه، فإن نشر التحدّي لا يكشف شيئًا عن المُتحقِّق — فاعتراضُ طلب التفويض لا يكسب المهاجم شيئًا."
+ },
+ {
+  "en": "⚠️ The takeover bugs are all in validation",
+  "ar": "<span>⚠️ علل الاستيلاء كلّها في التحقّق</span>"
+ },
+ {
+  "en": "The dangerous mistakes aren’t in the happy path — they’re in skipped checks. redirect_uri must be matched exactly against a registered allowlist (a loose match or open redirect lets an attacker receive the code/token). The state parameter must be generated, stored, and verified on callback (it’s CSRF protection for the flow). And an ID token must have its signature verified against the provider’s JWKS, plus its iss, aud, and exp claims checked — accepting an unverified JWT means accepting a forged identity. Each omission is a known path to account takeover.",
+  "ar": "الأخطاء الخطيرة ليست في المسار السعيد — بل في الفحوص المتروكة. <strong>redirect_uri</strong> يجب أن يُطابَق <em>بالضبط</em> مقابل قائمةٍ بيضاء مسجَّلة (مطابقةٌ فضفاضة أو تحويلٌ مفتوح يتيح للمهاجم تلقّي الرمز/الرمز). وبارامتر <strong>state</strong> يجب أن يُولَّد ويُخزَّن ويُتحقَّق منه عند العودة (هو حماية CSRF للتدفّق). و<strong>رمز الهويّة</strong> يجب التحقّق من توقيعه مقابل JWKS المزوّد، زائد فحص مطالباته <code>iss</code> و<code>aud</code> و<code>exp</code> — فقبول JWT غير متحقَّق يعني قبول هويّة مزوَّرة. كل إغفالٍ مسارٌ معروف لاستيلاء الحساب."
+ },
+ {
+  "en": "🐹 Use the libraries; delegate identity to a real IdP",
+  "ar": "<span>🐹 استعمل المكتبات؛ فوِّض الهويّة إلى مزوّدٍ حقيقيّ</span>"
+ },
+ {
+  "en": "Don’t hand-roll this. For the flow, golang.org/x/oauth2 handles the authorize/token dance and token refresh; for OIDC, coreos/go-oidc verifies ID tokens against the provider’s rotating JWKS and checks the standard claims for you. Delegate the hard part — being an identity provider — to a real one (Keycloak, Auth0, Okta, Google, Entra). Your job shrinks to: keep the client secret safe, request least-privilege scopes, validate strictly, and set a sane session policy. The protocol is a minefield; let maintained code walk it.",
+  "ar": "لا تصنع هذا بيدك. للتدفّق، <a href=\"https://pkg.go.dev/golang.org/x/oauth2\" target=\"_blank\" rel=\"noopener\">golang.org/x/oauth2</a> يتولّى رقصة التفويض/الرمز وتجديد الرمز؛ ولـ OIDC، <a href=\"https://github.com/coreos/go-oidc\" target=\"_blank\" rel=\"noopener\">coreos/go-oidc</a> يتحقّق من رموز الهويّة مقابل JWKS المتدوِّر للمزوّد ويفحص المطالبات القياسية لك. فوِّض الجزء الصعب — أن تكون مزوّد هويّة — إلى مزوّدٍ حقيقيّ (Keycloak، Auth0، Okta، Google، Entra). ويتقلّص عملك إلى: <a href=\"/security/secrets-management/\">إبقاء سرّ العميل آمنًا</a>، وطلب <em>نطاقاتٍ</em> بأقلّ امتياز، والتحقّق بصرامة، وضبط سياسة جلسةٍ عاقلة. البروتوكول حقل ألغام؛ دع كودًا مُصانًا يمشي فيه."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Authentication & authorization — sessions, JWTs, and access control this builds on.",
+  "ar": "<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الجلسات وJWTs والتحكّم في الوصول التي يبني عليها هذا."
+ },
+ {
+  "en": "TLS & PKI — the transport security every OAuth flow assumes.",
+  "ar": "<a href=\"/security/tls-and-pki/\">TLS وPKI</a> — أمن النقل الذي يفترضه كل تدفّق OAuth."
+ },
+ {
+  "en": "Secrets management — protecting the client secret and tokens.",
+  "ar": "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — حماية سرّ العميل والرموز."
+ },
+ {
+  "en": "OAuth 2.0 & OpenID Connect — the canonical specs.",
+  "ar": "<a href=\"https://oauth.net/2/\">OAuth 2.0</a> و<a href=\"https://openid.net/connect/\">OpenID Connect</a> — المواصفات المرجعية."
+ },
+ {
+  "en": "Next: securing what your service is packaged as — container image security.",
+  "ar": "التالي: تأمين ما تُحزَم به خدمتك — <a href=\"/security/container-image-security/\">أمن صور الحاويات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the fundamental difference between OAuth 2.0 and OpenID Connect (OIDC)?",
+  "ar": " 1.\n<span>ما الفرق الجوهريّ بين OAuth 2.0 وOpenID Connect (OIDC)؟</span> "
+ },
+ {
+  "en": "OAuth 2.0 is an authorization framework (delegated access to resources); OIDC is an authentication layer built on top of it that adds a verifiable ID token proving who the user is",
+  "ar": " <span>OAuth 2.0 إطار تفويضٍ (وصولٌ مفوَّض إلى الموارد)؛ وOIDC طبقة مصادقةٍ مبنيّة فوقه تضيف رمز هويّةٍ قابلًا للتحقّق يُثبِت من المستخدم</span> "
+ },
+ {
+  "en": "They are competing standards that do the same thing",
+  "ar": " <span>هما معياران متنافسان يفعلان الشيء نفسه</span> "
+ },
+ {
+  "en": "OAuth2 is for mobile, OIDC is for web",
+  "ar": " <span>OAuth2 للجوّال، وOIDC للويب</span> "
+ },
+ {
+  "en": "OIDC replaced OAuth2 entirely",
+  "ar": " <span>OIDC حلّ محلّ OAuth2 تمامًا</span> "
+ },
+ {
+  "en": "OAuth 2.0 answers 'is this app allowed to access that resource on the user's behalf?' — delegated authorization, yielding an access token. It deliberately says nothing about user identity. OpenID Connect is a thin layer on top that adds authentication: it returns an ID token (a signed JWT with claims like sub, email) proving who logged in. Rule of thumb: OAuth2 for access (calling an API), OIDC for login (knowing who the user is). Using a bare OAuth2 access token as proof of identity is a classic, dangerous mistake.",
+  "ar": "<span>OAuth 2.0 يجيب «أمسموحٌ لهذا التطبيق الوصول إلى ذلك المورد بالنيابة عن المستخدم؟» — تفويضٌ مفوَّض، يُنتج رمز وصول. ولا يقول شيئًا عن هويّة المستخدم عمدًا. وOpenID Connect طبقةٌ رقيقة فوقه تضيف المصادقة: يُعيد رمز هويّة (JWT موقَّع بمطالباتٍ كـ sub وemail) يُثبِت من سجّل الدخول. القاعدة العامّة: OAuth2 للوصول (نداء واجهة برمجية)، OIDC لتسجيل الدخول (معرفة من المستخدم). واستعمال رمز وصول OAuth2 عاريًا كإثبات هويّة خطأٌ كلاسيكيّ خطير.</span>"
+ },
+ {
+  "en": "2.Why is the Authorization Code flow with PKCE the recommended flow for almost all clients today?",
+  "ar": " 2.\n<span>لماذا تدفّق رمز التفويض مع PKCE هو الموصى به لكل العملاء تقريبًا اليوم؟</span> "
+ },
+ {
+  "en": "The auth code is exchanged for tokens out-of-band, and PKCE binds the code to the client that started the flow, so a stolen authorization code is useless to an attacker",
+  "ar": " <span>رمز التفويض يُستبدَل بالرموز خارج النطاق، وPKCE يربط الرمز بالعميل الذي بدأ التدفّق، فرمز تفويضٍ مسروق عديم النفع للمهاجم</span> "
+ },
+ {
+  "en": "It avoids using HTTPS",
+  "ar": " <span>يتجنّب استعمال HTTPS</span> "
+ },
+ {
+  "en": "It puts the access token directly in the redirect URL",
+  "ar": " <span>يضع رمز الوصول مباشرةً في رابط التحويل</span> "
+ },
+ {
+  "en": "It removes the need for a client secret in all cases",
+  "ar": " <span>يزيل الحاجة لسرّ عميلٍ في كل الحالات</span> "
+ },
+ {
+  "en": "In the Authorization Code flow the browser only ever receives a short-lived authorization code; the actual tokens are fetched server-to-server (or with PKCE). PKCE (Proof Key for Code Exchange) makes the client send a random 'verifier' hashed into a 'challenge' at the start, and the verifier itself at token exchange — so even if an attacker intercepts the code, they can't redeem it without the verifier. The old Implicit flow (tokens in the URL fragment) is now discouraged; Authorization Code + PKCE is recommended for SPAs, mobile, and confidential clients alike.",
+  "ar": "<span>في تدفّق رمز التفويض لا يتلقّى المتصفّح إلا رمز تفويضٍ قصير الأجل؛ والرموز الفعلية تُجلَب من خادمٍ لخادم (أو مع PKCE). وPKCE (مفتاح إثبات لتبادل الرمز) يجعل العميل يرسل «مُتحقِّقًا» عشوائيًّا مُجزّأً في «تحدٍّ» في البداية، والمُتحقِّق نفسه عند تبادل الرمز — فحتى لو اعترض المهاجم الرمز، لا يستطيع استبداله دون المُتحقِّق. والتدفّق الضمنيّ القديم (الرموز في جزء الرابط) صار مثبَّطًا؛ ورمز التفويض + PKCE موصًى به لتطبيقات الصفحة الواحدة والجوّال والعملاء السرّيّين سواءً.</span>"
+ },
+ {
+  "en": "3.In PKCE with the S256 method, how is the code_challenge derived from the code_verifier?",
+  "ar": " 3.\n<span>في PKCE بطريقة S256، كيف يُشتقّ code_challenge من code_verifier؟</span> "
+ },
+ {
+  "en": "code_challenge = BASE64URL-no-padding( SHA-256( code_verifier ) ) — a one-way hash, so the challenge can be sent publicly without revealing the verifier",
+  "ar": " <span>code_challenge = BASE64URL-بلا-حشو( SHA-256( code_verifier ) ) — تجزئةٌ أحادية الاتّجاه، فيمكن إرسال التحدّي علنًا دون كشف المُتحقِّق</span> "
+ },
+ {
+  "en": "They are the same random string",
+  "ar": " <span>هما السلسلة العشوائية نفسها</span> "
+ },
+ {
+  "en": "code_challenge is the verifier encrypted with the client secret",
+  "ar": " <span>code_challenge هو المُتحقِّق مشفَّرًا بسرّ العميل</span> "
+ },
+ {
+  "en": "code_challenge = MD5(code_verifier)",
+  "ar": " <span>code_challenge = MD5(code_verifier)</span> "
+ },
+ {
+  "en": "The client generates a high-entropy random code_verifier, then computes code_challenge = base64url(sha256(verifier)) with padding stripped, and sends the challenge (plus method=S256) on the authorization request. At token exchange it sends the raw verifier; the server re-hashes it and checks it matches the stored challenge. Because SHA-256 is one-way, the public challenge leaks nothing about the verifier — so an intercepted authorization request can't be replayed.",
+  "ar": "<span>العميل يولّد code_verifier عشوائيًّا عالي الإنتروبيا، ثم يحسب code_challenge = base64url(sha256(verifier)) بحذف الحشو، ويرسل التحدّي (زائد method=S256) على طلب التفويض. وعند تبادل الرمز يرسل المُتحقِّق الخام؛ والخادم يُعيد تجزئته ويفحص أنه يطابق التحدّي المخزَّن. ولأن SHA-256 أحاديّ الاتّجاه، فالتحدّي العلنيّ لا يسرّب شيئًا عن المُتحقِّق — فطلب تفويضٍ معترَض لا يمكن إعادة تشغيله.</span>"
+ },
+ {
+  "en": "4.What is the #1 OAuth/OIDC implementation mistake that leads to account takeover?",
+  "ar": " 4.\n<span>ما خطأ تنفيذ OAuth/OIDC رقم #1 المؤدّي إلى استيلاء الحساب؟</span> "
+ },
+ {
+  "en": "Failing to validate the redirect_uri (and the state and token signature/claims) — e.g. allowing open redirects so the code/token is sent to an attacker-controlled URL",
+  "ar": " <span>الفشل في التحقّق من redirect_uri (وstate وتوقيع الرمز/مطالباته) — مثلًا السماح بتحويلاتٍ مفتوحة فيُرسَل الرمز/الرمز إلى رابطٍ يسيطر عليه المهاجم</span> "
+ },
+ {
+  "en": "Using too long an access-token lifetime",
+  "ar": " <span>استعمال عمر رمز وصولٍ طويل جدًّا</span> "
+ },
+ {
+  "en": "Choosing the wrong color for the login button",
+  "ar": " <span>اختيار اللون الخطأ لزرّ تسجيل الدخول</span> "
+ },
+ {
+  "en": "Requesting too few scopes",
+  "ar": " <span>طلب نطاقاتٍ قليلة جدًّا</span> "
+ },
+ {
+  "en": "The high-severity bugs cluster around weak validation: a redirect_uri that isn't strictly matched (open redirect → code/token exfiltration), a missing/unchecked state parameter (CSRF on the callback), and ID tokens accepted without verifying the signature, issuer (iss), audience (aud), and expiry (exp). Each can hand an attacker the victim's session. Strict, exact-match redirect URIs, a verified state, and full JWT validation are non-negotiable.",
+  "ar": "<span>العلل عالية الخطورة تتجمّع حول التحقّق الضعيف: redirect_uri غير مطابَقٍ بصرامة (تحويلٌ مفتوح ← تهريب الرمز/الرمز)، وبارامتر state مفقودٌ/غير مفحوص (CSRF على العودة)، ورموز هويّةٍ تُقبَل دون التحقّق من التوقيع والمُصدِر (iss) والجمهور (aud) والانتهاء (exp). كلٌّ قد يسلّم المهاجم جلسة الضحية. وredirect URIs صارمةٌ مطابِقةٌ بالضبط، وstate متحقَّق، وتحقّقٌ كامل من JWT أمورٌ غير قابلة للتفاوض.</span>"
+ },
+ {
+  "en": "5.What's the right way to add OAuth2/OIDC to a Go service?",
+  "ar": " 5.\n<span>ما الطريقة الصحيحة لإضافة OAuth2/OIDC إلى خدمة Go؟</span> "
+ },
+ {
+  "en": "Use vetted libraries (golang.org/x/oauth2, coreos/go-oidc) and a real identity provider — never hand-roll the protocol or skip token validation",
+  "ar": " <span>استعمل مكتباتٍ موثوقة (golang.org/x/oauth2، coreos/go-oidc) ومزوّد هويّةٍ حقيقيّ — لا تصنع البروتوكول بيدك ولا تتخطَّ التحقّق من الرمز</span> "
+ },
+ {
+  "en": "Implement the token endpoint and JWT parsing yourself for full control",
+  "ar": " <span>نفّذ نقطة طرف الرمز وتحليل JWT بنفسك للتحكّم الكامل</span> "
+ },
+ {
+  "en": "Store the client secret in the front-end JavaScript",
+  "ar": " <span>خزّن سرّ العميل في JavaScript الواجهة الأمامية</span> "
+ },
+ {
+  "en": "Trust the ID token without checking its signature to save time",
+  "ar": " <span>ثق برمز الهويّة دون فحص توقيعه لتوفير الوقت</span> "
+ },
+ {
+  "en": "OAuth2/OIDC is a protocol with many sharp edges (redirect validation, state, PKCE, JWKS rotation, clock skew). Use maintained libraries — golang.org/x/oauth2 for the flow and coreos/go-oidc for ID-token verification against the provider's JWKS — and delegate identity to a real IdP (Auth0, Okta, Keycloak, Google, etc.). Hand-rolling it, putting secrets in the browser, or skipping signature/claim validation are how takeovers happen. Let battle-tested code handle the protocol; you handle scopes and session policy.",
+  "ar": "<span>OAuth2/OIDC بروتوكولٌ بحوافّ حادّة كثيرة (التحقّق من التحويل، state، PKCE، تدوير JWKS، انحراف الساعة). استعمل مكتباتٍ مُصانة — golang.org/x/oauth2 للتدفّق وcoreos/go-oidc للتحقّق من رمز الهويّة مقابل JWKS المزوّد — وفوِّض الهويّة إلى مزوّدٍ حقيقيّ (Auth0، Okta، Keycloak، Google، إلخ). وصناعته بيدك، أو وضع الأسرار في المتصفّح، أو تخطّي التحقّق من التوقيع/المطالبات هي كيف يحدث الاستيلاء. دع كودًا مجرَّبًا يتولّى البروتوكول؛ وتولَّ أنت النطاقات وسياسة الجلسة.</span>"
+ }
+]

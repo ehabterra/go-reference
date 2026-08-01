@@ -1,57 +1,222 @@
 [
-  "<span>🎛️ تشبيه تقريبي</span>",
-  "<code>os.Args</code> هو التدفّق الخام من الكلمات المكتوبة بعد اسم برنامجك — كومة بريد غير مفروزة. وحزمة <code>flag</code> هي <strong>فارز البريد</strong>: تعلن الخانات التي تتوقّعها (<code>--name</code>، <code>--count</code>، <code>--verbose</code>)، وتستدعي <code>flag.Parse()</code>، فتُودِع كل وسيط في المتغيّر ذي النوع الصحيح، وتطبّق قيمك الافتراضية، وتترك المواضعيّات المتبقّية في كومة مرتّبة.",
-  "إعلان الرايات",
-  "كل <code>flag.String/Int/Bool</code> يأخذ <strong>اسمًا</strong>، و<strong>قيمة افتراضية</strong>، وسلسلة <strong>استعمال</strong>، ويعيد مؤشرًا يملؤه <code>flag.Parse()</code>. اقرأ القيمة عبر المؤشر بعد ذلك:",
-  "يعرّف هذا البرنامج ثلاث رايات. وبلا وسائط — كما في الملعب — تصمد <strong>القيم الافتراضية</strong>، فيعمل بشكل حتميّ:",
-  "شغّله كـ <code>tool --name go --count 2 report.txt</code> فتحصل على سطرين <code>hello, go</code> إضافةً إلى <code>[report.txt]</code> كمواضعيّ. وتطبع راية <code>--help</code> المُدمَجة كل سلاسل الاستعمال مجانًا.",
-  "<span>🧪 Var يربط راية بمتغيّر قائم</span>",
-  "بدلًا من <code>flag.Int</code> الذي يعيد مؤشرًا، تربط صيغ <code>…Var</code> بمتغيّر تملكه أصلًا: <code>flag.IntVar(&amp;cfg.Count, \"count\", 1, \"…\")</code>. وهذه الطريقة النظيفة لملء حقول struct الإعدادات مباشرةً، فيقرأ بقيّة برنامجك <code>cfg.Count</code>، لا <code>*count</code>.",
-  "المواضعيّات وبدائل متغيّرات البيئة",
-  "بعد التحليل، تجلس <strong>الوسائط المواضعيّة</strong> — الكلمات التي ليست رايات — في <code>flag.Args()</code>:",
-  "للإعدادات التي لا ينبغي أن تكون على سطر الأوامر (الأسرار، وضع النشر)، اقرأ <strong>متغيّر بيئة مع قيمة احتياطية</strong> عبر <code>os.Getenv</code>. والصياغة الشائعة هي «الراية تتجاوز البيئة، والبيئة تتجاوز الافتراضيّ»:",
-  "الأوامر الفرعية بـ FlagSet",
-  "تعمل الدوال العامة (<code>flag.String</code>، <code>flag.Parse</code>) على مجموعة رايات افتراضية واحدة. وحين يحتاج ملفّ تنفيذي عدّة أوامر (<code>tool add</code>، <code>tool list</code>)، أعطِ <strong>كلًّا منها <code>flag.NewFlagSet</code> خاصًّا</strong> وحلّل الوسائط <em>بعد</em> كلمة الأمر. يحلّل هذا الملعب شريحة وسائط ثابتة ليعمل بشكل حتميّ؛ وفي أداة حقيقية تمرّر <code>os.Args[2:]</code>:",
-  "أنواع رايات مخصّصة",
-  "نوع الراية غير محصور في المُدمَجات. فأي شيء يحقّق <strong><code>flag.Value</code></strong> — <code>String() string</code> و<code>Set(string) error</code> — يمكن أن يكون راية عبر <code>flag.Var</code>. وهكذا تقبل قائمة مفصولة بفواصل، أو enum مُتحقَّقًا منه، أو (بـ <code>flag.Duration</code>) قيمة <code>time.Duration</code>. وتستقبل <code>Set</code> النص الخام ويمكنها رفضه:",
-  "مرجع",
-  "<span>⚠️ يجب أن تسبق الرايات المواضعيّات</span>",
-  "يتوقّف مُحلّل <code>flag</code> القياسي <strong>عند أول وسيط ليس راية</strong>. فـ <code>tool file.txt --count 3</code> يعامل <code>--count 3</code> كمواضعيّات لا رايات — فيبقى <code>*count</code> بقيمته الافتراضية. ضع الرايات أولًا (<code>tool --count 3 file.txt</code>)، أو استعمل <code>--</code> مجرّدة لفرض نهاية الرايات. وإن احتجت رايات متداخلة في أي مكان، أو أوامر فرعية غنيّة وإكمالًا في الـ shell، فهنا يثبت مُحلّل طرف ثالث (<code>spf13/cobra</code> + <code>pflag</code>) جدارته — لكن الجأ إليه فقط حين تعجز <code>flag</code> القياسية فعلًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/files-and-os/\">files و os</a> — <code>os.Args</code> و<code>os.Getenv</code> والتدفّقات القياسية التي تُبنى عليها <code>flag</code>.",
-  "<a href=\"/stdlib/os-exec/\">os/exec</a> — بعد تحليل الخيارات، شغّل برامج أخرى.",
-  "<a href=\"/stdlib/structured-logging/\">التسجيل المُنظَّم بـ slog</a> — أضِف راية <code>--verbose</code> تقلب مستوى السجلّ.",
-  "التالي: استبدل تنقيح <code>fmt.Println</code> المرتجل بسجلّات حقيقية — <a href=\"/stdlib/structured-logging/\">التسجيل المُنظَّم بـ slog</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا يعيد flag.String / flag.Int مؤشرًا بدلًا من القيمة؟</span> ",
-  " <span>القيمة غير معروفة حتى يعمل flag.Parse()، فتسلّمك flag مؤشرًا تملؤه لاحقًا</span> ",
-  " <span>المؤشرات أسرع من القيم</span> ",
-  " <span>لتتمكّن من تمرير الراية إلى goroutine أخرى</span> ",
-  " <span>إنها غرابة بلا سبب حقيقي</span> ",
-  "<span>حين تستدعي flag.String(\"name\", ...) لم تُحلَّل الراية بعد. وتعيد flag مؤشرًا *string ستملؤه في أثناء flag.Parse()؛ وتقرأ القيمة عبر المؤشر (*name) بعد ذلك.</span>",
-  " 2.\n<span>بعد flag.Parse()، إلى أين تذهب الوسائط المتبقّية التي ليست رايات؟</span> ",
-  " <span>flag.Args() — الوسائط المواضعيّة التي جاءت بعد الرايات</span> ",
-  " <span>تُهمَل</span> ",
-  " <span>os.Getenv يجمعها</span> ",
-  " <span>تبقى في os.Args دون تغيير</span> ",
-  "<span>يستهلك flag.Parse() الرايات المُتعرَّف عليها ويترك البقية في flag.Args() (وهي []string). وتعطي flag.Arg(0) و flag.NArg() وصولًا فرديًا — مفيد لاسم ملف أو كلمة أمر.</span>",
-  " 3.\n<span>كيف تمنح أداةً أوامر فرعية مثل `git commit` و `git push`؟</span> ",
-  " <span>أنشئ flag.NewFlagSet منفصلًا لكل أمر فرعي وحلّل الوسائط بعد كلمة الأمر</span> ",
-  " <span>استدعِ flag.Parse() مرّتين</span> ",
-  " <span>استعمل os.Getenv لتبديل الأوضاع</span> ",
-  " <span>لا تستطيع حزمة flag الأوامر الفرعية</span> ",
-  "<span>تتعامل مجموعة الرايات العامة مع مجموعة خيارات واحدة. وللأوامر الفرعية، بدّل على os.Args[1]، ثم استدعِ flag.NewFlagSet(name, ...).Parse(os.Args[2:]) مخصّصًا — فيحصل كل أمر فرعي على رايات خاصّة به.</span>",
-  " 4.\n<span>ماذا يتيح لك تحقيق واجهة flag.Value (String() + Set(string) error)؟</span> ",
-  " <span>تعريف نوع راية مخصّص — مثلًا قائمة مفصولة بفواصل أو enum مُتحقَّق منه — يحلّله flag كأنه مُدمَج</span> ",
-  " <span>تسريع flag.Parse</span> ",
-  " <span>جعل راية إلزامية</span> ",
-  " <span>تسجيل كل راية تلقائيًا</span> ",
-  "<span>يقبل flag.Var(&amp;myValue, name, usage) أي شيء يحقّق flag.Value. وتُستدعى Set بسلسلة الوسيط الخام (أعِد خطأً لرفضها)؛ وتعرض String الافتراضيّ. وهكذا تحصل على -tags a,b,c أو راية مدّة.</span>",
-  " 5.\n<span>أين تطبع flag رسالة الاستعمال المُولَّدة تلقائيًا، وكيف تُطلِقها؟</span> ",
-  " <span>إلى stderr — تلقائيًا عند خطأ تحليل أو -h/--help، مبنيّة من سلسلة استعمال كل راية</span> ",
-  " <span>إلى stdout، فقط إن استدعيت flag.Help()</span> ",
-  " <span>لا تفعل؛ عليك كتابة الاستعمال بنفسك</span> ",
-  " <span>إلى ملف سجلّ</span> ",
-  "<span>توصّل flag الراية -h/--help مجانًا وتطبع الاستعمال (إلى stderr) عند أي خطأ تحليل، مُجمّعةً إياه من الاسم والنوع والافتراضيّ وسلسلة استعمال كل راية مُعرَّفة. تجاوز flag.Usage لتخصيصه.</span>"
+ {
+  "en": "🎛️ Analogy",
+  "ar": "<span>🎛️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "os.Args is the raw stream of words typed after your program’s name — a pile of unsorted mail. The flag package is the mail sorter: you declare the slots you expect (--name, --count, --verbose), call flag.Parse(), and it files each argument into the right typed variable, applies your defaults, and leaves the leftover positionals in a neat stack.",
+  "ar": "<code>os.Args</code> هو التدفّق الخام من الكلمات المكتوبة بعد اسم برنامجك — كومة بريد غير مفروزة. وحزمة <code>flag</code> هي <strong>فارز البريد</strong>: تعلن الخانات التي تتوقّعها (<code>--name</code>، <code>--count</code>، <code>--verbose</code>)، وتستدعي <code>flag.Parse()</code>، فتُودِع كل وسيط في المتغيّر ذي النوع الصحيح، وتطبّق قيمك الافتراضية، وتترك المواضعيّات المتبقّية في كومة مرتّبة."
+ },
+ {
+  "en": "Declaring flags",
+  "ar": "إعلان الرايات"
+ },
+ {
+  "en": "Each flag.String/Int/Bool takes a name, a default, and a usage string, and returns a pointer that flag.Parse() fills in. Read the value through the pointer afterward:",
+  "ar": "كل <code>flag.String/Int/Bool</code> يأخذ <strong>اسمًا</strong>، و<strong>قيمة افتراضية</strong>، وسلسلة <strong>استعمال</strong>، ويعيد مؤشرًا يملؤه <code>flag.Parse()</code>. اقرأ القيمة عبر المؤشر بعد ذلك:"
+ },
+ {
+  "en": "This program defines three flags. With no arguments — as on the playground — the defaults stand, so it runs deterministically:",
+  "ar": "يعرّف هذا البرنامج ثلاث رايات. وبلا وسائط — كما في الملعب — تصمد <strong>القيم الافتراضية</strong>، فيعمل بشكل حتميّ:"
+ },
+ {
+  "en": "Run as tool --name go --count 2 report.txt and you’d get two hello, go lines plus [report.txt] as the positional. The built-in --help flag prints every usage string for free.",
+  "ar": "شغّله كـ <code>tool --name go --count 2 report.txt</code> فتحصل على سطرين <code>hello, go</code> إضافةً إلى <code>[report.txt]</code> كمواضعيّ. وتطبع راية <code>--help</code> المُدمَجة كل سلاسل الاستعمال مجانًا."
+ },
+ {
+  "en": "🧪 Var binds a flag to an existing variable",
+  "ar": "<span>🧪 Var يربط راية بمتغيّر قائم</span>"
+ },
+ {
+  "en": "Instead of the pointer-returning flag.Int, the …Var forms bind to a variable you already have: flag.IntVar(&cfg.Count, \"count\", 1, \"…\"). That’s the clean way to populate a config struct’s fields directly, so the rest of your program reads cfg.Count, not *count.",
+  "ar": "بدلًا من <code>flag.Int</code> الذي يعيد مؤشرًا، تربط صيغ <code>…Var</code> بمتغيّر تملكه أصلًا: <code>flag.IntVar(&amp;cfg.Count, \"count\", 1, \"…\")</code>. وهذه الطريقة النظيفة لملء حقول struct الإعدادات مباشرةً، فيقرأ بقيّة برنامجك <code>cfg.Count</code>، لا <code>*count</code>."
+ },
+ {
+  "en": "Positionals and env-var fallbacks",
+  "ar": "المواضعيّات وبدائل متغيّرات البيئة"
+ },
+ {
+  "en": "After parsing, positional arguments — the words that aren’t flags — sit in flag.Args():",
+  "ar": "بعد التحليل، تجلس <strong>الوسائط المواضعيّة</strong> — الكلمات التي ليست رايات — في <code>flag.Args()</code>:"
+ },
+ {
+  "en": "For configuration that shouldn’t live on the command line (secrets, deploy mode), read an environment variable with a fallback via os.Getenv. A common idiom is “flag overrides env overrides default”:",
+  "ar": "للإعدادات التي لا ينبغي أن تكون على سطر الأوامر (الأسرار، وضع النشر)، اقرأ <strong>متغيّر بيئة مع قيمة احتياطية</strong> عبر <code>os.Getenv</code>. والصياغة الشائعة هي «الراية تتجاوز البيئة، والبيئة تتجاوز الافتراضيّ»:"
+ },
+ {
+  "en": "Subcommands with FlagSet",
+  "ar": "الأوامر الفرعية بـ FlagSet"
+ },
+ {
+  "en": "The global functions (flag.String, flag.Parse) operate on one default flag set. When a binary needs several commands (tool add, tool list), give each its own flag.NewFlagSet and parse the arguments after the command word. This playground parses a hard-coded argument slice so it runs deterministically; in a real tool you’d pass os.Args[2:]:",
+  "ar": "تعمل الدوال العامة (<code>flag.String</code>، <code>flag.Parse</code>) على مجموعة رايات افتراضية واحدة. وحين يحتاج ملفّ تنفيذي عدّة أوامر (<code>tool add</code>، <code>tool list</code>)، أعطِ <strong>كلًّا منها <code>flag.NewFlagSet</code> خاصًّا</strong> وحلّل الوسائط <em>بعد</em> كلمة الأمر. يحلّل هذا الملعب شريحة وسائط ثابتة ليعمل بشكل حتميّ؛ وفي أداة حقيقية تمرّر <code>os.Args[2:]</code>:"
+ },
+ {
+  "en": "Custom flag types",
+  "ar": "أنواع رايات مخصّصة"
+ },
+ {
+  "en": "A flag’s type isn’t limited to the built-ins. Anything implementing flag.Value — String() string and Set(string) error — can be a flag via flag.Var. This is how you accept a comma-separated list, a validated enum, or (with flag.Duration) a time.Duration. Set receives the raw text and can reject it:",
+  "ar": "نوع الراية غير محصور في المُدمَجات. فأي شيء يحقّق <strong><code>flag.Value</code></strong> — <code>String() string</code> و<code>Set(string) error</code> — يمكن أن يكون راية عبر <code>flag.Var</code>. وهكذا تقبل قائمة مفصولة بفواصل، أو enum مُتحقَّقًا منه، أو (بـ <code>flag.Duration</code>) قيمة <code>time.Duration</code>. وتستقبل <code>Set</code> النص الخام ويمكنها رفضه:"
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Flags must come before positionals",
+  "ar": "<span>⚠️ يجب أن تسبق الرايات المواضعيّات</span>"
+ },
+ {
+  "en": "The standard flag parser stops at the first non-flag argument. So tool file.txt --count 3 treats --count 3 as positionals, not flags — *count keeps its default. Put flags first (tool --count 3 file.txt), or use a bare -- to force the end of flags. If you need flags interspersed anywhere, or rich subcommands and shell completion, that’s where a third-party parser (spf13/cobra + pflag) earns its keep — but reach for it only when the stdlib flag genuinely isn’t enough.",
+  "ar": "يتوقّف مُحلّل <code>flag</code> القياسي <strong>عند أول وسيط ليس راية</strong>. فـ <code>tool file.txt --count 3</code> يعامل <code>--count 3</code> كمواضعيّات لا رايات — فيبقى <code>*count</code> بقيمته الافتراضية. ضع الرايات أولًا (<code>tool --count 3 file.txt</code>)، أو استعمل <code>--</code> مجرّدة لفرض نهاية الرايات. وإن احتجت رايات متداخلة في أي مكان، أو أوامر فرعية غنيّة وإكمالًا في الـ shell، فهنا يثبت مُحلّل طرف ثالث (<code>spf13/cobra</code> + <code>pflag</code>) جدارته — لكن الجأ إليه فقط حين تعجز <code>flag</code> القياسية فعلًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "files & os — os.Args, os.Getenv, and the standard streams flag builds on.",
+  "ar": "<a href=\"/stdlib/files-and-os/\">files و os</a> — <code>os.Args</code> و<code>os.Getenv</code> والتدفّقات القياسية التي تُبنى عليها <code>flag</code>."
+ },
+ {
+  "en": "os/exec — once you’ve parsed options, run other programs.",
+  "ar": "<a href=\"/stdlib/os-exec/\">os/exec</a> — بعد تحليل الخيارات، شغّل برامج أخرى."
+ },
+ {
+  "en": "Structured Logging with slog — add a --verbose flag that flips the log level.",
+  "ar": "<a href=\"/stdlib/structured-logging/\">التسجيل المُنظَّم بـ slog</a> — أضِف راية <code>--verbose</code> تقلب مستوى السجلّ."
+ },
+ {
+  "en": "Next: replace ad-hoc fmt.Println debugging with real logs — Structured Logging with slog.",
+  "ar": "التالي: استبدل تنقيح <code>fmt.Println</code> المرتجل بسجلّات حقيقية — <a href=\"/stdlib/structured-logging/\">التسجيل المُنظَّم بـ slog</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why do flag.String / flag.Int return a *pointer* instead of the value?",
+  "ar": " 1.\n<span>لماذا يعيد flag.String / flag.Int مؤشرًا بدلًا من القيمة؟</span> "
+ },
+ {
+  "en": "The value isn't known until flag.Parse() runs, so flag hands you a pointer it fills in later",
+  "ar": " <span>القيمة غير معروفة حتى يعمل flag.Parse()، فتسلّمك flag مؤشرًا تملؤه لاحقًا</span> "
+ },
+ {
+  "en": "Pointers are faster than values",
+  "ar": " <span>المؤشرات أسرع من القيم</span> "
+ },
+ {
+  "en": "So you can pass the flag to another goroutine",
+  "ar": " <span>لتتمكّن من تمرير الراية إلى goroutine أخرى</span> "
+ },
+ {
+  "en": "It's a quirk with no real reason",
+  "ar": " <span>إنها غرابة بلا سبب حقيقي</span> "
+ },
+ {
+  "en": "When you call flag.String(\"name\", ...) the flag isn't parsed yet. flag returns a *string it will populate during flag.Parse(); you read the value through the pointer (*name) afterward.",
+  "ar": "<span>حين تستدعي flag.String(\"name\", ...) لم تُحلَّل الراية بعد. وتعيد flag مؤشرًا *string ستملؤه في أثناء flag.Parse()؛ وتقرأ القيمة عبر المؤشر (*name) بعد ذلك.</span>"
+ },
+ {
+  "en": "2.After flag.Parse(), where do the leftover non-flag arguments go?",
+  "ar": " 2.\n<span>بعد flag.Parse()، إلى أين تذهب الوسائط المتبقّية التي ليست رايات؟</span> "
+ },
+ {
+  "en": "flag.Args() — the positional arguments that came after the flags",
+  "ar": " <span>flag.Args() — الوسائط المواضعيّة التي جاءت بعد الرايات</span> "
+ },
+ {
+  "en": "They are discarded",
+  "ar": " <span>تُهمَل</span> "
+ },
+ {
+  "en": "os.Getenv collects them",
+  "ar": " <span>os.Getenv يجمعها</span> "
+ },
+ {
+  "en": "They stay in os.Args unchanged",
+  "ar": " <span>تبقى في os.Args دون تغيير</span> "
+ },
+ {
+  "en": "flag.Parse() consumes the recognized flags and leaves the rest in flag.Args() (a []string). flag.Arg(0) and flag.NArg() give individual access — handy for a filename or command word.",
+  "ar": "<span>يستهلك flag.Parse() الرايات المُتعرَّف عليها ويترك البقية في flag.Args() (وهي []string). وتعطي flag.Arg(0) و flag.NArg() وصولًا فرديًا — مفيد لاسم ملف أو كلمة أمر.</span>"
+ },
+ {
+  "en": "3.How do you give a tool subcommands like `git commit` and `git push`?",
+  "ar": " 3.\n<span>كيف تمنح أداةً أوامر فرعية مثل `git commit` و `git push`؟</span> "
+ },
+ {
+  "en": "Create a separate flag.NewFlagSet per subcommand and parse the args after the command word",
+  "ar": " <span>أنشئ flag.NewFlagSet منفصلًا لكل أمر فرعي وحلّل الوسائط بعد كلمة الأمر</span> "
+ },
+ {
+  "en": "Call flag.Parse() twice",
+  "ar": " <span>استدعِ flag.Parse() مرّتين</span> "
+ },
+ {
+  "en": "Use os.Getenv to switch modes",
+  "ar": " <span>استعمل os.Getenv لتبديل الأوضاع</span> "
+ },
+ {
+  "en": "The flag package can't do subcommands",
+  "ar": " <span>لا تستطيع حزمة flag الأوامر الفرعية</span> "
+ },
+ {
+  "en": "The global flag set handles one set of options. For subcommands, switch on os.Args[1], then call a dedicated flag.NewFlagSet(name, ...).Parse(os.Args[2:]) — each subcommand gets its own flags.",
+  "ar": "<span>تتعامل مجموعة الرايات العامة مع مجموعة خيارات واحدة. وللأوامر الفرعية، بدّل على os.Args[1]، ثم استدعِ flag.NewFlagSet(name, ...).Parse(os.Args[2:]) مخصّصًا — فيحصل كل أمر فرعي على رايات خاصّة به.</span>"
+ },
+ {
+  "en": "4.What does implementing the flag.Value interface (String() + Set(string) error) let you do?",
+  "ar": " 4.\n<span>ماذا يتيح لك تحقيق واجهة flag.Value (String() + Set(string) error)؟</span> "
+ },
+ {
+  "en": "Define a custom flag type — e.g. a comma-separated list or a validated enum — parsed by flag like a built-in",
+  "ar": " <span>تعريف نوع راية مخصّص — مثلًا قائمة مفصولة بفواصل أو enum مُتحقَّق منه — يحلّله flag كأنه مُدمَج</span> "
+ },
+ {
+  "en": "Speed up flag.Parse",
+  "ar": " <span>تسريع flag.Parse</span> "
+ },
+ {
+  "en": "Make a flag required",
+  "ar": " <span>جعل راية إلزامية</span> "
+ },
+ {
+  "en": "Log every flag automatically",
+  "ar": " <span>تسجيل كل راية تلقائيًا</span> "
+ },
+ {
+  "en": "flag.Var(&myValue, name, usage) accepts anything implementing flag.Value. Set is called with the raw argument string (return an error to reject it); String renders the default. That's how you get -tags a,b,c or a duration flag.",
+  "ar": "<span>يقبل flag.Var(&amp;myValue, name, usage) أي شيء يحقّق flag.Value. وتُستدعى Set بسلسلة الوسيط الخام (أعِد خطأً لرفضها)؛ وتعرض String الافتراضيّ. وهكذا تحصل على -tags a,b,c أو راية مدّة.</span>"
+ },
+ {
+  "en": "5.Where does flag print its auto-generated usage, and how do you trigger it?",
+  "ar": " 5.\n<span>أين تطبع flag رسالة الاستعمال المُولَّدة تلقائيًا، وكيف تُطلِقها؟</span> "
+ },
+ {
+  "en": "To stderr — automatically on a parse error or -h/--help, built from each flag's usage string",
+  "ar": " <span>إلى stderr — تلقائيًا عند خطأ تحليل أو -h/--help، مبنيّة من سلسلة استعمال كل راية</span> "
+ },
+ {
+  "en": "To stdout, only if you call flag.Help()",
+  "ar": " <span>إلى stdout، فقط إن استدعيت flag.Help()</span> "
+ },
+ {
+  "en": "It doesn't; you must write usage yourself",
+  "ar": " <span>لا تفعل؛ عليك كتابة الاستعمال بنفسك</span> "
+ },
+ {
+  "en": "To a log file",
+  "ar": " <span>إلى ملف سجلّ</span> "
+ },
+ {
+  "en": "flag wires up -h/--help for free and prints usage (to stderr) on any parse error, assembling it from the name, type, default, and usage string of every defined flag. Override flag.Usage to customize it.",
+  "ar": "<span>توصّل flag الراية -h/--help مجانًا وتطبع الاستعمال (إلى stderr) عند أي خطأ تحليل، مُجمّعةً إياه من الاسم والنوع والافتراضيّ وسلسلة استعمال كل راية مُعرَّفة. تجاوز flag.Usage لتخصيصه.</span>"
+ }
 ]

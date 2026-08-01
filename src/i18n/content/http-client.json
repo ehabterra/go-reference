@@ -1,60 +1,234 @@
 [
-  "<span>📨 تشبيه تقريبي</span>",
-  "عميل HTTP هو أنت ترسل رسالة وتنتظر الردّ. تكتب الطلب (الطريقة، العنوان، الترويسات)، وتُلقيه في الصندوق، فيعود ردّ — لكن عليك <em>فتح الظرف</em> (قراءة الجسم) و<em>التخلّص منه</em> (إغلاق الجسم) حين تنتهي، وإلا امتلأ صندوقك. وردٌّ يقول «لا عنوان كهذا» (404) ما زال رسالة مُسلَّمة، لا خطأ بريديًا.",
-  "طلب من طرف لطرف",
-  "يرسل العميل <code>*http.Request</code>، ويعيد الخادم <code>*http.Response</code>. مهمّتك: اضبط مهلة، افحص الحالة، اقرأ الجسم، و<strong>أغلِقه</strong>.",
-  "أبسط استدعاء هو <code>http.Get</code>، لكنه يستعمل <code>http.DefaultClient</code> الذي <strong>بلا مهلة</strong>. ولأي شيء حقيقيّ، ابنِ عميلك الخاص (وأعِد استعماله — فهو يجمّع الاتصالات):",
-  "طلبات مخصّصة وإرسال JSON",
-  "للترويسات أو طرق أخرى أو مهلة context، ابنِ الطلب بـ <code>http.NewRequestWithContext</code> وأرسِله بـ <code>client.Do</code>:",
-  "بناء طلب دون إرساله",
-  "تستطيع إنشاء طلب وفحصه كليًّا في الذاكرة — بلا شبكة — وهذا بالضبط كيف ستختبر بناء الطلب وحدويًا. لاحظ كيف يُهرّب <code>url.Values</code> من <code>net/url</code> معاملات الاستعلام نيابةً عنك:",
-  "تحليل استجابة داخل العملية",
-  "الوجه المقابل لبناء طلب هو قراءة استجابة. ويحلّل <code>http.ReadResponse</code> استجابة HTTP/1.1 خام من أي <code>bufio.Reader</code> — فتمارس معالجة الحالة والترويسات والجسم <strong>بلا شبكة</strong>، تمامًا كما يفعل العميل داخليًا:",
-  "إعادة استعمال الاتصال والـ Transport",
-  "<code>*http.Client</code> آمن للاستعمال المتزامن، ويحتفظ <code>Transport</code> الخاص به بـ <strong>مجموعة اتصالات keep-alive خاملة</strong>. أعِد استعمال عميل واحد فتعيد الطلبات استعمال اتصالات TCP+TLS الدافئة؛ واصنع عميلًا جديدًا لكل استدعاء فتعيد المصافحة في كل مرّة. والقاعدة الوحيدة التي تُبقي المجموعة سليمة: <strong>اقرأ الجسم حتى EOF، ثم أغلِقه</strong> — فجسم مقروء نصفه لا يمكن إعادته إلى المجموعة.",
-  "المُهَل والإلغاء وإعادة المحاولة",
-  "طبقتا تحكّم: <code>Client.Timeout</code> يحدّ <strong>الرحلة كلها</strong>؛ و<code>context</code> على الطلب يحدّ (ويستطيع إلغاء) <strong>ذلك الاستدعاء وحده</strong>. وإخفاقات مستوى النقل هي <code>net.Error</code> تستطيع فحصها بـ <code>Timeout()</code>:",
-  "أعِد المحاولة تلقائيًا للطلبات <strong>المُتَّسِقة (idempotent)</strong> فقط (GET، PUT، DELETE)؛ فإعادة محاولة POST قد تُنشئ مرّتين. استعمل تراجعًا أُسّيًا (backoff) وسقفًا.",
-  "مرجع",
-  "<span>⚠️ أغلِق الجسم، افحص الحالة، اضبط مهلة</span>",
-  "<strong>الملاعب تبني/تحلّل في الذاكرة — لا تطرق الشبكة أبدًا</strong>، فهي آمنة وحتمية. ثلاثة مزالق واقعية: (1) <strong>استعمل دائمًا <code>defer resp.Body.Close()</code></strong> واقرأه حتى EOF، وإلا سرّبت اتصالات وفقدت التجميع. (2) الحالة غير 2xx <strong>ليست</strong> خطأ Go — فـ <code>err</code> هو nil لـ 404/500، فافحص <code>resp.StatusCode</code> بنفسك. (3) <code>http.DefaultClient</code> (و<code>http.Get</code>) <strong>بلا مهلة</strong> — اصنع <code>&amp;http.Client{Timeout: ...}</code> واحدًا وأعِد استعماله عبر التطبيق ليجمّع الاتصالات.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/http-server/\">خادم HTTP</a> — الطرف الآخر للطلب.",
-  "<a href=\"/web/rest-apis/\">REST APIs</a> — تغليف استدعاءات العميل في عميل واجهة ذي نوع.",
-  "<a href=\"/web/tls-and-https/\">TLS و HTTPS</a> — كيف يتحقّق العميل من الشهادات.",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — فكّ ترميز جسم الاستجابة.",
-  "<a href=\"/concurrency/context/\">context</a> — المُهَل والإلغاء لطلب.",
-  "التالي: التوزيع والاهتمامات الشاملة — <a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>بعد http.Get ناجح، ماذا يجب أن تفعل دائمًا بـ resp.Body؟</span> ",
-  " <span>أغلِقه (مثل defer resp.Body.Close()) — وإلا يتسرّب الاتصال ولا يمكن إعادة استعماله</span> ",
-  " <span>لا شيء؛ يغلقه Go تلقائيًا</span> ",
-  " <span>استدعِ resp.Body.Flush()</span> ",
-  " <span>أعِد فتحه قبل القراءة</span> ",
-  "<span>resp.Body هو io.ReadCloser مدعوم باتصال حيّ. إن لم تُغلِقه (ومثاليًا تقرأه حتى EOF)، لا يعود الاتصال إلى المجموعة وتسرّب واصفات ملفّات. استعمل دائمًا defer resp.Body.Close() مباشرةً بعد فحص err.</span>",
-  " 2.\n<span>لماذا تفضّل http.Client الخاص بك بمهلة على http.Get / http.DefaultClient في الإنتاج؟</span> ",
-  " <span>http.DefaultClient بلا مهلة، فيستطيع خادم بطيء أو معلّق حجب goroutine لديك إلى الأبد</span> ",
-  " <span>http.Get لا يستطيع إرسال ترويسات</span> ",
-  " <span>DefaultClient لا يتبع عمليات إعادة التوجيه</span> ",
-  " <span>عميلك الخاص مطلوب لـ HTTPS</span> ",
-  "<span>العميل الافتراضيّ/ذو القيمة الصفرية بلا مهلة كلية — فخادم متوقّف يحتجز goroutine لديك بلا نهاية. ابنِ &amp;http.Client{Timeout: ...} (وأعِد استعماله) كي تفشل الطلبات بسرعة بدل التعلّق.</span>",
-  " 3.\n<span>هل تجعل حالة HTTP غير 2xx (مثل 404 أو 500) http.Get يعيد خطأً غير nil؟</span> ",
-  " <span>لا — err هو nil لأي استجابة HTTP صالحة؛ عليك فحص resp.StatusCode بنفسك</span> ",
-  " <span>نعم، أي حالة ≥ 400 تعيد خطأً</span> ",
-  " <span>نعم، لكن 5xx فقط تعيد خطأً</span> ",
-  " <span>فقط إن ضبطت Client.FailOnError</span> ",
-  "<span>يُعاد خطأ فقط لإخفاقات مستوى النقل (DNS، رفض الاتصال، مهلة). أما 404 أو 500 فاستجابة HTTP صالحة تمامًا، فـ err هو nil — افحص دائمًا resp.StatusCode (مثل if resp.StatusCode != http.StatusOK) قبل الوثوق بالجسم.</span>",
-  " 4.\n<span>لماذا تعيد استعمال *http.Client واحد عبر تطبيقك كله؟</span> ",
-  " <span>يجمّع العميل (عبر Transport) ويعيد استعمال اتصالات TCP/TLS؛ وعميل جديد لكل استدعاء يُبطل keep-alive ويعيد المصافحة في كل مرّة</span> ",
-  " <span>العملاء structs مكلِفة التخصيص</span> ",
-  " <span>يُسمح بعميل واحد فقط لكل عملية</span> ",
-  " <span>يجعل الطلبات أحادية الخيط</span> ",
-  "<span>*http.Client آمن للاستعمال المتزامن ويحتفظ Transport الخاص به بمجموعة اتصالات خاملة. وإعادة استعمال عميل واحد تتيح للطلبات إعادة استعمال اتصالات TCP+TLS الدافئة (keep-alive). وإنشاء عميل لكل طلب يرمي ذلك ويدفع كلفة المصافحة في كل مرّة.</span>",
-  " 5.\n<span>كيف تجعل طلب HTTP جاريًا قابلًا للإلغاء / تمنحه موعدًا نهائيًا؟</span> ",
-  " <span>ابنِه بـ http.NewRequestWithContext(ctx, ...) حيث يحمل ctx مهلة أو يُلغى — تُجهِض Do حين ينتهي ctx</span> ",
-  " <span>استدعِ resp.Cancel()</span> ",
-  " <span>اضبط مهلة os عامة</span> ",
-  " <span>لا تستطيع إلغاء طلب HTTP في Go</span> ",
-  "<span>أرفِق context.Context بـ http.NewRequestWithContext. إن مرّ موعد الـ context أو أُلغي، تعيد client.Do سريعًا بخطأ context ويُهدَم الاتصال — الطريقة الصحيحة لتحديد استدعاء واحد (و Client.Timeout يحدّ الرحلة كلها).</span>"
+ {
+  "en": "📨 Analogy",
+  "ar": "<span>📨 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "An HTTP client is you mailing a letter and waiting for the reply. You write the request (method, address, headers), drop it in the box, and a response comes back — but you have to open the envelope (read the body) and throw it away (close the body) when you’re done, or your mailbox fills up. And a reply that says “no such address” (404) is still a delivered letter, not a postal error.",
+  "ar": "عميل HTTP هو أنت ترسل رسالة وتنتظر الردّ. تكتب الطلب (الطريقة، العنوان، الترويسات)، وتُلقيه في الصندوق، فيعود ردّ — لكن عليك <em>فتح الظرف</em> (قراءة الجسم) و<em>التخلّص منه</em> (إغلاق الجسم) حين تنتهي، وإلا امتلأ صندوقك. وردٌّ يقول «لا عنوان كهذا» (404) ما زال رسالة مُسلَّمة، لا خطأ بريديًا."
+ },
+ {
+  "en": "A request, end to end",
+  "ar": "طلب من طرف لطرف"
+ },
+ {
+  "en": "The client sends a *http.Request, the server returns a *http.Response. Your job: set a timeout, check the status, read the body, and close it.",
+  "ar": "يرسل العميل <code>*http.Request</code>، ويعيد الخادم <code>*http.Response</code>. مهمّتك: اضبط مهلة، افحص الحالة، اقرأ الجسم، و<strong>أغلِقه</strong>."
+ },
+ {
+  "en": "The simplest call is http.Get, but it uses http.DefaultClient, which has no timeout. For anything real, build your own client (and reuse it — it pools connections):",
+  "ar": "أبسط استدعاء هو <code>http.Get</code>، لكنه يستعمل <code>http.DefaultClient</code> الذي <strong>بلا مهلة</strong>. ولأي شيء حقيقيّ، ابنِ عميلك الخاص (وأعِد استعماله — فهو يجمّع الاتصالات):"
+ },
+ {
+  "en": "Custom requests and posting JSON",
+  "ar": "طلبات مخصّصة وإرسال JSON"
+ },
+ {
+  "en": "For headers, other methods, or a context deadline, build the request with http.NewRequestWithContext and send it with client.Do:",
+  "ar": "للترويسات أو طرق أخرى أو مهلة context، ابنِ الطلب بـ <code>http.NewRequestWithContext</code> وأرسِله بـ <code>client.Do</code>:"
+ },
+ {
+  "en": "Build a request without sending it",
+  "ar": "بناء طلب دون إرساله"
+ },
+ {
+  "en": "You can construct and inspect a request entirely in memory — no network — which is exactly how you’d unit-test request building. Note how net/url’s url.Values escapes query parameters for you:",
+  "ar": "تستطيع إنشاء طلب وفحصه كليًّا في الذاكرة — بلا شبكة — وهذا بالضبط كيف ستختبر بناء الطلب وحدويًا. لاحظ كيف يُهرّب <code>url.Values</code> من <code>net/url</code> معاملات الاستعلام نيابةً عنك:"
+ },
+ {
+  "en": "Parsing a response in-process",
+  "ar": "تحليل استجابة داخل العملية"
+ },
+ {
+  "en": "The flip side of building a request is reading a response. http.ReadResponse parses a raw HTTP/1.1 response off any bufio.Reader — so you can exercise status, header, and body handling with no network, exactly as the client does internally:",
+  "ar": "الوجه المقابل لبناء طلب هو قراءة استجابة. ويحلّل <code>http.ReadResponse</code> استجابة HTTP/1.1 خام من أي <code>bufio.Reader</code> — فتمارس معالجة الحالة والترويسات والجسم <strong>بلا شبكة</strong>، تمامًا كما يفعل العميل داخليًا:"
+ },
+ {
+  "en": "Connection reuse and the Transport",
+  "ar": "إعادة استعمال الاتصال والـ Transport"
+ },
+ {
+  "en": "An *http.Client is safe for concurrent use, and its Transport keeps a pool of idle keep-alive connections. Reuse one client and requests reuse warm TCP+TLS connections; make a new client per call and you re-handshake every time. The one rule that keeps the pool healthy: read the body to EOF, then Close it — a half-read body can’t be returned to the pool.",
+  "ar": "<code>*http.Client</code> آمن للاستعمال المتزامن، ويحتفظ <code>Transport</code> الخاص به بـ <strong>مجموعة اتصالات keep-alive خاملة</strong>. أعِد استعمال عميل واحد فتعيد الطلبات استعمال اتصالات TCP+TLS الدافئة؛ واصنع عميلًا جديدًا لكل استدعاء فتعيد المصافحة في كل مرّة. والقاعدة الوحيدة التي تُبقي المجموعة سليمة: <strong>اقرأ الجسم حتى EOF، ثم أغلِقه</strong> — فجسم مقروء نصفه لا يمكن إعادته إلى المجموعة."
+ },
+ {
+  "en": "Timeouts, cancellation, and retries",
+  "ar": "المُهَل والإلغاء وإعادة المحاولة"
+ },
+ {
+  "en": "Two layers of control: Client.Timeout bounds the whole round-trip; a context on the request bounds (and can cancel) that one call. Transport-level failures are net.Errors you can inspect for Timeout():",
+  "ar": "طبقتا تحكّم: <code>Client.Timeout</code> يحدّ <strong>الرحلة كلها</strong>؛ و<code>context</code> على الطلب يحدّ (ويستطيع إلغاء) <strong>ذلك الاستدعاء وحده</strong>. وإخفاقات مستوى النقل هي <code>net.Error</code> تستطيع فحصها بـ <code>Timeout()</code>:"
+ },
+ {
+  "en": "Only retry idempotent requests (GET, PUT, DELETE) automatically; retrying a POST may double-create. Use exponential backoff and a cap.",
+  "ar": "أعِد المحاولة تلقائيًا للطلبات <strong>المُتَّسِقة (idempotent)</strong> فقط (GET، PUT، DELETE)؛ فإعادة محاولة POST قد تُنشئ مرّتين. استعمل تراجعًا أُسّيًا (backoff) وسقفًا."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Close the body, check the status, set a timeout",
+  "ar": "<span>⚠️ أغلِق الجسم، افحص الحالة، اضبط مهلة</span>"
+ },
+ {
+  "en": "The playgrounds build/parse in memory — they never hit the network, so they’re safe and deterministic. Three real-world traps: (1) Always defer resp.Body.Close() and read it to EOF, or you leak connections and lose pooling. (2) A non-2xx status is not a Go error — err is nil for a 404/500, so check resp.StatusCode yourself. (3) http.DefaultClient (and http.Get) have no timeout — make one &http.Client{Timeout: ...} and reuse it across the app so it can pool connections.",
+  "ar": "<strong>الملاعب تبني/تحلّل في الذاكرة — لا تطرق الشبكة أبدًا</strong>، فهي آمنة وحتمية. ثلاثة مزالق واقعية: (1) <strong>استعمل دائمًا <code>defer resp.Body.Close()</code></strong> واقرأه حتى EOF، وإلا سرّبت اتصالات وفقدت التجميع. (2) الحالة غير 2xx <strong>ليست</strong> خطأ Go — فـ <code>err</code> هو nil لـ 404/500، فافحص <code>resp.StatusCode</code> بنفسك. (3) <code>http.DefaultClient</code> (و<code>http.Get</code>) <strong>بلا مهلة</strong> — اصنع <code>&amp;http.Client{Timeout: ...}</code> واحدًا وأعِد استعماله عبر التطبيق ليجمّع الاتصالات."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "HTTP server — the other end of the request.",
+  "ar": "<a href=\"/web/http-server/\">خادم HTTP</a> — الطرف الآخر للطلب."
+ },
+ {
+  "en": "REST APIs — wrapping client calls into a typed API client.",
+  "ar": "<a href=\"/web/rest-apis/\">REST APIs</a> — تغليف استدعاءات العميل في عميل واجهة ذي نوع."
+ },
+ {
+  "en": "TLS & HTTPS — how the client verifies certificates.",
+  "ar": "<a href=\"/web/tls-and-https/\">TLS و HTTPS</a> — كيف يتحقّق العميل من الشهادات."
+ },
+ {
+  "en": "encoding/json — decoding the response body.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — فكّ ترميز جسم الاستجابة."
+ },
+ {
+  "en": "context — deadlines and cancellation for a request.",
+  "ar": "<a href=\"/concurrency/context/\">context</a> — المُهَل والإلغاء لطلب."
+ },
+ {
+  "en": "Next: dispatch and cross-cutting concerns — routing & middleware.",
+  "ar": "التالي: التوزيع والاهتمامات الشاملة — <a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.After a successful http.Get, what must you always do with resp.Body?",
+  "ar": " 1.\n<span>بعد http.Get ناجح، ماذا يجب أن تفعل دائمًا بـ resp.Body؟</span> "
+ },
+ {
+  "en": "Close it (e.g. defer resp.Body.Close()) — otherwise the connection leaks and can't be reused",
+  "ar": " <span>أغلِقه (مثل defer resp.Body.Close()) — وإلا يتسرّب الاتصال ولا يمكن إعادة استعماله</span> "
+ },
+ {
+  "en": "Nothing; Go closes it automatically",
+  "ar": " <span>لا شيء؛ يغلقه Go تلقائيًا</span> "
+ },
+ {
+  "en": "Call resp.Body.Flush()",
+  "ar": " <span>استدعِ resp.Body.Flush()</span> "
+ },
+ {
+  "en": "Re-open it before reading",
+  "ar": " <span>أعِد فتحه قبل القراءة</span> "
+ },
+ {
+  "en": "resp.Body is an io.ReadCloser backed by a live connection. If you don't Close it (and ideally read it to EOF), the connection can't return to the pool and you leak file descriptors. Always defer resp.Body.Close() right after checking err.",
+  "ar": "<span>resp.Body هو io.ReadCloser مدعوم باتصال حيّ. إن لم تُغلِقه (ومثاليًا تقرأه حتى EOF)، لا يعود الاتصال إلى المجموعة وتسرّب واصفات ملفّات. استعمل دائمًا defer resp.Body.Close() مباشرةً بعد فحص err.</span>"
+ },
+ {
+  "en": "2.Why prefer your own http.Client with a Timeout over http.Get / http.DefaultClient in production?",
+  "ar": " 2.\n<span>لماذا تفضّل http.Client الخاص بك بمهلة على http.Get / http.DefaultClient في الإنتاج؟</span> "
+ },
+ {
+  "en": "http.DefaultClient has NO timeout, so a slow or hung server can block your goroutine forever",
+  "ar": " <span>http.DefaultClient بلا مهلة، فيستطيع خادم بطيء أو معلّق حجب goroutine لديك إلى الأبد</span> "
+ },
+ {
+  "en": "http.Get can't send headers",
+  "ar": " <span>http.Get لا يستطيع إرسال ترويسات</span> "
+ },
+ {
+  "en": "DefaultClient doesn't follow redirects",
+  "ar": " <span>DefaultClient لا يتبع عمليات إعادة التوجيه</span> "
+ },
+ {
+  "en": "Your own client is required for HTTPS",
+  "ar": " <span>عميلك الخاص مطلوب لـ HTTPS</span> "
+ },
+ {
+  "en": "The zero-value/default client has no overall timeout — a stalled server holds your goroutine indefinitely. Construct &http.Client{Timeout: ...} (and reuse it) so requests fail fast instead of hanging.",
+  "ar": "<span>العميل الافتراضيّ/ذو القيمة الصفرية بلا مهلة كلية — فخادم متوقّف يحتجز goroutine لديك بلا نهاية. ابنِ &amp;http.Client{Timeout: ...} (وأعِد استعماله) كي تفشل الطلبات بسرعة بدل التعلّق.</span>"
+ },
+ {
+  "en": "3.Does a non-2xx HTTP status (like 404 or 500) make http.Get return a non-nil error?",
+  "ar": " 3.\n<span>هل تجعل حالة HTTP غير 2xx (مثل 404 أو 500) http.Get يعيد خطأً غير nil؟</span> "
+ },
+ {
+  "en": "No — err is nil for any valid HTTP response; you must check resp.StatusCode yourself",
+  "ar": " <span>لا — err هو nil لأي استجابة HTTP صالحة؛ عليك فحص resp.StatusCode بنفسك</span> "
+ },
+ {
+  "en": "Yes, any status ≥ 400 returns an error",
+  "ar": " <span>نعم، أي حالة ≥ 400 تعيد خطأً</span> "
+ },
+ {
+  "en": "Yes, but only 5xx returns an error",
+  "ar": " <span>نعم، لكن 5xx فقط تعيد خطأً</span> "
+ },
+ {
+  "en": "Only if you set Client.FailOnError",
+  "ar": " <span>فقط إن ضبطت Client.FailOnError</span> "
+ },
+ {
+  "en": "An error is returned only for transport-level failures (DNS, connection refused, timeout). A 404 or 500 is a perfectly valid HTTP response, so err is nil — always inspect resp.StatusCode (e.g. if resp.StatusCode != http.StatusOK) before trusting the body.",
+  "ar": "<span>يُعاد خطأ فقط لإخفاقات مستوى النقل (DNS، رفض الاتصال، مهلة). أما 404 أو 500 فاستجابة HTTP صالحة تمامًا، فـ err هو nil — افحص دائمًا resp.StatusCode (مثل if resp.StatusCode != http.StatusOK) قبل الوثوق بالجسم.</span>"
+ },
+ {
+  "en": "4.Why reuse a single *http.Client across your whole application?",
+  "ar": " 4.\n<span>لماذا تعيد استعمال *http.Client واحد عبر تطبيقك كله؟</span> "
+ },
+ {
+  "en": "The Client (via its Transport) pools and reuses TCP/TLS connections; a fresh client per call defeats keep-alive and re-handshakes every time",
+  "ar": " <span>يجمّع العميل (عبر Transport) ويعيد استعمال اتصالات TCP/TLS؛ وعميل جديد لكل استدعاء يُبطل keep-alive ويعيد المصافحة في كل مرّة</span> "
+ },
+ {
+  "en": "Clients are expensive structs to allocate",
+  "ar": " <span>العملاء structs مكلِفة التخصيص</span> "
+ },
+ {
+  "en": "Only one client is allowed per process",
+  "ar": " <span>يُسمح بعميل واحد فقط لكل عملية</span> "
+ },
+ {
+  "en": "It makes requests single-threaded",
+  "ar": " <span>يجعل الطلبات أحادية الخيط</span> "
+ },
+ {
+  "en": "An *http.Client is safe for concurrent use and its Transport keeps an idle-connection pool. Reusing one client lets requests reuse warm TCP+TLS connections (keep-alive). Creating a client per request throws that away and pays the handshake cost every time.",
+  "ar": "<span>*http.Client آمن للاستعمال المتزامن ويحتفظ Transport الخاص به بمجموعة اتصالات خاملة. وإعادة استعمال عميل واحد تتيح للطلبات إعادة استعمال اتصالات TCP+TLS الدافئة (keep-alive). وإنشاء عميل لكل طلب يرمي ذلك ويدفع كلفة المصافحة في كل مرّة.</span>"
+ },
+ {
+  "en": "5.How do you make an in-flight HTTP request cancellable / give it a deadline?",
+  "ar": " 5.\n<span>كيف تجعل طلب HTTP جاريًا قابلًا للإلغاء / تمنحه موعدًا نهائيًا؟</span> "
+ },
+ {
+  "en": "Build it with http.NewRequestWithContext(ctx, ...) where ctx carries a timeout or is cancelled — Do aborts when ctx is done",
+  "ar": " <span>ابنِه بـ http.NewRequestWithContext(ctx, ...) حيث يحمل ctx مهلة أو يُلغى — تُجهِض Do حين ينتهي ctx</span> "
+ },
+ {
+  "en": "Call resp.Cancel()",
+  "ar": " <span>استدعِ resp.Cancel()</span> "
+ },
+ {
+  "en": "Set a global os timeout",
+  "ar": " <span>اضبط مهلة os عامة</span> "
+ },
+ {
+  "en": "You can't cancel an HTTP request in Go",
+  "ar": " <span>لا تستطيع إلغاء طلب HTTP في Go</span> "
+ },
+ {
+  "en": "Attach a context.Context with http.NewRequestWithContext. If the context's deadline passes or it's cancelled, client.Do returns promptly with a context error and the connection is torn down — the right way to bound a single call (Client.Timeout bounds the whole round-trip).",
+  "ar": "<span>أرفِق context.Context بـ http.NewRequestWithContext. إن مرّ موعد الـ context أو أُلغي، تعيد client.Do سريعًا بخطأ context ويُهدَم الاتصال — الطريقة الصحيحة لتحديد استدعاء واحد (و Client.Timeout يحدّ الرحلة كلها).</span>"
+ }
 ]

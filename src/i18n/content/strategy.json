@@ -1,71 +1,278 @@
 [
-  " <span>🧭 تشبيه</span> ",
-  "للوصول إلى المطار، تختار <em>strategy</em>: أن تقود سيارتك، أو تستقل القطار، أو تستوقف سيارة أجرة. الهدف واحد لا يتغير — وحدها الخوارزمية هي التي تتغير. تختار بناءً على الوقت والميزانية وحركة المرور، ويمكنك التبديل في اليوم نفسه دون أن تغيّر وجهتك.",
-  "المشكلة",
-  "يحتاج نوع ما إلى أداء مهمة لها <strong>عدة تنفيذات قابلة للتبادل</strong>. والأسلوب الساذج يضمّنها بشكل ثابت عبر شرط:",
-  "كل سلوك جديد يعني تعديل <code>Fly</code> وتنمية الـ switch — فالنوع مغلق أمام التوسيع لكنك تظل تفتحه. وتقوم Strategy بـ<strong>سحب كل خوارزمية إلى نوعها الخاص خلف واجهة مشتركة</strong>، فيصير السلوك قيمةً تضبطها، لا فرعًا تضيفه.",
-  "البنية",
-  "يحمل <code>Duck</code> (وهو الـ<em>context</em>) سلوك <code>FlyBehavior</code> ويفوّض إليه. واستبدال السلوك الـ concrete يغيّر ما تفعله البطة — في وقت التشغيل، ودون المساس بـ <code>Duck</code>.",
-  "كيف يعمل",
-  "أسلوب Go المثالي — صيغة الواجهة",
-  "كل سلوك نوع خاص به يحقق واجهة صغيرة، والبطة تفوّض إليه. عدّله ثم <strong>Run</strong>:",
-  "يمكنك توسيع هذا بإضافة <code>QuackBehavior</code> أيضًا، إلى جانب نوعين concrete هما <code>MallardDuck</code> و<code>RubberDuck</code> يضمّنان قاعدةً <code>Duck</code> — وهي نظرة رائعة على التركيب.",
-  "أسلوب Go المثالي — صيغة الدالة",
-  "هنا تفترق Go عن Java. فحين تكون الـ strategy <strong>عمليةً واحدة</strong>، لا تحتاج إلى واجهة وstruct على الإطلاق — فقيمة <strong>function</strong> <em>هي</em> الـ strategy نفسها:",
-  " <span>🐹 Go تعيد تشكيل هذا النمط</span> ",
-  "إن الدوال من الدرجة الأولى تختزل الـ Strategies ذات الطريقة الواحدة في حقل أو وسيط من نوع <code>func</code>. الجأ إلى صيغة الواجهة حين تحتاج الـ strategy إلى <em>عدة</em> طرق أو إلى حالة خاصة بها؛ والجأ إلى صيغة الدالة حين تكون عمليةً واحدة. وكلتاهما Strategy.",
-  "المبادئ وراء Strategy",
-  "Strategy هو نمط الفصل الأول في <em>Head First</em> لأنه يُقطّر ثلاثةً من مبادئ الكتاب الجوهرية في فكرة واحدة:",
-  "<strong>غلّف ما يتغيّر</strong> — سلوك الطيران/النقّ هو الجزء المتغيّر، فيُنتزَع في واجهته الخاصة، بعيدًا عن <code>Duck</code> المستقرّ.",
-  "<strong>فضّل التركيب على الوراثة</strong> — البطّة <em>تملك</em> سلوكًا بدل أن <em>تكون</em> صنفًا فرعيًّا، فتمزج وتطابق وقت التشغيل بدل تثبيته في شجرة أصناف.",
-  "<strong>برمِج لواجهات، لا تطبيقات</strong> — <code>Duck</code> يعتمد على <code>FlyBehavior</code>، لا على طيّار concrete أبدًا.",
-  "ابنا عمّه القريبان يَسهُل خلطهما: <a href=\"/patterns/state/\">State</a> له الشكل نفسه لكن <em>الكائن نفسه</em> يغيّر كائن سلوكه وهو ينتقل (وكثيرًا ما تعرف الحالات بعضها)، بينما Strategy يُختار من الخارج ونادرًا ما يغيّر نفسه. و<a href=\"/patterns/template-method/\">Template Method</a> يحلّ مشكلة 'بدّل السلوك' المشابهة بهيكل ثابت بدل كلٍّ قابل للتبديل.",
-  "في المكتبة القياسية",
-  "<strong><code>sort.Slice(s, less)</code></strong> — تزوّد <em>strategy</em> المقارنة بوصفها دالة.",
-  "<strong><code>http.HandlerFunc</code></strong> — adapter يتيح لأي دالة أن تكون strategy لمعالجة الطلبات.",
-  "<strong><code>strings.Map(mapping, s)</code></strong> — التحويل لكل rune هو strategy قابلة للتركيب.",
-  "<strong><code>template.FuncMap</code></strong> — تحقن strategies التنسيق في القالب.",
-  "المزالق",
-  " <span>⚠️ لا تُفرِط في هندسة خوارزمية واحدة</span> ",
-  "إن لم يكن هناك حقًّا سوى تنفيذ واحد ولا أفق لثانٍ، فإن الواجهة ونوع الـ context مجرد طقوس بلا عائد. أدخِل Strategy حين يوجد التنوع فعلًا (أو حين يكون قادمًا بوضوح) — لا على سبيل التخمين.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "لديك عدة صور لخوارزمية (ترتيبات فرز، أو قواعد تسعير، أو مخططات ضغط) وتريد التبديل بينها في وقت التشغيل.",
-  "تريد إزالة if/else أو switch متشعّب يختار السلوك.",
-  "ينبغي أن يتمكن المستدعون من إضافة سلوكهم الخاص دون أن تعدّل أنت النوع الأساسي.",
-  "⛔ فكّر مرتين حين",
-  "لا توجد سوى خوارزمية واحدة ولا فرصة واقعية لثانية — فالطبقة الإضافية تضيف ضوضاء لا أكثر.",
-  "تختلف الـ 'strategies' بقيمة واحدة لا بسلوك — فالوسيط أبسط من النوع.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>في Go، ما الصيغة الأمثل لـ Strategy بسيطة؟</span> ",
-  " <span>قيمة function (نوع func) تُمرَّر</span> ",
-  " <span>شجرة وراثة عميقة</span> ",
-  " <span>متغير عام</span> ",
-  " <span>goroutine</span> ",
-  " <span>حين تكون الـ strategy عمليةً واحدة، تكون قيمة func أنظف تعبير عنها — وهي بالضبط ما يمثّله الوسيط less في sort.Slice.</span> ",
-  " 2.\n<span>كيف تختلف Strategy عن State؟</span> ",
-  " <span>هما متطابقتان</span> ",
-  " <span>تُختار Strategy من قِبل العميل؛ بينما تنتقل State من حالة إلى أخرى بنفسها بناءً على شروط داخلية</span> ",
-  " <span>State نمط إنشائي، وStrategy نمط بنيوي</span> ",
-  " <span>Strategy لا تستطيع استخدام الواجهات</span> ",
-  " <span>كلتاهما تبدّل السلوك خلف واجهة، لكن كائنات State عادةً ما تقرر حالتها التالية بنفسها، في حين تُختار الـ Strategy من الخارج ونادرًا ما تغيّر نفسها.</span> ",
-  " 3.\n<span>أي واجهة برمجية في المكتبة القياسية هي Strategy متخفية؟</span> ",
-  " <span>fmt.Println</span> ",
-  " <span>sort.Slice(s, less)</span> ",
-  " <span>os.Exit</span> ",
-  " <span>make(chan int)</span> ",
-  " <span>تأخذ sort.Slice strategy المقارنة بوصفها دالة، فتتيح لك فرز البيانات نفسها بأي طريقة تشاء دون تغيير خوارزمية الفرز.</span> ",
-  " 4.\n<span>Strategy هو نمط الكتاب الأول لأنه يعرض ثلاثة مبادئ جوهرية. أيّها؟</span> ",
-  " <span>غلّف ما يتغيّر، وفضّل التركيب على الوراثة، وبرمِج لواجهات</span> ",
-  " <span>Singleton وحالة عامّة ووراثة</span> ",
-  " <span>Goroutines وchannels وselect</span> ",
-  " <span>التغليف وتعدّد الأشكال وgenerics</span> ",
-  " <span>قصّة SimUDuck تنتزع السلوك المتغيّر (طيران/نقّ) في واجهات، وتحمله بالتركيب بدل التصنيف الفرعيّ، وتجعل العملاء يبرمجون لواجهة السلوك — المبادئ الثلاثة التي بُنِي Strategy ليعلّمها.</span> ",
-  " 5.\n<span>Strategy مقابل Template Method — ما فرق الآليّة؟</span> ",
-  " <span>Strategy يحقن الخوارزمية كلها بالتركيب (قابلة للتبديل وقت التشغيل)؛ وTemplate Method يثبّت هيكلًا ويبدّل خطوات بعينها فقط عبر التجاوز</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>Template Method يستعمل التركيب؛ وStrategy يستعمل الوراثة</span> ",
-  " <span>Strategy لا يمكن أن يتغيّر وقت التشغيل</span> ",
-  " <span>Template Method يُبقي مخطّط الخوارزمية في مكان واحد ويدع الأنواع الفرعية تملأ الخطوات (وراثة/تضمين، مبدأ هوليوود). وStrategy يسلّم الخوارزمية كلها ككائن قابل للتبديل. التركيب (Strategy) يشتري التبديل وقت التشغيل؛ والهيكل (Template Method) يشتري شكلًا مضمونًا.</span> "
+ {
+  "en": "🧭 Analogy",
+  "ar": " <span>🧭 تشبيه</span> "
+ },
+ {
+  "en": "Getting to the airport, you pick a strategy: drive, take the train, or hail a cab. The goal is identical — only the algorithm changes. You choose based on time, budget and traffic, and you can switch on the day without changing your destination.",
+  "ar": "للوصول إلى المطار، تختار <em>strategy</em>: أن تقود سيارتك، أو تستقل القطار، أو تستوقف سيارة أجرة. الهدف واحد لا يتغير — وحدها الخوارزمية هي التي تتغير. تختار بناءً على الوقت والميزانية وحركة المرور، ويمكنك التبديل في اليوم نفسه دون أن تغيّر وجهتك."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "A type needs to perform a task that has several interchangeable implementations. The naive approach hard-codes them with a conditional:",
+  "ar": "يحتاج نوع ما إلى أداء مهمة لها <strong>عدة تنفيذات قابلة للتبادل</strong>. والأسلوب الساذج يضمّنها بشكل ثابت عبر شرط:"
+ },
+ {
+  "en": "Every new behavior means editing Fly and growing the switch — the type is closed against extension but you keep opening it. Strategy pulls each algorithm into its own type behind a shared interface, so behavior becomes a value you set, not a branch you add.",
+  "ar": "كل سلوك جديد يعني تعديل <code>Fly</code> وتنمية الـ switch — فالنوع مغلق أمام التوسيع لكنك تظل تفتحه. وتقوم Strategy بـ<strong>سحب كل خوارزمية إلى نوعها الخاص خلف واجهة مشتركة</strong>، فيصير السلوك قيمةً تضبطها، لا فرعًا تضيفه."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "The Duck (the context) holds a FlyBehavior and delegates to it. Swapping the concrete behavior changes what the duck does — at runtime, without touching Duck.",
+  "ar": "يحمل <code>Duck</code> (وهو الـ<em>context</em>) سلوك <code>FlyBehavior</code> ويفوّض إليه. واستبدال السلوك الـ concrete يغيّر ما تفعله البطة — في وقت التشغيل، ودون المساس بـ <code>Duck</code>."
+ },
+ {
+  "en": "How it works",
+  "ar": "كيف يعمل"
+ },
+ {
+  "en": "Idiomatic Go — the interface form",
+  "ar": "أسلوب Go المثالي — صيغة الواجهة"
+ },
+ {
+  "en": "Each behavior is its own type satisfying a tiny interface, and the duck delegates. Edit and Run it:",
+  "ar": "كل سلوك نوع خاص به يحقق واجهة صغيرة، والبطة تفوّض إليه. عدّله ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "You can extend this with a QuackBehavior too, plus concrete MallardDuck and RubberDuck types that embed a base Duck — a great look at composition.",
+  "ar": "يمكنك توسيع هذا بإضافة <code>QuackBehavior</code> أيضًا، إلى جانب نوعين concrete هما <code>MallardDuck</code> و<code>RubberDuck</code> يضمّنان قاعدةً <code>Duck</code> — وهي نظرة رائعة على التركيب."
+ },
+ {
+  "en": "Idiomatic Go — the function form",
+  "ar": "أسلوب Go المثالي — صيغة الدالة"
+ },
+ {
+  "en": "Here’s where Go diverges from Java. When a strategy is a single operation, you don’t need an interface and a struct at all — a function value is the strategy:",
+  "ar": "هنا تفترق Go عن Java. فحين تكون الـ strategy <strong>عمليةً واحدة</strong>، لا تحتاج إلى واجهة وstruct على الإطلاق — فقيمة <strong>function</strong> <em>هي</em> الـ strategy نفسها:"
+ },
+ {
+  "en": "🐹 Go reshapes this pattern",
+  "ar": " <span>🐹 Go تعيد تشكيل هذا النمط</span> "
+ },
+ {
+  "en": "First-class functions collapse single-method Strategies into a func field or argument. Reach for the interface form when a strategy needs multiple methods or its own state; reach for the function form when it’s one operation. Both are Strategy.",
+  "ar": "إن الدوال من الدرجة الأولى تختزل الـ Strategies ذات الطريقة الواحدة في حقل أو وسيط من نوع <code>func</code>. الجأ إلى صيغة الواجهة حين تحتاج الـ strategy إلى <em>عدة</em> طرق أو إلى حالة خاصة بها؛ والجأ إلى صيغة الدالة حين تكون عمليةً واحدة. وكلتاهما Strategy."
+ },
+ {
+  "en": "The principles behind Strategy",
+  "ar": "المبادئ وراء Strategy"
+ },
+ {
+  "en": "Strategy is the Head First Chapter 1 pattern because it distils three of the book’s core principles into one idea:",
+  "ar": "Strategy هو نمط الفصل الأول في <em>Head First</em> لأنه يُقطّر ثلاثةً من مبادئ الكتاب الجوهرية في فكرة واحدة:"
+ },
+ {
+  "en": "Encapsulate what varies — the fly/quack behavior is the changing part, so it’s pulled into its own interface, away from the stable Duck.",
+  "ar": "<strong>غلّف ما يتغيّر</strong> — سلوك الطيران/النقّ هو الجزء المتغيّر، فيُنتزَع في واجهته الخاصة، بعيدًا عن <code>Duck</code> المستقرّ."
+ },
+ {
+  "en": "Favor composition over inheritance — the duck has-a behavior rather than is-a subclass, so you mix and match at runtime instead of fixing it in a class tree.",
+  "ar": "<strong>فضّل التركيب على الوراثة</strong> — البطّة <em>تملك</em> سلوكًا بدل أن <em>تكون</em> صنفًا فرعيًّا، فتمزج وتطابق وقت التشغيل بدل تثبيته في شجرة أصناف."
+ },
+ {
+  "en": "Program to interfaces, not implementations — Duck depends on FlyBehavior, never a concrete flier.",
+  "ar": "<strong>برمِج لواجهات، لا تطبيقات</strong> — <code>Duck</code> يعتمد على <code>FlyBehavior</code>، لا على طيّار concrete أبدًا."
+ },
+ {
+  "en": "Its two close cousins are easy to mix up: State has the same shape but the object itself changes its behavior object as it transitions (and states often know each other), whereas a Strategy is chosen from outside and rarely changes itself. Template Method solves a similar “vary the behavior” problem with a fixed skeleton instead of a swappable whole.",
+  "ar": "ابنا عمّه القريبان يَسهُل خلطهما: <a href=\"/patterns/state/\">State</a> له الشكل نفسه لكن <em>الكائن نفسه</em> يغيّر كائن سلوكه وهو ينتقل (وكثيرًا ما تعرف الحالات بعضها)، بينما Strategy يُختار من الخارج ونادرًا ما يغيّر نفسه. و<a href=\"/patterns/template-method/\">Template Method</a> يحلّ مشكلة 'بدّل السلوك' المشابهة بهيكل ثابت بدل كلٍّ قابل للتبديل."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "sort.Slice(s, less) — you supply the comparison strategy as a function.",
+  "ar": "<strong><code>sort.Slice(s, less)</code></strong> — تزوّد <em>strategy</em> المقارنة بوصفها دالة."
+ },
+ {
+  "en": "http.HandlerFunc — an adapter that lets any function be a request-handling strategy.",
+  "ar": "<strong><code>http.HandlerFunc</code></strong> — adapter يتيح لأي دالة أن تكون strategy لمعالجة الطلبات."
+ },
+ {
+  "en": "strings.Map(mapping, s) — the per-rune transformation is a pluggable strategy.",
+  "ar": "<strong><code>strings.Map(mapping, s)</code></strong> — التحويل لكل rune هو strategy قابلة للتركيب."
+ },
+ {
+  "en": "template.FuncMap — inject formatting strategies into a template.",
+  "ar": "<strong><code>template.FuncMap</code></strong> — تحقن strategies التنسيق في القالب."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Don't over-engineer a single algorithm",
+  "ar": " <span>⚠️ لا تُفرِط في هندسة خوارزمية واحدة</span> "
+ },
+ {
+  "en": "If there’s truly only one implementation and no prospect of a second, an interface and a context type are ceremony with no payoff. Introduce Strategy when variation actually exists (or is clearly coming) — not speculatively.",
+  "ar": "إن لم يكن هناك حقًّا سوى تنفيذ واحد ولا أفق لثانٍ، فإن الواجهة ونوع الـ context مجرد طقوس بلا عائد. أدخِل Strategy حين يوجد التنوع فعلًا (أو حين يكون قادمًا بوضوح) — لا على سبيل التخمين."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "You have several variants of an algorithm (sorting orders, pricing rules, compression schemes) and want to switch between them at runtime.",
+  "ar": "لديك عدة صور لخوارزمية (ترتيبات فرز، أو قواعد تسعير، أو مخططات ضغط) وتريد التبديل بينها في وقت التشغيل."
+ },
+ {
+  "en": "You want to remove a sprawling if/else or switch that picks behavior.",
+  "ar": "تريد إزالة if/else أو switch متشعّب يختار السلوك."
+ },
+ {
+  "en": "Callers should be able to plug in their own behavior without you editing the core type.",
+  "ar": "ينبغي أن يتمكن المستدعون من إضافة سلوكهم الخاص دون أن تعدّل أنت النوع الأساسي."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "There's only ever one algorithm and no realistic chance of a second — the indirection just adds noise.",
+  "ar": "لا توجد سوى خوارزمية واحدة ولا فرصة واقعية لثانية — فالطبقة الإضافية تضيف ضوضاء لا أكثر."
+ },
+ {
+  "en": "The 'strategies' differ by a single value, not behavior — a parameter is simpler than a type.",
+  "ar": "تختلف الـ 'strategies' بقيمة واحدة لا بسلوك — فالوسيط أبسط من النوع."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.In Go, what is the most idiomatic form of a simple Strategy?",
+  "ar": " 1.\n<span>في Go، ما الصيغة الأمثل لـ Strategy بسيطة؟</span> "
+ },
+ {
+  "en": "A function value (a func type) passed in",
+  "ar": " <span>قيمة function (نوع func) تُمرَّر</span> "
+ },
+ {
+  "en": "A deep inheritance tree",
+  "ar": " <span>شجرة وراثة عميقة</span> "
+ },
+ {
+  "en": "A global variable",
+  "ar": " <span>متغير عام</span> "
+ },
+ {
+  "en": "A goroutine",
+  "ar": " <span>goroutine</span> "
+ },
+ {
+  "en": "When a strategy is a single operation, a func value is the cleanest expression — exactly what sort.Slice's less argument is.",
+  "ar": " <span>حين تكون الـ strategy عمليةً واحدة، تكون قيمة func أنظف تعبير عنها — وهي بالضبط ما يمثّله الوسيط less في sort.Slice.</span> "
+ },
+ {
+  "en": "2.How does Strategy differ from State?",
+  "ar": " 2.\n<span>كيف تختلف Strategy عن State؟</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>النمطان متطابقان</span> "
+ },
+ {
+  "en": "Strategy is chosen by the client; State transitions itself based on internal conditions",
+  "ar": " <span>تُختار Strategy من قِبل العميل؛ بينما تنتقل State من حالة إلى أخرى بنفسها بناءً على شروط داخلية</span> "
+ },
+ {
+  "en": "State is creational, Strategy is structural",
+  "ar": " <span>State نمط إنشائي، وStrategy نمط بنيوي</span> "
+ },
+ {
+  "en": "Strategy can't use interfaces",
+  "ar": " <span>Strategy لا تستطيع استخدام الواجهات</span> "
+ },
+ {
+  "en": "Both swap behavior behind an interface, but State objects usually decide their own next state, whereas a Strategy is selected from outside and rarely changes itself.",
+  "ar": " <span>كلتاهما تبدّل السلوك خلف واجهة، لكن كائنات State عادةً ما تقرر حالتها التالية بنفسها، في حين تُختار الـ Strategy من الخارج ونادرًا ما تغيّر نفسها.</span> "
+ },
+ {
+  "en": "3.Which standard-library API is a Strategy in disguise?",
+  "ar": " 3.\n<span>أي واجهة برمجية في المكتبة القياسية هي Strategy متخفية؟</span> "
+ },
+ {
+  "en": "fmt.Println",
+  "ar": " <span>fmt.Println</span> "
+ },
+ {
+  "en": "sort.Slice(s, less)",
+  "ar": " <span>sort.Slice(s, less)</span> "
+ },
+ {
+  "en": "os.Exit",
+  "ar": " <span>os.Exit</span> "
+ },
+ {
+  "en": "make(chan int)",
+  "ar": " <span>make(chan int)</span> "
+ },
+ {
+  "en": "sort.Slice takes the comparison strategy as a function, letting you sort the same data any way you like without changing the sort algorithm.",
+  "ar": " <span>تأخذ sort.Slice strategy المقارنة بوصفها دالة، فتتيح لك فرز البيانات نفسها بأي طريقة تشاء دون تغيير خوارزمية الفرز.</span> "
+ },
+ {
+  "en": "4.Strategy is the book's first pattern because it showcases three core principles. Which?",
+  "ar": " 4.\n<span>Strategy هو نمط الكتاب الأول لأنه يعرض ثلاثة مبادئ جوهرية. أيّها؟</span> "
+ },
+ {
+  "en": "Encapsulate what varies, favor composition over inheritance, and program to interfaces",
+  "ar": " <span>غلّف ما يتغيّر، وفضّل التركيب على الوراثة، وبرمِج لواجهات</span> "
+ },
+ {
+  "en": "Singleton, global state, and inheritance",
+  "ar": " <span>Singleton وحالة عامّة ووراثة</span> "
+ },
+ {
+  "en": "Goroutines, channels, and select",
+  "ar": " <span>Goroutines وchannels وselect</span> "
+ },
+ {
+  "en": "Encapsulation, polymorphism, and generics",
+  "ar": " <span>التغليف وتعدّد الأشكال وgenerics</span> "
+ },
+ {
+  "en": "The SimUDuck story pulls the varying behavior (fly/quack) out into interfaces, holds them by composition instead of subclassing, and has clients program to the behavior interface — the three principles Strategy is built to teach.",
+  "ar": " <span>قصّة SimUDuck تنتزع السلوك المتغيّر (طيران/نقّ) في واجهات، وتحمله بالتركيب بدل التصنيف الفرعيّ، وتجعل العملاء يبرمجون لواجهة السلوك — المبادئ الثلاثة التي بُنِي Strategy ليعلّمها.</span> "
+ },
+ {
+  "en": "5.Strategy vs Template Method — what's the mechanism difference?",
+  "ar": " 5.\n<span>Strategy مقابل Template Method — ما فرق الآليّة؟</span> "
+ },
+ {
+  "en": "Strategy injects the whole algorithm by composition (swappable at runtime); Template Method fixes a skeleton and varies only some steps via overriding",
+  "ar": " <span>Strategy يحقن الخوارزمية كلها بالتركيب (قابلة للتبديل وقت التشغيل)؛ وTemplate Method يثبّت هيكلًا ويبدّل خطوات بعينها فقط عبر التجاوز</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>النمطان متطابقان</span> "
+ },
+ {
+  "en": "Template Method uses composition; Strategy uses inheritance",
+  "ar": " <span>Template Method يستعمل التركيب؛ وStrategy يستعمل الوراثة</span> "
+ },
+ {
+  "en": "Strategy can't be changed at runtime",
+  "ar": " <span>Strategy لا يمكن أن يتغيّر وقت التشغيل</span> "
+ },
+ {
+  "en": "Template Method keeps the algorithm's outline in one place and lets subtypes fill in steps (inheritance/embedding, the Hollywood Principle). Strategy hands the entire algorithm in as an interchangeable object. Composition (Strategy) buys runtime swapping; the skeleton (Template Method) buys a guaranteed shape.",
+  "ar": " <span>Template Method يُبقي مخطّط الخوارزمية في مكان واحد ويدع الأنواع الفرعية تملأ الخطوات (وراثة/تضمين، مبدأ هوليوود). وStrategy يسلّم الخوارزمية كلها ككائن قابل للتبديل. التركيب (Strategy) يشتري التبديل وقت التشغيل؛ والهيكل (Template Method) يشتري شكلًا مضمونًا.</span> "
+ }
 ]

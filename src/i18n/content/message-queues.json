@@ -1,63 +1,246 @@
 [
-  "<span>📮 تشبيه</span>",
-  "الاستدعاء المتزامن كتسليم زميل مهمةً والوقوف عند مكتبه حتى ينتهي. وطابور الرسائل كإسقاطها في صندوق وارده والمشي بعيدًا: لست محجوبًا، يتولّاها حين يفرغ، وإن كان في الغداء تنتظر المهمة بدل أن تفشل. الصندوق يمتصّ سيلًا من المهام، وإن مرض زميلك، يستطيع غيره في الفريق الأخذ من الصندوق نفسه. ذلك فكّ الاقتران — في الزمن والتوافر — هو الغرض كله.",
-  "لماذا طابور",
-  "<strong>وسيط الرسائل (message broker)</strong> برمجية وسيطة تستقبل الرسائل من المنتِجين، تخزّنها بمتانة، وتسلّمها للمستهلِكين — مفكوكةً اقترانهما. ووضع وسيط (<strong>NATS</strong> — <a href=\"https://docs.nats.io/\" target=\"_blank\" rel=\"noopener\">nats.io</a> — و<strong>Kafka</strong> — <a href=\"https://kafka.apache.org/documentation/\" target=\"_blank\" rel=\"noopener\">kafka.apache.org</a> — شائعان سحابيًّا أصليًّا؛ وRabbitMQ وSQS السحابيّ آخران) بين الخدمات يحوّل استدعاءً متزامنًا هشًّا إلى تواصل <strong>لامتزامن مفكوك الاقتران</strong>:",
-  "<strong>فكّ الاقتران</strong> — المنتِج ينشر ويمضي؛ لا ينتظر المستهلِك أو يعتمد على كونه قائمًا.",
-  "<strong>التخزين المؤقت</strong> — الطابور يمتصّ الدفقات فيعمل المستهلِك بمعدّل ثابت.",
-  "<strong>توسّع وفشل مستقلّان</strong> — أضِف مستهلِكين للاستنزاف أسرع؛ ويستطيع أي جانب إعادة التشغيل دون إفشال الآخر.",
-  "الكلفة <strong>كُمون مُضاف</strong> و<strong>اتّساق نهائيّ</strong> — العمل يحدث <em>قريبًا</em>، لا <em>الآن</em>.",
-  "طابور مقابل نشر/اشتراك",
-  "<strong>طابور عمل</strong> — كل رسالة تذهب إلى <strong>واحد</strong> من المستهلِكين المتنافسين (توزيع العمل).",
-  "<strong>نشر/اشتراك</strong> — كل رسالة تذهب إلى <strong>كل</strong> مشترِك (بثّ حدث). ومجموعات مستهلِكي Kafka / مجموعات طوابير NATS تعطيك كليهما: توزيع عبر المجموعات، وموازنة حِمل داخل واحدة.",
-  "شاهِده: نشر/اشتراك مع ack وإعادة تسليم",
-  "هذا يعمل هنا — وسيط قائم على channels يوزّع رسالةً على مشترِكين، والتسليم غير المُؤكَّد (الفاشل) <strong>يُعاد تسليمه</strong>، مُوضِّحًا التسليم على-الأقل-مرّة. المُخرَج حتميّ:",
-  "الرسالة 2 تفشل مرّةً وتُعاد، ثم تُؤكَّد — تسليم على-الأقل-مرّة مُصغَّرًا. ورسالة تفشل مرارًا تهبط في <strong>طابور رسائل ميتة (dead-letter)</strong> للفحص بدل حجب التيار. والعميل الحقيقيّ مشابه (مُسيَّج — NATS هنا):",
-  "ضمانات التسليم",
-  "تختار أين تؤكّد (ack)، وذلك يحدّد ضمانك:",
-  "<strong>على-الأكثر-مرّة</strong> — أكّد عند الاستلام. سريع، لكن تعطّل في منتصف المعالجة يفقد الرسالة.",
-  "<strong>على-الأقل-مرّة</strong> — أكّد <em>بعد</em> المعالجة. بلا فقدان، لكن تعطّل قبل التأكيد يسبّب <strong>تكرارًا</strong> بإعادة التسليم. هذا الافتراض العمليّ.",
-  "<strong>مرّة-بالضبط</strong> — غير قابل للتحقيق فعليًّا عبر شبكة؛ <em>تحاكيه</em> بـ على-الأقل-مرّة <strong>+ مستهلِكين عديمي-تأثّر-بالتكرار</strong> (إزالة التكرار بمفتاح idempotency)، مُغطّى في <a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a>.",
-  "<span>🐹 صمّم المستهلِكين عديمي-تأثّر-بالتكرار من اليوم الأول</span>",
-  "لأن على-الأقل-مرّة يعني أن التكرار حتميّ، ينبغي أن يكون كل مستهلِك <strong>عديم-تأثّر-بالتكرار</strong>: معالجة الرسالة نفسها مرّتين يجب أن يكون لها الأثر نفسه كمعالجتها مرّة. احمِل مُعرِّف رسالة/idempotency ثابتًا، سجّل المُعرِّفات المُعالَجة (أو استخدم upsert / كتابة مشروطة)، وتخطّ أو لا-تفعل عند تكرار. ابنِ هذا من البداية — تعديل عدم-التأثّر-بالتكرار بعد أن يُفسِد التكرار البيانات مؤلم. الـ goroutines + <a href=\"/patterns/worker-pool/\">مجمع عمال</a> تجعل توسيع المستهلِكين سهلًا؛ وعدم-التأثّر-بالتكرار يجعل توسيعهم <em>آمنًا</em>.",
-  "<span>⚠️ طابور غير مقيَّد يُخفي إثقالًا، ثم يصبح واحدًا</span>",
-  "الطابور ينعّم الدفقات، لكنه ليس لانهائيًّا. إن سبق المنتِجون المستهلِكين باستمرار، نما عمق الطابور (<strong>تأخّر</strong> المستهلِك) بلا حدّ — يصعد الكُمون، تمتلئ الذاكرة/القرص، وفي النهاية يفشل الوسيط أو ما تحته، غالبًا كارثيًّا وبعيدًا عن السبب الحقيقيّ. راقِب دائمًا <strong>عمق الطابور وتأخّر المستهلِك</strong>، وسّع أو سرّع المستهلِكين، اضبط حدود احتفاظ/حجم، وطبّق <a href=\"/cloud/resilience-patterns/\">ضغطًا عكسيًّا أو إسقاط حِمل</a> من الأعلى حين يرتفع التأخّر. الطابور المتنامي إنذار، لا ميزة.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a> — تصميم الأنظمة حول الرسائل.",
-  "<a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a> — النشر الموثوق وعدم-التأثّر-بالتكرار.",
-  "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — الضغط العكسيّ وإعادات المحاولة والرسائل الميتة.",
-  "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — تقييد المنتِجين والمستهلِكين.",
-  "التالي: بناء أنظمة كاملة حول الأحداث — <a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يكسبك وضع طابور رسائل بين خدمتين؟</span> ",
-  " <span>فكّ الاقتران — المنتِج لا ينتظر المستهلِك أو يعتمد عليه؛ الطابور يمتصّ الدفقات والمستهلِك يعالج بوتيرته، ويستطيع أي جانب أن يكون مُعطَّلًا باستقلال</span> ",
-  " <span>يجعل كلتا الخدمتين أسرع في كل طلب</span> ",
-  " <span>يزيل الحاجة لقاعدة بيانات</span> ",
-  " <span>يضمن ألّا تُفقَد الرسائل أبدًا، تلقائيًّا</span> ",
-  " <span>الطابور يحوّل استدعاءً متزامنًا متماسكًا إلى تواصل لامتزامن مفكوك الاقتران: المنتِج ينشر ويمضي؛ والمستهلِك يقرأ حين يجهز. هذا يمتصّ دفقات الحركة (تخزين مؤقت)، ويتيح للمستهلِك التوسّع وإعادة التشغيل باستقلال، ويعني أن مستهلِكًا بطيئًا أو مُعطَّلًا لا يُفشِل المنتِج. والمقايضة كُمون مُضاف واتّساق نهائيّ.</span> ",
-  " 2.\n<span>ما الفرق بين طابور (نقطة-لنقطة) ونشر/اشتراك (مواضيع)؟</span> ",
-  " <span>الطابور يسلّم كل رسالة لمستهلِك واحد بالضبط (توزيع عمل)؛ والنشر/الاشتراك يسلّم كل رسالة لكل المشترِكين (توزيع/بثّ)</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  " <span>الطابور أسرع؛ والنشر/الاشتراك أبطأ</span> ",
-  " <span>النشر/الاشتراك لا يمكن أن يكون له إلا مشترِك واحد</span> ",
-  " <span>نقطة-لنقطة (طابور عمل) يوازن حِمل كل رسالة إلى واحد من N مستهلِك متنافس — يُستخدَم لتوزيع العمل. والنشر/الاشتراك يبثّ كل رسالة لكل مشترِك مهتمّ — يُستخدَم كي تتفاعل خدمات عدّة مع حدث واحد. ومجموعات مستهلِكي Kafka وطوابير NATS تجمع كليهما: توزيع عبر المجموعات، وموازنة حِمل داخل مجموعة.</span> ",
-  " 3.\n<span>لماذا 'التسليم مرّة-بالضبط' صعب جدًّا، وماذا تفعل بدلًا منه؟</span> ",
-  " <span>عدم اليقين بالشبكة/التعطّل يجعل مرّة-بالضبط الحقيقيّة شبه مستحيلة؛ تستخدم تسليمًا على-الأقل-مرّة + مستهلِكين عديمي-تأثّر-بالتكرار فتكون إعادة معالجة تكرار غير مؤذية</span> ",
-  " <span>مرّة-بالضبط الافتراض وتافه</span> ",
-  " <span>تعطّل إعادات المحاولة فقط</span> ",
-  " <span>ترسل كل رسالة مرّتين عمدًا</span> ",
-  " <span>إن عالج مستهلِك رسالةً ثم تعطّل قبل التأكيد، لا يستطيع الوسيط تمييز 'انتهى' من 'فُقِد' فيعيد التسليم — فيحدث التكرار. ومرّة-بالضبط الحقيقيّة عبر شبكة غير قابلة للتحقيق فعليًّا. والجواب العمليّ تسليم على-الأقل-مرّة زائد معالجة عديمة-التأثّر-بالتكرار (إزالة تكرار بمفتاح رسالة/idempotency) فتكون معالجة تكرار بلا أثر إضافيّ — 'فعليًّا-مرّة'.</span> ",
-  " 4.\n<span>ماذا يفعل تأكيد (ack) رسالة؟</span> ",
-  " <span>يخبر الوسيط أن الرسالة عُولِجت بنجاح فلن تُعاد؛ وإن مات المستهلِك قبل التأكيد، يعيدها الوسيط</span> ",
-  " <span>يحذف الطابور</span> ",
-  " <span>يرسل الرسالة عائدةً للمنتِج</span> ",
-  " <span>لا شيء؛ التأكيدات زينة اختيارية</span> ",
-  " <span>أكّد بعد المعالجة الناجحة (لا عند الاستلام) كي تنجو رسالة جارية من تعطّل مستهلِك — يعيد الوسيط الرسائل غير المُؤكَّدة. التأكيد عند الاستلام ثم التعطّل يفقد الرسالة (على-الأكثر-مرّة)؛ والتأكيد بعد المعالجة يعطي على-الأقل-مرّة. وnack (أو مهلة) يُطلِق إعادة التسليم، غالبًا بتراجع، وبعد N إخفاق تذهب الرسالة إلى طابور رسائل ميتة.</span> ",
-  " 5.\n<span>كيف يساعد طابور في الضغط العكسيّ / دفقات الحركة؟</span> ",
-  " <span>يخزّن الدفقات مؤقتًا فيعالج المستهلِك بمعدّل ثابت بدل أن يُثقَل — لكن يجب أن يكون الطابور مقيَّدًا/مُراقَبًا وإلا نما بلا حدّ</span> ",
-  " <span>يسرّع المستهلِك لمطابقة أي معدّل</span> ",
-  " <span>يُسقِط كل حركة فوق عتبة بصمت</span> ",
-  " <span>للطوابير سعة لانهائية مجانًا</span> ",
-  " <span>الطابور يمتصّ دفقة: المنتِج يفرغ دفقةً والمستهلِك يستنزفها باطّراد، مُنعِّمًا الحِمل. لكنه ليس لانهائيًّا — إن سبق المنتِجون المستهلِكين باستمرار، نما الطابور بلا حدّ (تأخّر)، رافعًا الكُمون وفاشلًا في النهاية. راقِب عمق الطابور/تأخّر المستهلِك، وسّع المستهلِكين، وطبّق ضغطًا عكسيًّا أو إسقاطًا من الأعلى حين يصعد التأخّر.</span> "
+ {
+  "en": "📮 Analogy",
+  "ar": "<span>📮 تشبيه</span>"
+ },
+ {
+  "en": "A synchronous call is handing a colleague a task and standing at their desk until they finish. A message queue is dropping it in their inbox and walking away: you’re not blocked, they handle it when free, and if they’re at lunch the task waits rather than failing. The inbox absorbs a flood of tasks, and if your colleague is out sick, someone else on the team can pick from the same inbox. That decoupling — in time and in availability — is the whole point.",
+  "ar": "الاستدعاء المتزامن كتسليم زميل مهمةً والوقوف عند مكتبه حتى ينتهي. وطابور الرسائل كإسقاطها في صندوق وارده والمشي بعيدًا: لست محجوبًا، يتولّاها حين يفرغ، وإن كان في الغداء تنتظر المهمة بدل أن تفشل. الصندوق يمتصّ سيلًا من المهام، وإن مرض زميلك، يستطيع غيره في الفريق الأخذ من الصندوق نفسه. ذلك فكّ الاقتران — في الزمن والتوافر — هو الغرض كله."
+ },
+ {
+  "en": "Why a queue",
+  "ar": "لماذا طابور"
+ },
+ {
+  "en": "A message broker is middleware that receives messages from producers, stores them durably, and delivers them to consumers — decoupling the two. Putting a broker (NATS — nats.io — and Kafka — kafka.apache.org — are popular cloud-native ones; RabbitMQ and cloud SQS are others) between services turns a synchronous, fragile call into asynchronous, decoupled communication:",
+  "ar": "<strong>وسيط الرسائل (message broker)</strong> برمجية وسيطة تستقبل الرسائل من المنتِجين، تخزّنها بمتانة، وتسلّمها للمستهلِكين — مفكوكةً اقترانهما. ووضع وسيط (<strong>NATS</strong> — <a href=\"https://docs.nats.io/\" target=\"_blank\" rel=\"noopener\">nats.io</a> — و<strong>Kafka</strong> — <a href=\"https://kafka.apache.org/documentation/\" target=\"_blank\" rel=\"noopener\">kafka.apache.org</a> — شائعان سحابيًّا أصليًّا؛ وRabbitMQ وSQS السحابيّ آخران) بين الخدمات يحوّل استدعاءً متزامنًا هشًّا إلى تواصل <strong>لامتزامن مفكوك الاقتران</strong>:"
+ },
+ {
+  "en": "Decoupling — the producer publishes and moves on; it doesn’t wait for, or depend on, the consumer being up.",
+  "ar": "<strong>فكّ الاقتران</strong> — المنتِج ينشر ويمضي؛ لا ينتظر المستهلِك أو يعتمد على كونه قائمًا."
+ },
+ {
+  "en": "Buffering — the queue absorbs bursts so the consumer works at a steady rate.",
+  "ar": "<strong>التخزين المؤقت</strong> — الطابور يمتصّ الدفقات فيعمل المستهلِك بمعدّل ثابت."
+ },
+ {
+  "en": "Independent scaling & failure — add consumers to drain faster; either side can restart without failing the other.",
+  "ar": "<strong>توسّع وفشل مستقلّان</strong> — أضِف مستهلِكين للاستنزاف أسرع؛ ويستطيع أي جانب إعادة التشغيل دون إفشال الآخر."
+ },
+ {
+  "en": "The cost is added latency and eventual consistency — the work happens soon, not now.",
+  "ar": "الكلفة <strong>كُمون مُضاف</strong> و<strong>اتّساق نهائيّ</strong> — العمل يحدث <em>قريبًا</em>، لا <em>الآن</em>."
+ },
+ {
+  "en": "Queue vs pub/sub",
+  "ar": "طابور مقابل نشر/اشتراك"
+ },
+ {
+  "en": "Work queue — each message goes to one of the competing consumers (distribute work).",
+  "ar": "<strong>طابور عمل</strong> — كل رسالة تذهب إلى <strong>واحد</strong> من المستهلِكين المتنافسين (توزيع العمل)."
+ },
+ {
+  "en": "Pub/sub — each message goes to every subscriber (broadcast an event). Kafka consumer groups / NATS queue groups give you both: fan-out across groups, load-balance within one.",
+  "ar": "<strong>نشر/اشتراك</strong> — كل رسالة تذهب إلى <strong>كل</strong> مشترِك (بثّ حدث). ومجموعات مستهلِكي Kafka / مجموعات طوابير NATS تعطيك كليهما: توزيع عبر المجموعات، وموازنة حِمل داخل واحدة."
+ },
+ {
+  "en": "See it: pub/sub with ack and redelivery",
+  "ar": "شاهِده: نشر/اشتراك مع ack وإعادة تسليم"
+ },
+ {
+  "en": "This runs here — a channel-based broker fans a message out to subscribers, and an unacked (failed) delivery is redelivered, illustrating at-least-once. Output is deterministic:",
+  "ar": "هذا يعمل هنا — وسيط قائم على channels يوزّع رسالةً على مشترِكين، والتسليم غير المُؤكَّد (الفاشل) <strong>يُعاد تسليمه</strong>، مُوضِّحًا التسليم على-الأقل-مرّة. المُخرَج حتميّ:"
+ },
+ {
+  "en": "Message 2 fails once and is redelivered, then acked — at-least-once delivery in miniature. A message that fails repeatedly lands in a dead-letter queue for inspection rather than blocking the stream. The real client is similar (fenced — NATS here):",
+  "ar": "الرسالة 2 تفشل مرّةً وتُعاد، ثم تُؤكَّد — تسليم على-الأقل-مرّة مُصغَّرًا. ورسالة تفشل مرارًا تهبط في <strong>طابور رسائل ميتة (dead-letter)</strong> للفحص بدل حجب التيار. والعميل الحقيقيّ مشابه (مُسيَّج — NATS هنا):"
+ },
+ {
+  "en": "Delivery guarantees",
+  "ar": "ضمانات التسليم"
+ },
+ {
+  "en": "You choose where to ack, and that picks your guarantee:",
+  "ar": "تختار أين تؤكّد (ack)، وذلك يحدّد ضمانك:"
+ },
+ {
+  "en": "At-most-once — ack on receipt. Fast, but a crash mid-processing loses the message.",
+  "ar": "<strong>على-الأكثر-مرّة</strong> — أكّد عند الاستلام. سريع، لكن تعطّل في منتصف المعالجة يفقد الرسالة."
+ },
+ {
+  "en": "At-least-once — ack after processing. No loss, but a crash before ack causes a duplicate redelivery. This is the practical default.",
+  "ar": "<strong>على-الأقل-مرّة</strong> — أكّد <em>بعد</em> المعالجة. بلا فقدان، لكن تعطّل قبل التأكيد يسبّب <strong>تكرارًا</strong> بإعادة التسليم. هذا الافتراض العمليّ."
+ },
+ {
+  "en": "Exactly-once — effectively unachievable across a network; you simulate it with at-least-once + idempotent consumers (dedupe by an idempotency key), covered in the outbox pattern.",
+  "ar": "<strong>مرّة-بالضبط</strong> — غير قابل للتحقيق فعليًّا عبر شبكة؛ <em>تحاكيه</em> بـ على-الأقل-مرّة <strong>+ مستهلِكين عديمي-تأثّر-بالتكرار</strong> (إزالة التكرار بمفتاح idempotency)، مُغطّى في <a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a>."
+ },
+ {
+  "en": "🐹 Design consumers to be idempotent from day one",
+  "ar": "<span>🐹 صمّم المستهلِكين عديمي-تأثّر-بالتكرار من اليوم الأول</span>"
+ },
+ {
+  "en": "Because at-least-once means duplicates are inevitable, every consumer should be idempotent: processing the same message twice must have the same effect as processing it once. Carry a stable message/idempotency ID, record processed IDs (or use an upsert / conditional write), and skip or no-op on a repeat. Build this in from the start — retrofitting idempotency after duplicates corrupt data is painful. Goroutines + a worker pool make scaling consumers easy; idempotency makes scaling them safe.",
+  "ar": "لأن على-الأقل-مرّة يعني أن التكرار حتميّ، ينبغي أن يكون كل مستهلِك <strong>عديم-تأثّر-بالتكرار</strong>: معالجة الرسالة نفسها مرّتين يجب أن يكون لها الأثر نفسه كمعالجتها مرّة. احمِل مُعرِّف رسالة/idempotency ثابتًا، سجّل المُعرِّفات المُعالَجة (أو استخدم upsert / كتابة مشروطة)، وتخطّ أو لا-تفعل عند تكرار. ابنِ هذا من البداية — تعديل عدم-التأثّر-بالتكرار بعد أن يُفسِد التكرار البيانات مؤلم. الـ goroutines + <a href=\"/patterns/worker-pool/\">مجمع عمال</a> تجعل توسيع المستهلِكين سهلًا؛ وعدم-التأثّر-بالتكرار يجعل توسيعهم <em>آمنًا</em>."
+ },
+ {
+  "en": "⚠️ An unbounded queue hides an overload, then becomes one",
+  "ar": "<span>⚠️ طابور غير مقيَّد يُخفي إثقالًا، ثم يصبح واحدًا</span>"
+ },
+ {
+  "en": "A queue smooths spikes, but it is not infinite. If producers persistently outpace consumers, the queue depth (consumer lag) grows without bound — latency climbs, memory/disk fills, and eventually the broker or downstream fails, often catastrophically and far from the real cause. Always monitor queue depth and consumer lag, scale or speed up consumers, set retention/size limits, and apply backpressure or load shedding upstream when lag rises. A growing queue is an alarm, not a feature.",
+  "ar": "الطابور ينعّم الدفقات، لكنه ليس لانهائيًّا. إن سبق المنتِجون المستهلِكين باستمرار، نما عمق الطابور (<strong>تأخّر</strong> المستهلِك) بلا حدّ — يصعد الكُمون، تمتلئ الذاكرة/القرص، وفي النهاية يفشل الوسيط أو ما تحته، غالبًا كارثيًّا وبعيدًا عن السبب الحقيقيّ. راقِب دائمًا <strong>عمق الطابور وتأخّر المستهلِك</strong>، وسّع أو سرّع المستهلِكين، اضبط حدود احتفاظ/حجم، وطبّق <a href=\"/cloud/resilience-patterns/\">ضغطًا عكسيًّا أو إسقاط حِمل</a> من الأعلى حين يرتفع التأخّر. الطابور المتنامي إنذار، لا ميزة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Event-driven architecture — designing systems around messages.",
+  "ar": "<a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a> — تصميم الأنظمة حول الرسائل."
+ },
+ {
+  "en": "The outbox pattern — reliable publishing and idempotency.",
+  "ar": "<a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a> — النشر الموثوق وعدم-التأثّر-بالتكرار."
+ },
+ {
+  "en": "Resilience patterns — backpressure, retries, and dead-lettering.",
+  "ar": "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — الضغط العكسيّ وإعادات المحاولة والرسائل الميتة."
+ },
+ {
+  "en": "Rate limiting (concurrency) — bounding producers and consumers.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — تقييد المنتِجين والمستهلِكين."
+ },
+ {
+  "en": "Next: building whole systems around events — event-driven architecture.",
+  "ar": "التالي: بناء أنظمة كاملة حول الأحداث — <a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does putting a message queue between two services buy you?",
+  "ar": " 1.\n<span>ماذا يكسبك وضع طابور رسائل بين خدمتين؟</span> "
+ },
+ {
+  "en": "Decoupling — the producer doesn't wait for or depend on the consumer; the queue absorbs bursts and the consumer processes at its own pace, and either can be down independently",
+  "ar": " <span>فكّ الاقتران — المنتِج لا ينتظر المستهلِك أو يعتمد عليه؛ الطابور يمتصّ الدفقات والمستهلِك يعالج بوتيرته، ويستطيع أي جانب أن يكون مُعطَّلًا باستقلال</span> "
+ },
+ {
+  "en": "It makes both services faster on every request",
+  "ar": " <span>يجعل كلتا الخدمتين أسرع في كل طلب</span> "
+ },
+ {
+  "en": "It removes the need for a database",
+  "ar": " <span>يزيل الحاجة لقاعدة بيانات</span> "
+ },
+ {
+  "en": "It guarantees messages are never lost, automatically",
+  "ar": " <span>يضمن ألّا تُفقَد الرسائل أبدًا، تلقائيًّا</span> "
+ },
+ {
+  "en": "A queue turns a synchronous, tightly-coupled call into asynchronous, decoupled communication: the producer publishes and moves on; the consumer reads when ready. This absorbs traffic spikes (buffering), lets the consumer scale and restart independently, and means a slow or down consumer doesn't fail the producer. The trade-off is added latency and eventual consistency.",
+  "ar": " <span>الطابور يحوّل استدعاءً متزامنًا متماسكًا إلى تواصل لامتزامن مفكوك الاقتران: المنتِج ينشر ويمضي؛ والمستهلِك يقرأ حين يجهز. هذا يمتصّ دفقات الحركة (تخزين مؤقت)، ويتيح للمستهلِك التوسّع وإعادة التشغيل باستقلال، ويعني أن مستهلِكًا بطيئًا أو مُعطَّلًا لا يُفشِل المنتِج. والمقايضة كُمون مُضاف واتّساق نهائيّ.</span> "
+ },
+ {
+  "en": "2.What's the difference between a queue (point-to-point) and pub/sub (topics)?",
+  "ar": " 2.\n<span>ما الفرق بين طابور (نقطة-لنقطة) ونشر/اشتراك (مواضيع)؟</span> "
+ },
+ {
+  "en": "A queue delivers each message to exactly ONE consumer (work distribution); pub/sub delivers each message to ALL subscribers (fan-out/broadcast)",
+  "ar": " <span>الطابور يسلّم كل رسالة لمستهلِك واحد بالضبط (توزيع عمل)؛ والنشر/الاشتراك يسلّم كل رسالة لكل المشترِكين (توزيع/بثّ)</span> "
+ },
+ {
+  "en": "They are the same thing",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "A queue is faster; pub/sub is slower",
+  "ar": " <span>الطابور أسرع؛ والنشر/الاشتراك أبطأ</span> "
+ },
+ {
+  "en": "Pub/sub can only have one subscriber",
+  "ar": " <span>النشر/الاشتراك لا يمكن أن يكون له إلا مشترِك واحد</span> "
+ },
+ {
+  "en": "Point-to-point (a work queue) load-balances each message to one of N competing consumers — used to distribute work. Publish/subscribe broadcasts each message to every interested subscriber — used so multiple services react to one event. Kafka consumer groups and NATS queue groups combine both: fan-out across groups, load-balance within a group.",
+  "ar": " <span>نقطة-لنقطة (طابور عمل) يوازن حِمل كل رسالة إلى واحد من N مستهلِك متنافس — يُستخدَم لتوزيع العمل. والنشر/الاشتراك يبثّ كل رسالة لكل مشترِك مهتمّ — يُستخدَم كي تتفاعل خدمات عدّة مع حدث واحد. ومجموعات مستهلِكي Kafka وطوابير NATS تجمع كليهما: توزيع عبر المجموعات، وموازنة حِمل داخل مجموعة.</span> "
+ },
+ {
+  "en": "3.Why is 'exactly-once delivery' so hard, and what do you do instead?",
+  "ar": " 3.\n<span>لماذا 'التسليم مرّة-بالضبط' صعب جدًّا، وماذا تفعل بدلًا منه؟</span> "
+ },
+ {
+  "en": "Network/crash uncertainty makes true exactly-once nearly impossible; you use at-least-once delivery + idempotent consumers so reprocessing a duplicate is harmless",
+  "ar": " <span>عدم اليقين بالشبكة/التعطّل يجعل مرّة-بالضبط الحقيقيّة شبه مستحيلة؛ تستخدم تسليمًا على-الأقل-مرّة + مستهلِكين عديمي-تأثّر-بالتكرار فتكون إعادة معالجة تكرار غير مؤذية</span> "
+ },
+ {
+  "en": "Exactly-once is the default and trivial",
+  "ar": " <span>مرّة-بالضبط الافتراض وتافه</span> "
+ },
+ {
+  "en": "You just disable retries",
+  "ar": " <span>تعطّل إعادات المحاولة فقط</span> "
+ },
+ {
+  "en": "You send each message twice on purpose",
+  "ar": " <span>ترسل كل رسالة مرّتين عمدًا</span> "
+ },
+ {
+  "en": "If a consumer processes a message then crashes before acking, the broker can't tell 'done' from 'lost' and redelivers — so duplicates happen. True exactly-once across a network is effectively unachievable. The practical answer is at-least-once delivery plus idempotent processing (dedupe by message/idempotency key) so handling a duplicate has no extra effect — 'effectively-once'.",
+  "ar": " <span>إن عالج مستهلِك رسالةً ثم تعطّل قبل التأكيد، لا يستطيع الوسيط تمييز 'انتهى' من 'فُقِد' فيعيد التسليم — فيحدث التكرار. ومرّة-بالضبط الحقيقيّة عبر شبكة غير قابلة للتحقيق فعليًّا. والجواب العمليّ تسليم على-الأقل-مرّة زائد معالجة عديمة-التأثّر-بالتكرار (إزالة تكرار بمفتاح رسالة/idempotency) فتكون معالجة تكرار بلا أثر إضافيّ — 'فعليًّا-مرّة'.</span> "
+ },
+ {
+  "en": "4.What does acknowledging (ack) a message do?",
+  "ar": " 4.\n<span>ماذا يفعل تأكيد (ack) رسالة؟</span> "
+ },
+ {
+  "en": "It tells the broker the message was successfully processed so it won't be redelivered; if the consumer dies before acking, the broker redelivers it",
+  "ar": " <span>يخبر الوسيط أن الرسالة عُولِجت بنجاح فلن تُعاد؛ وإن مات المستهلِك قبل التأكيد، يعيدها الوسيط</span> "
+ },
+ {
+  "en": "It deletes the queue",
+  "ar": " <span>يحذف الطابور</span> "
+ },
+ {
+  "en": "It sends the message back to the producer",
+  "ar": " <span>يرسل الرسالة عائدةً للمنتِج</span> "
+ },
+ {
+  "en": "Nothing; acks are optional decoration",
+  "ar": " <span>لا شيء؛ التأكيدات زينة اختيارية</span> "
+ },
+ {
+  "en": "Ack after successful processing (not on receipt) so an in-flight message survives a consumer crash — the broker redelivers unacked messages. Acking on receipt then crashing loses the message (at-most-once); acking after processing gives at-least-once. A nack (or timeout) triggers redelivery, often with backoff, and after N failures the message goes to a dead-letter queue.",
+  "ar": " <span>أكّد بعد المعالجة الناجحة (لا عند الاستلام) كي تنجو رسالة جارية من تعطّل مستهلِك — يعيد الوسيط الرسائل غير المُؤكَّدة. التأكيد عند الاستلام ثم التعطّل يفقد الرسالة (على-الأكثر-مرّة)؛ والتأكيد بعد المعالجة يعطي على-الأقل-مرّة. وnack (أو مهلة) يُطلِق إعادة التسليم، غالبًا بتراجع، وبعد N إخفاق تذهب الرسالة إلى طابور رسائل ميتة.</span> "
+ },
+ {
+  "en": "5.How does a queue help with backpressure / traffic spikes?",
+  "ar": " 5.\n<span>كيف يساعد طابور في الضغط العكسيّ / دفقات الحركة؟</span> "
+ },
+ {
+  "en": "It buffers bursts so the consumer processes at a steady rate instead of being overwhelmed — but the queue must be bounded/monitored or it grows without limit",
+  "ar": " <span>يخزّن الدفقات مؤقتًا فيعالج المستهلِك بمعدّل ثابت بدل أن يُثقَل — لكن يجب أن يكون الطابور مقيَّدًا/مُراقَبًا وإلا نما بلا حدّ</span> "
+ },
+ {
+  "en": "It speeds up the consumer to match any rate",
+  "ar": " <span>يسرّع المستهلِك لمطابقة أي معدّل</span> "
+ },
+ {
+  "en": "It drops all traffic over a threshold silently",
+  "ar": " <span>يُسقِط كل حركة فوق عتبة بصمت</span> "
+ },
+ {
+  "en": "Queues have infinite capacity for free",
+  "ar": " <span>للطوابير سعة لانهائية مجانًا</span> "
+ },
+ {
+  "en": "A queue absorbs a spike: the producer dumps a burst and the consumer drains it steadily, smoothing load. But a queue is not infinite — if producers persistently outrun consumers, the queue grows without bound (lag), raising latency and eventually failing. Monitor queue depth/consumer lag, scale consumers, and apply backpressure or shedding upstream when lag climbs.",
+  "ar": " <span>الطابور يمتصّ دفقة: المنتِج يفرغ دفقةً والمستهلِك يستنزفها باطّراد، مُنعِّمًا الحِمل. لكنه ليس لانهائيًّا — إن سبق المنتِجون المستهلِكين باستمرار، نما الطابور بلا حدّ (تأخّر)، رافعًا الكُمون وفاشلًا في النهاية. راقِب عمق الطابور/تأخّر المستهلِك، وسّع المستهلِكين، وطبّق ضغطًا عكسيًّا أو إسقاطًا من الأعلى حين يصعد التأخّر.</span> "
+ }
 ]

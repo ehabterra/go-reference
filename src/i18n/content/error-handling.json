@@ -1,68 +1,266 @@
 [
-  " <span>🛰️ تشبيه</span> ",
-  "الـ goroutine عميل ميداني لا يستطيع الصياح عبر المبنى. لا يوجد سلك عودة إلى مكتب الأب — فللإبلاغ عن فشل عليه أن يُرسله لاسلكياً إلى الديار عبر channel. والرسالة اللاسلكية الجيدة تقول <em>ماذا</em> فشل، و<em>أين</em>، و<em>هل يستحق إعادة المحاولة</em> — لا مجرد «حدث خطأ ما». الموضوع كله حقاً سؤال واحد: <strong>حالما لا تستطيع <code>return</code>، كيف تصل الأخبار السيئة إلى الديار؟</strong>",
-  "المشكلة: <code>go f()</code> يبتلع القيمة المُعادة",
-  "الاستدعاء العادي يُعيد قيمه إلى الإطار الذي استدعاه. أما الـ goroutine فليس لها إطار كهذا ينتظرها — فـ <code>go doWork()</code> يُطلق <code>doWork</code> على مكدّس جديد، وتعليمة <code>go</code> تعود <em>فوراً</em>، مُهملةً كل ما يُنتجه <code>doWork</code>، بما في ذلك الخطأ:",
-  "لن يدعك المترجِم حتى تكتب <code>err := go f()</code>. لذا فالتحوّل الذهني الأول هو هذا: <strong>الخطأ من goroutine ليس قيمة مُعادة، بل رسالة عليك توجيهها.</strong> كل تقنية أدناه ليست إلا channel مختلفاً لتلك الرسالة — <code>chan Result</code>، أو إلغاء عبر context، أو متغير مشترك خلف mutex، أو مكتبة توصّل أحدها لك.",
-  "نمط Result: اجمع القيمة والخطأ، وأرسلهما إلى الديار",
-  "الحيلة الشغّيلة: عرّف struct يحمل <em>إما</em> قيمة ناجحة <em>أو</em> خطأ، وأرسله على channel. يملأ العامل الـ struct؛ ويقرؤه المستهلِك ويقرّر ما يفعل. هذا يُبقي نصفَي العملية — مُخرَجها وفشلها — يسافران معاً، فلا يُفصَل النتيجة بصمت عن الخطأ الذي يفسّرها.",
-  "هنا نُوزّع (<strong>fan out</strong>) goroutine واحدة لكل مهمة، كلٌّ يُرسل <code>Result</code>، ونجمعها. وفرز النتائج المجموعة يجعل المُخرَج حتمياً مهما كان ترتيب انتهاء الـ goroutines. <strong>شغّله</strong>:",
-  "انضباطان يجعلان هذا النمط آمناً:",
-  "<strong>العامل يُبلّغ، والمالك يقرّر.</strong> العامل لا يسجّل-ويبتلع ولا يُصاب بـ panic على خطأ قابل للمعالجة؛ بل يضع الخطأ في الـ struct ويُرسله. والمستهلِك — الذي يملك السياق المحيط — يختار إعادة المحاولة أو التخطّي أو الإجهاض.",
-  "<strong>استنزف الـ channel دائماً، واجعل المُغلِق واحداً بالضبط.</strong> goroutine منفصلة تنفّذ <code>wg.Wait(); close(results)</code> هي الطريقة النموذجية للإغلاق <em>بعد</em> انتهاء كل المُرسِلين. الإغلاق من مُرسِل، أو من عدة goroutines، يُصيب بـ panic. وإن كان المستهلِك قد يتوقف عن القراءة مبكراً، فأعطِ العمال <a href=\"/concurrency/context/\">context</a> ليُفلتوا منه كي لا يحجبوا إلى الأبد على إرسال.",
-  "جمع <em>كل</em> الأخطاء",
-  "أحياناً تريد كل فشل، لا الأول فقط — تحقق دُفعي يسرد كل ما هو خاطئ دفعةً واحدة مثلاً. واصِل جمع قيم <code>Result.Err</code> ودمجها بـ <strong><code>errors.Join</code></strong> (Go 1.20+)، الذي يُعيد خطأً واحداً تسرد رسالتُه كل سبب ولا يزال يطابق كل خطأ مدموج عبر <code>errors.Is</code>:",
-  "<code>errors.Join(nil, nil)</code> يساوي <code>nil</code>، لذا لا تحتاج معالجة خاصة للشريحة الفارغة.",
-  "الخطأ الأول يفوز — وألغِ البقية",
-  "لمعظم عمل التوزيع، السياسة الصحيحة عكس <em>اجمع كل شيء</em>: <strong>توقف عند أول فشل وألغِ الأشقّاء</strong> كي لا يحرقوا وقتاً على نتائج ستلقيها. والآلية هي <a href=\"/concurrency/context/\">context</a> مشترك — أول goroutine تفشل تستدعي <code>cancel()</code>، وكل goroutine أخرى تراقب <code>ctx.Done()</code> تتراجع.",
-  "هذا بالضبط ما يؤتمته <code>errgroup</code> (القسم التالي). وهنا هو مصنوع يدوياً بالمكتبة القياسية فقط، كي ترى الأجزاء المتحرّكة — <code>sync.Once</code> لتسجيل الخطأ الأول فقط، و<code>cancel()</code> لإخبار البقية بالإنهاء. <strong>شغّله</strong>:",
-  "تلك الأسطر القليلة — once وmutex وcancel وWaitGroup — قدر كافٍ من النمطية يجعلك تلجأ إلى الشيء الحقيقي بدلاً منها.",
-  "errgroup: الجواب القياسي",
-  "<a href=\"/patterns/errgroup/\"><code>golang.org/x/sync/errgroup</code></a> يحزم النمط أعلاه في أربعة استدعاءات. إنه وحدة <code>golang.org/x</code> شبه رسمية (ليست في شجرة <code>std</code>، لكن يصونها فريق Go)، فهي على بُعد <code>go get</code> وهي الخيار النموذجي للتوزيع-مع-الأخطاء. ولأنها ليست مكتبة قياسية، تبقى الـ Playgrounds القابلة للتشغيل أعلاه مكتبية-قياسية فقط؛ وهنا هي في كتلة مُسيَّجة (تُترجَم وتعمل على go.dev):",
-  "الدقة الوحيدة: يحتفظ errgroup بالخطأ <strong>الأول</strong> فقط. إن كنت تحتاج فعلاً كل فشل، فاجمعها بنفسك بـ <code>errors.Join</code> كما تقدّم، أو اجعل كل مهمة تبتلع-وتسجّل في شريحة بدلاً من إعادة الخطأ.",
-  "الـ panics لا تعود أيضاً — تعافَ لكل goroutine",
-  "الخطأ قيمة تختار إرسالها؛ أما الـ <strong>panic</strong> فهو فكّ مكدّس لم تخترْه. والأهم، الـ panic <em>محلي للـ goroutine</em>: فهو يصعد مكدّس الـ goroutine المُصابة وحدها، وإن لم يُوجَد <code>recover</code> هناك، يُعطِّل <strong>العملية بأكملها</strong>. و<code>recover</code> في الـ goroutine الأب — أو في <code>main</code> — لا يستطيع التقاط panic ابن، لأنهما على مكدّسين مختلفين.",
-  "لذا فأي goroutine تُنفّذ عملاً خطِراً أو غير موثوق يجب أن تؤجّل (defer) <code>recover</code> <strong>خاصاً بها</strong> وتحوّل الـ panic إلى خطأ عادي تُرسله على الـ channel — جاسرةً بالضبط الـ panics عائدةً إلى نمط Result. <strong>شغّله</strong>؛ ولاحظ أن <code>main survived</code>:",
-  "الحيلة هي <strong>القيمة المُعادة المُسمّاة</strong> <code>err</code>: يستطيع إغلاق مؤجّل أن يُسنِد إليها بعد <code>recover</code>، ويصبح ذلك الإسناد القيمة المُعادة الفعلية للدالة. انظر <a href=\"/fundamentals/panic-recover/\">panic وrecover</a> للآلية الكاملة. (errgroup، لحسن الحظ، يتعافى أصلاً من الـ panics في دوال <code>Go</code> الخاصة به ويحوّلها إلى أخطاء — سبب آخر لتفضيله.)",
-  "ماذا يحمل الخطأ الجيد",
-  "إيصال الخطأ إلى <em>الديار</em> نصف العمل؛ والنصف الآخر جعله <em>مفيداً</em>. لُفّه وهو يسافر صعوداً كي تُضيف كل طبقة سياق أين-حدث دون تدمير السبب:",
-  " <span>🐹 لُفّ، لا تُحوّل إلى نص</span> ",
-  "استخدم الرامز <code>%w</code> — <code>fmt.Errorf(\"fetch %s: %w\", url, err)</code> — لـ <strong>اللفّ</strong>. هذا يُبقي السبب قابلاً للفحص عبر <code>errors.Is</code> (مطابقة قيمة حارسة، مثل <code>errors.Is(err, io.EOF)</code>) و<code>errors.As</code> (استخراج خطأ مُنمَّط). أما التحويل إلى نص — <code>errors.New(err.Error())</code> — فيُسطّح السلسلة ويضيع السبب إلى الأبد. تحتاج <em>كل</em> الإخفاقات، لا الأول فقط؟ <code>errors.Join(err1, err2)</code> (Go 1.20) يدمجها ولا يزال يطابق كلاً منها عبر <code>errors.Is</code>. الخطأ الجيد يخبرك <strong>ماذا</strong> حدث، و<strong>أين</strong>، وهل هو <strong>قابل لإعادة المحاولة</strong>، ويحمل رسالة آمنة لعرضها على المستخدم منفصلةً عن التفصيل الداخلي. الآلية الكاملة: <a href=\"/fundamentals/errors/\">الأخطاء</a>.",
-  "اختيار الاستراتيجية",
-  " <span>⚠️ الإرسال الذي يحجب إلى الأبد</span> ",
-  "أشيع جمود هنا: عامل في منتصف <code>results &lt;- r</code> حين يتوقف المستهلِك عن القراءة (وجد خطأه الأول و<code>break</code> من الحلقة). على channel غير مخزّن، يحجب ذلك الإرسال <em>إلى الأبد</em>، فلا ينتهي العامل — ولا عدّاد WaitGroup الخاص به — أبداً، فتتعلّق أيضاً goroutine مُغلِقة تنفّذ <code>wg.Wait()</code>. إصلاحان، يُجمَع بينهما غالباً: أعطِ العمال <a href=\"/concurrency/context/\">context</a> و<code>select</code> بين الإرسال و<code>&lt;-ctx.Done()</code>، أو حدّد سعة channel النتائج كي يستطيع كل عامل الإرسال دون قارئ. وإن <code>break</code> من حلقة نتائج، فـ <strong>يجب</strong> أيضاً أن تفُكّ حجب العمال الذين ما زالوا يعملون.",
-  "انظر أيضاً: <a href=\"/concurrency/channels/\">channels</a> لقواعد الإرسال/الاستقبال والإغلاق، و<a href=\"/concurrency/select/\">select</a> لمسابقة إرسال ضد إلغاء، و<a href=\"/concurrency/context/\">context</a> لنشر إشارة الإلغاء، ونمطَي <a href=\"/patterns/fan-in-fan-out/\">fan-in/fan-out</a> و<a href=\"/patterns/errgroup/\">errgroup</a> للأشكال المُجمَّعة الكاملة.",
-  "التالي: تحكّم في سرعة تشغيل ذلك العمل — <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a>.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>لماذا لا تستطيع goroutine ببساطة `return err` إلى أبيها؟</span> ",
-  " <span>إنها تعمل باستقلال — لا مكدّس مستدعٍ تعود إليه؛ يجب أن يسافر الخطأ عبر channel أو يُجمَع</span> ",
-  " <span>لأن Go تمنع إعادة الأخطاء من الـ goroutines</span> ",
-  " <span>لأن الأخطاء ليست قيماً في Go</span> ",
-  " <span>تستطيع، ويستقبله الأب تلقائياً</span> ",
-  " <span>`go f()` يُطلق f على مكدّسها الخاص ويُهمل فوراً كل ما تُعيده f — لا مستدعٍ ينتظر ذلك الإطار. لإخراج خطأ يجب أن تُرسله إلى مكان يقرؤه الأب: channel (غالباً مجموعاً مع النتيجة)، أو متغير مشترك يحرسه mutex، أو مساعد مثل errgroup يفعل ذلك لك.</span> ",
-  " 2.\n<span>في نمط Result، ماذا ينبغي أن تفعل الـ goroutine العاملة حين تصطدم بخطأ؟</span> ",
-  " <span>تضع الخطأ في struct الـ Result وترسله إلى الديار — تدع المستهلِك يقرّر إعادة المحاولة أو التخطّي أو الإجهاض</span> ",
-  " <span>تسجّله وتعود، مبتلعةً الخطأ</span> ",
-  " <span>تُصاب بـ panic كي يلاحظ الأب</span> ",
-  " <span>تُغلق الـ channel فوراً</span> ",
-  " <span>العامل يُبلّغ؛ والمالك يقرّر. التسجيل-والابتلاع يُخفي الإخفاقات عن الكود الذي يملك السياق لمعالجتها، والـ panic من خطأ يستحق المعالجة يُعطِّل البرنامج. اجمع (value, err) وأرسلها على الـ channel — يختار المستهلِك السياسة.</span> ",
-  " 3.\n<span>ماذا يضيف errgroup فوق sync.WaitGroup العادي؟</span> ",
-  " <span>يلتقط أول خطأ غير nil و(مع WithContext) يلغي الـ goroutines الشقيقة</span> ",
-  " <span>يجعل الـ goroutines تعمل أسرع</span> ",
-  " <span>يُعيد محاولة الـ goroutines الفاشلة تلقائياً</span> ",
-  " <span>يسجّل كل خطأ لك</span> ",
-  " <span>الـ WaitGroup يَعُدّ فقط؛ لا فكرة لديه عن خطأ. أما errgroup.Group.Go فيأخذ `func() error`، وWait يحجب ويُعيد أول خطأ أنتجته أي مهمة، وWithContext يعطيك context يُلغى لحظة فشل أول مهمة — فتستطيع البقية التوقف مبكراً بدل عمل مهدور.</span> ",
-  " 4.\n<span>goroutine أطلقتَها تستدعي كوداً يُصاب بـ panic، ولا شيء يتعافى داخلها. ماذا يحدث؟</span> ",
-  " <span>يفُكّ الـ panic مكدّس تلك الـ goroutine، وإذ لا يجد recover، يُعطِّل البرنامج بأكمله</span> ",
-  " <span>تموت تلك الـ goroutine وحدها؛ ويستمر البرنامج</span> ",
-  " <span>يلتقطه recover المؤجّل في الـ goroutine الأب</span> ",
-  " <span>تحوّله Go إلى خطأ مُعاد من `go`</span> ",
-  " <span>الـ panic غير المُتعافى منه ينتشر صعوداً في مكدّس goroutineته ثم يُسقط العملية كلها — لا عزل لكل goroutine. و`recover` لا يعمل إلا في الـ goroutine نفسها التي أُصيبت، فلا يستطيع الأب أبداً التقاط panic ابن. على العمال الخطِرين تأجيل recover خاص بهم وتحويل الـ panic إلى خطأ يرسلونه إلى الديار.</span> ",
-  " 5.\n<span>كيف تلُفّ خطأً كي يبقى بإمكان المستدعين فحص السبب الكامن؟</span> ",
-  " <span>fmt.Errorf مع الرامز %w، ثم errors.Is / errors.As لفكّ اللفّ</span> ",
-  " <span>errors.New(err.Error())</span> ",
-  " <span>تحويله إلى نص وربط السياق به</span> ",
-  " <span>إعادة panic(err) والتعافي لاحقاً</span> ",
-  " <span>`fmt.Errorf(\"fetch %s: %w\", url, err)` يلُفّ السبب كي يبقى بإمكان errors.Is (مطابقة قيمة حارسة) وerrors.As (مطابقة نوع) إيجاده عبر الطبقات. أما errors.New(err.Error()) وربط النصوص فيُسطّحان السلسلة — ويصبح السبب غير قابل للاسترجاع. وerrors.Join (Go 1.20) يدمج عدة أخطاء في قيمة واحدة قابلة للفحص.</span> "
+ {
+  "en": "🛰️ Analogy",
+  "ar": " <span>🛰️ تشبيه</span> "
+ },
+ {
+  "en": "A goroutine is a field agent who can’t shout back across the building. There is no return wire to the parent’s desk — to report a failure the agent has to radio it home over a channel. And a good radio message says what failed, where, and whether it’s worth retrying — not just “something went wrong.” The whole topic is really one question: once you can’t return, how does bad news get home?",
+  "ar": "الـ goroutine عميل ميداني لا يستطيع الصياح عبر المبنى. لا يوجد سلك عودة إلى مكتب الأب — فللإبلاغ عن فشل عليه أن يُرسله لاسلكياً إلى الديار عبر channel. والرسالة اللاسلكية الجيدة تقول <em>ماذا</em> فشل، و<em>أين</em>، و<em>هل يستحق إعادة المحاولة</em> — لا مجرد «حدث خطأ ما». الموضوع كله حقاً سؤال واحد: <strong>حالما لا تستطيع <code>return</code>، كيف تصل الأخبار السيئة إلى الديار؟</strong>"
+ },
+ {
+  "en": "The problem: go f() swallows the return",
+  "ar": "المشكلة: <code>go f()</code> يبتلع القيمة المُعادة"
+ },
+ {
+  "en": "A normal call hands its return values back to the frame that called it. A goroutine has no such frame waiting on it — go doWork() launches doWork on a fresh stack and the go statement returns immediately, discarding everything doWork produces, error included:",
+  "ar": "الاستدعاء العادي يُعيد قيمه إلى الإطار الذي استدعاه. أما الـ goroutine فليس لها إطار كهذا ينتظرها — فـ <code>go doWork()</code> يُطلق <code>doWork</code> على مكدّس جديد، وتعليمة <code>go</code> تعود <em>فوراً</em>، مُهملةً كل ما يُنتجه <code>doWork</code>، بما في ذلك الخطأ:"
+ },
+ {
+  "en": "The compiler will not even let you write err := go f(). So the first mental shift is this: an error from a goroutine is not a return value, it’s a message you have to route. Every technique below is just a different channel for that message — a chan Result, a context cancellation, a shared variable behind a mutex, or a library that wires one of those up for you.",
+  "ar": "لن يدعك المترجِم حتى تكتب <code>err := go f()</code>. لذا فالتحوّل الذهني الأول هو هذا: <strong>الخطأ من goroutine ليس قيمة مُعادة، بل رسالة عليك توجيهها.</strong> كل تقنية أدناه ليست إلا channel مختلفاً لتلك الرسالة — <code>chan Result</code>، أو إلغاء عبر context، أو متغير مشترك خلف mutex، أو مكتبة توصّل أحدها لك."
+ },
+ {
+  "en": "The Result pattern: bundle value and error, send it home",
+  "ar": "نمط Result: اجمع القيمة والخطأ، وأرسلهما إلى الديار"
+ },
+ {
+  "en": "The workhorse idiom: define a struct that carries either a successful value or an error, and send it on a channel. The worker fills in the struct; the consumer reads it and decides what to do. This keeps the two halves of an operation — its output and its failure — travelling together, so a result is never silently divorced from the error that explains it.",
+  "ar": "الحيلة الشغّيلة: عرّف struct يحمل <em>إما</em> قيمة ناجحة <em>أو</em> خطأ، وأرسله على channel. يملأ العامل الـ struct؛ ويقرؤه المستهلِك ويقرّر ما يفعل. هذا يُبقي نصفَي العملية — مُخرَجها وفشلها — يسافران معاً، فلا يُفصَل النتيجة بصمت عن الخطأ الذي يفسّرها."
+ },
+ {
+  "en": "Here we fan out one goroutine per job, each sending a Result, and collect them. Sorting the collected results makes the output deterministic no matter what order the goroutines finish in. Run it:",
+  "ar": "هنا نُوزّع (<strong>fan out</strong>) goroutine واحدة لكل مهمة، كلٌّ يُرسل <code>Result</code>، ونجمعها. وفرز النتائج المجموعة يجعل المُخرَج حتمياً مهما كان ترتيب انتهاء الـ goroutines. <strong>شغّله</strong>:"
+ },
+ {
+  "en": "Two disciplines make this pattern safe:",
+  "ar": "انضباطان يجعلان هذا النمط آمناً:"
+ },
+ {
+  "en": "The worker reports, the owner decides. A worker never logs-and-swallows or panics on a handleable error; it puts the error in the struct and sends it. The consumer — which has the surrounding context — chooses to retry, skip, or abort.",
+  "ar": "<strong>العامل يُبلّغ، والمالك يقرّر.</strong> العامل لا يسجّل-ويبتلع ولا يُصاب بـ panic على خطأ قابل للمعالجة؛ بل يضع الخطأ في الـ struct ويُرسله. والمستهلِك — الذي يملك السياق المحيط — يختار إعادة المحاولة أو التخطّي أو الإجهاض."
+ },
+ {
+  "en": "Always drain the channel, and have exactly one closer. A separate goroutine doing wg.Wait(); close(results) is the canonical way to close after all senders finish. Closing from a sender, or from multiple goroutines, panics. If the consumer might stop reading early, give the workers a context to bail out on so they don’t block forever on a send.",
+  "ar": "<strong>استنزف الـ channel دائماً، واجعل المُغلِق واحداً بالضبط.</strong> goroutine منفصلة تنفّذ <code>wg.Wait(); close(results)</code> هي الطريقة النموذجية للإغلاق <em>بعد</em> انتهاء كل المُرسِلين. الإغلاق من مُرسِل، أو من عدة goroutines، يُصيب بـ panic. وإن كان المستهلِك قد يتوقف عن القراءة مبكراً، فأعطِ العمال <a href=\"/concurrency/context/\">context</a> ليُفلتوا منه كي لا يحجبوا إلى الأبد على إرسال."
+ },
+ {
+  "en": "Collecting all the errors",
+  "ar": "جمع <em>كل</em> الأخطاء"
+ },
+ {
+  "en": "Sometimes you want every failure, not just the first — a batch validation that lists everything wrong at once, say. Keep collecting Result.Err values and combine them with errors.Join (Go 1.20+), which returns a single error whose message lists each cause and which still matches every joined error via errors.Is:",
+  "ar": "أحياناً تريد كل فشل، لا الأول فقط — تحقق دُفعي يسرد كل ما هو خاطئ دفعةً واحدة مثلاً. واصِل جمع قيم <code>Result.Err</code> ودمجها بـ <strong><code>errors.Join</code></strong> (Go 1.20+)، الذي يُعيد خطأً واحداً تسرد رسالتُه كل سبب ولا يزال يطابق كل خطأ مدموج عبر <code>errors.Is</code>:"
+ },
+ {
+  "en": "errors.Join(nil, nil) is nil, so you don’t need to special-case the empty slice.",
+  "ar": "<code>errors.Join(nil, nil)</code> يساوي <code>nil</code>، لذا لا تحتاج معالجة خاصة للشريحة الفارغة."
+ },
+ {
+  "en": "First error wins — and cancel the rest",
+  "ar": "الخطأ الأول يفوز — وألغِ البقية"
+ },
+ {
+  "en": "For most fan-out work the right policy is the opposite of collect everything: stop at the first failure and cancel the siblings so they don’t burn time on results you’ll throw away. The mechanism is a shared context — the first goroutine to fail calls cancel(), and every other goroutine watching ctx.Done() unwinds.",
+  "ar": "لمعظم عمل التوزيع، السياسة الصحيحة عكس <em>اجمع كل شيء</em>: <strong>توقف عند أول فشل وألغِ الأشقّاء</strong> كي لا يحرقوا وقتاً على نتائج ستلقيها. والآلية هي <a href=\"/concurrency/context/\">context</a> مشترك — أول goroutine تفشل تستدعي <code>cancel()</code>، وكل goroutine أخرى تراقب <code>ctx.Done()</code> تتراجع."
+ },
+ {
+  "en": "This is exactly what errgroup (next section) automates. Here it is hand-rolled with stdlib only, so you can see the moving parts — a sync.Once to record only the first error, and cancel() to tell the rest to quit. Run it:",
+  "ar": "هذا بالضبط ما يؤتمته <code>errgroup</code> (القسم التالي). وهنا هو مصنوع يدوياً بالمكتبة القياسية فقط، كي ترى الأجزاء المتحرّكة — <code>sync.Once</code> لتسجيل الخطأ الأول فقط، و<code>cancel()</code> لإخبار البقية بالإنهاء. <strong>شغّله</strong>:"
+ },
+ {
+  "en": "That handful of lines — once, mutex, cancel, WaitGroup — is enough boilerplate that you should reach for the real thing instead.",
+  "ar": "تلك الأسطر القليلة — once وmutex وcancel وWaitGroup — قدر كافٍ من النمطية يجعلك تلجأ إلى الشيء الحقيقي بدلاً منها."
+ },
+ {
+  "en": "errgroup: the standard answer",
+  "ar": "errgroup: الجواب القياسي"
+ },
+ {
+  "en": "golang.org/x/sync/errgroup packages the pattern above into four calls. It’s a semi-official golang.org/x module (not in the std tree, but maintained by the Go team), so it’s a go get away and the canonical choice for fan-out-with-errors. Because it isn’t stdlib, the runnable Playgrounds above stay stdlib-only; here it is in a fenced block (it compiles and runs on go.dev):",
+  "ar": "<a href=\"/patterns/errgroup/\"><code>golang.org/x/sync/errgroup</code></a> يحزم النمط أعلاه في أربعة استدعاءات. إنه وحدة <code>golang.org/x</code> شبه رسمية (ليست في شجرة <code>std</code>، لكن يصونها فريق Go)، فهي على بُعد <code>go get</code> وهي الخيار النموذجي للتوزيع-مع-الأخطاء. ولأنها ليست مكتبة قياسية، تبقى الـ Playgrounds القابلة للتشغيل أعلاه مكتبية-قياسية فقط؛ وهنا هي في كتلة مُسيَّجة (تُترجَم وتعمل على go.dev):"
+ },
+ {
+  "en": "The one subtlety: errgroup keeps only the first error. If you genuinely need every failure, collect them yourself with errors.Join as shown above, or have each task swallow-and-record into a slice instead of returning the error.",
+  "ar": "الدقة الوحيدة: يحتفظ errgroup بالخطأ <strong>الأول</strong> فقط. إن كنت تحتاج فعلاً كل فشل، فاجمعها بنفسك بـ <code>errors.Join</code> كما تقدّم، أو اجعل كل مهمة تبتلع-وتسجّل في شريحة بدلاً من إعادة الخطأ."
+ },
+ {
+  "en": "Panics don’t return either — recover per goroutine",
+  "ar": "الـ panics لا تعود أيضاً — تعافَ لكل goroutine"
+ },
+ {
+  "en": "An error is a value you choose to send; a panic is a stack unwind you didn’t. And crucially, a panic is goroutine-local: it walks up only the panicking goroutine’s stack, and if no recover is found there, it crashes the entire process. A recover in the parent goroutine — or in main — cannot catch a child’s panic, because they’re on different stacks.",
+  "ar": "الخطأ قيمة تختار إرسالها؛ أما الـ <strong>panic</strong> فهو فكّ مكدّس لم تخترْه. والأهم، الـ panic <em>محلي للـ goroutine</em>: فهو يصعد مكدّس الـ goroutine المُصابة وحدها، وإن لم يُوجَد <code>recover</code> هناك، يُعطِّل <strong>العملية بأكملها</strong>. و<code>recover</code> في الـ goroutine الأب — أو في <code>main</code> — لا يستطيع التقاط panic ابن، لأنهما على مكدّسين مختلفين."
+ },
+ {
+  "en": "So any goroutine running risky or untrusted work must defer its own recover and convert the panic into an ordinary error it sends on the channel — exactly bridging panics back into the Result pattern. Run it; note that main survived:",
+  "ar": "لذا فأي goroutine تُنفّذ عملاً خطِراً أو غير موثوق يجب أن تؤجّل (defer) <code>recover</code> <strong>خاصاً بها</strong> وتحوّل الـ panic إلى خطأ عادي تُرسله على الـ channel — جاسرةً بالضبط الـ panics عائدةً إلى نمط Result. <strong>شغّله</strong>؛ ولاحظ أن <code>main survived</code>:"
+ },
+ {
+  "en": "The trick is the named return value err: a deferred closure can assign to it after recover, and that assignment becomes the function’s actual return. See panic & recover for the full mechanics. (errgroup, conveniently, already recovers panics in its Go funcs and turns them into errors — another reason to prefer it.)",
+  "ar": "الحيلة هي <strong>القيمة المُعادة المُسمّاة</strong> <code>err</code>: يستطيع إغلاق مؤجّل أن يُسنِد إليها بعد <code>recover</code>، ويصبح ذلك الإسناد القيمة المُعادة الفعلية للدالة. انظر <a href=\"/fundamentals/panic-recover/\">panic وrecover</a> للآلية الكاملة. (errgroup، لحسن الحظ، يتعافى أصلاً من الـ panics في دوال <code>Go</code> الخاصة به ويحوّلها إلى أخطاء — سبب آخر لتفضيله.)"
+ },
+ {
+  "en": "What a good error carries",
+  "ar": "ماذا يحمل الخطأ الجيد"
+ },
+ {
+  "en": "Getting the error home is half the job; the other half is making it useful. Wrap as it travels up so each layer adds where-it-happened context without destroying the cause:",
+  "ar": "إيصال الخطأ إلى <em>الديار</em> نصف العمل؛ والنصف الآخر جعله <em>مفيداً</em>. لُفّه وهو يسافر صعوداً كي تُضيف كل طبقة سياق أين-حدث دون تدمير السبب:"
+ },
+ {
+  "en": "🐹 Wrap, don't stringify",
+  "ar": " <span>🐹 لُفّ، لا تُحوّل إلى نص</span> "
+ },
+ {
+  "en": "Use the %w verb — fmt.Errorf(\"fetch %s: %w\", url, err) — to wrap. That keeps the cause inspectable via errors.Is (sentinel match, e.g. errors.Is(err, io.EOF)) and errors.As (extract a typed error). Stringifying — errors.New(err.Error()) — flattens the chain and the cause is gone forever. Need all the failures, not just the first? errors.Join(err1, err2) (Go 1.20) combines them and still matches each via errors.Is. A good error tells you what happened, where, whether it’s retriable, and carries a message safe to show a user separate from the internal detail. Full mechanics: errors.",
+  "ar": "استخدم الرامز <code>%w</code> — <code>fmt.Errorf(\"fetch %s: %w\", url, err)</code> — لـ <strong>اللفّ</strong>. هذا يُبقي السبب قابلاً للفحص عبر <code>errors.Is</code> (مطابقة قيمة حارسة، مثل <code>errors.Is(err, io.EOF)</code>) و<code>errors.As</code> (استخراج خطأ مُنمَّط). أما التحويل إلى نص — <code>errors.New(err.Error())</code> — فيُسطّح السلسلة ويضيع السبب إلى الأبد. تحتاج <em>كل</em> الإخفاقات، لا الأول فقط؟ <code>errors.Join(err1, err2)</code> (Go 1.20) يدمجها ولا يزال يطابق كلاً منها عبر <code>errors.Is</code>. الخطأ الجيد يخبرك <strong>ماذا</strong> حدث، و<strong>أين</strong>، وهل هو <strong>قابل لإعادة المحاولة</strong>، ويحمل رسالة آمنة لعرضها على المستخدم منفصلةً عن التفصيل الداخلي. الآلية الكاملة: <a href=\"/fundamentals/errors/\">الأخطاء</a>."
+ },
+ {
+  "en": "Choosing a strategy",
+  "ar": "اختيار الاستراتيجية"
+ },
+ {
+  "en": "⚠️ The send that blocks forever",
+  "ar": " <span>⚠️ الإرسال الذي يحجب إلى الأبد</span> "
+ },
+ {
+  "en": "The most common deadlock here: a worker is mid-results <- r when the consumer stops reading (it found its first error and breaked out of the loop). On an unbuffered channel that send blocks forever, and the worker — and its WaitGroup count — never finishes, so a closer goroutine doing wg.Wait() hangs too. Two fixes, often combined: give workers a context and select between the send and <-ctx.Done(), or size the results channel so every worker can send without a reader. If you break out of a results loop, you must also unblock the still-running workers.",
+  "ar": "أشيع جمود هنا: عامل في منتصف <code>results &lt;- r</code> حين يتوقف المستهلِك عن القراءة (وجد خطأه الأول و<code>break</code> من الحلقة). على channel غير مخزّن، يحجب ذلك الإرسال <em>إلى الأبد</em>، فلا ينتهي العامل — ولا عدّاد WaitGroup الخاص به — أبداً، فتتعلّق أيضاً goroutine مُغلِقة تنفّذ <code>wg.Wait()</code>. إصلاحان، يُجمَع بينهما غالباً: أعطِ العمال <a href=\"/concurrency/context/\">context</a> و<code>select</code> بين الإرسال و<code>&lt;-ctx.Done()</code>، أو حدّد سعة channel النتائج كي يستطيع كل عامل الإرسال دون قارئ. وإن <code>break</code> من حلقة نتائج، فـ <strong>يجب</strong> أيضاً أن تفُكّ حجب العمال الذين ما زالوا يعملون."
+ },
+ {
+  "en": "See also: channels for send/receive and closing rules, select for racing a send against cancellation, context for propagating the cancel signal, and the fan-in/fan-out and errgroup patterns for the full assembled shapes.",
+  "ar": "انظر أيضاً: <a href=\"/concurrency/channels/\">channels</a> لقواعد الإرسال/الاستقبال والإغلاق، و<a href=\"/concurrency/select/\">select</a> لمسابقة إرسال ضد إلغاء، و<a href=\"/concurrency/context/\">context</a> لنشر إشارة الإلغاء، ونمطَي <a href=\"/patterns/fan-in-fan-out/\">fan-in/fan-out</a> و<a href=\"/patterns/errgroup/\">errgroup</a> للأشكال المُجمَّعة الكاملة."
+ },
+ {
+  "en": "Next: control how fast that work runs — rate limiting.",
+  "ar": "التالي: تحكّم في سرعة تشغيل ذلك العمل — <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.Why can't a goroutine just `return err` to its parent?",
+  "ar": " 1.\n<span>لماذا لا تستطيع goroutine ببساطة `return err` إلى أبيها؟</span> "
+ },
+ {
+  "en": "It runs independently — there's no caller stack to return to; the error must travel over a channel or be collected",
+  "ar": " <span>إنها تعمل باستقلال — لا مكدّس مستدعٍ تعود إليه؛ يجب أن يسافر الخطأ عبر channel أو يُجمَع</span> "
+ },
+ {
+  "en": "Because Go forbids returning errors from goroutines",
+  "ar": " <span>لأن Go تمنع إعادة الأخطاء من الـ goroutines</span> "
+ },
+ {
+  "en": "Because errors aren't values in Go",
+  "ar": " <span>لأن الأخطاء ليست قيماً في Go</span> "
+ },
+ {
+  "en": "It can, and the parent receives it automatically",
+  "ar": " <span>تستطيع، ويستقبله الأب تلقائياً</span> "
+ },
+ {
+  "en": "`go f()` launches f on its own stack and immediately discards whatever f returns — there is no caller waiting on that frame. To get an error out you must send it somewhere the parent reads: a channel (often bundled with the result), a shared variable guarded by a mutex, or a helper like errgroup that does this for you.",
+  "ar": " <span>`go f()` يُطلق f على مكدّسها الخاص ويُهمل فوراً كل ما تُعيده f — لا مستدعٍ ينتظر ذلك الإطار. لإخراج خطأ يجب أن تُرسله إلى مكان يقرؤه الأب: channel (غالباً مجموعاً مع النتيجة)، أو متغير مشترك يحرسه mutex، أو مساعد مثل errgroup يفعل ذلك لك.</span> "
+ },
+ {
+  "en": "2.In the Result pattern, what should the worker goroutine do when it hits an error?",
+  "ar": " 2.\n<span>في نمط Result، ماذا ينبغي أن تفعل الـ goroutine العاملة حين تصطدم بخطأ؟</span> "
+ },
+ {
+  "en": "Put the error in the Result struct and send it home — let the consumer decide to retry, skip, or abort",
+  "ar": " <span>تضع الخطأ في struct الـ Result وترسله إلى الديار — تدع المستهلِك يقرّر إعادة المحاولة أو التخطّي أو الإجهاض</span> "
+ },
+ {
+  "en": "Log it and return, swallowing the error",
+  "ar": " <span>تسجّله وتعود، مبتلعةً الخطأ</span> "
+ },
+ {
+  "en": "panic so the parent notices",
+  "ar": " <span>تُصاب بـ panic كي يلاحظ الأب</span> "
+ },
+ {
+  "en": "Close the channel immediately",
+  "ar": " <span>تُغلق الـ channel فوراً</span> "
+ },
+ {
+  "en": "A worker reports; the owner decides. Logging-and-swallowing hides failures from the code that has the context to handle them, and panicking from a worth-handling error crashes the program. Bundle the (value, err) and send it on the channel — the consumer chooses the policy.",
+  "ar": " <span>العامل يُبلّغ؛ والمالك يقرّر. التسجيل-والابتلاع يُخفي الإخفاقات عن الكود الذي يملك السياق لمعالجتها، والـ panic من خطأ يستحق المعالجة يُعطِّل البرنامج. اجمع (value, err) وأرسلها على الـ channel — يختار المستهلِك السياسة.</span> "
+ },
+ {
+  "en": "3.What does errgroup add over a plain sync.WaitGroup?",
+  "ar": " 3.\n<span>ماذا يضيف errgroup فوق sync.WaitGroup العادي؟</span> "
+ },
+ {
+  "en": "It captures the first non-nil error and (with WithContext) cancels the sibling goroutines",
+  "ar": " <span>يلتقط أول خطأ غير nil و(مع WithContext) يلغي الـ goroutines الشقيقة</span> "
+ },
+ {
+  "en": "It makes goroutines run faster",
+  "ar": " <span>يجعل الـ goroutines تعمل أسرع</span> "
+ },
+ {
+  "en": "It retries failed goroutines automatically",
+  "ar": " <span>يُعيد محاولة الـ goroutines الفاشلة تلقائياً</span> "
+ },
+ {
+  "en": "It logs every error for you",
+  "ar": " <span>يسجّل كل خطأ لك</span> "
+ },
+ {
+  "en": "A WaitGroup only counts; it has no notion of an error. errgroup.Group.Go takes a `func() error`, Wait blocks and returns the first error any task produced, and WithContext gives you a context that is cancelled the moment the first task fails — so the rest can stop early instead of doing wasted work.",
+  "ar": " <span>الـ WaitGroup يَعُدّ فقط؛ لا فكرة لديه عن خطأ. أما errgroup.Group.Go فيأخذ `func() error`، وWait يحجب ويُعيد أول خطأ أنتجته أي مهمة، وWithContext يعطيك context يُلغى لحظة فشل أول مهمة — فتستطيع البقية التوقف مبكراً بدل عمل مهدور.</span> "
+ },
+ {
+  "en": "4.A goroutine you launched calls code that panics, and nothing recovers inside it. What happens?",
+  "ar": " 4.\n<span>goroutine أطلقتَها تستدعي كوداً يُصاب بـ panic، ولا شيء يتعافى داخلها. ماذا يحدث؟</span> "
+ },
+ {
+  "en": "The panic unwinds that goroutine's stack and, finding no recover, crashes the entire program",
+  "ar": " <span>يفُكّ الـ panic مكدّس تلك الـ goroutine، وإذ لا يجد recover، يُعطِّل البرنامج بأكمله</span> "
+ },
+ {
+  "en": "Only that goroutine dies; the program keeps running",
+  "ar": " <span>تموت تلك الـ goroutine وحدها؛ ويستمر البرنامج</span> "
+ },
+ {
+  "en": "The parent goroutine's deferred recover catches it",
+  "ar": " <span>يلتقطه recover المؤجّل في الـ goroutine الأب</span> "
+ },
+ {
+  "en": "Go converts it to an error returned from `go`",
+  "ar": " <span>تحوّله Go إلى خطأ مُعاد من `go`</span> "
+ },
+ {
+  "en": "An unrecovered panic propagates up its own goroutine's stack and then takes down the whole process — there is no per-goroutine isolation. `recover` only works in the same goroutine that panicked, so a parent can never catch a child's panic. Risky workers must defer their own recover and turn the panic into an error they send home.",
+  "ar": " <span>الـ panic غير المُتعافى منه ينتشر صعوداً في مكدّس الـ goroutine التي حدث فيها ثم يُسقط العملية كلها — لا عزل لكل goroutine. و`recover` لا يعمل إلا في الـ goroutine نفسها التي أُصيبت، فلا يستطيع الأب أبداً التقاط panic ابن. على العمال الخطِرين تأجيل recover خاص بهم وتحويل الـ panic إلى خطأ يرسلونه إلى الديار.</span> "
+ },
+ {
+  "en": "5.How do you wrap an error so callers can still inspect the underlying cause?",
+  "ar": " 5.\n<span>كيف تلُفّ خطأً كي يبقى بإمكان المستدعين فحص السبب الكامن؟</span> "
+ },
+ {
+  "en": "fmt.Errorf with the %w verb, then errors.Is / errors.As to unwrap",
+  "ar": " <span>fmt.Errorf مع الرامز %w، ثم errors.Is / errors.As لفكّ اللفّ</span> "
+ },
+ {
+  "en": "errors.New(err.Error())",
+  "ar": " <span>errors.New(err.Error())</span> "
+ },
+ {
+  "en": "Convert it to a string and concatenate context",
+  "ar": " <span>تحويله إلى نص وربط السياق به</span> "
+ },
+ {
+  "en": "Return panic(err) and recover later",
+  "ar": " <span>إعادة panic(err) والتعافي لاحقاً</span> "
+ },
+ {
+  "en": "`fmt.Errorf(\"fetch %s: %w\", url, err)` wraps the cause so errors.Is (sentinel match) and errors.As (type match) can still find it through the layers. errors.New(err.Error()) and string concatenation flatten the chain — the cause becomes unrecoverable. errors.Join (Go 1.20) combines several errors into one inspectable value.",
+  "ar": " <span>`fmt.Errorf(\"fetch %s: %w\", url, err)` يلُفّ السبب كي يبقى بإمكان errors.Is (مطابقة قيمة حارسة) وerrors.As (مطابقة نوع) إيجاده عبر الطبقات. أما errors.New(err.Error()) وربط النصوص فيُسطّحان السلسلة — ويصبح السبب غير قابل للاسترجاع. وerrors.Join (Go 1.20) يدمج عدة أخطاء في قيمة واحدة قابلة للفحص.</span> "
+ }
 ]

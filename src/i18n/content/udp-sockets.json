@@ -1,63 +1,246 @@
 [
-  "<span>📮 تشبيه تقريبي</span>",
-  "إن كان TCP مكالمة هاتفية، فإن UDP رزمة بطاقات بريدية. تكتب عنوانًا على كل واحدة وتُلقيها في الصندوق — بلا اتّصال، بلا «هل أنت هناك؟»، بلا ضمان وصولها أو وصولها بالترتيب. لكنها فورية ورخيصة، وكل بطاقة رسالة كاملة. و DNS والألعاب على الإنترنت ومكالمات الفيديو جميعها تركب البطاقات البريدية.",
-  "مخطّطات بيانات بلا اتصال",
-  "ليس لـ UDP مصافحة ولا حالة اتصال. تُرسل فقط <strong>مخطّط بيانات (datagram)</strong> قائمًا بذاته إلى عنوان، فتشحنه النواة. ولا ACK، ولا إعادة إرسال، ولا ترتيب — وإن أُسقِطت حزمة في الطريق، لا يُخبَر أيّ طرف. وفي المقابل تنال أدنى زمن استجابة ممكن و<strong>حدود رسائل مجانًا</strong>: <code>WriteTo</code> واحد هو بالضبط مخطّط بيانات واحد، يُستقبَل كـ <code>ReadFrom</code> واحد بالضبط.",
-  "يفتح جانب الخادم مقبس حزم بـ <code>net.ListenPacket</code> ويدور على <code>ReadFrom</code>، الذي يعيد البايتات <strong>و</strong> عنوان المُرسِل معًا فتعرف أين تردّ. ومقبس واحد يخدم كل عميل — بلا <code>Accept</code>، وبلا goroutine لكل اتصال:",
-  "إرسال مخطّطات البيانات من عميل",
-  "يستطيع العميل إمّا <code>net.Dial(\"udp\", ...)</code> (الذي يثبّت طرفًا افتراضيًا فتعمل <code>Write</code>/<code>Read</code> العاديتان) أو حلّ عنوان و<code>WriteTo</code> إليه صراحةً. ولأنه لا اتصال، قد تُحجَب <code>Read</code> في UDP إلى الأبد بانتظار ردّ قد لا يأتي — <strong>اضبط مهلة دائمًا</strong>:",
-  "تحليل عنوان UDP داخل العملية",
-  "حلّ عنوان رقميّ إلى <code>*net.UDPAddr</code> تحليلٌ بحت — بلا DNS، بلا مقبس — فهو آمن للتشغيل في أي مكان. وهذا هو نفس <code>*net.UDPAddr</code> الذي ستسلّمه لـ <code>DialUDP</code> أو تستعيده من <code>ReadFromUDP</code>:",
-  "تصميم حمولة مخطّط بيانات",
-  "بما أن كل مخطّط بيانات رسالة واحدة قائمة بذاتها، <em>أنت</em> تقرّر بايتاتها. النصّ مقبول، لكن البروتوكولات الثنائية تحزم تخطيطًا ثابتًا بـ <code>encoding/binary</code> — مدمج وغير ملتبس. هنا نرمّز سجلّ قياسات صغيرًا ونفكّه ثانيةً، تمامًا ما ستضعه في حمولة مخطّط بيانات (في الذاكرة بحتًا، بلا مقبس):",
-  "لأن UDP يحفظ حدود الرسائل، مخطّط بيانات واحد = أحد هذه السجلّات — لا حاجة للتأطير (تلك مشكلة TCP). انظر <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات</a> لتفاصيل الترميز الثنائي.",
-  "متى تختار UDP",
-  "الجأ إلى UDP حين <strong>يتفوّق زمن الاستجابة على الموثوقية</strong> وتكون حزمة مفقودة أرخص من انتظار إعادة إرسال:",
-  "<strong>DNS</strong> — طلب صغير واحد، ردّ صغير واحد؛ وعند الفقد تسأل ثانيةً فقط.",
-  "<strong>الألعاب الفورية و VoIP</strong> — موضع الأسبوع الماضي عديم الفائدة، فلا تدفع لإعادة إرساله.",
-  "<strong>المقاييس والقياسات</strong> (مثل StatsD) — إسقاط عيّنة بين الحين والآخر مقبول.",
-  "<strong>QUIC / HTTP/3</strong> — يبني موثوقيته وترتيبه وتشفيره فوق UDP ليتفادى حجب رأس الخطّ في TCP.",
-  "<strong>البثّ المتعدّد (Multicast)</strong> — <code>net.ListenMulticastUDP</code> يرسل مخطّط بيانات واحدًا إلى مجموعة كاملة؛ ولا يستطيع TCP البثّ المتعدّد إطلاقًا.",
-  "التزم <a href=\"/web/tcp-sockets/\">TCP</a> حين يجب أن تصل كل بايت، بالترتيب، سليمة.",
-  "TCP مقابل UDP في لمحة",
-  "<span>⚠️ لا ضمانات تسليم، وراقب حجم مخطّط البيانات</span>",
-  "<strong>الملاعب أعلاه تحليل/ترميز بحت</strong> — بلا مقبس، بلا شبكة — فهي آمنة في أي مكان. وحين تشغّل الأمثلة <em>المُحاطة</em> محليًا، اربط بـ <code>localhost</code>/منفذ تتحكّم به. مزلقان: (1) لا يعطي UDP <strong>أي</strong> تسليم أو ترتيب أو إزالة تكرار — إن احتاجها تطبيقك فابنِها أو استعمل TCP/QUIC. (2) أبقِ مخطّطات البيانات صغيرة (غالبًا ≤ ~1400 بايت) لتفادي تجزئة IP؛ فمخطّط بيانات ضخم يتجزّأ يُسقَط بالكامل إن فُقِد أي جزء. واضبط دائمًا <code>SetReadDeadline</code> — فقد لا يأتي ردّ أبدًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/tcp-sockets/\">مقابس TCP</a> — البديل الموثوق المرتّب المبنيّ على الاتصال.",
-  "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — <code>encoding/binary</code> وتخطيط رسالة ثنائية.",
-  "<a href=\"/web/dns-and-addressing/\">DNS والعنونة</a> — DNS هو تطبيق UDP الكلاسيكيّ.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — نموذج Reader/Writer الذي تتشاركه حزمة <code>net</code>.",
-  "التالي: تحويل الأسماء إلى عناوين — <a href=\"/web/dns-and-addressing/\">DNS والعنونة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الذي لا يوفّره UDP ويوفّره TCP؟</span> ",
-  " <span>الموثوقية والترتيب والاتصال — فمخطّطات UDP قد تُفقَد أو تتكرّر أو تصل خارج الترتيب</span> ",
-  " <span>القدرة على إرسال البايتات عبر IP</span> ",
-  " <span>أرقام المنافذ</span> ",
-  " <span>دعم IPv6</span> ",
-  "<span>UDP بلا اتصال وأرسِله-وانسَه. لا مصافحة، ولا إقرار، ولا إعادة إرسال، ولا ترتيب. ويصل مخطّط البيانات كاملًا أو لا يصل — ويتولّى تطبيقك الفقد وإزالة التكرار والترتيب إن احتاجها.</span>",
-  " 2.\n<span>بخلاف TCP، ما الذي يحفظه UDP عن كل WriteTo؟</span> ",
-  " <span>حدود الرسائل — WriteTo واحد هو مخطّط بيانات واحد ويصل كـ ReadFrom واحد بالضبط</span> ",
-  " <span>ترتيب تسليم مضمون</span> ",
-  " <span>لا شيء؛ إنه تدفّق بايتات كـ TCP</span> ",
-  " <span>ضغط تلقائيّ</span> ",
-  "<span>UDP موجّه بمخطّط البيانات: كل WriteTo يُنتج مخطّط بيانات واحدًا ويتلقّاه المُستقبِل كـ ReadFrom واحد (أو لا). فبخلاف TCP لا تحتاج لتأطير الرسائل — لكنك تتولّى الفقد وإعادة الترتيب بنفسك.</span>",
-  " 3.\n<span>أي عبء عمل هو الأنسب لـ UDP؟</span> ",
-  " <span>حركة منخفضة الزمن ومتسامحة مع الفقد مثل عمليات DNS، أو حالة لعبة، أو مقاييس حيث تكون حزمة مفقودة أرخص من انتظار إعادة إرسال</span> ",
-  " <span>نقل ملف كبير يجب أن يصل بايتًا بايتًا سليمًا</span> ",
-  " <span>معاملة مصرفية يجب ألّا تُفقَد</span> ",
-  " <span>تحميل صفحة HTML عبر HTTP/1.1</span> ",
-  "<span>يتألّق UDP حين يهمّ زمن الاستجابة أكثر من التسليم المثاليّ: DNS، والألعاب الفورية، و VoIP، والقياسات، و QUIC (الذي يبني HTTP/3 على UDP). وللبايتات الدقيقة المرتّبة الواجبة الوصول، استعمل TCP.</span>",
-  " 4.\n<span>لماذا يستعمل خادم UDP الدالة ReadFrom بدلًا من Read؟</span> ",
-  " <span>لا اتصال، فتعيد ReadFrom أيضًا عنوان المُرسِل — تحتاجه للردّ</span> ",
-  " <span>Read غير موجودة لمقابس UDP</span> ",
-  " <span>ReadFrom أسرع</span> ",
-  " <span>ReadFrom تفكّ تشفير مخطّط البيانات</span> ",
-  "<span>مقبس UDP واحد يخدم كل عميل — لا كائن لكل اتصال. وتعيد ReadFrom البايتات و *net.UDPAddr الذي جاءت منه معًا، فتستطيع WriteTo إرسال الردّ إلى الطرف الصحيح.</span>",
-  " 5.\n<span>لماذا تُبقي مخطّطات UDP صغيرة (غالبًا ≤ ~1400 بايت)؟</span> ",
-  " <span>مخطّط بيانات أكبر من MTU المسار يُجزّأ على مستوى IP، وفقد أي جزء يُسقِط المخطّط كله</span> ",
-  " <span>يرفض Go إرسال مخطّطات فوق 1400 بايت</span> ",
-  " <span>المخطّطات الأكبر تُشفَّر بطريقة مختلفة</span> ",
-  " <span>لـ UDP حدّ صارم 1400 بايت في المواصفة</span> ",
-  "<span>إن تجاوز مخطّط البيانات MTU المسار، يُقسَم إلى أجزاء IP؛ وإن فُقِد أي جزء، يُهمَل المخطّط كله، فترتفع احتمالية الفقد بحدّة. والبقاء دون ~1400 بايت يُبقي كل مخطّط بيانات في حزمة واحدة.</span>"
+ {
+  "en": "📮 Analogy",
+  "ar": "<span>📮 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "If TCP is a phone call, UDP is a stack of postcards. You write an address on each one and drop it in the mailbox — no dialing, no “are you there?”, no guarantee it arrives or arrives in order. But it’s instant and cheap, and each postcard is a complete message. DNS, online games, and video calls all ride on postcards.",
+  "ar": "إن كان TCP مكالمة هاتفية، فإن UDP رزمة بطاقات بريدية. تكتب عنوانًا على كل واحدة وتُلقيها في الصندوق — بلا اتّصال، بلا «هل أنت هناك؟»، بلا ضمان وصولها أو وصولها بالترتيب. لكنها فورية ورخيصة، وكل بطاقة رسالة كاملة. و DNS والألعاب على الإنترنت ومكالمات الفيديو جميعها تركب البطاقات البريدية."
+ },
+ {
+  "en": "Connectionless datagrams",
+  "ar": "مخطّطات بيانات بلا اتصال"
+ },
+ {
+  "en": "UDP has no handshake and no connection state. You just send a self-contained datagram to an address, and the kernel ships it off. There’s no ACK, no retransmit, no ordering — if a packet is dropped on the way, neither side is told. In exchange you get the lowest possible latency and message boundaries for free: one WriteTo is exactly one datagram, received as exactly one ReadFrom.",
+  "ar": "ليس لـ UDP مصافحة ولا حالة اتصال. تُرسل فقط <strong>مخطّط بيانات (datagram)</strong> قائمًا بذاته إلى عنوان، فتشحنه النواة. ولا ACK، ولا إعادة إرسال، ولا ترتيب — وإن أُسقِطت حزمة في الطريق، لا يُخبَر أيّ طرف. وفي المقابل تنال أدنى زمن استجابة ممكن و<strong>حدود رسائل مجانًا</strong>: <code>WriteTo</code> واحد هو بالضبط مخطّط بيانات واحد، يُستقبَل كـ <code>ReadFrom</code> واحد بالضبط."
+ },
+ {
+  "en": "The server side opens a packet socket with net.ListenPacket and loops on ReadFrom, which hands back both the bytes and the sender’s address so you know where to reply. One socket serves every client — there’s no Accept, no per-connection goroutine:",
+  "ar": "يفتح جانب الخادم مقبس حزم بـ <code>net.ListenPacket</code> ويدور على <code>ReadFrom</code>، الذي يعيد البايتات <strong>و</strong> عنوان المُرسِل معًا فتعرف أين تردّ. ومقبس واحد يخدم كل عميل — بلا <code>Accept</code>، وبلا goroutine لكل اتصال:"
+ },
+ {
+  "en": "Sending datagrams from a client",
+  "ar": "إرسال مخطّطات البيانات من عميل"
+ },
+ {
+  "en": "A client can either net.Dial(\"udp\", ...) (which pins a default peer so plain Write/Read work) or resolve an address and WriteTo it explicitly. Because there’s no connection, a UDP Read can block forever waiting for a reply that may never come — always set a deadline:",
+  "ar": "يستطيع العميل إمّا <code>net.Dial(\"udp\", ...)</code> (الذي يثبّت طرفًا افتراضيًا فتعمل <code>Write</code>/<code>Read</code> العاديتان) أو حلّ عنوان و<code>WriteTo</code> إليه صراحةً. ولأنه لا اتصال، قد تُحجَب <code>Read</code> في UDP إلى الأبد بانتظار ردّ قد لا يأتي — <strong>اضبط مهلة دائمًا</strong>:"
+ },
+ {
+  "en": "Parsing a UDP address, in-process",
+  "ar": "تحليل عنوان UDP داخل العملية"
+ },
+ {
+  "en": "Resolving a numeric address into a *net.UDPAddr is pure parsing — no DNS, no socket — so it’s safe to run anywhere. This is the same *net.UDPAddr you’d hand to DialUDP or get back from ReadFromUDP:",
+  "ar": "حلّ عنوان رقميّ إلى <code>*net.UDPAddr</code> تحليلٌ بحت — بلا DNS، بلا مقبس — فهو آمن للتشغيل في أي مكان. وهذا هو نفس <code>*net.UDPAddr</code> الذي ستسلّمه لـ <code>DialUDP</code> أو تستعيده من <code>ReadFromUDP</code>:"
+ },
+ {
+  "en": "Designing a datagram payload",
+  "ar": "تصميم حمولة مخطّط بيانات"
+ },
+ {
+  "en": "Since each datagram is one self-contained message, you decide its bytes. Text is fine, but binary protocols pack a fixed layout with encoding/binary — compact and unambiguous. Here we encode a tiny telemetry record and decode it back, exactly what you’d put in a datagram’s payload (pure in-memory, no socket):",
+  "ar": "بما أن كل مخطّط بيانات رسالة واحدة قائمة بذاتها، <em>أنت</em> تقرّر بايتاتها. النصّ مقبول، لكن البروتوكولات الثنائية تحزم تخطيطًا ثابتًا بـ <code>encoding/binary</code> — مدمج وغير ملتبس. هنا نرمّز سجلّ قياسات صغيرًا ونفكّه ثانيةً، تمامًا ما ستضعه في حمولة مخطّط بيانات (في الذاكرة بحتًا، بلا مقبس):"
+ },
+ {
+  "en": "Because UDP preserves message boundaries, one datagram = one of these records — no framing needed (that’s TCP’s problem). See framing & protocols for the binary-encoding details.",
+  "ar": "لأن UDP يحفظ حدود الرسائل، مخطّط بيانات واحد = أحد هذه السجلّات — لا حاجة للتأطير (تلك مشكلة TCP). انظر <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات</a> لتفاصيل الترميز الثنائي."
+ },
+ {
+  "en": "When to choose UDP",
+  "ar": "متى تختار UDP"
+ },
+ {
+  "en": "Reach for UDP when latency beats reliability and a lost packet is cheaper than waiting for a retransmit:",
+  "ar": "الجأ إلى UDP حين <strong>يتفوّق زمن الاستجابة على الموثوقية</strong> وتكون حزمة مفقودة أرخص من انتظار إعادة إرسال:"
+ },
+ {
+  "en": "DNS — one tiny request, one tiny reply; on loss you just ask again.",
+  "ar": "<strong>DNS</strong> — طلب صغير واحد، ردّ صغير واحد؛ وعند الفقد تسأل ثانيةً فقط."
+ },
+ {
+  "en": "Real-time games & VoIP — last week’s position is useless, so don’t pay to resend it.",
+  "ar": "<strong>الألعاب الفورية و VoIP</strong> — موضع الأسبوع الماضي عديم الفائدة، فلا تدفع لإعادة إرساله."
+ },
+ {
+  "en": "Metrics & telemetry (e.g. StatsD) — dropping the occasional sample is fine.",
+  "ar": "<strong>المقاييس والقياسات</strong> (مثل StatsD) — إسقاط عيّنة بين الحين والآخر مقبول."
+ },
+ {
+  "en": "QUIC / HTTP/3 — builds its own reliability, ordering, and encryption on top of UDP to dodge TCP’s head-of-line blocking.",
+  "ar": "<strong>QUIC / HTTP/3</strong> — يبني موثوقيته وترتيبه وتشفيره فوق UDP ليتفادى حجب رأس الخطّ في TCP."
+ },
+ {
+  "en": "Multicast — net.ListenMulticastUDP sends one datagram to a whole group; TCP can’t multicast at all.",
+  "ar": "<strong>البثّ المتعدّد (Multicast)</strong> — <code>net.ListenMulticastUDP</code> يرسل مخطّط بيانات واحدًا إلى مجموعة كاملة؛ ولا يستطيع TCP البثّ المتعدّد إطلاقًا."
+ },
+ {
+  "en": "Stick with TCP when every byte must arrive, in order, intact.",
+  "ar": "التزم <a href=\"/web/tcp-sockets/\">TCP</a> حين يجب أن تصل كل بايت، بالترتيب، سليمة."
+ },
+ {
+  "en": "TCP vs UDP at a glance",
+  "ar": "TCP مقابل UDP في لمحة"
+ },
+ {
+  "en": "⚠️ No delivery guarantees, and watch the datagram size",
+  "ar": "<span>⚠️ لا ضمانات تسليم، وراقب حجم مخطّط البيانات</span>"
+ },
+ {
+  "en": "The playgrounds above are pure parsing/encoding — no socket, no network — so they’re safe anywhere. When you run the fenced examples locally, bind to a localhost/port you control. Two traps: (1) UDP gives no delivery, ordering, or dedup — if your app needs those, build them or use TCP/QUIC. (2) Keep datagrams small (often ≤ ~1400 bytes) to avoid IP fragmentation; an oversized datagram that fragments is dropped wholesale if any fragment is lost. And always SetReadDeadline — a reply may never come.",
+  "ar": "<strong>الملاعب أعلاه تحليل/ترميز بحت</strong> — بلا مقبس، بلا شبكة — فهي آمنة في أي مكان. وحين تشغّل الأمثلة <em>المُحاطة</em> محليًا، اربط بـ <code>localhost</code>/منفذ تتحكّم به. مزلقان: (1) لا يعطي UDP <strong>أي</strong> تسليم أو ترتيب أو إزالة تكرار — إن احتاجها تطبيقك فابنِها أو استعمل TCP/QUIC. (2) أبقِ مخطّطات البيانات صغيرة (غالبًا ≤ ~1400 بايت) لتفادي تجزئة IP؛ فمخطّط بيانات ضخم يتجزّأ يُسقَط بالكامل إن فُقِد أي جزء. واضبط دائمًا <code>SetReadDeadline</code> — فقد لا يأتي ردّ أبدًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "TCP sockets — the reliable, ordered, connection-based alternative.",
+  "ar": "<a href=\"/web/tcp-sockets/\">مقابس TCP</a> — البديل الموثوق المرتّب المبنيّ على الاتصال."
+ },
+ {
+  "en": "framing & custom protocols — encoding/binary and laying out a binary message.",
+  "ar": "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a> — <code>encoding/binary</code> وتخطيط رسالة ثنائية."
+ },
+ {
+  "en": "DNS & addressing — DNS is the classic UDP application.",
+  "ar": "<a href=\"/web/dns-and-addressing/\">DNS والعنونة</a> — DNS هو تطبيق UDP الكلاسيكيّ."
+ },
+ {
+  "en": "fmt & io — the Reader/Writer model the net package shares.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — نموذج Reader/Writer الذي تتشاركه حزمة <code>net</code>."
+ },
+ {
+  "en": "Next: turning names into addresses — DNS & addressing.",
+  "ar": "التالي: تحويل الأسماء إلى عناوين — <a href=\"/web/dns-and-addressing/\">DNS والعنونة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does UDP NOT provide that TCP does?",
+  "ar": " 1.\n<span>ما الذي لا يوفّره UDP ويوفّره TCP؟</span> "
+ },
+ {
+  "en": "Reliability, ordering, and a connection — UDP datagrams may be lost, duplicated, or arrive out of order",
+  "ar": " <span>الموثوقية والترتيب والاتصال — فمخطّطات UDP قد تُفقَد أو تتكرّر أو تصل خارج الترتيب</span> "
+ },
+ {
+  "en": "The ability to send bytes over IP",
+  "ar": " <span>القدرة على إرسال البايتات عبر IP</span> "
+ },
+ {
+  "en": "Port numbers",
+  "ar": " <span>أرقام المنافذ</span> "
+ },
+ {
+  "en": "IPv6 support",
+  "ar": " <span>دعم IPv6</span> "
+ },
+ {
+  "en": "UDP is connectionless and fire-and-forget. There's no handshake, no acknowledgement, no retransmission, and no ordering. A datagram either arrives whole or not at all — your application handles loss, dedup, and ordering if it needs them.",
+  "ar": "<span>UDP بلا اتصال وأرسِله-وانسَه. لا مصافحة، ولا إقرار، ولا إعادة إرسال، ولا ترتيب. ويصل مخطّط البيانات كاملًا أو لا يصل — ويتولّى تطبيقك الفقد وإزالة التكرار والترتيب إن احتاجها.</span>"
+ },
+ {
+  "en": "2.Unlike TCP, what does UDP preserve about each WriteTo?",
+  "ar": " 2.\n<span>بخلاف TCP، ما الذي يحفظه UDP عن كل WriteTo؟</span> "
+ },
+ {
+  "en": "Message boundaries — one WriteTo is one datagram and arrives as exactly one ReadFrom",
+  "ar": " <span>حدود الرسائل — WriteTo واحد هو مخطّط بيانات واحد ويصل كـ ReadFrom واحد بالضبط</span> "
+ },
+ {
+  "en": "Guaranteed delivery order",
+  "ar": " <span>ترتيب تسليم مضمون</span> "
+ },
+ {
+  "en": "Nothing; it's a byte stream like TCP",
+  "ar": " <span>لا شيء؛ إنه تدفّق بايتات كـ TCP</span> "
+ },
+ {
+  "en": "Automatic compression",
+  "ar": " <span>ضغط تلقائيّ</span> "
+ },
+ {
+  "en": "UDP is datagram-oriented: each WriteTo produces one datagram and the receiver gets it as one ReadFrom (or not at all). So unlike TCP you do NOT need to frame messages — but you still handle loss and reordering yourself.",
+  "ar": "<span>UDP موجّه بمخطّط البيانات: كل WriteTo يُنتج مخطّط بيانات واحدًا ويتلقّاه المُستقبِل كـ ReadFrom واحد (أو لا). فبخلاف TCP لا تحتاج لتأطير الرسائل — لكنك تتولّى الفقد وإعادة الترتيب بنفسك.</span>"
+ },
+ {
+  "en": "3.Which workload is the best fit for UDP?",
+  "ar": " 3.\n<span>أي عبء عمل هو الأنسب لـ UDP؟</span> "
+ },
+ {
+  "en": "Low-latency, loss-tolerant traffic like DNS lookups, game state, or metrics where a dropped packet is cheaper than waiting for a retransmit",
+  "ar": " <span>حركة منخفضة الزمن ومتسامحة مع الفقد مثل عمليات DNS، أو حالة لعبة، أو مقاييس حيث تكون حزمة مفقودة أرخص من انتظار إعادة إرسال</span> "
+ },
+ {
+  "en": "Transferring a large file that must arrive byte-for-byte intact",
+  "ar": " <span>نقل ملف كبير يجب أن يصل بايتًا بايتًا سليمًا</span> "
+ },
+ {
+  "en": "A banking transaction that must not be lost",
+  "ar": " <span>معاملة مصرفية يجب ألّا تُفقَد</span> "
+ },
+ {
+  "en": "Loading an HTML page over HTTP/1.1",
+  "ar": " <span>تحميل صفحة HTML عبر HTTP/1.1</span> "
+ },
+ {
+  "en": "UDP shines when latency matters more than perfect delivery: DNS, real-time games, VoIP, telemetry/metrics, and QUIC (which builds HTTP/3 on UDP). For exact, ordered, must-arrive bytes, use TCP.",
+  "ar": "<span>يتألّق UDP حين يهمّ زمن الاستجابة أكثر من التسليم المثاليّ: DNS، والألعاب الفورية، و VoIP، والقياسات، و QUIC (الذي يبني HTTP/3 على UDP). وللبايتات الدقيقة المرتّبة الواجبة الوصول، استعمل TCP.</span>"
+ },
+ {
+  "en": "4.Why does a UDP server use ReadFrom rather than Read?",
+  "ar": " 4.\n<span>لماذا يستعمل خادم UDP الدالة ReadFrom بدلًا من Read؟</span> "
+ },
+ {
+  "en": "There's no connection, so ReadFrom also returns the sender's address — you need it to reply",
+  "ar": " <span>لا اتصال، فتعيد ReadFrom أيضًا عنوان المُرسِل — تحتاجه للردّ</span> "
+ },
+ {
+  "en": "Read doesn't exist for UDP sockets",
+  "ar": " <span>Read غير موجودة لمقابس UDP</span> "
+ },
+ {
+  "en": "ReadFrom is faster",
+  "ar": " <span>ReadFrom أسرع</span> "
+ },
+ {
+  "en": "ReadFrom decrypts the datagram",
+  "ar": " <span>ReadFrom تفكّ تشفير مخطّط البيانات</span> "
+ },
+ {
+  "en": "A single UDP socket serves every client — there's no per-connection object. ReadFrom hands back both the bytes and the *net.UDPAddr they came from, so WriteTo can send the reply to the right peer.",
+  "ar": "<span>مقبس UDP واحد يخدم كل عميل — لا كائن لكل اتصال. وتعيد ReadFrom البايتات و *net.UDPAddr الذي جاءت منه معًا، فتستطيع WriteTo إرسال الردّ إلى الطرف الصحيح.</span>"
+ },
+ {
+  "en": "5.Why keep UDP datagrams small (often ≤ ~1400 bytes)?",
+  "ar": " 5.\n<span>لماذا تُبقي مخطّطات UDP صغيرة (غالبًا ≤ ~1400 بايت)؟</span> "
+ },
+ {
+  "en": "A datagram larger than the path MTU is IP-fragmented, and losing any fragment drops the whole datagram",
+  "ar": " <span>مخطّط بيانات أكبر من MTU المسار يُجزّأ على مستوى IP، وفقد أي جزء يُسقِط المخطّط كله</span> "
+ },
+ {
+  "en": "Go refuses to send datagrams over 1400 bytes",
+  "ar": " <span>يرفض Go إرسال مخطّطات فوق 1400 بايت</span> "
+ },
+ {
+  "en": "Larger datagrams are encrypted differently",
+  "ar": " <span>المخطّطات الأكبر تُشفَّر بطريقة مختلفة</span> "
+ },
+ {
+  "en": "UDP has a hard 1400-byte limit in the spec",
+  "ar": " <span>لـ UDP حدّ صارم 1400 بايت في المواصفة</span> "
+ },
+ {
+  "en": "If a datagram exceeds the path MTU it's split into IP fragments; if any fragment is lost, the entire datagram is discarded, so loss probability rises sharply. Staying under ~1400 bytes keeps each datagram to a single packet.",
+  "ar": "<span>إن تجاوز مخطّط البيانات MTU المسار، يُقسَم إلى أجزاء IP؛ وإن فُقِد أي جزء، يُهمَل المخطّط كله، فترتفع احتمالية الفقد بحدّة. والبقاء دون ~1400 بايت يُبقي كل مخطّط بيانات في حزمة واحدة.</span>"
+ }
 ]

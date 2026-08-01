@@ -1,65 +1,254 @@
 [
-  " <span>🦆 تشبيه تقريبي</span> ",
-  "تطلب من متجر ألعاب «بطّة». فأنت لا تقول <em>كيف</em> تُصنع ولا أي طراز بالضبط — بل تسمّي ما تريد، فيناولك المتجر واحدة تُصدر صوت البطّ. بدّل المتجر فقد تخرج «البطّة» صرّارة مطاطية بدلًا من ذلك. أنت تبرمج مقابل «بطّة»، لا مقابل أرضية مصنع بعينها.",
-  "المشكلة",
-  "حين تكتب الشفرة <code>d := &amp;MallardDuck{}</code>، فإنها تُلحَم بذلك النوع المحدد. وكل موضع يبني واحدة منها يجب أن يتغيّر إن أضفت <code>RubberDuck</code>، ولا تستطيع الاختبارات إحلال بديل مزيّف. ينقل المصنع قرار <code>new</code> خلف دالة <strong>تُرجع واجهة</strong>، فيعتمد المستدعون على السلوك فحسب.",
-  "Go بأسلوبها الاصطلاحي — الباني &amp; المصنع البسيط",
-  "مصنع Go اليومي دالة تُرجع واجهة. ويوسّع <em>المصنع البسيط</em> ذلك بـ switch حين يختار المستدعي نوعًا في زمن التشغيل. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 المصنع البسيط ليس تمامًا نمط GoF</span> ",
-  "switch البطّ أعلاه <em>مصنع بسيط</em> — تعبير اصطلاحي مفيد، لكنه ليس رسميًا واحدًا من الـ 23. أما <strong>Factory Method</strong> الحقيقي فيجعل خطوة الإنشاء نفسها شيئًا يعيد كل سياق تعريفه. وها هو مع متجر بيتزا.",
-  "Factory Method الفعلي — متجر البيتزا",
-  "مسار الطلب ثابت — التحضير، الخبز، التقطيع، التعليب — لكن <strong>أي بيتزا تُنشأ</strong> خطوة يوفّرها كل متجر. وفي Go (بلا توريث للأصناف)، يفوّض المتجر الأساس الإنشاء إلى منشئ مُضمَّن، ويوفّر كلٌّ من <code>NYPizzaStore</code>/<code>ChicagoPizzaStore</code> دالته <code>CreatePizza</code> الخاصة:",
-  "ينفّذ كل متجر <code>CreatePizza</code> ليبني بيتزاته الإقليمية الخاصة — مسار طلب واحد، ومنتجات مختلفة.",
-  "النسخة بالسجلّ (registry) — factory المفضّل في Go",
-  "بدل <code>switch</code> مكتوب يدويًا، سجّل الـ constructors في خريطة مفهرسة بالاسم. وتُسجِّل الأنواع الجديدة نفسها من <code>init()</code> الخاصّ بحزمتها — فلا يتغيّر الـ factory أبدًا حين تضيف واحدًا. وهكذا تعمل بالضبط <code>image.RegisterFormat</code> و<code>sql.Register</code> ومعظم مكتبات الترميز:",
-  "والمكسب هو <strong>المفتوح/المغلق</strong>: إضافة بطّة <code>Decoy</code> تعني كتابة ملفّ جديد فيه استدعاء <code>Register</code> — دون تعديل <code>New</code> أو أي <code>switch</code>.",
-  "كيف تتقارن العائلة الإنشائية",
-  "كل الأنماط الإنشائية الخمسة تُخفي <code>new</code>، لكنها تجيب عن أسئلة مختلفة:",
-  "في المكتبة القياسية",
-  "<strong><code>sql.Open(driver, dsn)</code></strong> — يُرجع <code>*sql.DB</code> لمشغّل driver مسجّل بالاسم.",
-  "<strong><code>image.Decode</code></strong> — يوجّه إلى مفكّك تشفير مسجّل عبر <code>image.RegisterFormat</code>.",
-  "<strong><code>net.Listen(\"tcp\", addr)</code></strong> — يُرجع الـ <code>net.Listener</code> الصحيح للشبكة.",
-  "المزالق",
-  " <span>⚠️ مصنع لنوع واحد مجرّد التفاف</span> ",
-  "إن كان هناك تنفيذ واحد بالضبط، فلا بأس بأن يُرجع <code>NewThing()</code> بنية struct محددة — لا تلفّه في واجهة وswitch «تحسّبًا فقط». أضف المصنع حين يظهر تنفيذ ثانٍ (أو بديل مزيّف للاختبار) فعلًا. وفضّل إرجاع النوع المحدد من البُناة متى أمكنك — «اقبل واجهات، أرجِع بنى structs».",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "ينبغي أن يعتمد المستدعون على واجهة، لا على أنواع محددة — كي تبدّل التنفيذات بحرية.",
-  "تريد مكانًا واحدًا يقرّر أي نوع محدد يُبنى (ويستطيع التحقّق من صحة الطلب).",
-  "يحتاج الإنشاء أن يتباين بحسب السياق — متجر NY يبني بيتزا NY، ومتجر Chicago يبني بيتزا Chicago.",
-  "⛔ أعد التفكير حين",
-  "يكون هناك تنفيذ واحد فقط ولا احتمال لآخر — فالبنية struct الصريحة البسيطة أوضح.",
-  "تضيف مصنعًا على سبيل التكهّن البحت؛ قدّمه حين يظهر التباين فعلًا.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما هو الـ 'factory' الاصطلاحي في Go اليومية؟</span> ",
-  " <span>دالة مثل NewThing(...) تُرجع واجهة</span> ",
-  " <span>صنف بباني خاص</span> ",
-  " <span>سجلّ عام فقط</span> ",
-  " <span>goroutine</span> ",
-  " <span>مصنع Go اليومي مجرّد دالة بانية تُرجع واجهة — فيحصل المستدعون على السلوك دون تسمية النوع المحدد.</span> ",
-  " 2.\n<span>كيف يختلف 'المصنع البسيط' عن 'Factory Method' لدى GoF؟</span> ",
-  " <span>المصنع البسيط يركّز switch في مكان واحد؛ وFactory Method يؤجّل الاختيار إلى منشئ قابل للتركيب لكل سياق</span> ",
-  " <span>هما الشيء ذاته</span> ",
-  " <span>لا يستطيع Factory Method إرجاع واجهات</span> ",
-  " <span>يتطلب المصنع البسيط generics</span> ",
-  " <span>المصنع البسيط دالة/تابع واحد بـ switch. أما Factory Method فيجعل الإنشاء خطوة قابلة لإعادة التعريف كي يبني منشئون مختلفون (متجر NY مقابل Chicago) منتجات مختلفة عبر المسار ذاته.</span> ",
-  " 3.\n<span>أي دالة في المكتبة القياسية مصنع؟</span> ",
-  " <span>sql.Open(driverName, dsn) — يُرجع *sql.DB موصولًا بالمشغّل driver المسمّى</span> ",
-  " <span>len(s)</span> ",
-  " <span>copy(dst, src)</span> ",
-  " <span>append(s, x)</span> ",
-  " <span>يبحث sql.Open عن مشغّل driver مسجّل بالاسم ويُرجع مقبضًا — فأنت تعتمد على الاسم، لا على نوع المشغّل المحدد. وimage.Decode وnet.Listen مماثلان.</span> ",
-  " 4.\n<span>ماذا تكسب نسخة factory بالسجلّ (registry) مقارنةً بـ switch مكتوب يدويًا؟</span> ",
-  " <span>الأنواع الجديدة تسجّل نفسها (غالبًا في init) دون تعديل الـ factory — فهو مفتوح للامتداد</span> ",
-  " <span>يعمل أسرع بشكل ملموس من switch</span> ",
-  " <span>يُزيل الحاجة إلى الواجهات</span> ",
-  " <span>يعمل مع generics فقط</span> ",
-  " <span>السجلّ يربط اسمًا بدالة constructor. والأنواع الجديدة تستدعي Register من init الخاصّ بحزمتها، فلا يتغيّر الـ factory أبدًا حين تضيف واحدًا — تمامًا كما تفعل image.RegisterFormat وsql.Register.</span> ",
-  " 5.\n<span>Factory Method مقابل Abstract Factory — ما الفرق الجوهريّ؟</span> ",
-  " <span>Factory Method يُنشئ منتجًا واحدًا عبر خطوة قابلة للتجاوز؛ وAbstract Factory يُنشئ عائلات كاملة من المنتجات المترابطة</span> ",
-  " <span>إنهما النمط نفسه</span> ",
-  " <span>Abstract Factory لا يستطيع إرجاع واجهات</span> ",
-  " <span>Factory Method يتطلّب الوراثة في Go</span> ",
-  " <span>Factory Method يبدّل إنشاء منتج واحد بحسب السياق. وAbstract Factory يجمع عدة طرق إنشاء مترابطة فتحصل على مجموعات متطابقة (عجينة NY + صلصة NY، أو عجينة Chicago + صلصة Chicago) من factory واحد.</span> "
+ {
+  "en": "🦆 Analogy",
+  "ar": " <span>🦆 تشبيه تقريبي</span> "
+ },
+ {
+  "en": "You ask a toy shop for “a duck.” You don’t say how to build it or which exact model — you name what you want, and the shop hands you one that quacks. Swap the shop and “a duck” might come out as a rubber squeaker instead. You program against “duck,” not against a specific factory floor.",
+  "ar": "تطلب من متجر ألعاب «بطّة». فأنت لا تقول <em>كيف</em> تُصنع ولا أي طراز بالضبط — بل تسمّي ما تريد، فيناولك المتجر واحدة تُصدر صوت البطّ. بدّل المتجر فقد تخرج «البطّة» صرّارة مطاطية بدلًا من ذلك. أنت تبرمج مقابل «بطّة»، لا مقابل أرضية مصنع بعينها."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "When code does d := &MallardDuck{}, it’s welded to that concrete type. Every place that constructs one must change if you add a RubberDuck, and tests can’t substitute a fake. A factory moves the new decision behind a function that returns an interface, so callers depend only on behavior.",
+  "ar": "حين تكتب الشفرة <code>d := &amp;MallardDuck{}</code>، فإنها تُلحَم بذلك النوع المحدد. وكل موضع يبني واحدة منها يجب أن يتغيّر إن أضفت <code>RubberDuck</code>، ولا تستطيع الاختبارات إحلال بديل مزيّف. ينقل المصنع قرار <code>new</code> خلف دالة <strong>تُرجع واجهة</strong>، فيعتمد المستدعون على السلوك فحسب."
+ },
+ {
+  "en": "Idiomatic Go — the constructor & the Simple Factory",
+  "ar": "Go بأسلوبها الاصطلاحي — الباني &amp; المصنع البسيط"
+ },
+ {
+  "en": "The everyday Go factory is a function returning an interface. A Simple Factory extends that with a switch when the caller chooses a kind at runtime. Edit and Run:",
+  "ar": "مصنع Go اليومي دالة تُرجع واجهة. ويوسّع <em>المصنع البسيط</em> ذلك بـ switch حين يختار المستدعي نوعًا في زمن التشغيل. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 Simple Factory isn't quite the GoF pattern",
+  "ar": " <span>🐹 المصنع البسيط ليس تمامًا نمط GoF</span> "
+ },
+ {
+  "en": "The duck switch above is a Simple Factory — a handy idiom, but not formally one of the 23. The real Factory Method makes the creation step itself something each context overrides. Here it is with a pizza store.",
+  "ar": "switch البطّ أعلاه <em>مصنع بسيط</em> — تعبير اصطلاحي مفيد، لكنه ليس رسميًا واحدًا من الـ 23. أما <strong>Factory Method</strong> الحقيقي فيجعل خطوة الإنشاء نفسها شيئًا يعيد كل سياق تعريفه. وها هو مع متجر بيتزا."
+ },
+ {
+  "en": "Factory Method proper — the pizza store",
+  "ar": "Factory Method الفعلي — متجر البيتزا"
+ },
+ {
+  "en": "The order workflow is fixed — prepare, bake, cut, box — but which pizza gets created is a step each store provides. In Go (no subclassing), the base store delegates creation to an embedded creator, and NYPizzaStore/ChicagoPizzaStore each supply their own CreatePizza:",
+  "ar": "مسار الطلب ثابت — التحضير، الخبز، التقطيع، التعليب — لكن <strong>أي بيتزا تُنشأ</strong> خطوة يوفّرها كل متجر. وفي Go (بلا توريث للأصناف)، يفوّض المتجر الأساس الإنشاء إلى منشئ مُضمَّن، ويوفّر كلٌّ من <code>NYPizzaStore</code>/<code>ChicagoPizzaStore</code> دالته <code>CreatePizza</code> الخاصة:"
+ },
+ {
+  "en": "Each store implements CreatePizza to build its own regional pizzas — same order flow, different products.",
+  "ar": "ينفّذ كل متجر <code>CreatePizza</code> ليبني بيتزاته الإقليمية الخاصة — مسار طلب واحد، ومنتجات مختلفة."
+ },
+ {
+  "en": "The registry variation — Go’s favorite factory",
+  "ar": "النسخة بالسجلّ (registry) — factory المفضّل في Go"
+ },
+ {
+  "en": "Instead of a hard-coded switch, register constructors in a map keyed by name. New kinds plug themselves in from their own package’s init() — the factory never changes when you add one. This is exactly how image.RegisterFormat, sql.Register, and most codec libraries work:",
+  "ar": "بدل <code>switch</code> مكتوب يدويًا، سجّل الـ constructors في خريطة مفهرسة بالاسم. وتُسجِّل الأنواع الجديدة نفسها من <code>init()</code> الخاصّ بحزمتها — فلا يتغيّر الـ factory أبدًا حين تضيف واحدًا. وهكذا تعمل بالضبط <code>image.RegisterFormat</code> و<code>sql.Register</code> ومعظم مكتبات الترميز:"
+ },
+ {
+  "en": "The win is open/closed: adding a Decoy duck means writing a new file with a Register call — no edit to New or any switch.",
+  "ar": "والمكسب هو <strong>المفتوح/المغلق</strong>: إضافة بطّة <code>Decoy</code> تعني كتابة ملفّ جديد فيه استدعاء <code>Register</code> — دون تعديل <code>New</code> أو أي <code>switch</code>."
+ },
+ {
+  "en": "How the creational family compares",
+  "ar": "كيف تتقارن العائلة الإنشائية"
+ },
+ {
+  "en": "All five creational patterns hide new, but they answer different questions:",
+  "ar": "كل الأنماط الإنشائية الخمسة تُخفي <code>new</code>، لكنها تجيب عن أسئلة مختلفة:"
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "sql.Open(driver, dsn) — returns a *sql.DB for a driver registered by name.",
+  "ar": "<strong><code>sql.Open(driver, dsn)</code></strong> — يُرجع <code>*sql.DB</code> لمشغّل driver مسجّل بالاسم."
+ },
+ {
+  "en": "image.Decode — dispatches to a decoder registered via image.RegisterFormat.",
+  "ar": "<strong><code>image.Decode</code></strong> — يوجّه إلى مفكّك تشفير مسجّل عبر <code>image.RegisterFormat</code>."
+ },
+ {
+  "en": "net.Listen(\"tcp\", addr) — returns the right net.Listener for the network.",
+  "ar": "<strong><code>net.Listen(\"tcp\", addr)</code></strong> — يُرجع الـ <code>net.Listener</code> الصحيح للشبكة."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ A factory for one type is just indirection",
+  "ar": " <span>⚠️ مصنع لنوع واحد مجرّد التفاف</span> "
+ },
+ {
+  "en": "If there’s exactly one implementation, NewThing() returning a concrete struct is fine — don’t wrap it in an interface and a switch “just in case.” Add the factory when a second implementation (or a test fake) actually shows up. And prefer returning the concrete type from constructors when you can — “accept interfaces, return structs.”",
+  "ar": "إن كان هناك تنفيذ واحد بالضبط، فلا بأس بأن يُرجع <code>NewThing()</code> بنية struct محددة — لا تلفّه في واجهة وswitch «تحسّبًا فقط». أضف المصنع حين يظهر تنفيذ ثانٍ (أو بديل مزيّف للاختبار) فعلًا. وفضّل إرجاع النوع المحدد من البُناة متى أمكنك — «اقبل واجهات، أرجِع بنى structs»."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "Callers should depend on an interface, not on concrete types — so you can swap implementations freely.",
+  "ar": "ينبغي أن يعتمد المستدعون على واجهة، لا على أنواع محددة — كي تبدّل التنفيذات بحرية."
+ },
+ {
+  "en": "You want a single place that decides which concrete type to build (and can validate the request).",
+  "ar": "تريد مكانًا واحدًا يقرّر أي نوع محدد يُبنى (ويستطيع التحقّق من صحة الطلب)."
+ },
+ {
+  "en": "Construction needs to vary by context — a NY store builds NY pizzas, a Chicago store builds Chicago ones.",
+  "ar": "يحتاج الإنشاء أن يتباين بحسب السياق — متجر NY يبني بيتزا NY، ومتجر Chicago يبني بيتزا Chicago."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير حين"
+ },
+ {
+  "en": "There's only one implementation and no prospect of another — a plain struct literal is clearer.",
+  "ar": "يكون هناك تنفيذ واحد فقط ولا احتمال لآخر — فالبنية struct الصريحة البسيطة أوضح."
+ },
+ {
+  "en": "You're adding a factory purely speculatively; introduce it when variation actually appears.",
+  "ar": "تضيف مصنعًا على سبيل التكهّن البحت؛ قدّمه حين يظهر التباين فعلًا."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is the idiomatic 'factory' in everyday Go?",
+  "ar": " 1.\n<span>ما هو الـ 'factory' الاصطلاحي في Go اليومية؟</span> "
+ },
+ {
+  "en": "A function like NewThing(...) that returns an interface",
+  "ar": " <span>دالة مثل NewThing(...) تُرجع واجهة</span> "
+ },
+ {
+  "en": "A class with a private constructor",
+  "ar": " <span>صنف بباني خاص</span> "
+ },
+ {
+  "en": "A global registry only",
+  "ar": " <span>سجلّ عام فقط</span> "
+ },
+ {
+  "en": "A goroutine",
+  "ar": " <span>goroutine</span> "
+ },
+ {
+  "en": "Go's everyday factory is just a constructor function returning an interface — callers get behavior without naming the concrete type.",
+  "ar": " <span>مصنع Go اليومي مجرّد دالة بانية تُرجع واجهة — فيحصل المستدعون على السلوك دون تسمية النوع المحدد.</span> "
+ },
+ {
+  "en": "2.How does a 'Simple Factory' differ from the GoF 'Factory Method'?",
+  "ar": " 2.\n<span>كيف يختلف 'المصنع البسيط' عن 'Factory Method' لدى GoF؟</span> "
+ },
+ {
+  "en": "Simple Factory centralizes a switch in one place; Factory Method defers the choice to a pluggable creator per context",
+  "ar": " <span>المصنع البسيط يركّز switch في مكان واحد؛ وFactory Method يؤجّل الاختيار إلى منشئ قابل للتركيب لكل سياق</span> "
+ },
+ {
+  "en": "They are the same thing",
+  "ar": " <span>هما الشيء ذاته</span> "
+ },
+ {
+  "en": "Factory Method can't return interfaces",
+  "ar": " <span>لا يستطيع Factory Method إرجاع واجهات</span> "
+ },
+ {
+  "en": "Simple Factory requires generics",
+  "ar": " <span>يتطلب المصنع البسيط generics</span> "
+ },
+ {
+  "en": "Simple Factory is one function/method with a switch. Factory Method makes creation an overridable step so different creators (NY vs Chicago store) build different products through the same workflow.",
+  "ar": " <span>المصنع البسيط دالة/تابع واحد بـ switch. أما Factory Method فيجعل الإنشاء خطوة قابلة لإعادة التعريف كي يبني منشئون مختلفون (متجر NY مقابل Chicago) منتجات مختلفة عبر المسار ذاته.</span> "
+ },
+ {
+  "en": "3.Which standard-library function is a factory?",
+  "ar": " 3.\n<span>أي دالة في المكتبة القياسية مصنع؟</span> "
+ },
+ {
+  "en": "sql.Open(driverName, dsn) — returns a *sql.DB wired to the named driver",
+  "ar": " <span>sql.Open(driverName, dsn) — يُرجع *sql.DB موصولًا بالمشغّل driver المسمّى</span> "
+ },
+ {
+  "en": "len(s)",
+  "ar": " <span>len(s)</span> "
+ },
+ {
+  "en": "copy(dst, src)",
+  "ar": " <span>copy(dst, src)</span> "
+ },
+ {
+  "en": "append(s, x)",
+  "ar": " <span>append(s, x)</span> "
+ },
+ {
+  "en": "sql.Open looks up a registered driver by name and returns a handle — you depend on the name, not the concrete driver type. image.Decode and net.Listen are similar.",
+  "ar": " <span>يبحث sql.Open عن مشغّل driver مسجّل بالاسم ويُرجع مقبضًا — فأنت تعتمد على الاسم، لا على نوع المشغّل المحدد. وimage.Decode وnet.Listen مماثلان.</span> "
+ },
+ {
+  "en": "4.What does the 'registry' factory variation buy you over a hard-coded switch?",
+  "ar": " 4.\n<span>ماذا تكسب نسخة factory بالسجلّ (registry) مقارنةً بـ switch مكتوب يدويًا؟</span> "
+ },
+ {
+  "en": "New implementations register themselves (often in init) without editing the factory — it's open for extension",
+  "ar": " <span>الأنواع الجديدة تسجّل نفسها (غالبًا في init) دون تعديل الـ factory — فهو مفتوح للامتداد</span> "
+ },
+ {
+  "en": "It runs measurably faster than a switch",
+  "ar": " <span>يعمل أسرع بشكل ملموس من switch</span> "
+ },
+ {
+  "en": "It removes the need for interfaces",
+  "ar": " <span>يُزيل الحاجة إلى الواجهات</span> "
+ },
+ {
+  "en": "It only works with generics",
+  "ar": " <span>يعمل مع generics فقط</span> "
+ },
+ {
+  "en": "A registry maps a name to a constructor func. New kinds call Register from their own package's init(), so the factory never changes when you add one — exactly how image.RegisterFormat and sql.Register work.",
+  "ar": " <span>السجلّ يربط اسمًا بدالة constructor. والأنواع الجديدة تستدعي Register من init الخاصّ بحزمتها، فلا يتغيّر الـ factory أبدًا حين تضيف واحدًا — تمامًا كما تفعل image.RegisterFormat وsql.Register.</span> "
+ },
+ {
+  "en": "5.Factory Method vs Abstract Factory — what's the key difference?",
+  "ar": " 5.\n<span>Factory Method مقابل Abstract Factory — ما الفرق الجوهريّ؟</span> "
+ },
+ {
+  "en": "Factory Method creates one product through an overridable step; Abstract Factory creates whole families of related products",
+  "ar": " <span>Factory Method يُنشئ منتجًا واحدًا عبر خطوة قابلة للتجاوز؛ وAbstract Factory يُنشئ عائلات كاملة من المنتجات المترابطة</span> "
+ },
+ {
+  "en": "They are the same pattern",
+  "ar": " <span>إنهما النمط نفسه</span> "
+ },
+ {
+  "en": "Abstract Factory can't return interfaces",
+  "ar": " <span>Abstract Factory لا يستطيع إرجاع واجهات</span> "
+ },
+ {
+  "en": "Factory Method requires inheritance in Go",
+  "ar": " <span>Factory Method يتطلّب الوراثة في Go</span> "
+ },
+ {
+  "en": "Factory Method varies the creation of a single product per context. Abstract Factory groups several related creation methods so you get matched sets (NY dough + NY sauce, or Chicago dough + Chicago sauce) from one factory.",
+  "ar": " <span>Factory Method يبدّل إنشاء منتج واحد بحسب السياق. وAbstract Factory يجمع عدة طرق إنشاء مترابطة فتحصل على مجموعات متطابقة (عجينة NY + صلصة NY، أو عجينة Chicago + صلصة Chicago) من factory واحد.</span> "
+ }
 ]

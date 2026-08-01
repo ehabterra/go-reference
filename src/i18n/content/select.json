@@ -1,66 +1,258 @@
 [
-  " <span>🎛️ تشبيه</span> ",
-  "<code>select</code> هو عامل مقسم هاتف يراقب عدة خطوط. أي خط يرن أولاً، يرد عليه. وإذا رن خطان في الوقت نفسه، يختار أحدهما عشوائياً حتى لا يُهمَل متصل إلى الأبد. ومع تعليمة “default” لا ينتظر على الإطلاق — فإذا لم يكن هناك خط يرن في هذه اللحظة، يمضي إلى عمل آخر. هذه البِنية الأولية الواحدة هي كيف توازن برامج Go بين المهلات والإلغاء والعديد من channels دون ألاعيب خيوط وأقفال.",
-  "ما الذي يفعله select",
-  "يحجب <code>select</code> حتى تتمكن <strong>إحدى</strong> عمليات channel من المضي قُدماً، ثم ينفّذ تلك الـ case. كل case هي عملية إرسال أو استقبال واحدة على channel؛ وتفوز الـ case التي تكون عمليتها <em>جاهزة</em>. إنه المُضاعِف (multiplexer) الذي يحوّل عدة channels مستقلة — بيانات، مهلات، إلغاء — إلى نقطة تنسيق واحدة، تماماً كما يختار <code>switch</code> فرعاً، لكنه يختار بحسب <em>الجاهزية</em> لا بحسب القيمة.",
-  "كيف يُقيّم بدقة: تحسب Go أولاً معامل channel (وأي قيمة إرسال) لـ <em>كل</em> case، مرة واحدة، من الأعلى إلى الأسفل. ثم تنظر في أي العمليات يمكنها المضي <em>الآن</em>. إن أمكن واحدة أو أكثر، تختار واحدة — عشوائياً بشكل منتظم عندما تكون عدة جاهزة — وتنفّذها. وإن لم تكن أي منها ممكنة ووُجد <code>default</code>، نفّذ <code>default</code>. وإن لم تكن أي منها ممكنة ولم يوجد <code>default</code>، تتوقف الـ goroutine حتى تصبح إحدى الحالات جاهزة. إذن <code>select</code> يُقيّم كل المعاملات لكنه ينفّذ case واحدة بالضبط.",
-  "السلوكيات الأربعة التي يجب استيعابها",
-  "الاختيار <strong>العشوائي</strong> متعمّد وحامل للوزن: فهو يضمن أن channel <em>دائم</em> الجاهزية لا يستطيع تجويع البقية. والثمن أن <code>select</code> لا يمنحك أولوية — فإن احتجت فعلاً إلى “استنزف channel العاجل أولاً” تُعبّر عن ذلك صراحةً بـ <code>select</code> متداخل مع <code>default</code>، كما يظهر لاحقاً.",
-  "المهلة (timeout) وغير الحاجب، في تشغيلة واحدة",
-  "تعيد <code>time.After(d)</code> channel يسلّم قيمة واحدة بعد انقضاء <code>d</code>. ضعها في <code>select</code> فتحصل على مهلة: أيهما يطلق أولاً — القيمة الحقيقية أم الموعد النهائي — يفوز. أضف <code>default</code> فتحصل على استطلاع غير حاجب لا ينتظر أبداً.",
-  "لأن الـ goroutine تنام 20ms بينما المهلة 200ms، يفوز الاستقبال دائماً بالـ select الأول، ويصيب الـ select الثاني <code>default</code> دائماً — مُخرَج حتمي.",
-  "الإرسال غير الحاجب وحيلة الاستنزاف (drain)",
-  "يعمل <code>default</code> للإرسال أيضاً. الإرسال غير الحاجب يُسقط القيمة (أو يسلك مساراً بديلاً) عندما لا يكون المستقبِل جاهزاً — مفيد لقياسات “آخر قيمة تفوز” أو لإشعار أفضل-جهد يجب ألا يحجب المُرسِل أبداً.",
-  "وثمة قريب وثيق هو <strong>الاستنزاف</strong>: تفريغ channel دون حجب بمجرد إغلاقه أو خلوه، عبر حلقة استقبال غير حاجب حتى يطلق <code>default</code>.",
-  "الإلغاء عبر channel للإنهاء (done)",
-  "أهم حيلة في <code>select</code> هي مراقبة إشارة إلغاء جنباً إلى جنب مع العمل الحقيقي. أي goroutine تقوم بشيء حاجب ينبغي أن تختار أيضاً على channel للإنهاء <code>done</code> (أو <code>ctx.Done()</code>)، لتتوقف فوراً بدلاً من التسرّب. ولأن channel مغلقاً جاهز دائماً (يسلّم القيمة الصفرية إلى الأبد)، تطلق <code>case &lt;-done:</code> لحظة إغلاق <code>done</code> — وتبقى مُطلَقة، فتعمل لكل goroutine تراقبها.",
-  "في الكود الحقيقي ستستخدم <a href=\"/concurrency/context/\"><code>context.Context</code></a> بدلاً من channel <code>done</code> مصنوع يدوياً — فإن <code>ctx.Done()</code> <em>هو</em> channel، فيندمج مباشرةً في نفس <code>select</code>، ويضيف المواعيد النهائية والانتشار مجاناً.",
-  "تعطيل case عبر nil",
-  "إن channel ذا القيمة <code>nil</code> لا يكون جاهزاً أبداً، لذا لا يمكن اختيار case الخاصة به في <code>select</code> أبداً. وبذلك فإن تعيين متغير channel إلى <code>nil</code> <strong>يُطفئ فرعاً</strong> — لا يُقدّر بثمن عندما يُستنفَد مدخل واحد (أغلق منتِجه) لكنك ما زلت تريد الاختيار على البقية. بدونه ستدور دون فائدة على channel المغلق، الذي يكون <em>دائماً</em> جاهزاً ويعيد قيماً صفرية بلا نهاية.",
-  "هذا هو <strong>fan-in</strong>: دمج عدة channels مدخلة في واحد. وحيلة التعيين إلى <code>nil</code> هي ما يبقي الحلقة تعمل على channels الحية ويخرج بنظافة فقط عند انتهاء كل المدخلات.",
-  "حلقة أحداث for-select",
-  "تغليف <code>select</code> داخل <code>for</code> يعطي <strong>حلقة أحداث</strong> — goroutine تتفاعل مع أي حدث يصل من بين عدة أحداث، مراراً وتكراراً، حتى يُطلَب منها التوقف. هذا الشكل الواحد يقوم تحته آلات الحالة والمجدوِلات ومعالِجات الاتصال ومعظم goroutines الخدمة طويلة العمر.",
-  "لاحظ دقة في هذا المثال: يُغلَق <code>done</code> <em>بعد</em> عمليات الإرسال الثلاث، لكن لأن <code>work</code> غير مخزّن (unbuffered) تلتقي عمليات الإرسال قبل تنفيذ <code>close(done)</code>، فتُحتسب الثلاث جميعها قبل أن ترى الحلقة <code>done</code>. وعندما يهم الترتيب بين البيانات وإشارة الإنهاء، فضّل إغلاق channel <em>البيانات</em> والمرور عليه بـ range، أو استنزف العمل المتبقي بعد إطلاق <code>done</code>.",
-  " <span>⚠️ استخدام time.After في حلقة ساخنة يسرّب timers</span> ",
-  "كل استدعاء لـ <code>time.After(d)</code> يخصص <code>time.Timer</code> يبقى حياً حتى يطلق — بعد <code>d</code> تقريباً — حتى لو اختار <code>select</code> case أخرى. داخل <code>for { select … }</code> ضيّقة تعمل آلاف المرات في الثانية، تتراكم تلك المؤقتات المعلّقة وتهدر الذاكرة. الحل هو إنشاء مؤقت <strong>واحد</strong> خارج الحلقة واستخدام <code>Reset</code> عليه، أو قيادة المهلة من <code>context</code> ذي موعد نهائي:",
-  "والحافة الحادة ذات الصلة هي قاعدة <strong>channel ذي القيمة nil</strong>: إن channel ذا القيمة <code>nil</code> يحجب إلى الأبد، لذا فإن تعيين متغير channel إلى <code>nil</code> <em>يعطّل</em> case الخاصة به في <code>select</code>. هذه ميزة (انظر fan-in أعلاه)، لكن channel أصبح nil عرضاً هو أيضاً حجب أبدي صامت — فإن كان <code>select</code> لا يطلق case بشكل غامض، تحقق إن كان ذلك channel هو nil.",
-  "متى تستخدم select",
-  "<strong>الجأ إلى <code>select</code></strong> كلما توجّب على goroutine الانتظار على أكثر من شيء واحد: قيمة <em>أو</em> مهلة، عمل <em>أو</em> إلغاء، عدة مدخلات دفعةً واحدة.",
-  "<strong>أضف <code>default</code></strong> فقط عندما تريد فعلاً سلوكاً غير حاجب — استطلاع، إرسال أفضل-جهد، استنزاف. فـ <code>default</code> شارد في حلقة يحوّل حجباً نظيفاً إلى انتظار مشغول يحرق المعالج.",
-  "<strong>لا تستخدم <code>select</code> لـ channel واحد</strong> — فـ <code>&lt;-ch</code> بسيط أوضح. يكتسب <code>select</code> قيمته مع حالتين أو أكثر.",
-  "<strong>فضّل <code>context</code> على <code>done</code> المصنوع يدوياً</strong> للإلغاء في أي شيء يعبر حدود واجهة برمجية؛ فـ <code>ctx.Done()</code> يندمج في نفس <code>select</code> ويحمل المواعيد النهائية.",
-  "هذا التركيب — استقبال، مهلة، إلغاء، دمج — هو المحرك وراء كل نمط تزامن أعلى مستوى: <a href=\"/patterns/pipeline/\">Pipeline</a> و<a href=\"/patterns/fan-in-fan-out/\">Fan-in / Fan-out</a> و<a href=\"/patterns/or-done-channel/\">Or-done</a> و<a href=\"/patterns/worker-pool/\">Worker pool</a> و<a href=\"/patterns/context-cancellation/\">Context cancellation</a>.",
-  "التالي: بِنى القفل-والتنسيق التي تكمّل channels — <a href=\"/concurrency/sync-package/\">حزمة sync</a>.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>إذا كانت عدة cases في select جاهزة في الوقت نفسه، أيها يُنفّذ؟</span> ",
-  " <span>يُختار أحدها عشوائياً بشكل منتظم</span> ",
-  " <span>أول واحدة مكتوبة</span> ",
-  " <span>آخر واحدة مكتوبة</span> ",
-  " <span>جميعها</span> ",
-  " <span>يختار select حالة جاهزة عشوائياً، وهذا يمنع channel جاهزاً دائماً من تجويع البقية. إن احتجت أولوية، فابنِها بـ selects متداخلة أو default؛ فاللغة عمداً لا ترتّب الحالات.</span> ",
-  " 2.\n<span>ماذا تفعل جملة `default` في select؟</span> ",
-  " <span>تجعل select غير حاجب — تنفّذ default فوراً إذا لم تكن أي case جاهزة</span> ",
-  " <span>تعمل بعد كل case</span> ",
-  " <span>تعالج الأخطاء</span> ",
-  " <span>تحجب إلى الأبد</span> ",
-  " <span>مع وجود `default`، لا يحجب select أبداً: إذا لم تكن أي عملية channel جاهزة لحظة تقييمه، يأخذ فرع default. وبدون default، يحجب select حتى تصبح إحدى الحالات جاهزة.</span> ",
-  " 3.\n<span>كيف تضيف مهلة (timeout) إلى عملية استقبال حاجبة؟</span> ",
-  " <span>استخدم select على channel وعلى `&lt;-time.After(d)`</span> ",
-  " <span>لفّها داخل time.Sleep</span> ",
-  " <span>حدّد موعداً نهائياً (deadline) على channel</span> ",
-  " <span>استخدم channel مخزّناً (buffered)</span> ",
-  " <span>تطلق `case &lt;-time.After(d):` بعد انقضاء المدة، لذا أيهما يحدث أولاً — القيمة أم المهلة — يفوز بالـ select. في حلقة ساخنة فضّل `time.Timer` قابلاً لإعادة الاستخدام أو `context` كي لا تخصص مؤقتاً لكل تكرار.</span> ",
-  " 4.\n<span>ماذا يحدث عندما تعيّن متغير channel إلى nil وتستخدمه في case داخل select؟</span> ",
-  " <span>تتعطّل تلك الـ case — فـ channel ذو القيمة nil لا يكون جاهزاً أبداً، لذا يتخطّاها select</span> ",
-  " <span>يصاب select بـ panic</span> ",
-  " <span>تُختار تلك الـ case فوراً</span> ",
-  " <span>يعيد select خطأً</span> ",
-  " <span>إن channel ذا القيمة nil يحجب إلى الأبد، لذا لا يمكن اختيار case الخاصة به أبداً. وتعيين nil لمتغير channel هو الطريقة الاصطلاحية لإطفاء فرع بمجرد استنفاده — مثلاً بعد أن يُغلق المنتِج، كي تتوقف عن الاختيار على channel الميت.</span> ",
-  " 5.\n<span>ماذا يفعل `select {}` فارغ بلا أي case؟</span> ",
-  " <span>يحجب الـ goroutine إلى الأبد</span> ",
-  " <span>يعود فوراً</span> ",
-  " <span>يصاب بـ panic عند الترجمة</span> ",
-  " <span>يدور، حارقاً المعالج</span> ",
-  " <span>`select {}` ليس فيه case يمكنها المضي أبداً، لذا يحجب إلى الأبد دون دوران. إن كان آخر goroutine متبقية، يطلق كاشف الجمود (deadlock detector) في وقت التشغيل. يُستخدم أحياناً لإيقاف main، رغم أن WaitGroup أو إشارة عادةً أوضح.</span> "
+ {
+  "en": "🎛️ Analogy",
+  "ar": " <span>🎛️ تشبيه</span> "
+ },
+ {
+  "en": "select is a switchboard operator watching several lines. Whichever line rings first, they answer it. If two ring at once, they pick one at random so no caller is ever permanently ignored. With a “default” instruction they do not wait at all — if no line is ringing this instant, they move on to other work. That single primitive is how Go programs juggle timeouts, cancellation, and many channels without threads-and-locks gymnastics.",
+  "ar": "<code>select</code> هو عامل مقسم هاتف يراقب عدة خطوط. أي خط يرن أولاً، يرد عليه. وإذا رن خطان في الوقت نفسه، يختار أحدهما عشوائياً حتى لا يُهمَل متصل إلى الأبد. ومع تعليمة “default” لا ينتظر على الإطلاق — فإذا لم يكن هناك خط يرن في هذه اللحظة، يمضي إلى عمل آخر. هذه البِنية الأولية الواحدة هي كيف توازن برامج Go بين المهلات والإلغاء والعديد من channels دون ألاعيب خيوط وأقفال."
+ },
+ {
+  "en": "What select does",
+  "ar": "ما الذي يفعله select"
+ },
+ {
+  "en": "select blocks until one of its channel operations can proceed, then runs that one case. Each case is a single channel send or receive; the case whose operation is ready wins. It is the multiplexer that turns several independent channels — data, timeouts, cancellation — into one coordination point, the way a switch chooses a branch except it chooses by readiness rather than by value.",
+  "ar": "يحجب <code>select</code> حتى تتمكن <strong>إحدى</strong> عمليات channel من المضي قُدماً، ثم ينفّذ تلك الـ case. كل case هي عملية إرسال أو استقبال واحدة على channel؛ وتفوز الـ case التي تكون عمليتها <em>جاهزة</em>. إنه المُضاعِف (multiplexer) الذي يحوّل عدة channels مستقلة — بيانات، مهلات، إلغاء — إلى نقطة تنسيق واحدة، تماماً كما يختار <code>switch</code> فرعاً، لكنه يختار بحسب <em>الجاهزية</em> لا بحسب القيمة."
+ },
+ {
+  "en": "How it evaluates, precisely: Go first computes the channel operand (and any send value) of every case, once, top to bottom. Then it considers which operations can proceed right now. If one or more can, it picks one — uniformly at random when several are ready — and runs it. If none can and there is a default, it runs default. If none can and there is no default, the goroutine parks until some case becomes ready. So select evaluates all operands but executes exactly one case.",
+  "ar": "كيف يُقيّم بدقة: تحسب Go أولاً معامل channel (وأي قيمة إرسال) لـ <em>كل</em> case، مرة واحدة، من الأعلى إلى الأسفل. ثم تنظر في أي العمليات يمكنها المضي <em>الآن</em>. إن أمكن واحدة أو أكثر، تختار واحدة — عشوائياً بشكل منتظم عندما تكون عدة جاهزة — وتنفّذها. وإن لم تكن أي منها ممكنة ووُجد <code>default</code>، نفّذ <code>default</code>. وإن لم تكن أي منها ممكنة ولم يوجد <code>default</code>، تتوقف الـ goroutine حتى تصبح إحدى الحالات جاهزة. إذن <code>select</code> يُقيّم كل المعاملات لكنه ينفّذ case واحدة بالضبط."
+ },
+ {
+  "en": "The six behaviors to internalize",
+  "ar": "السلوكيات الأربعة التي يجب استيعابها"
+ },
+ {
+  "en": "The random choice is deliberate and load-bearing: it guarantees that a channel which is always ready cannot starve the others. The cost is that select gives you no priority — if you genuinely need “drain the urgent channel first,” you express it explicitly with a nested select plus a default, as shown later.",
+  "ar": "الاختيار <strong>العشوائي</strong> متعمّد وحامل للوزن: فهو يضمن أن channel <em>دائم</em> الجاهزية لا يستطيع تجويع البقية. والثمن أن <code>select</code> لا يمنحك أولوية — فإن احتجت فعلاً إلى “استنزف channel العاجل أولاً” تُعبّر عن ذلك صراحةً بـ <code>select</code> متداخل مع <code>default</code>، كما يظهر لاحقاً."
+ },
+ {
+  "en": "Timeout, and non-blocking, in one run",
+  "ar": "المهلة (timeout) وغير الحاجب، في تشغيلة واحدة"
+ },
+ {
+  "en": "time.After(d) returns a channel that delivers one value after d elapses. Put it in a select and you get a timeout: whichever fires first — the real value or the deadline — wins. Add a default and you get a non-blocking poll that never waits.",
+  "ar": "تعيد <code>time.After(d)</code> channel يسلّم قيمة واحدة بعد انقضاء <code>d</code>. ضعها في <code>select</code> فتحصل على مهلة: أيهما يطلق أولاً — القيمة الحقيقية أم الموعد النهائي — يفوز. أضف <code>default</code> فتحصل على استطلاع غير حاجب لا ينتظر أبداً."
+ },
+ {
+  "en": "Because the goroutine sleeps 20ms but the timeout is 200ms, the receive always wins the first select, and the second select always hits default — deterministic output.",
+  "ar": "لأن الـ goroutine تنام 20ms بينما المهلة 200ms، يفوز الاستقبال دائماً بالـ select الأول، ويصيب الـ select الثاني <code>default</code> دائماً — مُخرَج حتمي."
+ },
+ {
+  "en": "Non-blocking send and the drain idiom",
+  "ar": "الإرسال غير الحاجب وحيلة الاستنزاف (drain)"
+ },
+ {
+  "en": "default works for sends too. A non-blocking send drops the value (or takes an alternate path) when the receiver is not ready — useful for “latest value wins” telemetry or for a best-effort notify that must never block the sender.",
+  "ar": "يعمل <code>default</code> للإرسال أيضاً. الإرسال غير الحاجب يُسقط القيمة (أو يسلك مساراً بديلاً) عندما لا يكون المستقبِل جاهزاً — مفيد لقياسات “آخر قيمة تفوز” أو لإشعار أفضل-جهد يجب ألا يحجب المُرسِل أبداً."
+ },
+ {
+  "en": "A close cousin is draining: empty a channel without blocking once it is closed or empty, by looping a non-blocking receive until default fires.",
+  "ar": "وثمة قريب وثيق هو <strong>الاستنزاف</strong>: تفريغ channel دون حجب بمجرد إغلاقه أو خلوه، عبر حلقة استقبال غير حاجب حتى يطلق <code>default</code>."
+ },
+ {
+  "en": "Cancellation with a done channel",
+  "ar": "الإلغاء عبر channel للإنهاء (done)"
+ },
+ {
+  "en": "The most important select idiom is watching a cancellation signal alongside real work. A goroutine that does anything blocking should also be selecting on a done (or ctx.Done()) channel, so it can stop promptly instead of leaking. Because a closed channel is permanently ready (it yields the zero value forever), case <-done: fires the instant done is closed — and stays fired, so it works for every goroutine watching it.",
+  "ar": "أهم حيلة في <code>select</code> هي مراقبة إشارة إلغاء جنباً إلى جنب مع العمل الحقيقي. أي goroutine تقوم بشيء حاجب ينبغي أن تختار أيضاً على channel للإنهاء <code>done</code> (أو <code>ctx.Done()</code>)، لتتوقف فوراً بدلاً من التسرّب. ولأن channel مغلقاً جاهز دائماً (يسلّم القيمة الصفرية إلى الأبد)، تطلق <code>case &lt;-done:</code> لحظة إغلاق <code>done</code> — وتبقى مُطلَقة، فتعمل لكل goroutine تراقبها."
+ },
+ {
+  "en": "In real code you would use context.Context instead of a hand-rolled done channel — ctx.Done() is a channel, so it drops straight into the same select, and it adds deadlines and propagation for free.",
+  "ar": "في الكود الحقيقي ستستخدم <a href=\"/concurrency/context/\"><code>context.Context</code></a> بدلاً من channel <code>done</code> مصنوع يدوياً — فإن <code>ctx.Done()</code> <em>هو</em> channel، فيندمج مباشرةً في نفس <code>select</code>، ويضيف المواعيد النهائية والانتشار مجاناً."
+ },
+ {
+  "en": "Disabling a case with nil",
+  "ar": "تعطيل case عبر nil"
+ },
+ {
+  "en": "A nil channel is never ready, so its select case can never be chosen. Setting a channel variable to nil therefore turns a branch off — invaluable when one input is exhausted (its producer closed) but you still want to keep selecting on the others. Without it you would busy-spin on the closed channel, which is always ready and returns zero values endlessly.",
+  "ar": "إن channel ذا القيمة <code>nil</code> لا يكون جاهزاً أبداً، لذا لا يمكن اختيار case الخاصة به في <code>select</code> أبداً. وبذلك فإن تعيين متغير channel إلى <code>nil</code> <strong>يُطفئ فرعاً</strong> — لا يُقدّر بثمن عندما يُستنفَد مدخل واحد (أغلق منتِجه) لكنك ما زلت تريد الاختيار على البقية. بدونه ستدور دون فائدة على channel المغلق، الذي يكون <em>دائماً</em> جاهزاً ويعيد قيماً صفرية بلا نهاية."
+ },
+ {
+  "en": "This is fan-in: merging several input channels into one. The nil-out trick is what lets the loop keep running on the live channels and exit cleanly only when all inputs are done.",
+  "ar": "هذا هو <strong>fan-in</strong>: دمج عدة channels مدخلة في واحد. وحيلة التعيين إلى <code>nil</code> هي ما يبقي الحلقة تعمل على channels الحية ويخرج بنظافة فقط عند انتهاء كل المدخلات."
+ },
+ {
+  "en": "The for-select event loop",
+  "ar": "حلقة أحداث for-select"
+ },
+ {
+  "en": "Wrapping select in a for gives an event loop — a goroutine that reacts to whichever of several events arrives, over and over, until told to stop. This single shape underlies state machines, schedulers, connection handlers, and most long-lived service goroutines.",
+  "ar": "تغليف <code>select</code> داخل <code>for</code> يعطي <strong>حلقة أحداث</strong> — goroutine تتفاعل مع أي حدث يصل من بين عدة أحداث، مراراً وتكراراً، حتى يُطلَب منها التوقف. هذا الشكل الواحد يقوم تحته آلات الحالة والمجدوِلات ومعالِجات الاتصال ومعظم goroutines الخدمة طويلة العمر."
+ },
+ {
+  "en": "Note a subtlety in this example: done is closed after the three sends, but because work is unbuffered the sends rendezvous before close(done) runs, so all three are counted before the loop sees done. When ordering between data and a done signal matters, prefer closing the data channel and ranging, or drain remaining work after done fires.",
+  "ar": "لاحظ دقة في هذا المثال: يُغلَق <code>done</code> <em>بعد</em> عمليات الإرسال الثلاث، لكن لأن <code>work</code> غير مخزّن (unbuffered) تلتقي عمليات الإرسال قبل تنفيذ <code>close(done)</code>، فتُحتسب الثلاث جميعها قبل أن ترى الحلقة <code>done</code>. وعندما يهم الترتيب بين البيانات وإشارة الإنهاء، فضّل إغلاق channel <em>البيانات</em> والمرور عليه بـ range، أو استنزف العمل المتبقي بعد إطلاق <code>done</code>."
+ },
+ {
+  "en": "⚠️ time.After in a hot loop leaks timers",
+  "ar": " <span>⚠️ استخدام time.After في حلقة ساخنة يسرّب timers</span> "
+ },
+ {
+  "en": "Each time.After(d) call allocates a time.Timer that lives until it fires — about d later — even if the select chose a different case. Inside a tight for { select … } that runs thousands of times a second, those pending timers pile up and waste memory. The fix is to create one timer outside the loop and Reset it, or to drive the timeout from a context with a deadline:",
+  "ar": "كل استدعاء لـ <code>time.After(d)</code> يخصص <code>time.Timer</code> يبقى حياً حتى يطلق — بعد <code>d</code> تقريباً — حتى لو اختار <code>select</code> case أخرى. داخل <code>for { select … }</code> ضيّقة تعمل آلاف المرات في الثانية، تتراكم تلك المؤقتات المعلّقة وتهدر الذاكرة. الحل هو إنشاء مؤقت <strong>واحد</strong> خارج الحلقة واستخدام <code>Reset</code> عليه، أو قيادة المهلة من <code>context</code> ذي موعد نهائي:"
+ },
+ {
+  "en": "The related sharp edge is the nil-channel rule: a nil channel blocks forever, so setting a channel variable to nil disables its select case. That is a feature (see fan-in above), but an accidentally-nil channel is also a silent forever-block — if a select mysteriously never fires a case, check whether that channel is nil.",
+  "ar": "والحافة الحادة ذات الصلة هي قاعدة <strong>channel ذي القيمة nil</strong>: إن channel ذا القيمة <code>nil</code> يحجب إلى الأبد، لذا فإن تعيين متغير channel إلى <code>nil</code> <em>يعطّل</em> case الخاصة به في <code>select</code>. هذه ميزة (انظر fan-in أعلاه)، لكن channel أصبح nil عرضاً هو أيضاً حجب أبدي صامت — فإن كان <code>select</code> لا يطلق case بشكل غامض، تحقق إن كان ذلك channel هو nil."
+ },
+ {
+  "en": "When to use select",
+  "ar": "متى تستخدم select"
+ },
+ {
+  "en": "Reach for select whenever a goroutine must wait on more than one thing: a value or a timeout, work or cancellation, several inputs at once.",
+  "ar": "<strong>الجأ إلى <code>select</code></strong> كلما توجّب على goroutine الانتظار على أكثر من شيء واحد: قيمة <em>أو</em> مهلة، عمل <em>أو</em> إلغاء، عدة مدخلات دفعةً واحدة."
+ },
+ {
+  "en": "Add a default only when you truly want non-blocking behavior — a poll, a best-effort send, a drain. A stray default in a loop turns a clean block into a CPU-burning busy-wait.",
+  "ar": "<strong>أضف <code>default</code></strong> فقط عندما تريد فعلاً سلوكاً غير حاجب — استطلاع، إرسال أفضل-جهد، استنزاف. فـ <code>default</code> شارد في حلقة يحوّل حجباً نظيفاً إلى انتظار مشغول يحرق المعالج."
+ },
+ {
+  "en": "Do not use select for a single channel — a plain <-ch is clearer. select earns its keep with two or more cases.",
+  "ar": "<strong>لا تستخدم <code>select</code> لـ channel واحد</strong> — فـ <code>&lt;-ch</code> بسيط أوضح. يكتسب <code>select</code> قيمته مع حالتين أو أكثر."
+ },
+ {
+  "en": "Prefer context over hand-rolled done for cancellation in anything that crosses an API boundary; ctx.Done() slots into the same select and carries deadlines.",
+  "ar": "<strong>فضّل <code>context</code> على <code>done</code> المصنوع يدوياً</strong> للإلغاء في أي شيء يعبر حدود واجهة برمجية؛ فـ <code>ctx.Done()</code> يندمج في نفس <code>select</code> ويحمل المواعيد النهائية."
+ },
+ {
+  "en": "This composition — receive, timeout, cancel, merge — is the engine behind every higher-level concurrency pattern: Pipeline, Fan-in / Fan-out, Or-done, Worker pool and Context cancellation.",
+  "ar": "هذا التركيب — استقبال، مهلة، إلغاء، دمج — هو المحرك وراء كل نمط تزامن أعلى مستوى: <a href=\"/patterns/pipeline/\">Pipeline</a> و<a href=\"/patterns/fan-in-fan-out/\">Fan-in / Fan-out</a> و<a href=\"/patterns/or-done-channel/\">Or-done</a> و<a href=\"/patterns/worker-pool/\">Worker pool</a> و<a href=\"/patterns/context-cancellation/\">Context cancellation</a>."
+ },
+ {
+  "en": "Next: the lock-and-coordinate primitives that complement channels — the sync package.",
+  "ar": "التالي: بِنى القفل-والتنسيق التي تكمّل channels — <a href=\"/concurrency/sync-package/\">حزمة sync</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.If multiple cases in a select are ready at once, which runs?",
+  "ar": " 1.\n<span>إذا كانت عدة cases في select جاهزة في الوقت نفسه، أيها يُنفّذ؟</span> "
+ },
+ {
+  "en": "One is chosen uniformly at random",
+  "ar": " <span>يُختار أحدها عشوائياً بشكل منتظم</span> "
+ },
+ {
+  "en": "The first one written",
+  "ar": " <span>أول واحدة مكتوبة</span> "
+ },
+ {
+  "en": "The last one written",
+  "ar": " <span>آخر واحدة مكتوبة</span> "
+ },
+ {
+  "en": "All of them",
+  "ar": " <span>جميعها</span> "
+ },
+ {
+  "en": "select picks a ready case at random, which prevents one always-ready channel from starving the others. If you need priority, structure it with nested selects or a default; the language deliberately does not order cases.",
+  "ar": " <span>يختار select حالة جاهزة عشوائياً، وهذا يمنع channel جاهزاً دائماً من تجويع البقية. إن احتجت أولوية، فابنِها بـ selects متداخلة أو default؛ فاللغة عمداً لا ترتّب الحالات.</span> "
+ },
+ {
+  "en": "2.What does a `default` clause do in a select?",
+  "ar": " 2.\n<span>ماذا تفعل جملة `default` في select؟</span> "
+ },
+ {
+  "en": "Makes the select non-blocking — it runs default immediately if no case is ready",
+  "ar": " <span>تجعل select غير حاجب — تنفّذ default فوراً إذا لم تكن أي case جاهزة</span> "
+ },
+ {
+  "en": "Runs after every case",
+  "ar": " <span>تعمل بعد كل case</span> "
+ },
+ {
+  "en": "Handles errors",
+  "ar": " <span>تعالج الأخطاء</span> "
+ },
+ {
+  "en": "Blocks forever",
+  "ar": " <span>تحجب إلى الأبد</span> "
+ },
+ {
+  "en": "With a `default`, select never blocks: if no channel op is ready at the instant it is evaluated, it takes the default branch. Without a default, select blocks until some case becomes ready.",
+  "ar": " <span>مع وجود `default`، لا يحجب select أبداً: إذا لم تكن أي عملية channel جاهزة لحظة تقييمه، يأخذ فرع default. وبدون default، يحجب select حتى تصبح إحدى الحالات جاهزة.</span> "
+ },
+ {
+  "en": "3.How do you add a timeout to a blocking receive?",
+  "ar": " 3.\n<span>كيف تضيف مهلة (timeout) إلى عملية استقبال حاجبة؟</span> "
+ },
+ {
+  "en": "select on the channel and on `<-time.After(d)`",
+  "ar": " <span>استخدم select على channel وعلى `&lt;-time.After(d)`</span> "
+ },
+ {
+  "en": "Wrap it in time.Sleep",
+  "ar": " <span>لفّها داخل time.Sleep</span> "
+ },
+ {
+  "en": "Set a deadline on the channel",
+  "ar": " <span>حدّد موعداً نهائياً (deadline) على channel</span> "
+ },
+ {
+  "en": "Use a buffered channel",
+  "ar": " <span>استخدم channel مخزّناً (buffered)</span> "
+ },
+ {
+  "en": "`case <-time.After(d):` fires after the duration, so whichever happens first — the value or the timeout — wins the select. In a hot loop prefer a reusable `time.Timer` or a `context` so you do not allocate a timer per iteration.",
+  "ar": " <span>تطلق `case &lt;-time.After(d):` بعد انقضاء المدة، لذا أيهما يحدث أولاً — القيمة أم المهلة — يفوز بالـ select. في حلقة ساخنة فضّل `time.Timer` قابلاً لإعادة الاستخدام أو `context` كي لا تخصص مؤقتاً لكل تكرار.</span> "
+ },
+ {
+  "en": "4.What happens when you set a channel variable to nil and use it in a select case?",
+  "ar": " 4.\n<span>ماذا يحدث عندما تعيّن متغير channel إلى nil وتستخدمه في case داخل select؟</span> "
+ },
+ {
+  "en": "That case is disabled — a nil channel is never ready, so select skips it",
+  "ar": " <span>تتعطّل تلك الـ case — فـ channel ذو القيمة nil لا يكون جاهزاً أبداً، لذا يتخطّاها select</span> "
+ },
+ {
+  "en": "The select panics",
+  "ar": " <span>يصاب select بـ panic</span> "
+ },
+ {
+  "en": "That case is chosen immediately",
+  "ar": " <span>تُختار تلك الـ case فوراً</span> "
+ },
+ {
+  "en": "The select returns an error",
+  "ar": " <span>يعيد select خطأً</span> "
+ },
+ {
+  "en": "A nil channel blocks forever, so its case can never be selected. Assigning nil to a channel variable is the idiomatic way to turn a branch off once it is exhausted — for example after a producer closes, so you stop selecting on the dead channel.",
+  "ar": " <span>إن channel ذا القيمة nil يحجب إلى الأبد، لذا لا يمكن اختيار case الخاصة به أبداً. وتعيين nil لمتغير channel هو الطريقة الاصطلاحية لإطفاء فرع بمجرد استنفاده — مثلاً بعد أن يُغلق المنتِج، كي تتوقف عن الاختيار على channel الميت.</span> "
+ },
+ {
+  "en": "5.An empty `select {}` with no cases does what?",
+  "ar": " 5.\n<span>ماذا يفعل `select {}` فارغ بلا أي case؟</span> "
+ },
+ {
+  "en": "Blocks the goroutine forever",
+  "ar": " <span>يحجب الـ goroutine إلى الأبد</span> "
+ },
+ {
+  "en": "Returns immediately",
+  "ar": " <span>يعود فوراً</span> "
+ },
+ {
+  "en": "Panics at compile time",
+  "ar": " <span>يصاب بـ panic عند الترجمة</span> "
+ },
+ {
+  "en": "Spins, burning CPU",
+  "ar": " <span>يدور، حارقاً المعالج</span> "
+ },
+ {
+  "en": "`select {}` has no case that can ever proceed, so it blocks forever without spinning. If it is the only goroutine left, the runtime's deadlock detector fires. It is occasionally used to park main, though a WaitGroup or signal is usually clearer.",
+  "ar": " <span>`select {}` ليس فيه case يمكنها المضي أبداً، لذا يحجب إلى الأبد دون دوران. إن كان آخر goroutine متبقية، يطلق كاشف الجمود (deadlock detector) في وقت التشغيل. يُستخدم أحياناً لإيقاف main، رغم أن WaitGroup أو إشارة عادةً أوضح.</span> "
+ }
 ]

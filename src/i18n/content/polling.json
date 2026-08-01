@@ -1,51 +1,198 @@
 [
-  "<span>🚗 تشبيه تقريبي</span>",
-  "الـ polling هو الطفل في المقعد الخلفيّ: «هل وصلنا بعد؟ … هل وصلنا بعد؟» العميل يظلّ يسأل فحسب. <strong>الـ polling القصير</strong> يسأل على مؤقّت؛ و<strong>الـ polling الطويل</strong> يسأل مرّة وينتظر بهدوء حتى يكون لدى السائق جواب فعلًا، ثم يسأل فورًا ثانيةً. إنه أقلّ النهج ذكاءً — ولهذا بالضبط هو موثوق جدًا.",
-  "الـ polling القصير: اسأل على مؤقّت",
-  "يطلب العميل نقطة النهاية نفسها كل بضع ثوانٍ؛ ويردّ الخادم بالحالة الراهنة. بسيط جدًا، يعمل عبر أي وسيط — وإليك الحلقة، مقودة داخل العملية:",
-  "في الكود الحقيقيّ تكون الحلقة <code>time.Ticker</code>؛ ويضيف عميل مهذّب <strong>تشويشًا (jitter) وتراجعًا (backoff)</strong> كي لا يضرب ألف عميل الخادم في الثانية نفسها (القطيع المُندفِع).",
-  "الـ polling الطويل: أبقِ الطلب مفتوحًا",
-  "بدل الردّ فورًا، <strong>يُوقِف</strong> الخادم الطلب حتى يوجد جديد (أو تنطلق مهلة)، ثم يردّ؛ ويعيد العميل الطلب حالًا. رحلات فارغة أقلّ، وشبه فوريّ — بثمن اتصال محتجَز لكل عميل منتظِر:",
-  "الاختيار",
-  "اصعد السلّم فقط حين تحتاج: <strong>polling قصير</strong> ← <strong>polling طويل</strong> ← <strong><a href=\"/web/server-sent-events/\">SSE</a></strong> ← <strong><a href=\"/web/websockets/\">WebSockets</a></strong>. وكل خطوة تضيف فوريةً وتعقيدًا.",
-  "<span>🐹 المملّ ميزة</span>",
-  "الـ polling بلا خادم خاصّ، وبلا اتصالات محتجَزة (الـ polling القصير)، وبلا مفاجآت وسطاء — يعمل ببساطة في كل مكان. أضِف <strong>تراجعًا بتشويش</strong> لتفادي التدافعات المتزامنة، وأرسِل <code>ETag</code>/<code>If-None-Match</code> صغيرًا أو مؤشّر <code>since</code> كي تعيد عمليات الـ poll غير المتغيّرة <code>304 Not Modified</code> رخيصة، واستعمل <a href=\"/concurrency/select/\">مهلة</a> context على العميل. ولا تلجأ إلى WebSockets لتحديث رقم كل دقيقة.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/server-sent-events/\">Server-Sent Events</a> — دفع الخادم دون احتجاز طلب مفتوح لكل poll.",
-  "<a href=\"/web/websockets/\">WebSockets</a> — كامل الازدواج حين تتجاوز الـ polling.",
-  "<a href=\"/web/http-client/\">عميل HTTP</a> — جانب العميل، بالمُهَل والتراجع.",
-  "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — التشويش/التراجع لتفادي القطيع المُندفِع.",
-  "التالي: الصيغ السلكية تحت كل ذلك — <a href=\"/web/rpc-and-serialization/\">RPC والتسلسل</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين الـ polling القصير والطويل؟</span> ",
-  " <span>القصير يعيد الطلب على مؤقّت ثابت؛ والطويل يبقي الطلب مفتوحًا حتى تجهز البيانات (أو تنتهي مهلته)، ثم يعيد العميل الطلب فورًا</span> ",
-  " <span>الطويل يستعمل WebSockets</span> ",
-  " <span>القصير دفع-خادم</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  "<span>القصير يسأل كل N ثانية شئت أم أبيت — بسيط لكن مُهدِر. والطويل يُوقِف الطلب على جانب الخادم حتى يوجد ما يُرسَل (أو مهلة)، مانحًا تحديثات شبه فورية باستجابات فارغة أقلّ بكثير.</span>",
-  " 2.\n<span>ما العيب الرئيسيّ للـ polling القصير المتكرّر؟</span> ",
-  " <span>طلبات مهدورة — معظم الاستجابات فارغة 'لم يتغيّر شيء'، تحرق عرض النطاق وعمل الخادم</span> ",
-  " <span>لا يستطيع اختراق الجدران النارية</span> ",
-  " <span>يتطلّب HTTP/2</span> ",
-  " <span>لا يستطيع العميل التحكّم في الفترة</span> ",
-  "<span>إن تغيّرت البيانات نادرًا، تعيد معظم عمليات الـ poll 'لا تغيير'، فتدفع عبء الطلب بلا مقابل — وتظلّ متأخّرًا فترةً واحدة. والطويل أو SSE أو WebSockets تصلح ذلك؛ والقصير يفوز بمحض البساطة.</span>",
-  " 3.\n<span>متى يكون الـ polling العاديّ الخيار الصحيح فعلًا؟</span> ",
-  " <span>تحديثات منخفضة التردّد أو غير عاجلة، أو شبكات مقيّدة، أو حين تريد أبسط شيء يعمل</span> ",
-  " <span>ألعاب متعدّدة اللاعبين فورية</span> ",
-  " <span>تدفّقات تداول عالية التردّد</span> ",
-  " <span>أبدًا — استعمل WebSockets دائمًا</span> ",
-  "<span>الـ polling لا يحتاج بنية خادم خاصة ويعبر أي وسيط HTTP أو جدار ناريّ. ولحالة تتحدّث كل بضع دقائق، poll كل 30 ثانية أبسط وأمتن من احتجاز اتصالات مفتوحة.</span>",
-  " 4.\n<span>ما الذي يتنازل عنه الـ polling الطويل لينال تحديثات شبه فورية؟</span> ",
-  " <span>يحتجز اتصالًا مفتوحًا (و goroutine موقَّفًا) لكل عميل منتظِر، فترتفع كلفة التزامن مع عدد العملاء</span> ",
-  " <span>لم يعد يستطيع المرور عبر الوسطاء</span> ",
-  " <span>يتطلّب WebSockets</span> ",
-  " <span>يفقد الترتيب</span> ",
-  "<span>يُوقِف الـ polling الطويل كل طلب على جانب الخادم حتى تجهز البيانات، فيحتجز كل عميل منتظِر اتصالًا و goroutine. وهذا رخيص في Go (الـ goroutines خفيفة) لكنه ما زال محدودًا — بعد حجم SSE/WebSocket يجب أن تحدّ المنتظِرين المتزامنين وتضبط مهلة كي تعود الطلبات الموقَّفة في النهاية.</span>",
-  " 5.\n<span>كيف يجعل عميل polling استجابات 'لم يتغيّر شيء' رخيصة؟</span> ",
-  " <span>أرسِل ETag/If-None-Match (أو مؤشّر since)؛ ويردّ الخادم 304 Not Modified بلا جسم حين لا يتغيّر شيء</span> ",
-  " <span>poll أسرع</span> ",
-  " <span>استعمل POST بدل GET</span> ",
-  " <span>عطّل keep-alive</span> ",
-  "<span>الطلبات الشرطية تحوّل poll غير متغيّر إلى 304 Not Modified صغير (بلا جسم)، موفّرةً عرض النطاق والتسلسل. يرسل العميل آخر ETag في If-None-Match (أو مؤشّر ?since=)؛ ويقارن الخادم فيعيد إمّا 304 أو البيانات الجديدة بـ ETag جديد.</span>"
+ {
+  "en": "🚗 Analogy",
+  "ar": "<span>🚗 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Polling is the kid in the back seat: “Are we there yet? … Are we there yet?” The client just keeps asking. Short polling asks on a timer; long polling asks once and waits quietly until the driver actually has an answer, then immediately asks again. It’s the least clever approach — which is exactly why it’s so reliable.",
+  "ar": "الـ polling هو الطفل في المقعد الخلفيّ: «هل وصلنا بعد؟ … هل وصلنا بعد؟» العميل يظلّ يسأل فحسب. <strong>الـ polling القصير</strong> يسأل على مؤقّت؛ و<strong>الـ polling الطويل</strong> يسأل مرّة وينتظر بهدوء حتى يكون لدى السائق جواب فعلًا، ثم يسأل فورًا ثانيةً. إنه أقلّ النهج ذكاءً — ولهذا بالضبط هو موثوق جدًا."
+ },
+ {
+  "en": "Short polling: ask on a timer",
+  "ar": "الـ polling القصير: اسأل على مؤقّت"
+ },
+ {
+  "en": "The client requests the same endpoint every few seconds; the server answers with the current state. Dead simple, works through any proxy — here’s the loop, driven in-process:",
+  "ar": "يطلب العميل نقطة النهاية نفسها كل بضع ثوانٍ؛ ويردّ الخادم بالحالة الراهنة. بسيط جدًا، يعمل عبر أي وسيط — وإليك الحلقة، مقودة داخل العملية:"
+ },
+ {
+  "en": "In real code the loop is a time.Ticker; a polite client adds jitter and backoff so a thousand clients don’t all hit the server on the same second (the thundering herd).",
+  "ar": "في الكود الحقيقيّ تكون الحلقة <code>time.Ticker</code>؛ ويضيف عميل مهذّب <strong>تشويشًا (jitter) وتراجعًا (backoff)</strong> كي لا يضرب ألف عميل الخادم في الثانية نفسها (القطيع المُندفِع)."
+ },
+ {
+  "en": "Long polling: hold the request open",
+  "ar": "الـ polling الطويل: أبقِ الطلب مفتوحًا"
+ },
+ {
+  "en": "Instead of answering immediately, the server parks the request until there’s something new (or a timeout fires), then responds; the client re-requests at once. Fewer empty round-trips, near-real-time — at the cost of a held connection per waiting client:",
+  "ar": "بدل الردّ فورًا، <strong>يُوقِف</strong> الخادم الطلب حتى يوجد جديد (أو تنطلق مهلة)، ثم يردّ؛ ويعيد العميل الطلب حالًا. رحلات فارغة أقلّ، وشبه فوريّ — بثمن اتصال محتجَز لكل عميل منتظِر:"
+ },
+ {
+  "en": "Choosing",
+  "ar": "الاختيار"
+ },
+ {
+  "en": "Reach up the ladder only when you need to: short polling → long polling → SSE → WebSockets. Each step adds real-timeness and complexity.",
+  "ar": "اصعد السلّم فقط حين تحتاج: <strong>polling قصير</strong> ← <strong>polling طويل</strong> ← <strong><a href=\"/web/server-sent-events/\">SSE</a></strong> ← <strong><a href=\"/web/websockets/\">WebSockets</a></strong>. وكل خطوة تضيف فوريةً وتعقيدًا."
+ },
+ {
+  "en": "🐹 Boring is a feature",
+  "ar": "<span>🐹 المملّ ميزة</span>"
+ },
+ {
+  "en": "Polling has no special server, no held connections (short polling), and no proxy surprises — it just works, everywhere. Add backoff with jitter to avoid synchronized stampedes, send a small ETag/If-None-Match or a since cursor so unchanged polls return a cheap 304 Not Modified, and use a context timeout on the client. Don’t reach for WebSockets to update a number every minute.",
+  "ar": "الـ polling بلا خادم خاصّ، وبلا اتصالات محتجَزة (الـ polling القصير)، وبلا مفاجآت وسطاء — يعمل ببساطة في كل مكان. أضِف <strong>تراجعًا بتشويش</strong> لتفادي التدافعات المتزامنة، وأرسِل <code>ETag</code>/<code>If-None-Match</code> صغيرًا أو مؤشّر <code>since</code> كي تعيد عمليات الـ poll غير المتغيّرة <code>304 Not Modified</code> رخيصة، واستعمل <a href=\"/concurrency/select/\">مهلة</a> context على العميل. ولا تلجأ إلى WebSockets لتحديث رقم كل دقيقة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Server-Sent Events — server push without holding a request open per poll.",
+  "ar": "<a href=\"/web/server-sent-events/\">Server-Sent Events</a> — دفع الخادم دون احتجاز طلب مفتوح لكل poll."
+ },
+ {
+  "en": "WebSockets — full-duplex when you’ve outgrown polling.",
+  "ar": "<a href=\"/web/websockets/\">WebSockets</a> — كامل الازدواج حين تتجاوز الـ polling."
+ },
+ {
+  "en": "HTTP client — the client side, with timeouts and backoff.",
+  "ar": "<a href=\"/web/http-client/\">عميل HTTP</a> — جانب العميل، بالمُهَل والتراجع."
+ },
+ {
+  "en": "rate limiting — jitter/backoff to avoid the thundering herd.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — التشويش/التراجع لتفادي القطيع المُندفِع."
+ },
+ {
+  "en": "Next: the inverse arrangement — let the other service knock on your door with Webhooks.",
+  "ar": "التالي: الصيغ السلكية تحت كل ذلك — <a href=\"/web/rpc-and-serialization/\">RPC والتسلسل</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the difference between short polling and long polling?",
+  "ar": " 1.\n<span>ما الفرق بين الـ polling القصير والطويل؟</span> "
+ },
+ {
+  "en": "Short polling re-requests on a fixed timer; long polling holds the request open until data is ready (or it times out), then the client immediately re-requests",
+  "ar": " <span>القصير يعيد الطلب على مؤقّت ثابت؛ والطويل يبقي الطلب مفتوحًا حتى تجهز البيانات (أو تنتهي مهلته)، ثم يعيد العميل الطلب فورًا</span> "
+ },
+ {
+  "en": "Long polling uses WebSockets",
+  "ar": " <span>الطويل يستعمل WebSockets</span> "
+ },
+ {
+  "en": "Short polling is server-push",
+  "ar": " <span>القصير دفع-خادم</span> "
+ },
+ {
+  "en": "They're the same thing",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "Short polling asks every N seconds whether you like it or not — simple but wasteful. Long polling parks the request server-side until there's something to send (or a timeout), giving near-real-time updates with far fewer empty responses.",
+  "ar": "<span>القصير يسأل كل N ثانية شئت أم أبيت — بسيط لكن مُهدِر. والطويل يُوقِف الطلب على جانب الخادم حتى يوجد ما يُرسَل (أو مهلة)، مانحًا تحديثات شبه فورية باستجابات فارغة أقلّ بكثير.</span>"
+ },
+ {
+  "en": "2.What's the main downside of frequent short polling?",
+  "ar": " 2.\n<span>ما العيب الرئيسيّ للـ polling القصير المتكرّر؟</span> "
+ },
+ {
+  "en": "Wasted requests — most responses are empty 'nothing changed', burning bandwidth and server work",
+  "ar": " <span>طلبات مهدورة — معظم الاستجابات فارغة 'لم يتغيّر شيء'، تحرق عرض النطاق وعمل الخادم</span> "
+ },
+ {
+  "en": "It can't get through firewalls",
+  "ar": " <span>لا يستطيع اختراق الجدران النارية</span> "
+ },
+ {
+  "en": "It requires HTTP/2",
+  "ar": " <span>يتطلّب HTTP/2</span> "
+ },
+ {
+  "en": "The client can't control the interval",
+  "ar": " <span>لا يستطيع العميل التحكّم في الفترة</span> "
+ },
+ {
+  "en": "If data changes rarely, most polls return 'no change', so you pay request overhead for nothing — and you still lag up to one interval behind. Long polling, SSE or WebSockets fix that; short polling wins on sheer simplicity.",
+  "ar": "<span>إن تغيّرت البيانات نادرًا، تعيد معظم عمليات الـ poll 'لا تغيير'، فتدفع عبء الطلب بلا مقابل — وتظلّ متأخّرًا فترةً واحدة. والطويل أو SSE أو WebSockets تصلح ذلك؛ والقصير يفوز بمحض البساطة.</span>"
+ },
+ {
+  "en": "3.When is plain polling actually the right choice?",
+  "ar": " 3.\n<span>متى يكون الـ polling العاديّ الخيار الصحيح فعلًا؟</span> "
+ },
+ {
+  "en": "Low-frequency or non-urgent updates, restrictive networks, or when you want the simplest thing that works",
+  "ar": " <span>تحديثات منخفضة التردّد أو غير عاجلة، أو شبكات مقيّدة، أو حين تريد أبسط شيء يعمل</span> "
+ },
+ {
+  "en": "Real-time multiplayer games",
+  "ar": " <span>ألعاب متعدّدة اللاعبين فورية</span> "
+ },
+ {
+  "en": "High-frequency trading feeds",
+  "ar": " <span>تدفّقات تداول عالية التردّد</span> "
+ },
+ {
+  "en": "Never — always use WebSockets",
+  "ar": " <span>أبدًا — استعمل WebSockets دائمًا</span> "
+ },
+ {
+  "en": "Polling needs no special server infrastructure and sails through any HTTP proxy or firewall. For a status that updates every few minutes, a 30-second poll is simpler and more robust than holding open connections.",
+  "ar": "<span>الـ polling لا يحتاج بنية خادم خاصة ويعبر أي وسيط HTTP أو جدار ناريّ. ولحالة تتحدّث كل بضع دقائق، poll كل 30 ثانية أبسط وأمتن من احتجاز اتصالات مفتوحة.</span>"
+ },
+ {
+  "en": "4.What does long polling trade away to get near-real-time updates?",
+  "ar": " 4.\n<span>ما الذي يتنازل عنه الـ polling الطويل لينال تحديثات شبه فورية؟</span> "
+ },
+ {
+  "en": "It holds an open connection (and a parked goroutine) per waiting client, so concurrency cost rises with client count",
+  "ar": " <span>يحتجز اتصالًا مفتوحًا (و goroutine موقَّفًا) لكل عميل منتظِر، فترتفع كلفة التزامن مع عدد العملاء</span> "
+ },
+ {
+  "en": "It can no longer pass through proxies",
+  "ar": " <span>لم يعد يستطيع المرور عبر الوسطاء</span> "
+ },
+ {
+  "en": "It requires WebSockets",
+  "ar": " <span>يتطلّب WebSockets</span> "
+ },
+ {
+  "en": "It loses ordering",
+  "ar": " <span>يفقد الترتيب</span> "
+ },
+ {
+  "en": "Long polling parks each request server-side until data is ready, so every waiting client ties up a connection and a goroutine. That's cheap in Go (goroutines are light) but still bounded — past SSE/WebSocket scale you must cap concurrent waiters and set a timeout so parked requests eventually return.",
+  "ar": "<span>يُوقِف الـ polling الطويل كل طلب على جانب الخادم حتى تجهز البيانات، فيحتجز كل عميل منتظِر اتصالًا و goroutine. وهذا رخيص في Go (الـ goroutines خفيفة) لكنه ما زال محدودًا — بعد حجم SSE/WebSocket يجب أن تحدّ المنتظِرين المتزامنين وتضبط مهلة كي تعود الطلبات الموقَّفة في النهاية.</span>"
+ },
+ {
+  "en": "5.How can a polling client make 'nothing changed' responses cheap?",
+  "ar": " 5.\n<span>كيف يجعل عميل polling استجابات 'لم يتغيّر شيء' رخيصة؟</span> "
+ },
+ {
+  "en": "Send an ETag/If-None-Match (or a since cursor); the server replies 304 Not Modified with no body when nothing changed",
+  "ar": " <span>أرسِل ETag/If-None-Match (أو مؤشّر since)؛ ويردّ الخادم 304 Not Modified بلا جسم حين لا يتغيّر شيء</span> "
+ },
+ {
+  "en": "Poll faster",
+  "ar": " <span>poll أسرع</span> "
+ },
+ {
+  "en": "Use POST instead of GET",
+  "ar": " <span>استعمل POST بدل GET</span> "
+ },
+ {
+  "en": "Disable keep-alive",
+  "ar": " <span>عطّل keep-alive</span> "
+ },
+ {
+  "en": "Conditional requests turn an unchanged poll into a tiny 304 Not Modified (no body), saving bandwidth and serialization. The client sends the last ETag in If-None-Match (or a ?since= cursor); the server compares and either returns 304 or the new data with a fresh ETag.",
+  "ar": "<span>الطلبات الشرطية تحوّل poll غير متغيّر إلى 304 Not Modified صغير (بلا جسم)، موفّرةً عرض النطاق والتسلسل. يرسل العميل آخر ETag في If-None-Match (أو مؤشّر ?since=)؛ ويقارن الخادم فيعيد إمّا 304 أو البيانات الجديدة بـ ETag جديد.</span>"
+ }
 ]

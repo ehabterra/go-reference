@@ -1,58 +1,226 @@
 [
-  "<span>🔓 تشبيه</span>",
-  "باب خزنة مصرف لا يُكسَر — لكنه عديم النفع إن سنده أحدٌ مفتوحًا، أو كتب التركيبة على ورقة لاصقة، أو استخدم المفتاح نفسه لكل خزنة في البلد. التعمية كذلك: AES وSHA-256 ليسا نقطة الضعف؛ بل <em>كيف تستخدمهما</em>. وكل كسر تعمية في الواقع تقريبًا خطأ استخدام — nonce مُعاد، تجزئة سريعة، مفتاح في التحكّم بالمصادر — لا خوارزمية مكسورة. هذه الصفحة جولة في الأوراق اللاصقة.",
-  "الكسر (تقريبًا) ليس الخوارزمية أبدًا",
-  "هجمات القاموس: لماذا تخسر التجزئات السريعة",
-  "«كسر» تجزئة ليس عكسها — بل <strong>تخمين وإعادة تجزئة</strong> حتى يطابق تخمين. ولأن SHA-256 <em>سريعة</em>، يجرّب المهاجم قائمة كلمات ضخمة برخص. هذا يعمل هنا: يكسر تجزئات SHA-256 غير المُملّحة مقابل قائمة كلمات صغيرة، بالضبط كما يفعل كاسر حقيقيّ:",
-  "<code>alice</code> و<code>bob</code> يسقطان فورًا؛ وعبارة <code>carol</code> الطويلة غير المعتادة تنجو من <em>هذه</em> القائمة لكن ليس من أكبر تُشغَّل بسرعة GPU. والإصلاح ليس دالة تجزئة أفضل — بل <strong>KDF بطيئة مُملّحة</strong> (<a href=\"/security/hashing-and-passwords/\">argon2id/bcrypt</a>) كي يكلّف كل تخمين ~100 مل ثانية بدل نانوثوانٍ، محوّلًا كسرًا بثوانٍ إلى آلاف السنين.",
-  "الأخطاء الكلاسيكية الأخرى",
-  "<strong>وضع ECB يسرّب الأنماط.</strong> <a href=\"/security/symmetric-encryption/\">AES في ECB</a> يعمّي الكتل المتطابقة بشكل متطابق، فتظهر البِنية عبر التعمية («بطريق ECB»). استخدم AEAD (AES-GCM).",
-  "<strong>إعادة استخدام الـ nonce قاتلة.</strong> أعِد استخدام key+nonce مع GCM/CTR ويتكرّر تيار المفاتيح: <code>C1 XOR C2 = P1 XOR P2</code> يسرّب النصوص، وGCM إضافةً يكشف مفتاح مصادقته. nonce واحد، رسالة واحدة، إلى الأبد.",
-  "<strong>المفاتيح المثبّتة.</strong> سرّ في المصدر في تاريخ git <em>و</em>الملفّ الثنائيّ (<code>strings ./app</code> يجده). وتدويره يحتاج إعادة بناء. الأسرار تذهب في البيئة أو <a href=\"/security/secrets-management/\">مدير أسرار</a>.",
-  "<strong>عشوائية ضعيفة.</strong> <code>math/rand</code> مولِّد PRNG قابل للتنبّؤ — جيد للاهتزاز، قاتل للمفاتيح والرموز والـ nonces. استخدم <code>crypto/rand</code>.",
-  "<strong>قنوات التوقيت الجانبية.</strong> مقارنة سرّ بـ <code>==</code> تعود مبكرًا عند أول عدم تطابق، مسرّبةً طول التطابق عبر زمن الرد. استخدم <code>crypto/subtle.ConstantTimeCompare</code>.",
-  "crypto/rand مقابل math/rand — فرق بايت واحد يهمّ",
-  "اختيار الاستيراد هذا الوحيد هو الفرق بين رمز جلسة غير قابل للتخمين وآخر يستطيع مهاجم إعادة إنتاجه من حالة الـ PRNG. عند الشك في أي شيء حسّاس أمنيًّا، إنه <code>crypto/rand</code>.",
-  "<span>🐹 قائمة فحص تدقيق التعمية الضعيفة</span>",
-  "ابحث في قاعدة كودك عن العلامات: <code>md5</code>/<code>sha1</code> مُستخدَمتان للأمن، و<code>NewECBEncrypter</code>، و<code>math/rand</code> يولّد مفاتيح/رموزًا، وثابت يبدو مفتاحًا، و<code>bytes.Equal</code> أو <code>==</code> على MAC/رمز، وأي nonce مُعاد. شغّل <code>govulncheck</code> لثغرات CVE المعروفة في مكتبات التعمية، وفضّل المكتبات عالية المستوى (<code>age</code>، <code>nacl/secretbox</code>) التي تتّخذ الخيارات الصحيحة عنك. الخوارزميات متينة؛ ومهمّتك ألّا تقوّضها.",
-  "<span>⚠️ 'إنه يعمّي/يبدو عشوائيًّا' ليس مراجعة أمنية</span>",
-  "أخوف علل التعمية الضعيفة <em>تعمل بإتقان</em> — تعمّي، وتفُكّ، وتنتج مُخرَجًا يبدو عشوائيًّا، فتجتاز كل اختبار وظيفيّ. nonce مُعاد، صورة ECB، رمز math/rand: البرنامج يتصرّف صحيحًا بينما هو مكسور تمامًا. الصحّة الوظيفية لا تخبرك شيئًا عن الصحّة التعموية. الفحوص الوحيدة المهمّة هي الخصائص المحدّدة أعلاه — ولأي شيء مهمّ، مراجعة حقيقية من شخص يعرف التعمية.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — KDF البطيئة التي تهزم هجمات القاموس.",
-  "<a href=\"/security/symmetric-encryption/\">التعمية المتناظرة</a> — AEAD، والـ nonces، ولماذا ECB ممنوع.",
-  "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — إبقاء المفاتيح خارج المصدر والملفّات الثنائية.",
-  "<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — govulncheck لمكتبات التعمية الضعيفة.",
-  "التالي: الهندسة الدفاعية، بدءًا بفئة العلل وراء معظم الاختراقات — <a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات وصدّ الحقن</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تُكسَر قاعدة بيانات مسرَّبة لتجزئات SHA-256 غير مُملّحة بهذه السرعة؟</span> ",
-  " <span>SHA-256 سريعة، فيُجزِّئ المهاجم قائمة كلمات ضخمة بمليارات/ثانية ويطابق؛ وبلا ملح، جدول واحد محسوب مسبقًا يكسر كل كلمة مرور مُعادة دفعةً واحدة</span> ",
-  " <span>يمكن عكس SHA-256 رياضيًّا</span> ",
-  " <span>التجزئات تحوي طول كلمة المرور</span> ",
-  " <span>لا يمكن كسرها؛ SHA-256 لكلمات المرور</span> ",
-  " <span>الكسر ليس عكسًا — بل تخمين وتجزئة حتى يطابق تخمين. ولأن SHA-256 سريعة والتجزئات غير المُملّحة متطابقة لكلمات المرور المتطابقة، يحسب المهاجم مسبقًا (أو يخمّن عنيفًا بـ GPU) كلمات المرور الشائعة ويطابق الجدول كله دفعةً واحدة. والتمليح + KDF بطيئة (argon2id/bcrypt) يجعل كل تخمين مكلفًا وفريدًا، مُبطلًا هذا.</span> ",
-  " 2.\n<span>ماذا يحدث كارثيًّا إن أعدت استخدام nonce مع AES-GCM (أو أي تشفير تيار/CTR)؟</span> ",
-  " <span>تعميتان تحت key+nonce نفسه تسرّبان XOR لنصّيهما، ولـ GCM قد يكشف مفتاح المصادقة — كاسرًا السرّية والسلامة</span> ",
-  " <span>لا شيء؛ يمكن إعادة استخدام الـ nonces بحرّية</span> ",
-  " <span>يصير فكّ التعمية أبطأ</span> ",
-  " <span>طول المفتاح يتضاعف</span> ",
-  " <span>تشفيرات التيار تُجري XOR للنصّ مع تيار مفاتيح مشتقّ من key+nonce. نفس key+nonce = نفس تيار المفاتيح، فـ C1 XOR C2 = P1 XOR P2 — تتسرّب النصوص. ولـ GCM تحديدًا، إعادة استخدام الـ nonce تتيح للمهاجم استعادة مفتاح مصادقة GHASH وتزوير الرسائل. تفرّد الـ nonce لكل مفتاح ليس اختياريًّا.</span> ",
-  " 3.\n<span>لماذا math/rand غير ملائم لتوليد المفاتيح أو الرموز أو الـ nonces؟</span> ",
-  " <span>إنه PRNG حتميّ — قابل للتنبّؤ من بذرته/حالته، فيستطيع مهاجم إعادة إنتاج القيم 'العشوائية'؛ والأمن يحتاج crypto/rand</span> ",
-  " <span>إنه بطيء جدًّا</span> ",
-  " <span>ينتج أعدادًا زوجية فقط</span> ",
-  " <span>لا يستطيع إنتاج بايتات كافية</span> ",
-  " <span>math/rand مولِّد PRNG إحصائيّ: سريع وجيد للمحاكاة، لكن مُخرَجه مُحدَّد بالكامل ببذرته وقابل للتنبّؤ. إن ولّدت رمز جلسة أو مفتاحًا به، فمهاجم يعرف أو يخمّن الحالة يستطيع التنبّؤ بالقيم المستقبلية. استخدم دائمًا crypto/rand (CSPRNG) لأي شيء حسّاس أمنيًّا.</span> ",
-  " 4.\n<span>ما الخطأ في تثبيت مفتاح تعمية أو سرّ واجهة برمجية في الكود المصدريّ؟</span> ",
-  " <span>ينتهي في تاريخ التحكّم بالإصدار وداخل الملفّ الثنائيّ المُصرَّف، حيث يستطيع أي أحد بالمستودع أو الملفّ استخراجه — وتدويره يعني إعادة بناء</span> ",
-  " <span>لا شيء، ما دام المستودع خاصًّا</span> ",
-  " <span>يجعل الملفّ الثنائيّ أكبر</span> ",
-  " <span>يهمّ للمفاتيح غير المتناظرة فقط</span> ",
-  " <span>سرّ في المصدر مُلتزَم به في git إلى الأبد (حتى لو 'أُزيل' لاحقًا، فهو في التاريخ) وقابل للاسترجاع بسهولة من الملفّ بـ `strings`. والمستودعات الخاصّة تُسرَّب وتُشتقّ وتُستنسَخ إلى حواسيب محمولة. الأسرار تنتمي لمتغيّرات البيئة، أو مدير أسرار، أو ملفّ مُركَّب — لا في الكود أبدًا. انظر إدارة الأسرار.</span> ",
-  " 5.\n<span>ما هي قناة التوقيت الجانبية، وكيف تمنعها عند مقارنة الأسرار؟</span> ",
-  " <span>مقارنة الأسرار بـ == تعود مبكرًا عند أول عدم تطابق، مسرّبةً كم بايتًا تطابق عبر التوقيت؛ استخدم subtle.ConstantTimeCompare بدلًا منه</span> ",
-  " <span>ساعة تعمل أسرع من اللازم على الخادم</span> ",
-  " <span>كُمون تضيفه التعمية</span> ",
-  " <span>يؤثّر في التعمية غير المتناظرة فقط</span> ",
-  " <span>مقارنة بايتات ساذجة (== أو bytes.Equal) تتوقّف عند أول بايت مختلف، فبادئة مطابقة تأخذ وقتًا أطول قابلًا للقياس. يقيس المهاجم أزمنة الرد لاستعادة MAC أو رمز بايتًا بايتًا. وcrypto/subtle.ConstantTimeCompare يفحص دائمًا كل البايتات، آخذًا الوقت نفسه بصرف النظر عن أين (أو هل) تختلف.</span> "
+ {
+  "en": "🔓 Analogy",
+  "ar": "<span>🔓 تشبيه</span>"
+ },
+ {
+  "en": "A bank-vault door is unbreakable — but it’s useless if someone props it open, writes the combination on a sticky note, or uses the same key for every vault in the country. Cryptography is the same: AES and SHA-256 are not the weak point; how you use them is. Almost every real-world crypto break is a usage mistake — a reused nonce, a fast hash, a key in source control — not a broken algorithm. This page is a tour of the sticky notes.",
+  "ar": "باب خزنة مصرف لا يُكسَر — لكنه عديم النفع إن سنده أحدٌ مفتوحًا، أو كتب التركيبة على ورقة لاصقة، أو استخدم المفتاح نفسه لكل خزنة في البلد. التعمية كذلك: AES وSHA-256 ليسا نقطة الضعف؛ بل <em>كيف تستخدمهما</em>. وكل كسر تعمية في الواقع تقريبًا خطأ استخدام — nonce مُعاد، تجزئة سريعة، مفتاح في التحكّم بالمصادر — لا خوارزمية مكسورة. هذه الصفحة جولة في الأوراق اللاصقة."
+ },
+ {
+  "en": "The break is (almost) never the algorithm",
+  "ar": "الكسر (تقريبًا) ليس الخوارزمية أبدًا"
+ },
+ {
+  "en": "Dictionary attacks: why fast hashes lose",
+  "ar": "هجمات القاموس: لماذا تخسر التجزئات السريعة"
+ },
+ {
+  "en": "“Cracking” a hash isn’t reversing it — it’s guessing and re-hashing until a guess matches. Because SHA-256 is fast, an attacker tries an enormous wordlist cheaply. This runs here: it cracks unsalted SHA-256 hashes against a small wordlist, exactly as a real cracker does:",
+  "ar": "«كسر» تجزئة ليس عكسها — بل <strong>تخمين وإعادة تجزئة</strong> حتى يطابق تخمين. ولأن SHA-256 <em>سريعة</em>، يجرّب المهاجم قائمة كلمات ضخمة برخص. هذا يعمل هنا: يكسر تجزئات SHA-256 غير المُملّحة مقابل قائمة كلمات صغيرة، بالضبط كما يفعل كاسر حقيقيّ:"
+ },
+ {
+  "en": "alice and bob fall instantly; carol’s long, unusual passphrase survives this list but not a bigger one run at GPU speed. The fix isn’t a better hash function — it’s a slow, salted KDF (argon2id/bcrypt) so each guess costs ~100ms instead of nanoseconds, turning a seconds-long crack into millennia.",
+  "ar": "<code>alice</code> و<code>bob</code> يسقطان فورًا؛ وعبارة <code>carol</code> الطويلة غير المعتادة تنجو من <em>هذه</em> القائمة لكن ليس من أكبر تُشغَّل بسرعة GPU. والإصلاح ليس دالة تجزئة أفضل — بل <strong>KDF بطيئة مُملّحة</strong> (<a href=\"/security/hashing-and-passwords/\">argon2id/bcrypt</a>) كي يكلّف كل تخمين ~100 مل ثانية بدل نانوثوانٍ، محوّلًا كسرًا بثوانٍ إلى آلاف السنين."
+ },
+ {
+  "en": "The other classic mistakes",
+  "ar": "الأخطاء الكلاسيكية الأخرى"
+ },
+ {
+  "en": "ECB mode leaks patterns. AES in ECB encrypts identical blocks identically, so structure shows through the ciphertext (the “ECB penguin”). Use AEAD (AES-GCM).",
+  "ar": "<strong>وضع ECB يسرّب الأنماط.</strong> <a href=\"/security/symmetric-encryption/\">AES في ECB</a> يعمّي الكتل المتطابقة بشكل متطابق، فتظهر البِنية عبر التعمية («بطريق ECB»). استخدم AEAD (AES-GCM)."
+ },
+ {
+  "en": "Nonce reuse is fatal. Reuse a key+nonce with GCM/CTR and the keystream repeats: C1 XOR C2 = P1 XOR P2 leaks the plaintexts, and GCM additionally exposes its authentication key. One nonce, one message, forever.",
+  "ar": "<strong>إعادة استخدام الـ nonce قاتلة.</strong> أعِد استخدام key+nonce مع GCM/CTR ويتكرّر تيار المفاتيح: <code>C1 XOR C2 = P1 XOR P2</code> يسرّب النصوص، وGCM إضافةً يكشف مفتاح مصادقته. nonce واحد، رسالة واحدة، إلى الأبد."
+ },
+ {
+  "en": "Hardcoded keys. A secret in source is in git history and the binary (strings ./app finds it). Rotating it needs a rebuild. Secrets go in the environment or a secrets manager.",
+  "ar": "<strong>المفاتيح المثبّتة.</strong> سرّ في المصدر في تاريخ git <em>و</em>الملفّ الثنائيّ (<code>strings ./app</code> يجده). وتدويره يحتاج إعادة بناء. الأسرار تذهب في البيئة أو <a href=\"/security/secrets-management/\">مدير أسرار</a>."
+ },
+ {
+  "en": "Weak randomness. math/rand is a predictable PRNG — fine for jitter, fatal for keys, tokens, and nonces. Use crypto/rand.",
+  "ar": "<strong>عشوائية ضعيفة.</strong> <code>math/rand</code> مولِّد PRNG قابل للتنبّؤ — جيد للاهتزاز، قاتل للمفاتيح والرموز والـ nonces. استخدم <code>crypto/rand</code>."
+ },
+ {
+  "en": "Timing side-channels. Comparing a secret with == returns early on the first mismatch, leaking the matching length through response time. Use crypto/subtle.ConstantTimeCompare.",
+  "ar": "<strong>قنوات التوقيت الجانبية.</strong> مقارنة سرّ بـ <code>==</code> تعود مبكرًا عند أول عدم تطابق، مسرّبةً طول التطابق عبر زمن الرد. استخدم <code>crypto/subtle.ConstantTimeCompare</code>."
+ },
+ {
+  "en": "crypto/rand vs math/rand — the one-byte difference that matters",
+  "ar": "crypto/rand مقابل math/rand — فرق بايت واحد يهمّ"
+ },
+ {
+  "en": "This single import choice is the difference between an unguessable session token and one an attacker can reproduce from the PRNG state. When in doubt for anything security-sensitive, it’s crypto/rand.",
+  "ar": "اختيار الاستيراد هذا الوحيد هو الفرق بين رمز جلسة غير قابل للتخمين وآخر يستطيع مهاجم إعادة إنتاجه من حالة الـ PRNG. عند الشك في أي شيء حسّاس أمنيًّا، إنه <code>crypto/rand</code>."
+ },
+ {
+  "en": "🐹 A weak-crypto audit checklist",
+  "ar": "<span>🐹 قائمة فحص تدقيق التعمية الضعيفة</span>"
+ },
+ {
+  "en": "Grep your codebase for the tells: md5/sha1 used for security, NewECBEncrypter, math/rand generating keys/tokens, a constant that looks like a key, bytes.Equal or == on a MAC/token, and any reused nonce. Run govulncheck for known crypto-library CVEs, and prefer high-level libraries (age, nacl/secretbox) that make the right choices for you. The algorithms are solid; your job is to not undermine them.",
+  "ar": "ابحث في قاعدة كودك عن العلامات: <code>md5</code>/<code>sha1</code> مُستخدَمتان للأمن، و<code>NewECBEncrypter</code>، و<code>math/rand</code> يولّد مفاتيح/رموزًا، وثابت يبدو مفتاحًا، و<code>bytes.Equal</code> أو <code>==</code> على MAC/رمز، وأي nonce مُعاد. شغّل <code>govulncheck</code> لثغرات CVE المعروفة في مكتبات التعمية، وفضّل المكتبات عالية المستوى (<code>age</code>، <code>nacl/secretbox</code>) التي تتّخذ الخيارات الصحيحة عنك. الخوارزميات متينة؛ ومهمّتك ألّا تقوّضها."
+ },
+ {
+  "en": "⚠️ 'It encrypts/looks random' is not a security review",
+  "ar": "<span>⚠️ 'إنه يعمّي/يبدو عشوائيًّا' ليس مراجعة أمنية</span>"
+ },
+ {
+  "en": "The scariest weak-crypto bugs work perfectly — they encrypt, decrypt, and produce random-looking output, so they pass every functional test. A reused nonce, an ECB image, a math/rand token: the program behaves correctly while being completely broken. Functional correctness tells you nothing about cryptographic correctness. The only checks that matter are the specific properties above — and, for anything important, a real review by someone who knows crypto.",
+  "ar": "أخوف علل التعمية الضعيفة <em>تعمل بإتقان</em> — تعمّي، وتفُكّ، وتنتج مُخرَجًا يبدو عشوائيًّا، فتجتاز كل اختبار وظيفيّ. nonce مُعاد، صورة ECB، رمز math/rand: البرنامج يتصرّف صحيحًا بينما هو مكسور تمامًا. الصحّة الوظيفية لا تخبرك شيئًا عن الصحّة التعموية. الفحوص الوحيدة المهمّة هي الخصائص المحدّدة أعلاه — ولأي شيء مهمّ، مراجعة حقيقية من شخص يعرف التعمية."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Hashing & passwords — the slow KDFs that defeat dictionary attacks.",
+  "ar": "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — KDF البطيئة التي تهزم هجمات القاموس."
+ },
+ {
+  "en": "Symmetric encryption — AEAD, nonces, and why ECB is banned.",
+  "ar": "<a href=\"/security/symmetric-encryption/\">التعمية المتناظرة</a> — AEAD، والـ nonces، ولماذا ECB ممنوع."
+ },
+ {
+  "en": "Secrets management — keeping keys out of source and binaries.",
+  "ar": "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — إبقاء المفاتيح خارج المصدر والملفّات الثنائية."
+ },
+ {
+  "en": "Supply-chain security — govulncheck for vulnerable crypto libraries.",
+  "ar": "<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — govulncheck لمكتبات التعمية الضعيفة."
+ },
+ {
+  "en": "Next: defensive engineering, starting with the bug class behind most breaches — input validation & injection defense.",
+  "ar": "التالي: الهندسة الدفاعية، بدءًا بفئة العلل وراء معظم الاختراقات — <a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات وصدّ الحقن</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why can a leaked database of unsalted SHA-256 password hashes be cracked so fast?",
+  "ar": " 1.\n<span>لماذا تُكسَر قاعدة بيانات مسرَّبة لتجزئات SHA-256 غير مُملّحة بهذه السرعة؟</span> "
+ },
+ {
+  "en": "SHA-256 is fast, so an attacker hashes a huge wordlist at billions/sec and matches; with no salt, one precomputed table cracks every reused password at once",
+  "ar": " <span>SHA-256 سريعة، فيُجزِّئ المهاجم قائمة كلمات ضخمة بمليارات/ثانية ويطابق؛ وبلا ملح، جدول واحد محسوب مسبقًا يكسر كل كلمة مرور مُعادة دفعةً واحدة</span> "
+ },
+ {
+  "en": "SHA-256 can be mathematically reversed",
+  "ar": " <span>يمكن عكس SHA-256 رياضيًّا</span> "
+ },
+ {
+  "en": "The hashes contain the password length",
+  "ar": " <span>التجزئات تحوي طول كلمة المرور</span> "
+ },
+ {
+  "en": "It cannot be cracked; SHA-256 is for passwords",
+  "ar": " <span>لا يمكن كسرها؛ SHA-256 لكلمات المرور</span> "
+ },
+ {
+  "en": "Cracking isn't reversing — it's guessing and hashing until a guess matches. Because SHA-256 is fast and unsalted hashes are identical for identical passwords, an attacker precomputes (or GPU-brute-forces) common passwords and matches the whole table at once. Salting + a slow KDF (argon2id/bcrypt) makes each guess expensive and unique, defeating this.",
+  "ar": " <span>الكسر ليس عكسًا — بل تخمين وتجزئة حتى يطابق تخمين. ولأن SHA-256 سريعة والتجزئات غير المُملّحة متطابقة لكلمات المرور المتطابقة، يحسب المهاجم مسبقًا (أو يخمّن عنيفًا بـ GPU) كلمات المرور الشائعة ويطابق الجدول كله دفعةً واحدة. والتمليح + KDF بطيئة (argon2id/bcrypt) يجعل كل تخمين مكلفًا وفريدًا، مُبطلًا هذا.</span> "
+ },
+ {
+  "en": "2.What goes catastrophically wrong if you reuse a nonce with AES-GCM (or any stream/CTR cipher)?",
+  "ar": " 2.\n<span>ماذا يحدث كارثيًّا إن أعدت استخدام nonce مع AES-GCM (أو أي تشفير تيار/CTR)؟</span> "
+ },
+ {
+  "en": "Two ciphertexts under the same key+nonce leak the XOR of their plaintexts, and for GCM it can expose the authentication key — breaking confidentiality and integrity",
+  "ar": " <span>تعميتان تحت key+nonce نفسه تسرّبان XOR لنصّيهما، ولـ GCM قد يكشف مفتاح المصادقة — كاسرًا السرّية والسلامة</span> "
+ },
+ {
+  "en": "Nothing; nonces can be reused freely",
+  "ar": " <span>لا شيء؛ يمكن إعادة استخدام الـ nonces بحرّية</span> "
+ },
+ {
+  "en": "Decryption becomes slower",
+  "ar": " <span>يصير فكّ التعمية أبطأ</span> "
+ },
+ {
+  "en": "The key length doubles",
+  "ar": " <span>طول المفتاح يتضاعف</span> "
+ },
+ {
+  "en": "Stream ciphers XOR the plaintext with a keystream derived from key+nonce. Same key+nonce = same keystream, so C1 XOR C2 = P1 XOR P2 — the plaintexts leak. For GCM specifically, nonce reuse also lets an attacker recover the GHASH authentication key and forge messages. Nonce uniqueness per key is not optional.",
+  "ar": " <span>تشفيرات التيار تُجري XOR للنصّ مع تيار مفاتيح مشتقّ من key+nonce. نفس key+nonce = نفس تيار المفاتيح، فـ C1 XOR C2 = P1 XOR P2 — تتسرّب النصوص. ولـ GCM تحديدًا، إعادة استخدام الـ nonce تتيح للمهاجم استعادة مفتاح مصادقة GHASH وتزوير الرسائل. تفرّد الـ nonce لكل مفتاح ليس اختياريًّا.</span> "
+ },
+ {
+  "en": "3.Why is math/rand unsuitable for generating keys, tokens, or nonces?",
+  "ar": " 3.\n<span>لماذا math/rand غير ملائم لتوليد المفاتيح أو الرموز أو الـ nonces؟</span> "
+ },
+ {
+  "en": "It's a deterministic PRNG — predictable from its seed/state, so an attacker can reproduce 'random' values; security needs crypto/rand",
+  "ar": " <span>إنه PRNG حتميّ — قابل للتنبّؤ من بذرته/حالته، فيستطيع مهاجم إعادة إنتاج القيم 'العشوائية'؛ والأمن يحتاج crypto/rand</span> "
+ },
+ {
+  "en": "It's too slow",
+  "ar": " <span>إنه بطيء جدًّا</span> "
+ },
+ {
+  "en": "It only produces even numbers",
+  "ar": " <span>ينتج أعدادًا زوجية فقط</span> "
+ },
+ {
+  "en": "It can't produce enough bytes",
+  "ar": " <span>لا يستطيع إنتاج بايتات كافية</span> "
+ },
+ {
+  "en": "math/rand is a statistical PRNG: fast and fine for simulations, but its output is fully determined by its seed and is predictable. If you generate a session token or key with it, an attacker who learns or guesses the state can predict future values. Always use crypto/rand (CSPRNG) for anything security-sensitive.",
+  "ar": " <span>math/rand مولِّد PRNG إحصائيّ: سريع وجيد للمحاكاة، لكن مُخرَجه مُحدَّد بالكامل ببذرته وقابل للتنبّؤ. إن ولّدت رمز جلسة أو مفتاحًا به، فمهاجم يعرف أو يخمّن الحالة يستطيع التنبّؤ بالقيم المستقبلية. استخدم دائمًا crypto/rand (CSPRNG) لأي شيء حسّاس أمنيًّا.</span> "
+ },
+ {
+  "en": "4.What's wrong with hardcoding an encryption key or API secret in source code?",
+  "ar": " 4.\n<span>ما الخطأ في تثبيت مفتاح تعمية أو سرّ واجهة برمجية في الكود المصدريّ؟</span> "
+ },
+ {
+  "en": "It ends up in version control history and inside the compiled binary, where anyone with the repo or the binary can extract it — and rotating it means a rebuild",
+  "ar": " <span>ينتهي في تاريخ التحكّم بالإصدار وداخل الملفّ الثنائيّ المُصرَّف، حيث يستطيع أي أحد بالمستودع أو الملفّ استخراجه — وتدويره يعني إعادة بناء</span> "
+ },
+ {
+  "en": "Nothing, as long as the repo is private",
+  "ar": " <span>لا شيء، ما دام المستودع خاصًّا</span> "
+ },
+ {
+  "en": "It makes the binary larger",
+  "ar": " <span>يجعل الملفّ الثنائيّ أكبر</span> "
+ },
+ {
+  "en": "It only matters for asymmetric keys",
+  "ar": " <span>يهمّ للمفاتيح غير المتناظرة فقط</span> "
+ },
+ {
+  "en": "A secret in source is committed to git forever (even if later 'removed', it's in history) and is trivially recoverable from the binary with `strings`. Private repos get leaked, forked, and cloned to laptops. Secrets belong in environment variables, a secrets manager, or a mounted file — never in code. See secrets management.",
+  "ar": " <span>سرّ في المصدر مُلتزَم به في git إلى الأبد (حتى لو 'أُزيل' لاحقًا، فهو في التاريخ) وقابل للاسترجاع بسهولة من الملفّ بـ `strings`. والمستودعات الخاصّة تُسرَّب وتُشتقّ وتُستنسَخ إلى حواسيب محمولة. الأسرار تنتمي لمتغيّرات البيئة، أو مدير أسرار، أو ملفّ مُركَّب — لا في الكود أبدًا. انظر إدارة الأسرار.</span> "
+ },
+ {
+  "en": "5.What is a timing side-channel, and how do you prevent it when comparing secrets?",
+  "ar": " 5.\n<span>ما هي قناة التوقيت الجانبية، وكيف تمنعها عند مقارنة الأسرار؟</span> "
+ },
+ {
+  "en": "Comparing secrets with == returns early on the first mismatch, leaking how many bytes matched via timing; use subtle.ConstantTimeCompare instead",
+  "ar": " <span>مقارنة الأسرار بـ == تعود مبكرًا عند أول عدم تطابق، مسرّبةً كم بايتًا تطابق عبر التوقيت؛ استخدم subtle.ConstantTimeCompare بدلًا منه</span> "
+ },
+ {
+  "en": "A clock that runs too fast on the server",
+  "ar": " <span>ساعة تعمل أسرع من اللازم على الخادم</span> "
+ },
+ {
+  "en": "Latency added by encryption",
+  "ar": " <span>كُمون تضيفه التعمية</span> "
+ },
+ {
+  "en": "It only affects asymmetric crypto",
+  "ar": " <span>يؤثّر في التعمية غير المتناظرة فقط</span> "
+ },
+ {
+  "en": "A naive byte comparison (== or bytes.Equal) stops at the first differing byte, so a matching prefix takes measurably longer. An attacker measures response times to recover a MAC or token byte-by-byte. crypto/subtle.ConstantTimeCompare always examines all bytes, taking the same time regardless of where (or whether) they differ.",
+  "ar": " <span>مقارنة بايتات ساذجة (== أو bytes.Equal) تتوقّف عند أول بايت مختلف، فبادئة مطابقة تأخذ وقتًا أطول قابلًا للقياس. يقيس المهاجم أزمنة الرد لاستعادة MAC أو رمز بايتًا بايتًا. وcrypto/subtle.ConstantTimeCompare يفحص دائمًا كل البايتات، آخذًا الوقت نفسه بصرف النظر عن أين (أو هل) تختلف.</span> "
+ }
 ]

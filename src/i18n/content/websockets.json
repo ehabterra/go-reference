@@ -1,60 +1,234 @@
 [
-  "<span>☎️ تشبيه تقريبي</span>",
-  "HTTP العاديّ كإرسال رسالة وانتظار ردّ: طلب واحد، استجابة واحدة، ثم ينقطع الخطّ. أما <strong>WebSocket</strong> فكإبقاء مكالمة هاتفية مفتوحة. بعد «هل ننتقل إلى مكالمة؟» سريعة (المصافحة)، يبقى الخطّ متّصلًا و<strong>يستطيع أي طرف التحدّث في أي وقت</strong> — بلا إعادة اتصال لكل جملة. وذلك الخطّ المفتوح ثنائي الاتجاه هو بالضبط ما تحتاجه الدردشة الحيّة ولوحات المعلومات والألعاب.",
-  "مصافحة الترقية (upgrade)",
-  "لا يبدأ WebSocket كبروتوكول مستقلّ — بل <strong>يستعير طلب HTTP للإقلاع</strong>. يرسل العميل <code>GET</code> عاديًا يحمل <code>Connection: Upgrade</code> و<code>Upgrade: websocket</code>. وإن وافق الخادم، يردّ <code>101 Switching Protocols</code>، ومن تلك اللحظة يتوقّف <em>الاتصال TCP نفسه</em> عن التحدّث بـ HTTP ويبدأ تبادل أُطُر WebSocket في الاتجاهين.",
-  "خادم في Go",
-  "تتولّى المكتبة القياسية جانب HTTP لا بروتوكول WebSocket نفسه، فتلجأ إلى مكتبة طرف ثالث صغيرة (هنا <code>nhooyr.io/websocket</code>، المنشورة أيضًا كـ <code>github.com/coder/websocket</code>). ويقبل المُعالِج الترقية، ثم يقرأ ويكتب رسائل ذات نوع في حلقة. وتسافر الرسائل كـ <strong>أُطُر (frames)</strong> — كلٌّ يحمل ترويسة صغيرة وحمولة، والإطار إمّا نصّ أو ثنائيّ.",
-  "<span>ℹ️ لماذا هذه ليست ملعبًا</span>",
-  "يحتاج WebSocket مقبسًا مُستمِعًا حقيقيًا واتصال TCP طويل العمر، إضافةً إلى مكتبة طرف ثالث — ولا شيء منها يعمل في البيئة المعزولة داخل المتصفّح. والكود هنا للعرض فقط؛ ضعه في وحدة Go محليًا لتجربته.",
-  "النبضات: ping و pong",
-  "قد يجلس اتصال صامتًا دقائق بين الرسائل، وتُجزّ اتصالات TCP الخاملة بمهلات الوسطاء وموازِنات الحمل و NAT. ويحلّ WebSocket هذا بأُطُر تحكّم <strong>ping/pong</strong> مُدمَجة: يرسل طرف <code>ping</code>، فيردّ الآخر تلقائيًا بـ <code>pong</code>. وإن بقي ping بلا ردّ خلال مهلة، تعرف أن الطرف رحل وتستطيع الإغلاق.",
-  "اقرنها بنبضة قلب (ping كل N ثانية) كي تُكتشَف الاتصالات الميتة سريعًا بدل أن تبقى وتسرّب goroutines.",
-  "مركز البثّ (hub) داخل العملية",
-  "يحتاج خادم دردشة أو لوحة معلومات حيّة إلى دفع رسالة واحدة إلى <em>كل</em> عميل متّصل. وبما أن اتصالًا لا يمكن الكتابة إليه من goroutineين، النمط هو: لكل عميل <strong>channel إرسال مخزَّن</strong> يُفرِّغه write-pump خاصّ به، و<strong>مركز (hub)</strong> مركزيّ يوزّع كل بثّ على كل channel. وذلك التوزيع goroutines و channels بحت — لا حاجة لمقبس لتشغيله:",
-  "الحركة الأمانية المفتاحية هي حالة <code>default</code>: إن امتلأ مخزن عميل (مستهلك بطيء)، لا يحجب المركز البثّ للبقية — بل يُسقِط ذلك العميل أو يفصله. ومركز حقيقيّ يشغّل هذه الحلقة في goroutine واحد يملك مجموعة العملاء (فلا أقفال)، بـ channels <code>register</code>/<code>unregister</code> للانضمام والمغادرة.",
-  "WebSocket مقابل SSE مقابل polling",
-  "اختر الأداة الأخفّ التي تناسب اتجاه بياناتك:",
-  "WebSockets الأقدر لكنها الأكثر تشغيلًا (جلسات لاصقة، إعداد وسيط مخصّص، إعادة اتصال يدوية). لا تلجأ إليها حين يكفي تدفّق SSE أحاديّ الاتجاه أو poll دوريّ.",
-  "<span>⚠️ التزامن والأصول (origins) والمُهَل ستعضّك</span>",
-  "يعمل مُعالِج WebSocket في goroutine خاصّ به، والاتصال غير آمن للكُتّاب المتزامنين — وجّه كل الكتابات عبر <strong>goroutine واحد أو channel</strong>، وإلا أفسدت الأُطُر. افحص دائمًا ترويسة <strong>Origin</strong> (أو استعمل خيار الأصل في المكتبة) كي لا يفتح موقع خبيث مقبسًا إلى خادمك نيابةً عن مستخدم مُسجَّل الدخول. وبما أن مقبسًا حيًّا قد يبقى خاملًا فترات طويلة، <strong>عطّل أو طوّل مهلة قراءة الخادم</strong> للاتصال المُرقَّى، واعتمد على <strong>ping/pong</strong> إضافةً إلى مهلة لكل رسالة لاكتشاف طرف ميت بدلًا منها.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/server-sent-events/\">Server-Sent Events</a> — دفع أحاديّ الاتجاه أبسط فوق HTTP العاديّ.",
-  "<a href=\"/web/polling/\">polling</a> — الخيار الأدنى تقنيةً للتحديثات النادرة.",
-  "<a href=\"/concurrency/sync-package/\">حزمة sync</a> و<a href=\"/concurrency/channels/\">channels</a> — التزامن وراء المركز.",
-  "<a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> — وسيط التوزيع مُعمَّمًا.",
-  "<a href=\"/web/web-security/\">أمان الويب</a> — فحص Origin وحدود الاتصالات.",
-  "التالي: البديل الأبسط أحاديّ الاتجاه — <a href=\"/web/server-sent-events/\">Server-Sent Events</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف يبدأ اتصال WebSocket؟</span> ",
-  " <span>طلب HTTP عاديّ بترويسة Upgrade: websocket يوافق الخادم على تبديل البروتوكولات عليها</span> ",
-  " <span>اتصال TCP جديد تمامًا على منفذ websocket خاصّ</span> ",
-  " <span>مصافحة مخطّط بيانات UDP</span> ",
-  " <span>تدفّق gRPC</span> ",
-  "<span>يرسل العميل GET عاديًا بـ Connection: Upgrade و Upgrade: websocket. ويردّ الخادم 101 Switching Protocols، ثم يُعاد استعمال الاتصال TCP نفسه لأُطُر WebSocket ثنائية الاتجاه — بلا مقبس جديد، بلا منفذ جديد.</span>",
-  " 2.\n<span>ما الميزة الأساسية لـ WebSocket على polling HTTP المتكرّر؟</span> ",
-  " <span>اتصال دائم واحد يحمل الرسائل في الاتجاهين بلا عبء HTTP لكل رسالة</span> ",
-  " <span>يشفّر الحركة تلقائيًا دون TLS</span> ",
-  " <span>يستعمل UDP لزمن استجابة أقلّ</span> ",
-  " <span>يعمل دون خادم</span> ",
-  "<span>بعد المصافحة يبقى المقبس مفتوحًا، فيستطيع أي طرف دفع رسالة فورًا بترويسة إطار صغيرة فقط — بلا طلب/استجابة أو ترويسات أو إعداد اتصال جديد في كل مرّة. وذلك أرخص بكثير من polling للتحديثات الحيّة.</span>",
-  " 3.\n<span>متى يكون Server-Sent Events (SSE) أنسب من WebSocket؟</span> ",
-  " <span>حين تحتاج تحديثات خادم-إلى-عميل فقط وتريد HTTP عاديًا بإعادة اتصال تلقائية</span> ",
-  " <span>حين يجب أن يبثّ العميل عمليات رفع كبيرة إلى الخادم</span> ",
-  " <span>حين تحتاج دردشة كاملة الازدواج</span> ",
-  " <span>حين تحتاج أُطُرًا ثنائية</span> ",
-  "<span>SSE أحاديّ الاتجاه (خادم → عميل) فوق استجابة HTTP عادية، بإعادة اتصال مُدمَجة وبنية أبسط. اختر WebSocket حين تحتاج الاتجاهين فعلًا؛ واختر SSE للتدفّقات أحادية الاتجاه و polling للفحوص العَرَضية النادرة.</span>",
-  " 4.\n<span>اتصال WebSocket غير آمن للكتابات المتزامنة. كيف تبثّ إلى عملاء كثيرين؟</span> ",
-  " <span>امنح كل عميل channel إرسال و write-pump goroutine واحدًا؛ ومركز يوزّع الرسائل على تلك الـ channels</span> ",
-  " <span>استدعِ conn.Write من كل goroutine لديه رسالة</span> ",
-  " <span>اقفل مكدّس الشبكة العامّ</span> ",
-  " <span>افتح اتصالًا لكل رسالة</span> ",
-  "<span>goroutineان يكتبان الـ conn نفسه يُفسِدان الأُطُر. والتصميم الاصطلاحيّ: goroutine واحد لكل اتصال يملك كتاباته (write-pump) ويقرأ من channel مخزَّن لكل عميل؛ ومركز goroutine مركزيّ يملك مجموعة العملاء ويدفع كل بثّ على channel كل عميل.</span>",
-  " 5.\n<span>لماذا يجب أن يفحص خادم WebSocket ترويسة Origin على طلب الترقية؟</span> ",
-  " <span>بدونها، يستطيع موقع خبيث فتح مقبس إلى خادمك مستعملًا كوكيز مستخدم مُسجَّل الدخول (اختطاف WebSocket عبر المواقع)</span> ",
-  " <span>Origin يضبط ترميز الرسالة</span> ",
-  " <span>إنها مطلوبة لحالة 101</span> ",
-  " <span>لتفعيل الضغط</span> ",
-  "<span>يرسل المتصفّح الكوكيز على طلب الترقية، لكن (بخلاف fetch) لا تقيّد CORS الـ WebSockets. إن لم تتحقّق من Origin، يستطيع أي موقع برمجة اتصال إلى خادمك كالضحية — CSWSH. اسمح للأصول المتوقَّعة بقائمة (أو استعمل خيار الأصل في مكتبتك).</span>"
+ {
+  "en": "☎️ Analogy",
+  "ar": "<span>☎️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Plain HTTP is like sending a letter and waiting for a reply: one request, one response, then the line drops. A WebSocket is like keeping a phone call open. After a quick “can we switch to a call?” (the handshake), the line stays connected and either side can speak at any time — no redialing for every sentence. That open, two-way line is exactly what live chat, dashboards, and games need.",
+  "ar": "HTTP العاديّ كإرسال رسالة وانتظار ردّ: طلب واحد، استجابة واحدة، ثم ينقطع الخطّ. أما <strong>WebSocket</strong> فكإبقاء مكالمة هاتفية مفتوحة. بعد «هل ننتقل إلى مكالمة؟» سريعة (المصافحة)، يبقى الخطّ متّصلًا و<strong>يستطيع أي طرف التحدّث في أي وقت</strong> — بلا إعادة اتصال لكل جملة. وذلك الخطّ المفتوح ثنائي الاتجاه هو بالضبط ما تحتاجه الدردشة الحيّة ولوحات المعلومات والألعاب."
+ },
+ {
+  "en": "The upgrade handshake",
+  "ar": "مصافحة الترقية (upgrade)"
+ },
+ {
+  "en": "A WebSocket doesn’t start as its own protocol — it borrows an HTTP request to bootstrap. The client sends an ordinary GET carrying Connection: Upgrade and Upgrade: websocket. If the server agrees, it replies 101 Switching Protocols, and from that instant the same TCP connection stops speaking HTTP and starts exchanging WebSocket frames in both directions.",
+  "ar": "لا يبدأ WebSocket كبروتوكول مستقلّ — بل <strong>يستعير طلب HTTP للإقلاع</strong>. يرسل العميل <code>GET</code> عاديًا يحمل <code>Connection: Upgrade</code> و<code>Upgrade: websocket</code>. وإن وافق الخادم، يردّ <code>101 Switching Protocols</code>، ومن تلك اللحظة يتوقّف <em>الاتصال TCP نفسه</em> عن التحدّث بـ HTTP ويبدأ تبادل أُطُر WebSocket في الاتجاهين."
+ },
+ {
+  "en": "A server in Go",
+  "ar": "خادم في Go"
+ },
+ {
+  "en": "The standard library handles the HTTP side but not the WebSocket protocol itself, so you reach for a small third-party library (here nhooyr.io/websocket, also published as github.com/coder/websocket). The handler accepts the upgrade, then reads and writes typed messages in a loop. Messages travel as frames — each carries a small header plus a payload, and a frame is either text or binary.",
+  "ar": "تتولّى المكتبة القياسية جانب HTTP لا بروتوكول WebSocket نفسه، فتلجأ إلى مكتبة طرف ثالث صغيرة (هنا <code>nhooyr.io/websocket</code>، المنشورة أيضًا كـ <code>github.com/coder/websocket</code>). ويقبل المُعالِج الترقية، ثم يقرأ ويكتب رسائل ذات نوع في حلقة. وتسافر الرسائل كـ <strong>أُطُر (frames)</strong> — كلٌّ يحمل ترويسة صغيرة وحمولة، والإطار إمّا نصّ أو ثنائيّ."
+ },
+ {
+  "en": "ℹ️ Why this isn't a Playground",
+  "ar": "<span>ℹ️ لماذا هذه ليست ملعبًا</span>"
+ },
+ {
+  "en": "WebSockets need a real listening socket and a long-lived TCP connection, plus a third-party library — none of which run in the in-browser sandbox. The code here is display-only; drop it into a Go module locally to try it.",
+  "ar": "يحتاج WebSocket مقبسًا مُستمِعًا حقيقيًا واتصال TCP طويل العمر، إضافةً إلى مكتبة طرف ثالث — ولا شيء منها يعمل في البيئة المعزولة داخل المتصفّح. والكود هنا للعرض فقط؛ ضعه في وحدة Go محليًا لتجربته."
+ },
+ {
+  "en": "Keepalives: ping and pong",
+  "ar": "النبضات: ping و pong"
+ },
+ {
+  "en": "A connection can sit silent for minutes between messages, and idle TCP connections get reaped by proxies, load balancers, and NAT timeouts. WebSockets solve this with built-in ping/pong control frames: one side sends a ping, the other automatically answers with a pong. If a ping goes unanswered within a deadline, you know the peer is gone and can close.",
+  "ar": "قد يجلس اتصال صامتًا دقائق بين الرسائل، وتُجزّ اتصالات TCP الخاملة بمهلات الوسطاء وموازِنات الحمل و NAT. ويحلّ WebSocket هذا بأُطُر تحكّم <strong>ping/pong</strong> مُدمَجة: يرسل طرف <code>ping</code>، فيردّ الآخر تلقائيًا بـ <code>pong</code>. وإن بقي ping بلا ردّ خلال مهلة، تعرف أن الطرف رحل وتستطيع الإغلاق."
+ },
+ {
+  "en": "Pair this with a heartbeat (ping every N seconds) so dead connections are detected promptly instead of lingering and leaking goroutines.",
+  "ar": "اقرنها بنبضة قلب (ping كل N ثانية) كي تُكتشَف الاتصالات الميتة سريعًا بدل أن تبقى وتسرّب goroutines."
+ },
+ {
+  "en": "The broadcast hub, in-process",
+  "ar": "مركز البثّ (hub) داخل العملية"
+ },
+ {
+  "en": "A chat or live-dashboard server needs to push one message to every connected client. Since a connection can’t be written from two goroutines, the pattern is: each client has a buffered send channel drained by its own write-pump, and a central hub fans each broadcast onto every channel. That fan-out is pure goroutines and channels — no socket needed to run it:",
+  "ar": "يحتاج خادم دردشة أو لوحة معلومات حيّة إلى دفع رسالة واحدة إلى <em>كل</em> عميل متّصل. وبما أن اتصالًا لا يمكن الكتابة إليه من اثنتين من الـ goroutines، النمط هو: لكل عميل <strong>channel إرسال مخزَّن</strong> يُفرِّغه write-pump خاصّ به، و<strong>مركز (hub)</strong> مركزيّ يوزّع كل بثّ على كل channel. وذلك التوزيع goroutines و channels بحت — لا حاجة لمقبس لتشغيله:"
+ },
+ {
+  "en": "The key safety move is the default case: if one client’s buffer is full (a slow consumer), the hub doesn’t block the broadcast for everyone else — it drops or disconnects that client. A real hub runs this loop in a single goroutine that owns the client set (so no locks), with register/unregister channels for joins and leaves.",
+  "ar": "الحركة الأمانية المفتاحية هي حالة <code>default</code>: إن امتلأ مخزن عميل (مستهلك بطيء)، لا يحجب المركز البثّ للبقية — بل يُسقِط ذلك العميل أو يفصله. ومركز حقيقيّ يشغّل هذه الحلقة في goroutine واحد يملك مجموعة العملاء (فلا أقفال)، بـ channels <code>register</code>/<code>unregister</code> للانضمام والمغادرة."
+ },
+ {
+  "en": "WebSocket vs SSE vs polling",
+  "ar": "WebSocket مقابل SSE مقابل polling"
+ },
+ {
+  "en": "Pick the lightest tool that fits the direction of your data:",
+  "ar": "اختر الأداة الأخفّ التي تناسب اتجاه بياناتك:"
+ },
+ {
+  "en": "WebSockets are the most capable but also the most to operate (sticky sessions, custom proxy config, manual reconnection). Don’t reach for them when a one-way SSE stream or a periodic poll would do.",
+  "ar": "WebSockets الأقدر لكنها الأكثر تشغيلًا (جلسات لاصقة، إعداد وسيط مخصّص، إعادة اتصال يدوية). لا تلجأ إليها حين يكفي تدفّق SSE أحاديّ الاتجاه أو poll دوريّ."
+ },
+ {
+  "en": "⚠️ Concurrency, origins, and timeouts will bite you",
+  "ar": "<span>⚠️ التزامن والأصول (origins) والمُهَل ستعضّك</span>"
+ },
+ {
+  "en": "A WebSocket handler runs in its own goroutine and a connection isn’t safe for concurrent writers — funnel all writes through one goroutine or a channel, or you’ll corrupt frames. Always check the Origin header (or use the library’s origin option) so a malicious site can’t open a socket to your server on a logged-in user’s behalf. And since a live socket may stay idle for long stretches, disable or lengthen the server’s read timeout for the upgraded connection, and rely on ping/pong plus a per-message deadline to detect a dead peer instead.",
+  "ar": "يعمل مُعالِج WebSocket في goroutine خاصّ به، والاتصال غير آمن للكُتّاب المتزامنين — وجّه كل الكتابات عبر <strong>goroutine واحد أو channel</strong>، وإلا أفسدت الأُطُر. افحص دائمًا ترويسة <strong>Origin</strong> (أو استعمل خيار الأصل في المكتبة) كي لا يفتح موقع خبيث مقبسًا إلى خادمك نيابةً عن مستخدم مُسجَّل الدخول. وبما أن مقبسًا حيًّا قد يبقى خاملًا فترات طويلة، <strong>عطّل أو طوّل مهلة قراءة الخادم</strong> للاتصال المُرقَّى، واعتمد على <strong>ping/pong</strong> إضافةً إلى مهلة لكل رسالة لاكتشاف طرف ميت بدلًا منها."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Server-Sent Events — simpler one-way push over plain HTTP.",
+  "ar": "<a href=\"/web/server-sent-events/\">Server-Sent Events</a> — دفع أحاديّ الاتجاه أبسط فوق HTTP العاديّ."
+ },
+ {
+  "en": "polling — the lowest-tech option for infrequent updates.",
+  "ar": "<a href=\"/web/polling/\">polling</a> — الخيار الأدنى تقنيةً للتحديثات النادرة."
+ },
+ {
+  "en": "the sync package and channels — the concurrency behind the hub.",
+  "ar": "<a href=\"/concurrency/sync-package/\">حزمة sync</a> و<a href=\"/concurrency/channels/\">channels</a> — التزامن وراء المركز."
+ },
+ {
+  "en": "Pub/Sub pattern — the fan-out broker generalized.",
+  "ar": "<a href=\"/patterns/pub-sub/\">نمط Pub/Sub</a> — وسيط التوزيع مُعمَّمًا."
+ },
+ {
+  "en": "web security — Origin checking and connection limits.",
+  "ar": "<a href=\"/web/web-security/\">أمان الويب</a> — فحص Origin وحدود الاتصالات."
+ },
+ {
+  "en": "Next: the simpler one-way alternative — Server-Sent Events.",
+  "ar": "التالي: البديل الأبسط أحاديّ الاتجاه — <a href=\"/web/server-sent-events/\">Server-Sent Events</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How does a WebSocket connection begin?",
+  "ar": " 1.\n<span>كيف يبدأ اتصال WebSocket؟</span> "
+ },
+ {
+  "en": "An ordinary HTTP request with an Upgrade: websocket header that the server agrees to switch protocols on",
+  "ar": " <span>طلب HTTP عاديّ بترويسة Upgrade: websocket يوافق الخادم على تبديل البروتوكولات عليها</span> "
+ },
+ {
+  "en": "A brand-new TCP connection on a special websocket port",
+  "ar": " <span>اتصال TCP جديد تمامًا على منفذ websocket خاصّ</span> "
+ },
+ {
+  "en": "A UDP datagram handshake",
+  "ar": " <span>مصافحة مخطّط بيانات UDP</span> "
+ },
+ {
+  "en": "A gRPC stream",
+  "ar": " <span>تدفّق gRPC</span> "
+ },
+ {
+  "en": "A client sends a normal HTTP GET with Connection: Upgrade and Upgrade: websocket. The server replies 101 Switching Protocols, and the same TCP connection is then reused for bidirectional WebSocket frames — no new socket, no new port.",
+  "ar": "<span>يرسل العميل GET عاديًا بـ Connection: Upgrade و Upgrade: websocket. ويردّ الخادم 101 Switching Protocols، ثم يُعاد استعمال الاتصال TCP نفسه لأُطُر WebSocket ثنائية الاتجاه — بلا مقبس جديد، بلا منفذ جديد.</span>"
+ },
+ {
+  "en": "2.What is the key advantage of a WebSocket over repeated HTTP polling?",
+  "ar": " 2.\n<span>ما الميزة الأساسية لـ WebSocket على polling HTTP المتكرّر؟</span> "
+ },
+ {
+  "en": "One persistent connection carries messages both ways with no per-message HTTP overhead",
+  "ar": " <span>اتصال دائم واحد يحمل الرسائل في الاتجاهين بلا عبء HTTP لكل رسالة</span> "
+ },
+ {
+  "en": "It encrypts traffic automatically without TLS",
+  "ar": " <span>يشفّر الحركة تلقائيًا دون TLS</span> "
+ },
+ {
+  "en": "It uses UDP for lower latency",
+  "ar": " <span>يستعمل UDP لزمن استجابة أقلّ</span> "
+ },
+ {
+  "en": "It works without a server",
+  "ar": " <span>يعمل دون خادم</span> "
+ },
+ {
+  "en": "After the handshake the socket stays open, so either side can push a message instantly with only a small frame header — no new request/response, headers, or connection setup each time. That's far cheaper than polling for live updates.",
+  "ar": "<span>بعد المصافحة يبقى المقبس مفتوحًا، فيستطيع أي طرف دفع رسالة فورًا بترويسة إطار صغيرة فقط — بلا طلب/استجابة أو ترويسات أو إعداد اتصال جديد في كل مرّة. وذلك أرخص بكثير من polling للتحديثات الحيّة.</span>"
+ },
+ {
+  "en": "3.When is Server-Sent Events (SSE) a better fit than a WebSocket?",
+  "ar": " 3.\n<span>متى يكون Server-Sent Events (SSE) أنسب من WebSocket؟</span> "
+ },
+ {
+  "en": "When you only need server-to-client updates and want plain HTTP with auto-reconnect",
+  "ar": " <span>حين تحتاج تحديثات خادم-إلى-عميل فقط وتريد HTTP عاديًا بإعادة اتصال تلقائية</span> "
+ },
+ {
+  "en": "When the client must stream large uploads to the server",
+  "ar": " <span>حين يجب أن يبثّ العميل عمليات رفع كبيرة إلى الخادم</span> "
+ },
+ {
+  "en": "When you need full-duplex chat",
+  "ar": " <span>حين تحتاج دردشة كاملة الازدواج</span> "
+ },
+ {
+  "en": "When you need binary frames",
+  "ar": " <span>حين تحتاج أُطُرًا ثنائية</span> "
+ },
+ {
+  "en": "SSE is one-way (server → client) over a normal HTTP response, with built-in reconnection and simpler infrastructure. Choose a WebSocket when you genuinely need both directions; choose SSE for one-way feeds and polling for occasional, infrequent checks.",
+  "ar": "<span>SSE أحاديّ الاتجاه (خادم → عميل) فوق استجابة HTTP عادية، بإعادة اتصال مُدمَجة وبنية أبسط. اختر WebSocket حين تحتاج الاتجاهين فعلًا؛ واختر SSE للتدفّقات أحادية الاتجاه و polling للفحوص العَرَضية النادرة.</span>"
+ },
+ {
+  "en": "4.A WebSocket connection is not safe for concurrent writes. How do you broadcast to many clients?",
+  "ar": " 4.\n<span>اتصال WebSocket غير آمن للكتابات المتزامنة. كيف تبثّ إلى عملاء كثيرين؟</span> "
+ },
+ {
+  "en": "Give each client a send channel and a single write-pump goroutine; a hub fans messages out to those channels",
+  "ar": " <span>امنح كل عميل channel إرسال و write-pump goroutine واحدًا؛ ومركز يوزّع الرسائل على تلك الـ channels</span> "
+ },
+ {
+  "en": "Call conn.Write from every goroutine that has a message",
+  "ar": " <span>استدعِ conn.Write من كل goroutine لديه رسالة</span> "
+ },
+ {
+  "en": "Lock the global net stack",
+  "ar": " <span>اقفل مكدّس الشبكة العامّ</span> "
+ },
+ {
+  "en": "Open one connection per message",
+  "ar": " <span>افتح اتصالًا لكل رسالة</span> "
+ },
+ {
+  "en": "Two goroutines writing the same conn corrupt frames. The idiomatic design: one goroutine per connection owns its writes (a write-pump) and reads from a per-client buffered channel; a central hub goroutine owns the client set and pushes each broadcast onto every client's channel.",
+  "ar": "<span>اثنتان من الـ goroutines تكتبان الـ conn نفسه تُفسِدان الأُطُر. والتصميم الاصطلاحيّ: goroutine واحد لكل اتصال يملك كتاباته (write-pump) ويقرأ من channel مخزَّن لكل عميل؛ ومركز goroutine مركزيّ يملك مجموعة العملاء ويدفع كل بثّ على channel كل عميل.</span>"
+ },
+ {
+  "en": "5.Why must a WebSocket server check the Origin header on the upgrade request?",
+  "ar": " 5.\n<span>لماذا يجب أن يفحص خادم WebSocket ترويسة Origin على طلب الترقية؟</span> "
+ },
+ {
+  "en": "Without it, a malicious site can open a socket to your server using a logged-in user's cookies (cross-site WebSocket hijacking)",
+  "ar": " <span>بدونها، يستطيع موقع خبيث فتح مقبس إلى خادمك مستعملًا كوكيز مستخدم مُسجَّل الدخول (اختطاف WebSocket عبر المواقع)</span> "
+ },
+ {
+  "en": "Origin sets the message encoding",
+  "ar": " <span>Origin يضبط ترميز الرسالة</span> "
+ },
+ {
+  "en": "It's required for the 101 status",
+  "ar": " <span>إنها مطلوبة لحالة 101</span> "
+ },
+ {
+  "en": "To enable compression",
+  "ar": " <span>لتفعيل الضغط</span> "
+ },
+ {
+  "en": "The browser sends cookies on the upgrade request, but (unlike fetch) WebSockets aren't constrained by CORS. If you don't verify Origin, any website can script a connection to your server as the victim — CSWSH. Allow-list expected origins (or use your library's origin option).",
+  "ar": "<span>يرسل المتصفّح الكوكيز على طلب الترقية، لكن (بخلاف fetch) لا تقيّد CORS الـ WebSockets. إن لم تتحقّق من Origin، يستطيع أي موقع برمجة اتصال إلى خادمك كالضحية — CSWSH. اسمح للأصول المتوقَّعة بقائمة (أو استعمل خيار الأصل في مكتبتك).</span>"
+ }
 ]

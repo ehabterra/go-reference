@@ -1,59 +1,230 @@
 [
-  "<span>🔧 تشبيه تقريبي</span>",
-  "تتيح <code>os/exec</code> لبرنامجك أن <strong>يستأجر برنامجًا آخر</strong> لإنجاز مهمّة — <code>git</code>، <code>ffmpeg</code>، <code>psql</code> — ويجمع النتيجة. وخلافًا للكتابة في الـ shell، تسلّم العامل تعليماته كـ <em>قائمة قصاصات منفصلة</em> (الوسائط)، لا جملة واحدة عليه تحليلها. وذلك الفرق هو السبب الكامل في انعدام ثغرة حقن الأوامر: فمُدخل المستخدم دائمًا حمولة، لا تعليمات.",
-  "<span>🧪 هذه الأمثلة معروضة كشيفرة، لا عبر المشغّل الحيّ</span>",
-  "لا تستطيع بيئة <code>go.dev</code> المعزولة إطلاق برامج خارجية، لذا فالمقتطفات أدناه مُحاطة (غير قابلة للتشغيل) — انسخها إلى وحدة (module) حقيقية لتجربتها. وكل ما عداها في هذه الصفحة هو Go قياسي حديث.",
-  "تشغيل أمر",
-  "تبني <code>*exec.Cmd</code> بـ <code>exec.Command(name, args...)</code> ثم تختار كيف تشغّله. وتُوازِن نقاط الدخول الثلاث الشائعة بين السهولة والتحكّم:",
-  "كل وسيط <strong>منفصل</strong> — <code>exec.Command(\"ls\", \"-l\", \"/tmp\")</code>، لا <code>exec.Command(\"ls -l /tmp\")</code> أبدًا. فلا توجد shell لتقسيم السلسلة، لذا تعمل المسافات في اسم الملف «من تلقائها» ولا يستطيع مُدخل عدائي تهريب <code>; rm -rf /</code>.",
-  "التقاط المُخرَج ورموز الخروج",
-  "يعيد <code>Output()</code> الـ stdout؛ وحين يخرج البرنامج بقيمة غير صفرية، يكون الخطأ من نوع ملموس <strong><code>*exec.ExitError</code></strong> يحمل رمز الخروج (ومع <code>Output()</code>، الـ stderr الملتقَط):",
-  "خطأٌ بقيمة <code>nil</code> يعني أن العملية خرجت بـ <code>0</code>. ميّز بين «اشتغل وفشل» (<code>*exec.ExitError</code>) و«لم يستطع البدء» (خطأ <code>LookPath</code>/صلاحيات) — فلكلٍّ معالجة مختلفة.",
-  "البثّ والـ pipes والـ stdin",
-  "للمُخرَج الطويل، لا تخزّنه كلّه — صِل تدفّقات الابن بتدفّقاتك (أو بملف). وللتحكّم الكامل، أرفِق pipes:",
-  "يُطلِق <code>Start()</code> دون انتظار؛ اقرنه بـ <code>Wait()</code> (بعد تفريغ الـ pipes) لجمع العملية. وتقبل <code>cmd.Stdout</code>/<code>Stdin</code>/<code>Stderr</code> أي <a href=\"/stdlib/fmt-and-io/\"><code>io.Writer</code>/<code>io.Reader</code></a>، فيصلح <code>bytes.Buffer</code> أو ملف أو اتصال شبكة جميعها.",
-  "المُهَل والبيئة ومجلّد العمل",
-  "ينبغي للعملية الابنة أن يكون لها مهلة دائمًا تقريبًا. ويقتل <code>exec.CommandContext</code> العملية عند إلغاء الـ <a href=\"/concurrency/context/\">context</a>. ويمكنك أيضًا ضبط بيئتها ومجلّد عملها:",
-  "<code>cmd.Env = nil</code> (الافتراضي) يرث بيئة الأب؛ وضبطه يستبدل البيئة كلها، فابنِ على <code>os.Environ()</code> حين تقصد إضافة متغيّر فقط.",
-  "مرجع",
-  "<span>⚠️ لا shell يعني لا ميزات shell — وهذا هو المقصود</span>",
-  "لأنه لا توجد shell، فإنك <strong>لا تنال</strong> توسيع <code>$VAR</code>، ولا اختصار المنزل <code>~</code>، ولا الحرف البدل (glob) <code>*.go</code>، ولا الـ pipes <code>|</code>، ولا إعادة التوجيه <code>&gt;</code> مجانًا — افعل ذلك في Go (<code>os.Getenv</code>، <code>filepath.Glob</code>، وصِل الـ pipes بـ <code>io</code>). وقاوم إغراء «إصلاح» ذلك بـ <code>exec.Command(\"sh\", \"-c\", userInput)</code> — فذلك يعيد فتح ثغرة <strong>حقن الأوامر</strong> التي أغلقها التصميم؛ ولا تفعله إلا بسلسلة ثابتة موثوقة تمامًا. وأيضًا: امنح الأبناء طويلي العمر <strong>مهلة</strong> دائمًا عبر <code>CommandContext</code>، وتذكّر أن الخروج غير الصفري خطأٌ عادي تعالجه، لا panic.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/files-and-os/\">files و os</a> — صِل تدفّقات الابن بملفّات؛ و<code>os.Environ</code> لبيئته.",
-  "<a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a> — حلّل راياتك أنت، ثم استدعِ أدوات أخرى.",
-  "<a href=\"/concurrency/context/\">context</a> — <code>CommandContext</code> للمُهَل والإلغاء.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — تقبل <code>cmd.Stdout</code>/<code>Stdin</code> أي <code>io.Writer</code>/<code>io.Reader</code>.",
-  "التالي: أثبت أن كودك يعمل قبل أن يُشحَن — <a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>exec.Command(\"ls\", \"-l\") — هل يُقسَّم الوسيط الثاني بالمسافات كما في الـ shell؟</span> ",
-  " <span>لا — لا توجد shell؛ يُمرَّر كل وسيط حرفيًا، فتسردها منفصلة وتتجنّب الحقن</span> ",
-  " <span>نعم، يُقسَّم على المسافات كما في bash</span> ",
-  " <span>فقط إن ضبطت cmd.Shell = true</span> ",
-  " <span>يُمرّر السلسلة عبر /bin/sh</span> ",
-  "<span>لا تستدعي os/exec أي shell. فـ exec.Command(name, arg1, arg2, …) ينفّذ البرنامج مباشرةً بتلك الوسائط بالضبط — لا حرف بدل، ولا توسيع $VAR، ولا تقسيم كلمات. ولهذا فهي محصّنة ضد حقن الـ shell: مُدخل المستخدم يصبح وسيطًا واحدًا، لا كودًا أبدًا.</span>",
-  " 2.\n<span>ما الفرق بين cmd.Run() و cmd.Output()؟</span> ",
-  " <span>يشغّل Run() وينتظر، مُعيدًا خطأً فقط؛ أما Output() فيلتقط أيضًا ويعيد stdout الأمر كـ []byte</span> ",
-  " <span>Run() غير متزامن، و Output() متزامن</span> ",
-  " <span>لا ينتظر Output() الأمر</span> ",
-  " <span>إنهما متطابقان</span> ",
-  "<span>Run() = Start() ثم Wait()؛ يعيد خطأً لكن عليك توصيل Stdout بنفسك لترى المُخرَج. أما Output() فميسّر يلتقط stdout في []byte ويعيده (مع إعادة خطأ عند الفشل). و CombinedOutput() يدمج stdout+stderr.</span>",
-  " 3.\n<span>يخرج أمرٌ بالحالة 1. كيف تحصل على رمز الخروج هذا في Go؟</span> ",
-  " <span>الخطأ من Run/Output هو *exec.ExitError؛ أكّد نوعه واستدعِ ExitCode()</span> ",
-  " <span>يعيد Run() الرمز int مباشرةً</span> ",
-  " <span>افحص os.Getenv(\"?\")</span> ",
-  " <span>رموز الخروج غير متاحة من Go</span> ",
-  "<span>الخروج غير الصفري يجعل Run/Output يعيدان خطأً من نوع ملموس *exec.ExitError. أكّده (errors.As) واستدعِ ‎.ExitCode()؛ ويحمل ‎.Stderr الخاص به الـ stderr الملتقَط حين استعملت Output(). وخطأٌ بقيمة nil يعني أن البرنامج خرج بـ 0.</span>",
-  " 4.\n<span>كيف توقف عملية ابنة إذا طال تشغيلها؟</span> ",
-  " <span>استعمل exec.CommandContext(ctx, ...) مع context.WithTimeout — يُقتَل الابن عند إلغاء الـ context</span> ",
-  " <span>استدعِ cmd.Timeout(5s)</span> ",
-  " <span>لا سبيل؛ عليك الانتظار</span> ",
-  " <span>اضبط GOMAXPROCS أقلّ</span> ",
-  "<span>يربط exec.CommandContext الأمر بـ context. وحين يُلغى الـ context أو يمرّ موعده النهائي، ترسل os/exec إشارة قتل إلى العملية. اقرنه بـ context.WithTimeout لسقف صارم على زمن التشغيل.</span>",
-  " 5.\n<span>exec.Command(\"mytool\", ...) — أين يبحث Go عن \"mytool\"؟</span> ",
-  " <span>على $PATH (عبر exec.LookPath)؛ والاسم المجرّد بلا شرطة وغير الموجود على PATH يفشل بـ exec.ErrNotFound</span> ",
-  " <span>في المجلّد الحالي فقط</span> ",
-  " <span>في /usr/bin حصرًا</span> ",
-  " <span>حيثما يشير GOROOT</span> ",
-  "<span>إن لم يحتوِ الاسم فاصل مسار، يحلّه exec.Command على $PATH باستعمال exec.LookPath. أما المسار النسبي أو المطلق (./tool، /usr/bin/tool) فيُستعمل كما هو. وعند عدم العثور ← يغلّف الخطأ exec.ErrNotFound.</span>"
+ {
+  "en": "🔧 Analogy",
+  "ar": "<span>🔧 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "os/exec lets your program hire another program to do a job — git, ffmpeg, psql — and collect the result. Unlike typing into a shell, you hand the worker its instructions as a list of separate slips (the arguments), not one sentence it has to parse. That difference is the whole reason there’s no command-injection hole: user input is always cargo, never instructions.",
+  "ar": "تتيح <code>os/exec</code> لبرنامجك أن <strong>يستأجر برنامجًا آخر</strong> لإنجاز مهمّة — <code>git</code>، <code>ffmpeg</code>، <code>psql</code> — ويجمع النتيجة. وخلافًا للكتابة في الـ shell، تسلّم العامل تعليماته كـ <em>قائمة قصاصات منفصلة</em> (الوسائط)، لا جملة واحدة عليه تحليلها. وذلك الفرق هو السبب الكامل في انعدام ثغرة حقن الأوامر: فمُدخل المستخدم دائمًا حمولة، لا تعليمات."
+ },
+ {
+  "en": "🧪 These examples are shown as code, not the live runner",
+  "ar": "<span>🧪 هذه الأمثلة معروضة كشيفرة، لا عبر المشغّل الحيّ</span>"
+ },
+ {
+  "en": "The go.dev sandbox can’t launch external programs, so the snippets below are fenced (not runnable) — copy them into a real module to try. Everything else on this page is standard, current Go.",
+  "ar": "لا تستطيع بيئة <code>go.dev</code> المعزولة إطلاق برامج خارجية، لذا فالمقتطفات أدناه مُحاطة (غير قابلة للتشغيل) — انسخها إلى وحدة (module) حقيقية لتجربتها. وكل ما عداها في هذه الصفحة هو Go قياسي حديث."
+ },
+ {
+  "en": "Running a command",
+  "ar": "تشغيل أمر"
+ },
+ {
+  "en": "You build a *exec.Cmd with exec.Command(name, args...) and then choose how to run it. The three common entry points trade convenience for control:",
+  "ar": "تبني <code>*exec.Cmd</code> بـ <code>exec.Command(name, args...)</code> ثم تختار كيف تشغّله. وتُوازِن نقاط الدخول الثلاث الشائعة بين السهولة والتحكّم:"
+ },
+ {
+  "en": "Each argument is separate — exec.Command(\"ls\", \"-l\", \"/tmp\"), never exec.Command(\"ls -l /tmp\"). There is no shell to split the string, so spaces in a filename “just work” and hostile input can’t smuggle in ; rm -rf /.",
+  "ar": "كل وسيط <strong>منفصل</strong> — <code>exec.Command(\"ls\", \"-l\", \"/tmp\")</code>، لا <code>exec.Command(\"ls -l /tmp\")</code> أبدًا. فلا توجد shell لتقسيم السلسلة، لذا تعمل المسافات في اسم الملف «من تلقائها» ولا يستطيع مُدخل عدائي تهريب <code>; rm -rf /</code>."
+ },
+ {
+  "en": "Capturing output and exit codes",
+  "ar": "التقاط المُخرَج ورموز الخروج"
+ },
+ {
+  "en": "Output() returns stdout; when the program exits non-zero, the error is a concrete *exec.ExitError carrying the exit code (and, with Output(), the captured stderr):",
+  "ar": "يعيد <code>Output()</code> الـ stdout؛ وحين يخرج البرنامج بقيمة غير صفرية، يكون الخطأ من نوع ملموس <strong><code>*exec.ExitError</code></strong> يحمل رمز الخروج (ومع <code>Output()</code>، الـ stderr الملتقَط):"
+ },
+ {
+  "en": "A nil error means the process exited 0. Distinguish “ran and failed” (*exec.ExitError) from “couldn’t start” (a LookPath/permission error) — they need different handling.",
+  "ar": "خطأٌ بقيمة <code>nil</code> يعني أن العملية خرجت بـ <code>0</code>. ميّز بين «اشتغل وفشل» (<code>*exec.ExitError</code>) و«لم يستطع البدء» (خطأ <code>LookPath</code>/صلاحيات) — فلكلٍّ معالجة مختلفة."
+ },
+ {
+  "en": "Streaming, pipes, and stdin",
+  "ar": "البثّ والـ pipes والـ stdin"
+ },
+ {
+  "en": "For long output, don’t buffer it all — wire the child’s streams to yours (or to a file). For full control, attach pipes:",
+  "ar": "للمُخرَج الطويل، لا تخزّنه كلّه — صِل تدفّقات الابن بتدفّقاتك (أو بملف). وللتحكّم الكامل، أرفِق pipes:"
+ },
+ {
+  "en": "Start() launches without waiting; pair it with Wait() (after you’ve drained the pipes) to reap the process. cmd.Stdout/Stdin/Stderr accept any io.Writer/io.Reader, so a bytes.Buffer, a file, or a network connection all work.",
+  "ar": "يُطلِق <code>Start()</code> دون انتظار؛ اقرنه بـ <code>Wait()</code> (بعد تفريغ الـ pipes) لجمع العملية. وتقبل <code>cmd.Stdout</code>/<code>Stdin</code>/<code>Stderr</code> أي <a href=\"/stdlib/fmt-and-io/\"><code>io.Writer</code>/<code>io.Reader</code></a>، فيصلح <code>bytes.Buffer</code> أو ملف أو اتصال شبكة جميعها."
+ },
+ {
+  "en": "Timeouts, environment, and working directory",
+  "ar": "المُهَل والبيئة ومجلّد العمل"
+ },
+ {
+  "en": "A child process should almost always have a deadline. exec.CommandContext kills it when the context is cancelled. You can also set its environment and working directory:",
+  "ar": "ينبغي للعملية الابنة أن يكون لها مهلة دائمًا تقريبًا. ويقتل <code>exec.CommandContext</code> العملية عند إلغاء الـ <a href=\"/concurrency/context/\">context</a>. ويمكنك أيضًا ضبط بيئتها ومجلّد عملها:"
+ },
+ {
+  "en": "cmd.Env = nil (the default) inherits the parent’s environment; setting it replaces the whole environment, so build on os.Environ() when you only mean to add a variable.",
+  "ar": "<code>cmd.Env = nil</code> (الافتراضي) يرث بيئة الأب؛ وضبطه يستبدل البيئة كلها، فابنِ على <code>os.Environ()</code> حين تقصد إضافة متغيّر فقط."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ No shell means no shell features — and that's the point",
+  "ar": "<span>⚠️ لا shell يعني لا ميزات shell — وهذا هو المقصود</span>"
+ },
+ {
+  "en": "Because there’s no shell, you don’t get $VAR expansion, ~ home-dir, glob *.go, pipes |, or redirection > for free — do those in Go (os.Getenv, filepath.Glob, wire pipes with io). Resist the urge to “fix” this with exec.Command(\"sh\", \"-c\", userInput) — that re-opens the command-injection hole the design closed; only ever do it with a fully trusted, constant string. Also: always give long-running children a timeout via CommandContext, and remember a non-zero exit is a normal error to handle, not a panic.",
+  "ar": "لأنه لا توجد shell، فإنك <strong>لا تنال</strong> توسيع <code>$VAR</code>، ولا اختصار المنزل <code>~</code>، ولا الحرف البدل (glob) <code>*.go</code>، ولا الـ pipes <code>|</code>، ولا إعادة التوجيه <code>&gt;</code> مجانًا — افعل ذلك في Go (<code>os.Getenv</code>، <code>filepath.Glob</code>، وصِل الـ pipes بـ <code>io</code>). وقاوم إغراء «إصلاح» ذلك بـ <code>exec.Command(\"sh\", \"-c\", userInput)</code> — فذلك يعيد فتح ثغرة <strong>حقن الأوامر</strong> التي أغلقها التصميم؛ ولا تفعله إلا بسلسلة ثابتة موثوقة تمامًا. وأيضًا: امنح الأبناء طويلي العمر <strong>مهلة</strong> دائمًا عبر <code>CommandContext</code>، وتذكّر أن الخروج غير الصفري خطأٌ عادي تعالجه، لا panic."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "files & os — wire a child’s streams to files; os.Environ for its environment.",
+  "ar": "<a href=\"/stdlib/files-and-os/\">files و os</a> — صِل تدفّقات الابن بملفّات؛ و<code>os.Environ</code> لبيئته."
+ },
+ {
+  "en": "CLI Tools with flag — parse your own flags, then shell out to other tools.",
+  "ar": "<a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a> — حلّل راياتك أنت، ثم استدعِ أدوات أخرى."
+ },
+ {
+  "en": "context — CommandContext for deadlines and cancellation.",
+  "ar": "<a href=\"/concurrency/context/\">context</a> — <code>CommandContext</code> للمُهَل والإلغاء."
+ },
+ {
+  "en": "fmt & io — cmd.Stdout/Stdin accept any io.Writer/io.Reader.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — تقبل <code>cmd.Stdout</code>/<code>Stdin</code> أي <code>io.Writer</code>/<code>io.Reader</code>."
+ },
+ {
+  "en": "Next: prove your code works before it ships — Testing Basics.",
+  "ar": "التالي: أثبت أن كودك يعمل قبل أن يُشحَن — <a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.exec.Command(\"ls\", \"-l\") — does the second argument get split by spaces like a shell?",
+  "ar": " 1.\n<span>exec.Command(\"ls\", \"-l\") — هل يُقسَّم الوسيط الثاني بالمسافات كما في الـ shell؟</span> "
+ },
+ {
+  "en": "No — there is no shell; each argument is passed literally, so you list them separately and avoid injection",
+  "ar": " <span>لا — لا توجد shell؛ يُمرَّر كل وسيط حرفيًا، فتسردها منفصلة وتتجنّب الحقن</span> "
+ },
+ {
+  "en": "Yes, it splits on whitespace like bash",
+  "ar": " <span>نعم، يُقسَّم على المسافات كما في bash</span> "
+ },
+ {
+  "en": "Only if you set cmd.Shell = true",
+  "ar": " <span>فقط إن ضبطت cmd.Shell = true</span> "
+ },
+ {
+  "en": "It runs the string through /bin/sh",
+  "ar": " <span>يُمرّر السلسلة عبر /bin/sh</span> "
+ },
+ {
+  "en": "os/exec does NOT invoke a shell. exec.Command(name, arg1, arg2, …) execs the program directly with those exact args — no globbing, no $VAR expansion, no word-splitting. That's why it's immune to shell-injection: user input becomes one argument, never code.",
+  "ar": "<span>لا تستدعي os/exec أي shell. فـ exec.Command(name, arg1, arg2, …) ينفّذ البرنامج مباشرةً بتلك الوسائط بالضبط — لا حرف بدل، ولا توسيع $VAR، ولا تقسيم كلمات. ولهذا فهي محصّنة ضد حقن الـ shell: مُدخل المستخدم يصبح وسيطًا واحدًا، لا كودًا أبدًا.</span>"
+ },
+ {
+  "en": "2.What's the difference between cmd.Run() and cmd.Output()?",
+  "ar": " 2.\n<span>ما الفرق بين cmd.Run() و cmd.Output()؟</span> "
+ },
+ {
+  "en": "Run() runs and waits, returning only an error; Output() also captures and returns the command's stdout as []byte",
+  "ar": " <span>يشغّل Run() وينتظر، مُعيدًا خطأً فقط؛ أما Output() فيلتقط أيضًا ويعيد stdout الأمر كـ []byte</span> "
+ },
+ {
+  "en": "Run() is asynchronous, Output() is synchronous",
+  "ar": " <span>Run() غير متزامن، و Output() متزامن</span> "
+ },
+ {
+  "en": "Output() doesn't wait for the command",
+  "ar": " <span>لا ينتظر Output() الأمر</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Run() = Start() then Wait(); it returns an error but you must wire up Stdout yourself to see output. Output() is a convenience that captures stdout into a []byte and returns it (still erroring on failure). CombinedOutput() merges stdout+stderr.",
+  "ar": "<span>Run() = Start() ثم Wait()؛ يعيد خطأً لكن عليك توصيل Stdout بنفسك لترى المُخرَج. أما Output() فميسّر يلتقط stdout في []byte ويعيده (مع إعادة خطأ عند الفشل). و CombinedOutput() يدمج stdout+stderr.</span>"
+ },
+ {
+  "en": "3.A command exits with status 1. How do you get that exit code in Go?",
+  "ar": " 3.\n<span>يخرج أمرٌ بالحالة 1. كيف تحصل على رمز الخروج هذا في Go؟</span> "
+ },
+ {
+  "en": "The error from Run/Output is an *exec.ExitError; type-assert it and call ExitCode()",
+  "ar": " <span>الخطأ من Run/Output هو *exec.ExitError؛ أكّد نوعه واستدعِ ExitCode()</span> "
+ },
+ {
+  "en": "Run() returns the int code directly",
+  "ar": " <span>يعيد Run() الرمز int مباشرةً</span> "
+ },
+ {
+  "en": "Check os.Getenv(\"?\")",
+  "ar": " <span>افحص os.Getenv(\"?\")</span> "
+ },
+ {
+  "en": "Exit codes aren't accessible from Go",
+  "ar": " <span>رموز الخروج غير متاحة من Go</span> "
+ },
+ {
+  "en": "A non-zero exit makes Run/Output return an error of concrete type *exec.ExitError. Assert it (errors.As) and call .ExitCode(); its .Stderr holds captured stderr when you used Output(). A nil error means the program exited 0.",
+  "ar": "<span>الخروج غير الصفري يجعل Run/Output يعيدان خطأً من نوع ملموس *exec.ExitError. أكّده (errors.As) واستدعِ ‎.ExitCode()؛ ويحمل ‎.Stderr الخاص به الـ stderr الملتقَط حين استعملت Output(). وخطأٌ بقيمة nil يعني أن البرنامج خرج بـ 0.</span>"
+ },
+ {
+  "en": "4.How do you stop a child process if it runs too long?",
+  "ar": " 4.\n<span>كيف توقف عملية ابنة إذا طال تشغيلها؟</span> "
+ },
+ {
+  "en": "Use exec.CommandContext(ctx, ...) with a context.WithTimeout — the child is killed when the context is cancelled",
+  "ar": " <span>استعمل exec.CommandContext(ctx, ...) مع context.WithTimeout — يُقتَل الابن عند إلغاء الـ context</span> "
+ },
+ {
+  "en": "Call cmd.Timeout(5s)",
+  "ar": " <span>استدعِ cmd.Timeout(5s)</span> "
+ },
+ {
+  "en": "There's no way; you must wait",
+  "ar": " <span>لا سبيل؛ عليك الانتظار</span> "
+ },
+ {
+  "en": "Set GOMAXPROCS lower",
+  "ar": " <span>اضبط GOMAXPROCS أقلّ</span> "
+ },
+ {
+  "en": "exec.CommandContext binds the command to a context. When the context is cancelled or its deadline passes, os/exec sends the process a kill signal. Pair it with context.WithTimeout for a hard cap on runtime.",
+  "ar": "<span>يربط exec.CommandContext الأمر بـ context. وحين يُلغى الـ context أو يمرّ موعده النهائي، ترسل os/exec إشارة قتل إلى العملية. اقرنه بـ context.WithTimeout لسقف صارم على زمن التشغيل.</span>"
+ },
+ {
+  "en": "5.exec.Command(\"mytool\", ...) — where does Go look for \"mytool\"?",
+  "ar": " 5.\n<span>exec.Command(\"mytool\", ...) — أين يبحث Go عن \"mytool\"؟</span> "
+ },
+ {
+  "en": "On $PATH (via exec.LookPath); a bare name with no slash that isn't on PATH fails with exec.ErrNotFound",
+  "ar": " <span>على $PATH (عبر exec.LookPath)؛ والاسم المجرّد بلا شرطة وغير الموجود على PATH يفشل بـ exec.ErrNotFound</span> "
+ },
+ {
+  "en": "Only in the current directory",
+  "ar": " <span>في المجلّد الحالي فقط</span> "
+ },
+ {
+  "en": "In /usr/bin exclusively",
+  "ar": " <span>في /usr/bin حصرًا</span> "
+ },
+ {
+  "en": "Wherever GOROOT points",
+  "ar": " <span>حيثما يشير GOROOT</span> "
+ },
+ {
+  "en": "If the name contains no path separator, exec.Command resolves it on $PATH using exec.LookPath. A relative or absolute path (./tool, /usr/bin/tool) is used as-is. Not found → the error wraps exec.ErrNotFound.",
+  "ar": "<span>إن لم يحتوِ الاسم فاصل مسار، يحلّه exec.Command على $PATH باستعمال exec.LookPath. أما المسار النسبي أو المطلق (./tool، /usr/bin/tool) فيُستعمل كما هو. وعند عدم العثور ← يغلّف الخطأ exec.ErrNotFound.</span>"
+ }
 ]

@@ -1,64 +1,258 @@
 [
-  "<span>🧵 تشبيه</span>",
-  "الـ string شريط محكم من الـ <strong>bytes</strong> — مثل شريط الفيلم: لا يتغيّر الشريط أبدًا (فهو immutable)، وما يبدو «صورة» واحدة (محرفًا) قد يمتدّ عبر عدة إطارات (bytes). القراءة إطارًا إطارًا تمنحك bytes خامة؛ أما القراءة صورة صورة (بـ <code>range</code>) فتفكّ ترميز UTF-8 وتُسلّمك محارف كاملة، تُسمّى <strong>runes</strong>.",
-  "ما هي الـ string حقًّا",
-  "الـ string في Go شيئان في معطف واحد: <strong>مؤشّر إلى بعض الـ bytes</strong> و<strong>طول</strong>. وتلك الـ bytes هي، اصطلاحًا، نصّ مُرمَّز بـ <strong>UTF-8</strong>، والكلّ <strong>immutable</strong> — متى أُنشئ، لا تتغيّر الـ bytes أبدًا. وهذا عدم القابلية للتغيير هو ما يجعل الـ strings رخيصة التمرير (نسخ string ينسخ ترويسة المؤشّر-والطول، لا الـ bytes) وآمنة للمشاركة عبر الـ goroutines دون أقفال. وهو أيضًا سبب أن فكرتين يظنّهما المبتدئون شيئًا واحدًا هما في الحقيقة مختلفتان:",
-  "<code>len(s)</code> هو عدد الـ <strong>bytes</strong>، لا المحارف.",
-  "<code>s[i]</code> هو الـ <strong>byte</strong> عند الإزاحة <code>i</code> (من نوع <code>byte</code>، وهو اسم مرادف لـ <code>uint8</code>) — وبالنسبة لمحرف متعدّد الـ bytes فهو مجرد جزء واحد منه.",
-  "بالنسبة لنص ASCII الخالص يتطابق المفهومان، لأن كل محرف ASCII هو byte واحد بالضبط. لكن في اللحظة التي يحتوي فيها النص علامات تشكيل أو كتابات غير لاتينية يتباعدان:",
-  "لأن الـ strings هي immutable، فإن <code>s[i] = 'x'</code> خطأ في الترجمة (compile error). ولتحرير النص، حوِّله إلى <code>[]byte</code> أو <code>[]rune</code>، وغيِّر ذلك، ثم حوِّله مرة أخرى.",
-  "الـ bytes والـ runes والتحويلات التي تنسخ",
-  "نوعان صحيحان مُسمّيان يقومان بالعمل الثقيل:",
-  "<strong><code>byte</code></strong> اسم مرادف لـ <code>uint8</code> — ثُماني (octet) واحد من UTF-8.",
-  "<strong><code>rune</code></strong> اسم مرادف لـ <code>int32</code> — <strong>نقطة ترميز (code point)</strong> واحدة من Unicode (الرقم خلف المحرف، مثل <code>U+4E16</code> للمحرف 世).",
-  "وتحويلان يحوّلان الـ string إلى شيء قابل للتغيير:",
-  "<code>[]byte(s)</code> — الـ bytes الخامة بترميز UTF-8؛ و<code>len([]byte(s)) == len(s)</code>.",
-  "<code>[]rune(s)</code> — عنصر واحد لكل محرف، لذا فإن <code>len([]rune(s))</code> هو عدد المحارف.",
-  "<strong>كلا التحويلين يخصّص ذاكرة وينسخ.</strong> الـ string هي immutable، فلا يستطيع زمن التشغيل أن يسلّمك قانونيًا slice قابلة للتغيير تتشارك (alias) bytes‏ها — بل يجب أن يضاعفها. (يُحسّن المُترجِم بعض الحالات الخاصة، مثل <code>[]byte(s)</code> المستخدمة فقط كـ <code>range</code> أو مفتاح map، لكن افترض حدوث نسخ.) المرور (ranging) على string هو الطريقة الرخيصة للسير عبر المحارف دون ذلك التخصيص — فهو يفكّ ترميز UTF-8 في مكانه، مُنتجًا <strong>إزاحة الـ byte</strong> حيث يبدأ كل محرف، والمحرفَ على هيئة <strong>rune</strong>:",
-  "لاحظ أن الإزاحة تقفز بأكثر من 1 عبر <code>é</code> (بايتان) ومحارف CJK (ثلاثة bytes لكلٍّ منها) — وهذا دليل على أن المحرف الواحد ليس byte واحدًا. طول الـ byte هو <strong>14</strong>، وعدد الـ runes هو <strong>9</strong>.",
-  "بناء الـ strings بكفاءة",
-  "الـ strings هي immutable، لذا فإن <code>s += other</code> داخل حلقة يجب أن يخصّص string <em>جديدة</em> في كل تكرار، ناسخًا كل ما سبق — وبناء string من n محرف بتلك الطريقة هو <strong>O(n²)</strong>. أما <code>strings.Builder</code> فيكتب في مخزن bytes مؤقّت واحد قابل للنمو ويُنتج الـ string النهائية مرة واحدة، فيكون العمل نفسه <strong>O(n)</strong>:",
-  "حزم النصوص الأربع",
-  "تغطّي أربع حزم قياسية معظم أعمال الـ string — اعرف أيّها يملك ماذا:",
-  "جولة صغيرة في <code>strconv</code> و<code>unicode</code>:",
-  "العكس: بالـ runes، لا بالـ bytes أبدًا",
-  "تمرين كلاسيكي يكشف الانقسام بين الـ byte والـ rune. اعكس string بالـ <strong>runes</strong> فتنجو المحارف متعددة الـ bytes؛ واعكس الـ <strong>bytes</strong> الخامة فتشطر تلك المحارف في منتصف الترميز، مُنتجًا UTF-8 غير صالح (وسترى محارف الإحلال <code>�</code>):",
-  "حيث تتوقّف الـ runes: عناقيد المحارف (grapheme clusters)",
-  "الـ rune <em>ليست</em> دائمًا «ما يدركه المستخدم كمحرف واحد». بعض المحارف المرئية للمستخدم هي عدة نقاط ترميز ملصوقة معًا — <strong>عنقود محارف (grapheme cluster)</strong>. فـ <code>é</code> قد تكون نقطة ترميز واحدة (<code>U+00E9</code>) <em>أو</em> اثنتين (<code>e</code> + علامة تشكيل دامجة <code>U+0301</code>)؛ وإيموجي العلم هو rune‏تان من نوع مؤشّر إقليمي؛ وكثير من الإيموجي الأحدث هو أساس زائد لون البشرة أو تسلسلات رابط صفري العرض (zero-width-joiner). لذا فإن <code>[]rune(s)</code> قد تظل تُفرط في عدّ ما يسمّيه الإنسان «محارف»، والنص <em>المتطابق في المظهر</em> قد يقارن غير متساوٍ إن لم يكن أحد الطرفين <strong>منظَّمًا (normalized)</strong>.",
-  "تتوقّف المكتبة القياسية عند الـ runes عمدًا. ولتجزئة عناقيد المحارف (grapheme-cluster segmentation) وتنظيم Unicode (NFC/NFD)، الجأ إلى <code>golang.org/x/text</code> (<code>x/text/unicode/norm</code>). أما لـ 99% من البرامج — التحليل، والتحقّق، وعدّ الكلمات، وبناء الخَرْج — فالـ runes والحزم الأربع أعلاه هي الصواب تمامًا؛ فقط لا تساوِ بين «rune» و«ما يراه المستخدم» حين تكون الإيموجي أو علامات التشكيل الدامجة حاضرة.",
-  "<span>⚠️ تقطيع الـ string يقطّع الـ bytes، لا المحارف</span>",
-  "<code>s[a:b]</code> تقطع عند حدود الـ <strong>byte</strong>. وإذا وقع <code>a</code> أو <code>b</code> في منتصف محرف متعدّد الـ bytes، صار النص الفرعي غير صالح بترميز UTF-8 (وسترى محرف الإحلال <code>�</code>). وعندما تحتاج إلى التقطيع حسب المحارف، حوِّل إلى <code>[]rune</code> أولًا، أو استخدم <code>unicode/utf8</code> لإيجاد حدود آمنة. أيضًا: لا تزال شريحة الـ string تتشارك الـ bytes الأصلية — لكن بما أن الـ strings هي immutable، فإن تلك المشاركة آمنة للقراءة دائمًا. انظر <a href=\"/fundamentals/slices/\">slices</a> لمعرفة دلالات العرض المماثلة (القابلة للتغيير).",
-  "التالي: منح أنواعك سلوكًا — <a href=\"/fundamentals/methods/\">methods</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>بالنسبة للـ string \"世界\"، ماذا تُعيد `len(s)`؟</span> ",
-  " <span>6 — تَعُدّ len الـ bytes، وكل من هذين المحرفين 3 bytes بترميز UTF-8</span> ",
-  " <span>2 — واحد لكل محرف</span> ",
-  " <span>4</span> ",
-  " <span>يعتمد على الطرفية (terminal)</span> ",
-  "<span>الـ string في Go هو تسلسل من الـ bytes، وتُعيد `len` عدد الـ bytes. وكل محرف من محارف CJK هنا يُرمَّز إلى 3 bytes بترميز UTF-8، فتكون len تساوي 6 رغم وجود محرفين فقط. ولعدّ المحارف، عُدّ الـ runes بـ utf8.RuneCountInString.</span>",
-  " 2.\n<span>ماذا تمنحك فهرسة string، مثل `s[0]`؟</span> ",
-  " <span>byte واحد (من نوع byte / uint8)، لا محرفًا</span> ",
-  " <span>الـ rune الأول</span> ",
-  " <span>string من محرف واحد</span> ",
-  " <span>نقطة ترميز (code point) من نوع int</span> ",
-  "<span>`s[i]` تُعيد الـ byte عند الموضع i، من نوع byte (اسم مرادف لـ uint8). وبالنسبة للمحارف متعددة الـ bytes فهذا مجرد جزء واحد. وللحصول على محارف كاملة، مرِّر `range` على الـ string (التي تُنتج runes) أو حوِّل إلى []rune.</span>",
-  " 3.\n<span>عندما تمرّ بـ `for i, r := range s` على string، ما هما i وr؟</span> ",
-  " <span>i هي إزاحة الـ byte حيث يبدأ المحرف؛ وr هي الـ rune (نقطة ترميز int32)</span> ",
-  " <span>i هي فهرس المحرف 0،1،2…؛ وr هي byte</span> ",
-  " <span>كلاهما bytes</span> ",
-  " <span>i هي الـ rune وr هي عرضه</span> ",
-  "<span>تمرير range على string يفكّ ترميز UTF-8 نيابةً عنك: تمنح كل خطوة *إزاحة الـ byte* الابتدائية لمحرف، والمحرفَ نفسه على هيئة rune (int32). ولهذا يمكن أن يقفز الفهرس بأكثر من 1 عبر المحارف متعددة الـ bytes.</span>",
-  " 4.\n<span>ما الفرق بين `[]byte(s)` و`[]rune(s)`؟</span> ",
-  " <span>[]byte يعطي الـ bytes الخامة بترميز UTF-8؛ و[]rune يفكّ الترميز إلى int32 واحد لكل محرف — وكلاهما يخصّص نسخة</span> ",
-  " <span>ينتجان نتائج متطابقة</span> ",
-  " <span>[]rune عرض مجاني إلى ذاكرة الـ string</span> ",
-  " <span>[]byte يفكّ ترميز المحارف و[]rune يعطي bytes خامة</span> ",
-  "<span>`[]byte(s)` هو تسلسل الـ bytes الدقيق بترميز UTF-8، فطوله يساوي len(s). و`[]rune(s)` يفكّ ترميز UTF-8 إلى نقاط ترميز، فطوله هو عدد المحارف. وكلا التحويلين يخصّص ويَنسَخ (الـ string هي immutable، فلا يستطيع زمن التشغيل تسليم alias قابل للتغيير إليها).</span>",
-  " 5.\n<span>لماذا تُفضّل `strings.Builder` على `s += other` داخل حلقة؟</span> ",
-  " <span>+= يخصّص string جديدة تمامًا في كل تكرار (O(n²) إجمالًا)؛ وBuilder يكتب في مخزن واحد قابل للنمو (O(n))</span> ",
-  " <span>Builder هو الطريقة الوحيدة لربط الـ strings</span> ",
-  " <span>+= لا تُترجَم داخل حلقة</span> ",
-  " <span>Builder يجعل النتيجة قابلة للتغيير بعد ذلك</span> ",
-  "<span>لأن الـ strings هي immutable، فإن `s += other` يجب أن ينسخ كل s زائد other إلى string جديدة في كل مرة — وتكراره في حلقة تربيعيٌّ. أما strings.Builder فيُلحق في مخزن bytes قابل لإعادة الاستخدام ومتنامٍ ويُنتج الـ string النهائية مرة واحدة، فيكون بناء string من n محرف خطّيًا.</span>"
+ {
+  "en": "🧵 Analogy",
+  "ar": "<span>🧵 تشبيه</span>"
+ },
+ {
+  "en": "A string is a sealed strip of bytes — like film: the strip never changes (it’s immutable), and what looks like one “picture” (a character) might span several frames (bytes). Reading frame-by-frame gives you raw bytes; reading picture-by-picture (with range) decodes UTF-8 and hands you whole characters, called runes.",
+  "ar": "الـ string شريط محكم من الـ <strong>bytes</strong> — مثل شريط الفيلم: لا يتغيّر الشريط أبدًا (فهو immutable)، وما يبدو «صورة» واحدة (محرفًا) قد يمتدّ عبر عدة إطارات (bytes). القراءة إطارًا إطارًا تمنحك bytes خامة؛ أما القراءة صورة صورة (بـ <code>range</code>) فتفكّ ترميز UTF-8 وتُسلّمك محارف كاملة، تُسمّى <strong>runes</strong>."
+ },
+ {
+  "en": "What a string really is",
+  "ar": "ما هي الـ string حقًّا"
+ },
+ {
+  "en": "A Go string is two things in a trench coat: a pointer to some bytes and a length. Those bytes are, by convention, UTF-8-encoded text, and the whole thing is immutable — once created, the bytes never change. Immutability is what makes strings cheap to pass around (copying a string copies the pointer-and-length header, not the bytes) and safe to share across goroutines without locks. It’s also why two ideas that beginners assume are the same one are actually different:",
+  "ar": "الـ string في Go شيئان في معطف واحد: <strong>مؤشّر إلى بعض الـ bytes</strong> و<strong>طول</strong>. وتلك الـ bytes هي، اصطلاحًا، نصّ مُرمَّز بـ <strong>UTF-8</strong>، والكلّ <strong>immutable</strong> — متى أُنشئ، لا تتغيّر الـ bytes أبدًا. وهذا عدم القابلية للتغيير هو ما يجعل الـ strings رخيصة التمرير (نسخ string ينسخ ترويسة المؤشّر-والطول، لا الـ bytes) وآمنة للمشاركة عبر الـ goroutines دون أقفال. وهو أيضًا سبب أن فكرتين يظنّهما المبتدئون شيئًا واحدًا هما في الحقيقة مختلفتان:"
+ },
+ {
+  "en": "len(s) is the number of bytes, not characters.",
+  "ar": "<code>len(s)</code> هو عدد الـ <strong>bytes</strong>، لا المحارف."
+ },
+ {
+  "en": "s[i] is the byte at offset i (type byte, an alias for uint8) — for a multi-byte character it’s just one fragment.",
+  "ar": "<code>s[i]</code> هو الـ <strong>byte</strong> عند الإزاحة <code>i</code> (من نوع <code>byte</code>، وهو اسم مرادف لـ <code>uint8</code>) — وبالنسبة لمحرف متعدّد الـ bytes فهو مجرد جزء واحد منه."
+ },
+ {
+  "en": "For pure ASCII the two notions coincide, because every ASCII character is exactly one byte. The moment text contains accents or non-Latin scripts they diverge:",
+  "ar": "بالنسبة لنص ASCII الخالص يتطابق المفهومان، لأن كل محرف ASCII هو byte واحد بالضبط. لكن في اللحظة التي يحتوي فيها النص علامات تشكيل أو كتابات غير لاتينية يتباعدان:"
+ },
+ {
+  "en": "Because strings are immutable, s[i] = 'x' is a compile error. To edit text, convert to a []byte or []rune, mutate that, and convert back.",
+  "ar": "لأن الـ strings هي immutable، فإن <code>s[i] = 'x'</code> خطأ في الترجمة (compile error). ولتحرير النص، حوِّله إلى <code>[]byte</code> أو <code>[]rune</code>، وغيِّر ذلك، ثم حوِّله مرة أخرى."
+ },
+ {
+  "en": "bytes, runes, and conversions that copy",
+  "ar": "الـ bytes والـ runes والتحويلات التي تنسخ"
+ },
+ {
+  "en": "Two named integer types do the heavy lifting:",
+  "ar": "نوعان صحيحان مُسمّيان يقومان بالعمل الثقيل:"
+ },
+ {
+  "en": "byte is an alias for uint8 — one octet of UTF-8.",
+  "ar": "<strong><code>byte</code></strong> اسم مرادف لـ <code>uint8</code> — ثُماني (octet) واحد من UTF-8."
+ },
+ {
+  "en": "rune is an alias for int32 — one Unicode code point (the number behind a character, like U+4E16 for 世).",
+  "ar": "<strong><code>rune</code></strong> اسم مرادف لـ <code>int32</code> — <strong>نقطة ترميز (code point)</strong> واحدة من Unicode (الرقم خلف المحرف، مثل <code>U+4E16</code> للمحرف 世)."
+ },
+ {
+  "en": "And two conversions turn a string into something mutable:",
+  "ar": "وتحويلان يحوّلان الـ string إلى شيء قابل للتغيير:"
+ },
+ {
+  "en": "[]byte(s) — the raw UTF-8 bytes; len([]byte(s)) == len(s).",
+  "ar": "<code>[]byte(s)</code> — الـ bytes الخامة بترميز UTF-8؛ و<code>len([]byte(s)) == len(s)</code>."
+ },
+ {
+  "en": "[]rune(s) — one element per character, so len([]rune(s)) is the character count.",
+  "ar": "<code>[]rune(s)</code> — عنصر واحد لكل محرف، لذا فإن <code>len([]rune(s))</code> هو عدد المحارف."
+ },
+ {
+  "en": "Both conversions allocate and copy. A string is immutable, so the runtime cannot legally hand you a mutable slice aliasing its bytes — it must duplicate them. (The compiler optimizes a few special cases, like []byte(s) used only as a range or map-key, but assume a copy.) Ranging a string is the cheap way to walk characters without that allocation — it decodes UTF-8 in place, yielding the byte offset where each character starts and the character as a rune:",
+  "ar": "<strong>كلا التحويلين يخصّص ذاكرة وينسخ.</strong> الـ string هي immutable، فلا يستطيع زمن التشغيل أن يسلّمك قانونيًا slice قابلة للتغيير تتشارك (alias) الـ bytes الخاصة به — بل يجب أن يضاعفها. (يُحسّن المُترجِم بعض الحالات الخاصة، مثل <code>[]byte(s)</code> المستخدمة فقط كـ <code>range</code> أو مفتاح map، لكن افترض حدوث نسخ.) المرور (ranging) على string هو الطريقة الرخيصة للسير عبر المحارف دون ذلك التخصيص — فهو يفكّ ترميز UTF-8 في مكانه، مُنتجًا <strong>إزاحة الـ byte</strong> حيث يبدأ كل محرف، والمحرفَ على هيئة <strong>rune</strong>:"
+ },
+ {
+  "en": "Notice the offset jumps by more than 1 across é (2 bytes) and the CJK characters (3 bytes each) — proof that one character is not one byte. The byte length is 14, the rune count is 9.",
+  "ar": "لاحظ أن الإزاحة تقفز بأكثر من 1 عبر <code>é</code> (بايتان) ومحارف CJK (ثلاثة bytes لكلٍّ منها) — وهذا دليل على أن المحرف الواحد ليس byte واحدًا. طول الـ byte هو <strong>14</strong>، وعدد الـ runes هو <strong>9</strong>."
+ },
+ {
+  "en": "Building strings efficiently",
+  "ar": "بناء الـ strings بكفاءة"
+ },
+ {
+  "en": "Strings are immutable, so s += other in a loop must allocate a fresh string each iteration, copying everything so far — building an n-character string that way is O(n²). strings.Builder writes into a single growable byte buffer and produces the final string once, so the same job is O(n):",
+  "ar": "الـ strings هي immutable، لذا فإن <code>s += other</code> داخل حلقة يجب أن يخصّص string <em>جديدة</em> في كل تكرار، ناسخًا كل ما سبق — وبناء string من n محرف بتلك الطريقة هو <strong>O(n²)</strong>. أما <code>strings.Builder</code> فيكتب في مخزن bytes مؤقّت واحد قابل للنمو ويُنتج الـ string النهائية مرة واحدة، فيكون العمل نفسه <strong>O(n)</strong>:"
+ },
+ {
+  "en": "The four text packages",
+  "ar": "حزم النصوص الأربع"
+ },
+ {
+  "en": "Most string work is covered by four standard packages — know which one owns what:",
+  "ar": "تغطّي أربع حزم قياسية معظم أعمال الـ string — اعرف أيّها يملك ماذا:"
+ },
+ {
+  "en": "A small tour of strconv and unicode:",
+  "ar": "جولة صغيرة في <code>strconv</code> و<code>unicode</code>:"
+ },
+ {
+  "en": "Reversing: by runes, never by bytes",
+  "ar": "العكس: بالـ runes، لا بالـ bytes أبدًا"
+ },
+ {
+  "en": "A classic exercise that exposes the byte-vs-rune split. Reverse a string by runes and multi-byte characters survive; reverse the raw bytes and you split those characters mid-encoding, producing invalid UTF-8 (you’ll see � replacement characters):",
+  "ar": "تمرين كلاسيكي يكشف الانقسام بين الـ byte والـ rune. اعكس string بالـ <strong>runes</strong> فتنجو المحارف متعددة الـ bytes؛ واعكس الـ <strong>bytes</strong> الخامة فتشطر تلك المحارف في منتصف الترميز، مُنتجًا UTF-8 غير صالح (وسترى محارف الإحلال <code>�</code>):"
+ },
+ {
+  "en": "Where runes stop: grapheme clusters",
+  "ar": "حيث تتوقّف الـ runes: عناقيد المحارف (grapheme clusters)"
+ },
+ {
+  "en": "A rune is not always “what the user perceives as one character.” Some user-visible characters are several code points glued together — a grapheme cluster. é can be one code point (U+00E9) or two (e + a combining accent U+0301); a flag emoji is two regional-indicator runes; many newer emoji are a base plus skin-tone or zero-width-joiner sequences. So []rune(s) can still over-count what a human would call “characters,” and the same-looking text can compare unequal if one side isn’t normalized.",
+  "ar": "الـ rune <em>ليست</em> دائمًا «ما يدركه المستخدم كمحرف واحد». بعض المحارف المرئية للمستخدم هي عدة نقاط ترميز ملصوقة معًا — <strong>عنقود محارف (grapheme cluster)</strong>. فـ <code>é</code> قد تكون نقطة ترميز واحدة (<code>U+00E9</code>) <em>أو</em> اثنتين (<code>e</code> + علامة تشكيل دامجة <code>U+0301</code>)؛ وإيموجي العلم اثنتان من الـ runes من نوع مؤشّر إقليمي؛ وكثير من الإيموجي الأحدث هو أساس زائد لون البشرة أو تسلسلات رابط صفري العرض (zero-width-joiner). لذا فإن <code>[]rune(s)</code> قد تظل تُفرط في عدّ ما يسمّيه الإنسان «محارف»، والنص <em>المتطابق في المظهر</em> قد يقارن غير متساوٍ إن لم يكن أحد الطرفين <strong>منظَّمًا (normalized)</strong>."
+ },
+ {
+  "en": "The standard library deliberately stops at runes. For grapheme-cluster segmentation and Unicode normalization (NFC/NFD), reach for golang.org/x/text (x/text/unicode/norm). For 99% of programs — parsing, validating, counting words, building output — runes and the four packages above are exactly right; just don’t equate “rune” with “what the user sees” when emoji or combining marks are in play.",
+  "ar": "تتوقّف المكتبة القياسية عند الـ runes عمدًا. ولتجزئة عناقيد المحارف (grapheme-cluster segmentation) وتنظيم Unicode (NFC/NFD)، الجأ إلى <code>golang.org/x/text</code> (<code>x/text/unicode/norm</code>). أما لـ 99% من البرامج — التحليل، والتحقّق، وعدّ الكلمات، وبناء الخَرْج — فالـ runes والحزم الأربع أعلاه هي الصواب تمامًا؛ فقط لا تساوِ بين «rune» و«ما يراه المستخدم» حين تكون الإيموجي أو علامات التشكيل الدامجة حاضرة."
+ },
+ {
+  "en": "⚠️ Slicing a string slices bytes, not characters",
+  "ar": "<span>⚠️ تقطيع الـ string يقطّع الـ bytes، لا المحارف</span>"
+ },
+ {
+  "en": "s[a:b] cuts on byte boundaries. If a or b lands in the middle of a multi-byte character, the substring is invalid UTF-8 (you’ll see a replacement char �). When you need to slice by characters, convert to []rune first, or use unicode/utf8 to find safe boundaries. Also: a string slice still shares the original bytes — but since strings are immutable, that sharing is always safe to read. See slices for the analogous (mutable) view semantics.",
+  "ar": "<code>s[a:b]</code> تقطع عند حدود الـ <strong>byte</strong>. وإذا وقع <code>a</code> أو <code>b</code> في منتصف محرف متعدّد الـ bytes، صار النص الفرعي غير صالح بترميز UTF-8 (وسترى محرف الإحلال <code>�</code>). وعندما تحتاج إلى التقطيع حسب المحارف، حوِّل إلى <code>[]rune</code> أولًا، أو استخدم <code>unicode/utf8</code> لإيجاد حدود آمنة. أيضًا: لا تزال شريحة الـ string تتشارك الـ bytes الأصلية — لكن بما أن الـ strings هي immutable، فإن تلك المشاركة آمنة للقراءة دائمًا. انظر <a href=\"/fundamentals/slices/\">slices</a> لمعرفة دلالات العرض المماثلة (القابلة للتغيير)."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "héllo has five letters, but this program insists on six. Edit until Run & check matches.",
+  "ar": "تتألف <code>héllo</code> من خمسة أحرف، لكن هذا البرنامج يصرّ على ستة. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+ },
+ {
+  "en": "Next: giving your types behavior — methods.",
+  "ar": "التالي: منح أنواعك سلوكًا — <a href=\"/fundamentals/methods/\">methods</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.For the string \"世界\", what does `len(s)` return?",
+  "ar": " 1.\n<span>بالنسبة للـ string \"世界\"، ماذا تُعيد `len(s)`؟</span> "
+ },
+ {
+  "en": "6 — len counts bytes, and each of these characters is 3 bytes in UTF-8",
+  "ar": " <span>6 — تَعُدّ len الـ bytes، وكل من هذين المحرفين 3 bytes بترميز UTF-8</span> "
+ },
+ {
+  "en": "2 — one per character",
+  "ar": " <span>2 — واحد لكل محرف</span> "
+ },
+ {
+  "en": "4",
+  "ar": " <span>4</span> "
+ },
+ {
+  "en": "It depends on the terminal",
+  "ar": " <span>يعتمد على الطرفية (terminal)</span> "
+ },
+ {
+  "en": "A Go string is a sequence of bytes, and `len` returns the byte count. Each CJK character here encodes to 3 UTF-8 bytes, so len is 6 even though there are only 2 characters. To count characters, count runes with utf8.RuneCountInString.",
+  "ar": "<span>الـ string في Go هو تسلسل من الـ bytes، وتُعيد `len` عدد الـ bytes. وكل محرف من محارف CJK هنا يُرمَّز إلى 3 bytes بترميز UTF-8، فتكون len تساوي 6 رغم وجود محرفين فقط. ولعدّ المحارف، عُدّ الـ runes بـ utf8.RuneCountInString.</span>"
+ },
+ {
+  "en": "2.What does indexing a string, like `s[0]`, give you?",
+  "ar": " 2.\n<span>ماذا تمنحك فهرسة string، مثل `s[0]`؟</span> "
+ },
+ {
+  "en": "A single byte (type byte / uint8), not a character",
+  "ar": " <span>byte واحد (من نوع byte / uint8)، لا محرفًا</span> "
+ },
+ {
+  "en": "The first rune",
+  "ar": " <span>الـ rune الأول</span> "
+ },
+ {
+  "en": "A one-character string",
+  "ar": " <span>string من محرف واحد</span> "
+ },
+ {
+  "en": "An int code point",
+  "ar": " <span>نقطة ترميز (code point) من نوع int</span> "
+ },
+ {
+  "en": "`s[i]` returns the byte at position i, of type byte (alias for uint8). For multi-byte characters that's only one fragment. To get whole characters, `range` the string (which yields runes) or convert to []rune.",
+  "ar": "<span>`s[i]` تُعيد الـ byte عند الموضع i، من نوع byte (اسم مرادف لـ uint8). وبالنسبة للمحارف متعددة الـ bytes فهذا مجرد جزء واحد. وللحصول على محارف كاملة، مرِّر `range` على الـ string (التي تُنتج runes) أو حوِّل إلى []rune.</span>"
+ },
+ {
+  "en": "3.When you `for i, r := range s` over a string, what are i and r?",
+  "ar": " 3.\n<span>عندما تمرّ بـ `for i, r := range s` على string، ما هما i وr؟</span> "
+ },
+ {
+  "en": "i is the byte offset where the character starts; r is the rune (int32 code point)",
+  "ar": " <span>i هي إزاحة الـ byte حيث يبدأ المحرف؛ وr هي الـ rune (نقطة ترميز int32)</span> "
+ },
+ {
+  "en": "i is the character index 0,1,2…; r is a byte",
+  "ar": " <span>i هي فهرس المحرف 0،1،2…؛ وr هي byte</span> "
+ },
+ {
+  "en": "Both are bytes",
+  "ar": " <span>كلاهما bytes</span> "
+ },
+ {
+  "en": "i is the rune and r is its width",
+  "ar": " <span>i هي الـ rune وr هي عرضه</span> "
+ },
+ {
+  "en": "Ranging a string decodes UTF-8 for you: each step gives the starting *byte offset* of a character and the character itself as a rune (int32). That's why the index can jump by more than 1 across multi-byte characters.",
+  "ar": "<span>تمرير range على string يفكّ ترميز UTF-8 نيابةً عنك: تمنح كل خطوة *إزاحة الـ byte* الابتدائية لمحرف، والمحرفَ نفسه على هيئة rune (int32). ولهذا يمكن أن يقفز الفهرس بأكثر من 1 عبر المحارف متعددة الـ bytes.</span>"
+ },
+ {
+  "en": "4.What's the difference between `[]byte(s)` and `[]rune(s)`?",
+  "ar": " 4.\n<span>ما الفرق بين `[]byte(s)` و`[]rune(s)`؟</span> "
+ },
+ {
+  "en": "[]byte gives the raw UTF-8 bytes; []rune decodes into one int32 per character — both allocate a copy",
+  "ar": " <span>[]byte يعطي الـ bytes الخامة بترميز UTF-8؛ و[]rune يفكّ الترميز إلى int32 واحد لكل محرف — وكلاهما يخصّص نسخة</span> "
+ },
+ {
+  "en": "They produce identical results",
+  "ar": " <span>ينتجان نتائج متطابقة</span> "
+ },
+ {
+  "en": "[]rune is a free view into the string's memory",
+  "ar": " <span>[]rune عرض مجاني إلى ذاكرة الـ string</span> "
+ },
+ {
+  "en": "[]byte decodes characters and []rune gives raw bytes",
+  "ar": " <span>[]byte يفكّ ترميز المحارف و[]rune يعطي bytes خامة</span> "
+ },
+ {
+  "en": "`[]byte(s)` is the exact UTF-8 byte sequence, so its length equals len(s). `[]rune(s)` decodes UTF-8 into code points, so its length is the character count. Both conversions allocate and COPY (a string is immutable, so the runtime can't hand out a mutable alias into it).",
+  "ar": "<span>`[]byte(s)` هو تسلسل الـ bytes الدقيق بترميز UTF-8، فطوله يساوي len(s). و`[]rune(s)` يفكّ ترميز UTF-8 إلى نقاط ترميز، فطوله هو عدد المحارف. وكلا التحويلين يخصّص ويَنسَخ (الـ string هي immutable، فلا يستطيع زمن التشغيل تسليم alias قابل للتغيير إليها).</span>"
+ },
+ {
+  "en": "5.Why prefer `strings.Builder` over `s += other` inside a loop?",
+  "ar": " 5.\n<span>لماذا تُفضّل `strings.Builder` على `s += other` داخل حلقة؟</span> "
+ },
+ {
+  "en": "+= allocates a brand-new string each iteration (O(n²) total); Builder writes into one growable buffer (O(n))",
+  "ar": " <span>+= يخصّص string جديدة تمامًا في كل تكرار (O(n²) إجمالًا)؛ وBuilder يكتب في مخزن واحد قابل للنمو (O(n))</span> "
+ },
+ {
+  "en": "Builder is the only way to concatenate strings",
+  "ar": " <span>Builder هو الطريقة الوحيدة لربط الـ strings</span> "
+ },
+ {
+  "en": "+= doesn't compile inside a loop",
+  "ar": " <span>+= لا تُترجَم داخل حلقة</span> "
+ },
+ {
+  "en": "Builder makes the result mutable afterward",
+  "ar": " <span>Builder يجعل النتيجة قابلة للتغيير بعد ذلك</span> "
+ },
+ {
+  "en": "Because strings are immutable, `s += other` must copy all of s plus other into a new string every time — repeated in a loop that's quadratic. strings.Builder appends into a reusable, growing byte buffer and produces the final string once, so building an n-character string is linear.",
+  "ar": "<span>لأن الـ strings هي immutable، فإن `s += other` يجب أن ينسخ كل s زائد other إلى string جديدة في كل مرة — وتكراره في حلقة تربيعيٌّ. أما strings.Builder فيُلحق في مخزن bytes قابل لإعادة الاستخدام ومتنامٍ ويُنتج الـ string النهائية مرة واحدة، فيكون بناء string من n محرف خطّيًا.</span>"
+ }
 ]

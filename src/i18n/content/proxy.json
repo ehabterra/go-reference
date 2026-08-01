@@ -1,61 +1,238 @@
 [
-  " <span>💳 تشبيه</span> ",
-  "بطاقة الائتمان هي proxy لحسابك المصرفي. تقدّم العملية نفسها — «الدفع» — لكنها تضيف أمام أموالك الحقيقية التفويض، وحدود الإنفاق، وسجلًّا لكل عملية. لا يلمس التاجر حسابك مباشرةً أبدًا؛ بل يتعامل عبر الوسيط النائب.",
-  "المشكلة",
-  "تريد أن تضع طبقةً أمام كائن — لتأجيل إنشائه المكلف، أو تخزين نتائجه مؤقتًا، أو التحقق من الصلاحيات، أو تسجيل الاستدعاءات، أو الوصول إليه عبر الشبكة — <strong>دون</strong> تغيير الكائن أو الكود الذي يستخدمه. ينفّذ الـ proxy <strong>الواجهة نفسها</strong> التي ينفّذها الكائن الحقيقي ويمرّر الاستدعاءات إليه، مدسًّا منطق تحكّمه فيما بينها.",
-  "البنية",
-  "أسلوب Go الاصطلاحي",
-  "يحمّل الـ proxy الافتراضي الكائن المكلف <code>RealImage</code> عند أول استخدام فقط، ثم يخزّنه مؤقتًا. يعتمد المستدعون على واجهة <code>Image</code> فحسب ولا يدرون شيئًا. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 Proxy مقابل Decorator — الشكل نفسه، والقصد مختلف</span> ",
-  "كلاهما يغلّف كائنًا خلف واجهته، لذا يبدوان في Go متطابقَين تقريبًا. اسأل <em>لماذا</em> تغلّف: إضافة ميزات (ضغط، تخزين مؤقت)؟ هذا <a href=\"/patterns/decorator/\">Decorator</a>. التحكم في الوصول (تحميل كسول، تخزين مؤقت، تفويض، عن بُعد)؟ هذا Proxy. من أشهر الـ proxies في Go طبقات التخزين المؤقت، والمحمّلات الكسولة، و<code>httputil.ReverseProxy</code>.",
-  "نكهات الـ proxy",
-  "كل الـ proxies تتشارك واجهة الموضوع؛ وتختلف بحسب <em>أي وصول تتحكّم به</em>:",
-  "الشكل مطابق لـ <a href=\"/patterns/decorator/\">Decorator</a> و<a href=\"/patterns/adapter/\">Adapter</a> — والمقصد وحده (التحكّم في الوصول، لا إضافة سلوك أو تغيير واجهة) يجعله Proxy.",
-  "في المكتبة القياسية",
-  "<strong><code>net/http/httputil.ReverseProxy</code></strong> — proxy عن بُعد يمرّر الطلبات إلى خادم خلفي.",
-  "تجميع الاتصالات في <strong><code>database/sql</code></strong> يسلّمك proxy فوق اتصال حقيقي.",
-  "المُلحِقات الكسولة المحميّة بـ <code>sync.Once</code> تعمل كـ proxies افتراضية للموارد المكلفة.",
-  "المزالق",
-  " <span>⚠️ كلفة خفيّة وحالة خفيّة</span> ",
-  "يجعل الـ proxy استدعاءً يبدو رخيصًا مكلفًا سرًّا (أول <code>Display()</code> يصل إلى القرص) أو ذا حالة (التخزين المؤقت). هذا هو المقصود — لكن وثّقه، وانتبه إلى التزامن: تهيئة الـ proxy الافتراضي الكسولة تحتاج إلى <code>sync.Once</code> أو mutex إذا كان عدّة goroutines قد يطلقونها في آنٍ واحد، وإلا حمّلتَ مرتين ووقعتَ في تسابق.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "تريد تهيئةً كسولة/مكلفة (إنشاء الكائن الحقيقي عند أول استخدام فقط).",
-  "تحتاج إلى إضافة تحكّم في الوصول، أو تخزين مؤقت، أو تسجيل، أو قياسات، أو تحديد معدّل أمام كائن.",
-  "تصل إلى كائن بعيد وتريد نائبًا محليًّا (proxy عن بُعد).",
-  "⛔ تردّد حين",
-  "تضيف ميزات/سلوكًا، لا تتحكّم في الوصول — فهذا Decorator.",
-  "لا يجلب التوجيه الإضافي أي فائدة — لا تغلّف لمجرد التغليف.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما غرض الـ Proxy؟</span> ",
-  " <span>أن ينوب عن كائن حقيقي (بالواجهة نفسها) ليتحكم في الوصول إليه — تحميل كسول، تخزين مؤقت، تفويض، تسجيل، أو الوصول عن بُعد</span> ",
-  " <span>تحويل واجهة إلى أخرى</span> ",
-  " <span>إنشاء عائلات من الكائنات</span> ",
-  " <span>دمج عدّة أنظمة فرعية</span> ",
-  " <span>ينفّذ الـ proxy واجهة الكائن الحقيقي ويمرّر الاستدعاءات، مدسًّا تحكّمًا في الوصول مثل الإنشاء الكسول، أو التخزين المؤقت، أو الصلاحيات، أو الوصول عن بُعد.</span> ",
-  " 2.\n<span>يبدو Proxy وDecorator متطابقَين بنيويًّا. ما الفارق؟</span> ",
-  " <span>القصد — يضيف Decorator سلوكًا/ميزات؛ ويتحكم Proxy في الوصول إلى الكائن الحقيقي</span> ",
-  " <span>لا يستطيع Decorator استخدام الواجهات</span> ",
-  " <span>يجب أن يستخدم Proxy الـ generics</span> ",
-  " <span>لا فرق</span> ",
-  " <span>كلاهما يغلّف كائنًا خلف الواجهة نفسها. يثري الـ decorator ما يفعله الكائن؛ بينما يحكم الـ proxy ما إذا/متى/كيف تصل إليه (كسول، مخزَّن مؤقتًا، مفوَّض، عن بُعد).</span> ",
-  " 3.\n<span>أيُّ نوع في المكتبة القياسية هو Proxy عن بُعد؟</span> ",
-  " <span>net/http/httputil.ReverseProxy</span> ",
-  " <span>strings.Builder</span> ",
-  " <span>sync.WaitGroup</span> ",
-  " <span>sort.Slice</span> ",
-  " <span>ينوب ReverseProxy محليًّا عن خادم خلفي بعيد: يقدّم واجهة http.Handler ويمرّر الطلبات إلى الخادم الحقيقي — proxy عن بُعد نموذجيّ.</span> ",
-  " 4.\n<span>تحتاج 'goroutine واحدة فقط ينبغي أن تُطلِق التحميل الكسول المكلف'. ما الذي يحرس proxy افتراضيًّا (virtual)؟</span> ",
-  " <span>sync.Once (أو mutex) حول التهيئة الكسولة</span> ",
-  " <span>time.Sleep قبل أول استدعاء</span> ",
-  " <span>لا شيء — فحص nil آمن أصلًا</span> ",
-  " <span>قناة مخزَّنة بسعة 1 لكل استدعاء</span> ",
-  " <span>فحص `if p.real == nil { p.real = load() }` المجرّد يتسابق: قد ترى goroutineان كلتاهما nil وتُحمّلان. غلّف التهيئة بـ sync.Once.Do (أو mutex) فتعمل مرّة واحدة بالضبط — الإصلاح نفسه في Singleton.</span> ",
-  " 5.\n<span>proxy يصادق المُستدعِي قبل التمرير هو أي نكهة؟</span> ",
-  " <span>proxy الحماية (protection)</span> ",
-  " <span>proxy افتراضيّ (virtual)</span> ",
-  " <span>proxy عن بُعد (remote)</span> ",
-  " <span>ليس proxy</span> ",
-  " <span>الـ proxies نكهات بحسب المقصد: افتراضيّ (إنشاء كسول/مكلف)، عن بُعد (بديل لكائن على الشبكة)، حماية (تحكّم في الوصول/مصادقة)، وتخبئة/مرجع ذكيّ (حفظ النتائج، عدّ المراجع). وكلها تتشارك واجهة الموضوع.</span> "
+ {
+  "en": "💳 Analogy",
+  "ar": " <span>💳 تشبيه</span> "
+ },
+ {
+  "en": "A credit card is a proxy for your bank account. It offers the same operation — “pay” — but in front of the real money it adds authorization, spending limits, and a log of every transaction. The merchant never touches your account directly; they go through the stand-in.",
+  "ar": "بطاقة الائتمان هي proxy لحسابك المصرفي. تقدّم العملية نفسها — «الدفع» — لكنها تضيف أمام أموالك الحقيقية التفويض، وحدود الإنفاق، وسجلًّا لكل عملية. لا يلمس التاجر حسابك مباشرةً أبدًا؛ بل يتعامل عبر الوسيط النائب."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You want to put a layer in front of an object — to delay its expensive creation, cache its results, check permissions, log calls, or reach it over the network — without changing the object or the code that uses it. A proxy implements the same interface as the real subject and forwards calls, slipping its control logic in between.",
+  "ar": "تريد أن تضع طبقةً أمام كائن — لتأجيل إنشائه المكلف، أو تخزين نتائجه مؤقتًا، أو التحقق من الصلاحيات، أو تسجيل الاستدعاءات، أو الوصول إليه عبر الشبكة — <strong>دون</strong> تغيير الكائن أو الكود الذي يستخدمه. ينفّذ الـ proxy <strong>الواجهة نفسها</strong> التي ينفّذها الكائن الحقيقي ويمرّر الاستدعاءات إليه، مدسًّا منطق تحكّمه فيما بينها."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "A virtual proxy loads the expensive RealImage only on first use, then caches it. Callers depend only on the Image interface and never know. Edit and Run:",
+  "ar": "يحمّل الـ proxy الافتراضي الكائن المكلف <code>RealImage</code> عند أول استخدام فقط، ثم يخزّنه مؤقتًا. يعتمد المستدعون على واجهة <code>Image</code> فحسب ولا يدرون شيئًا. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 Proxy vs Decorator — same shape, different intent",
+  "ar": " <span>🐹 Proxy مقابل Decorator — الشكل نفسه، والقصد مختلف</span> "
+ },
+ {
+  "en": "Both wrap an object behind its interface, so in Go they look almost the same. Ask why you’re wrapping: adding features (compression, buffering)? That’s a Decorator. Controlling access (lazy, cache, auth, remote)? That’s a Proxy. Common Go proxies include caching layers, lazy loaders, and httputil.ReverseProxy.",
+  "ar": "كلاهما يغلّف كائنًا خلف واجهته، لذا يبدوان في Go متطابقَين تقريبًا. اسأل <em>لماذا</em> تغلّف: إضافة ميزات (ضغط، تخزين مؤقت)؟ هذا <a href=\"/patterns/decorator/\">Decorator</a>. التحكم في الوصول (تحميل كسول، تخزين مؤقت، تفويض، عن بُعد)؟ هذا Proxy. من أشهر الـ proxies في Go طبقات التخزين المؤقت، والمحمّلات الكسولة، و<code>httputil.ReverseProxy</code>."
+ },
+ {
+  "en": "The flavors of proxy",
+  "ar": "نكهات الـ proxy"
+ },
+ {
+  "en": "All proxies share the subject’s interface; they differ by what access they control:",
+  "ar": "كل الـ proxies تتشارك واجهة الموضوع؛ وتختلف بحسب <em>أي وصول تتحكّم به</em>:"
+ },
+ {
+  "en": "The shape is identical to Decorator and Adapter — only the intent (control access, not add behavior or change interface) makes it a Proxy.",
+  "ar": "الشكل مطابق لـ <a href=\"/patterns/decorator/\">Decorator</a> و<a href=\"/patterns/adapter/\">Adapter</a> — والمقصد وحده (التحكّم في الوصول، لا إضافة سلوك أو تغيير واجهة) يجعله Proxy."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "net/http/httputil.ReverseProxy — a remote proxy forwarding to a backend.",
+  "ar": "<strong><code>net/http/httputil.ReverseProxy</code></strong> — proxy عن بُعد يمرّر الطلبات إلى خادم خلفي."
+ },
+ {
+  "en": "database/sql connection pooling hands you a proxy over a real connection.",
+  "ar": "تجميع الاتصالات في <strong><code>database/sql</code></strong> يسلّمك proxy فوق اتصال حقيقي."
+ },
+ {
+  "en": "Lazy/sync.Once-guarded accessors act as virtual proxies for expensive resources.",
+  "ar": "المُلحِقات الكسولة المحميّة بـ <code>sync.Once</code> تعمل كـ proxies افتراضية للموارد المكلفة."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Hidden cost and hidden state",
+  "ar": " <span>⚠️ كلفة خفيّة وحالة خفيّة</span> "
+ },
+ {
+  "en": "A proxy makes a cheap-looking call secretly expensive (the first Display() hits the disk) or stateful (caching). That’s the point — but document it, and mind concurrency: a virtual proxy’s lazy init needs a sync.Once or mutex if multiple goroutines might trigger it at once, or you’ll load twice and race.",
+  "ar": "يجعل الـ proxy استدعاءً يبدو رخيصًا مكلفًا سرًّا (أول <code>Display()</code> يصل إلى القرص) أو ذا حالة (التخزين المؤقت). هذا هو المقصود — لكن وثّقه، وانتبه إلى التزامن: تهيئة الـ proxy الافتراضي الكسولة تحتاج إلى <code>sync.Once</code> أو mutex إذا كان عدّة goroutines قد يطلقونها في آنٍ واحد، وإلا حمّلتَ مرتين ووقعتَ في تسابق."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "You want lazy/expensive initialization (create the real thing only on first use).",
+  "ar": "تريد تهيئةً كسولة/مكلفة (إنشاء الكائن الحقيقي عند أول استخدام فقط)."
+ },
+ {
+  "en": "You need to add access control, caching, logging, metrics, or rate-limiting in front of an object.",
+  "ar": "تحتاج إلى إضافة تحكّم في الوصول، أو تخزين مؤقت، أو تسجيل، أو قياسات، أو تحديد معدّل أمام كائن."
+ },
+ {
+  "en": "You're accessing a remote object and want a local stand-in (a remote proxy).",
+  "ar": "تصل إلى كائن بعيد وتريد نائبًا محليًّا (proxy عن بُعد)."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ تردّد حين"
+ },
+ {
+  "en": "You're adding features/behavior, not controlling access — that's a Decorator.",
+  "ar": "تضيف ميزات/سلوكًا، لا تتحكّم في الوصول — فهذا Decorator."
+ },
+ {
+  "en": "The extra indirection buys nothing — don't wrap for the sake of wrapping.",
+  "ar": "لا يجلب التوجيه الإضافي أي فائدة — لا تغلّف لمجرد التغليف."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is a Proxy's purpose?",
+  "ar": " 1.\n<span>ما غرض الـ Proxy؟</span> "
+ },
+ {
+  "en": "Stand in for a real object (same interface) to control access to it — lazy load, cache, authorize, log, or remote it",
+  "ar": " <span>أن ينوب عن كائن حقيقي (بالواجهة نفسها) ليتحكم في الوصول إليه — تحميل كسول، تخزين مؤقت، تفويض، تسجيل، أو الوصول عن بُعد</span> "
+ },
+ {
+  "en": "Convert one interface into another",
+  "ar": " <span>تحويل واجهة إلى أخرى</span> "
+ },
+ {
+  "en": "Create families of objects",
+  "ar": " <span>إنشاء عائلات من الكائنات</span> "
+ },
+ {
+  "en": "Merge several subsystems",
+  "ar": " <span>دمج عدّة أنظمة فرعية</span> "
+ },
+ {
+  "en": "A proxy implements the subject's interface and forwards calls, inserting access control such as lazy creation, caching, permissions, or remoting.",
+  "ar": " <span>ينفّذ الـ proxy واجهة الكائن الحقيقي ويمرّر الاستدعاءات، مدسًّا تحكّمًا في الوصول مثل الإنشاء الكسول، أو التخزين المؤقت، أو الصلاحيات، أو الوصول عن بُعد.</span> "
+ },
+ {
+  "en": "2.Proxy and Decorator look structurally identical. What differs?",
+  "ar": " 2.\n<span>يبدو Proxy وDecorator متطابقَين بنيويًّا. ما الفارق؟</span> "
+ },
+ {
+  "en": "Intent — Decorator adds behavior/features; Proxy controls access to the real object",
+  "ar": " <span>القصد — يضيف Decorator سلوكًا/ميزات؛ ويتحكم Proxy في الوصول إلى الكائن الحقيقي</span> "
+ },
+ {
+  "en": "Decorator can't use interfaces",
+  "ar": " <span>لا يستطيع Decorator استخدام الواجهات</span> "
+ },
+ {
+  "en": "Proxy must use generics",
+  "ar": " <span>يجب أن يستخدم Proxy الـ generics</span> "
+ },
+ {
+  "en": "Nothing differs",
+  "ar": " <span>لا فرق</span> "
+ },
+ {
+  "en": "Both wrap an object behind the same interface. A decorator enriches what the object does; a proxy governs whether/when/how you reach it (lazy, cached, authorized, remote).",
+  "ar": " <span>كلاهما يغلّف كائنًا خلف الواجهة نفسها. يثري الـ decorator ما يفعله الكائن؛ بينما يحكم الـ proxy ما إذا/متى/كيف تصل إليه (كسول، مخزَّن مؤقتًا، مفوَّض، عن بُعد).</span> "
+ },
+ {
+  "en": "3.Which standard-library type is a remote Proxy?",
+  "ar": " 3.\n<span>أيُّ نوع في المكتبة القياسية هو Proxy عن بُعد؟</span> "
+ },
+ {
+  "en": "net/http/httputil.ReverseProxy",
+  "ar": " <span>net/http/httputil.ReverseProxy</span> "
+ },
+ {
+  "en": "strings.Builder",
+  "ar": " <span>strings.Builder</span> "
+ },
+ {
+  "en": "sync.WaitGroup",
+  "ar": " <span>sync.WaitGroup</span> "
+ },
+ {
+  "en": "sort.Slice",
+  "ar": " <span>sort.Slice</span> "
+ },
+ {
+  "en": "ReverseProxy stands in locally for a remote backend: it presents the http.Handler interface and forwards requests to the real server — a textbook remote proxy.",
+  "ar": " <span>ينوب ReverseProxy محليًّا عن خادم خلفي بعيد: يقدّم واجهة http.Handler ويمرّر الطلبات إلى الخادم الحقيقي — proxy عن بُعد نموذجيّ.</span> "
+ },
+ {
+  "en": "4.You need 'only one goroutine should ever trigger the expensive lazy load.' What guards a virtual proxy?",
+  "ar": " 4.\n<span>تحتاج 'goroutine واحدة فقط ينبغي أن تُطلِق التحميل الكسول المكلف'. ما الذي يحرس proxy افتراضيًّا (virtual)؟</span> "
+ },
+ {
+  "en": "sync.Once (or a mutex) around the lazy initialization",
+  "ar": " <span>sync.Once (أو mutex) حول التهيئة الكسولة</span> "
+ },
+ {
+  "en": "A time.Sleep before the first call",
+  "ar": " <span>time.Sleep قبل أول استدعاء</span> "
+ },
+ {
+  "en": "Nothing — the nil check is already safe",
+  "ar": " <span>لا شيء — فحص nil آمن أصلًا</span> "
+ },
+ {
+  "en": "A buffered channel of size 1 per call",
+  "ar": " <span>قناة مخزَّنة بسعة 1 لكل استدعاء</span> "
+ },
+ {
+  "en": "A bare `if p.real == nil { p.real = load() }` races: two goroutines can both see nil and both load. Wrap the init in sync.Once.Do (or a mutex) so it runs exactly once — the same fix as the Singleton.",
+  "ar": " <span>فحص `if p.real == nil { p.real = load() }` المجرّد يتسابق: قد ترى اثنتان من الـ goroutines كلتاهما nil وتُحمّلان. غلّف التهيئة بـ sync.Once.Do (أو mutex) فتعمل مرّة واحدة بالضبط — الإصلاح نفسه في Singleton.</span> "
+ },
+ {
+  "en": "5.A proxy that authorizes the caller before forwarding is which flavor?",
+  "ar": " 5.\n<span>proxy يصادق المُستدعِي قبل التمرير هو أي نكهة؟</span> "
+ },
+ {
+  "en": "Protection proxy",
+  "ar": " <span>proxy الحماية (protection)</span> "
+ },
+ {
+  "en": "Virtual proxy",
+  "ar": " <span>proxy افتراضيّ (virtual)</span> "
+ },
+ {
+  "en": "Remote proxy",
+  "ar": " <span>proxy عن بُعد (remote)</span> "
+ },
+ {
+  "en": "It's not a proxy",
+  "ar": " <span>ليس proxy</span> "
+ },
+ {
+  "en": "Proxies come in flavors by intent: virtual (lazy/expensive creation), remote (stand-in for a networked object), protection (access control/authorization), and caching/smart-reference (memoize results, count references). All share the subject's interface.",
+  "ar": " <span>الـ proxies نكهات بحسب المقصد: افتراضيّ (إنشاء كسول/مكلف)، عن بُعد (بديل لكائن على الشبكة)، حماية (تحكّم في الوصول/مصادقة)، وتخبئة/مرجع ذكيّ (حفظ النتائج، عدّ المراجع). وكلها تتشارك واجهة الموضوع.</span> "
+ }
 ]

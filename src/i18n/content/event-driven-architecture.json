@@ -1,57 +1,222 @@
 [
-  "<span>📣 تشبيه</span>",
-  "النظام المدفوع بالأوامر مدير يتّصل بكل عامل: «أنت، افعل هذا؛ أنت، افعل ذاك». والنظام المدفوع بالأحداث مكتب يُعلِن فيه أحدٌ «شُحِن الطلب!» فيتفاعل من يهتمّ — الفوترة تُسجِّل الفاتورة، والمستودع يحدّث المخزون، والبريد يُشعِر الزبون — دون أن يعرف المُعلِن أو ينتظر أيًّا منهم. وإضافة تفاعل جديد (فحص احتيال) تعني إضافة مُستمِع جديد، لا تعديل المُعلِن. النظام ينمو بإضافة آذان، لا بإعادة توصيل اتصالات.",
-  "الأوامر مقابل الأحداث",
-  "القلب الذهنيّ لـ EDA من <em>استدعاء</em> الخدمات إلى <em>التفاعل</em> مع الحقائق:",
-  "<strong>أمر</strong> — «PlaceOrder»: طلب أمريّ لمعالِج واحد يستطيع قبوله أو رفضه.",
-  "<strong>حدث</strong> — «OrderPlaced»: سجلّ لا يتغيّر بأن شيئًا <em>وقع</em>، منشور لصفر أو كثير من المشترِكين يتفاعل كلٌّ باستقلال.",
-  "إضافة فحص الاحتيال مشترِك جديد — وخدمة الطلب لا تتغيّر. ذلك فكّ الاقتران الذي يشتريه EDA.",
-  "شاهِده: تخزين الأحداث (event sourcing)",
-  "في <strong>تخزين الأحداث</strong>، سجلّ الأحداث <em>هو</em> مصدر الحقيقة، والحالة الحالية تُشتقّ بـ <strong>طيّها</strong>. هذا يعمل هنا — رصيد حساب مُعاد بناؤه من تاريخ أحداثه، حتميًّا:",
-  "الرصيد لا يُخزَّن أبدًا — إنه <code>fold(events)</code>. ذلك يعطي <strong>أثر تدقيق</strong> كاملًا، والقدرة على <strong>السفر زمنيًّا</strong> لأي حالة ماضية، واشتقاق <strong>إسقاطات</strong> جديدة (نماذج قراءة) بإعادة تشغيل السجلّ بشكل مختلف. والكلفة تعقيد حقيقيّ، فاحفظه لمجالات يهمّ فيها التاريخ (مالية، تدقيق، دفاتر).",
-  "CQRS والاتّساق النهائيّ",
-  "تخزين الأحداث يقترن بـ <strong>CQRS</strong> (فصل مسؤولية الأمر عن الاستعلام): <strong>نموذج الكتابة</strong> يُلحِق الأحداث؛ و<strong>نماذج القراءة</strong> إسقاطات مُحسَّنة للاستعلام مبنية باستهلاك تلك الأحداث. ولأن الإسقاطات تُحدَّث لامتزامنًا، يكون النظام <strong>متّسقًا نهائيًّا</strong> — نافذة وجيزة يعرف فيها جانب الكتابة شيئًا لم يُسقِطه جانب القراءة بعد. تصمّم له: أظهِر «قيد المعالجة»، تحمّل تقادمًا طفيفًا، ولا تفترض أبدًا أن تابعًا تفاعل لحظة نشرك.",
-  "تنسيق سيور العمل متعدّدة الخطوات يكون عندها إما <strong>تصميم رقص (choreography)</strong> (تتفاعل الخدمات مع أحداث بعضها، مفكوكة الاقتران تمامًا) أو <strong>تنسيق مركزيّ (orchestration)</strong> (مُنسِّق يقود الخطوات صراحةً) — المحور نفسه الذي يجلس عليه <a href=\"/cloud/distributed-transactions/\">نمط الـ saga</a>.",
-  "<span>🐹 الأحداث حقائق لا تتغيّر — انمذِجها كذلك</span>",
-  "عامِل الأحداث كسجلّات تُلحَق-فقط، ماضية، لا تتغيّر: سمِّها بصيغة الماضي (<code>OrderPlaced</code>، لا <code>PlaceOrder</code>)، لا تُغيّر حدثًا منشورًا أبدًا، وأصدِر نُسَخًا من مخطّطات أحداثك كي تظل الأحداث القديمة تُعاد تشغيلها مع تطوّر الصيغة (أضِف حقولًا، لا تعِد استخدامها). في Go، الأحداث structs عادية تُسلسَل إلى JSON/protobuf على السلك؛ وواجهة بمجموعة مغلقة من أنواع الأحداث زائد <code>switch</code> في <code>Apply</code> تنمذِج الطيّ بنظافة. والانضباط الذي يجعل EDA يعمل معاملة السجلّ كتاريخ تُلحِق به لكن لا تعيد كتابته أبدًا.",
-  "<span>⚠️ EDA يقايض البساطة بفكّ الاقتران — لا تلجأ إليه بلا تفكير</span>",
-  "المعمارية المدفوعة بالأحداث وتخزين الأحداث قويّان لكنهما يضيفان كلفةً حقيقية: اتّساق نهائيّ تفكّر فيه، وتنقيح أصعب (التدفّق ضمنيّ عبر مُستمِعين كثيرين)، وإصدار مخطّطات الأحداث، ومعالجة التكرار/الترتيب، وتعقيد تشغيليّ. لتطبيق CRUD باحتياجات بسيطة متزامنة، قاعدة بيانات عادية واستدعاءات مباشرة أوضح وصحيحة. الجأ إلى EDA حين تحتاج فعلًا فكّ اقتران، أو توسّعًا مستقلًّا، أو تاريخ تدقيق، أو تفاعلات كثيرة مع حقيقة واحدة — لا لأنه يبدو متقدّمًا. الجزء الأصعب ليس نشر الأحداث؛ بل العيش مع الاتّساق النهائيّ.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — النقل الذي تسافر عليه الأحداث.",
-  "<a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a> — نشر الأحداث بموثوقية مع كتابة بياناتك.",
-  "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — sagas لسيور العمل متعدّدة الخدمات.",
-  "<a href=\"/stdlib/encoding-json/\">Encoding/JSON (المكتبة القياسية)</a> — تسلسل الأحداث على السلك.",
-  "التالي: نشر الأحداث دون فقدانها — <a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين أمر وحدث؟</span> ",
-  " <span>الأمر طلب لفِعل شيء (أمريّ، يمكن رفضه)؛ والحدث سجلّ بأن شيئًا وقع (صيغة ماضٍ، حقيقة لا تتغيّر)</span> ",
-  " <span>إنهما الرسالة نفسها</span> ",
-  " <span>الأمر لامتزامن؛ والحدث متزامن</span> ",
-  " <span>الأحداث للتسجيل فقط</span> ",
-  " <span>الأمر ('PlaceOrder') مُوجَّه لمعالِج واحد قد يقبله أو يرفضه. والحدث ('OrderPlaced') عبارة حقيقة لا تتغيّر، منشورة لمن يهتمّ — صفر أو كثير من المشترِكين يتفاعل. الأوامر تعبّر عن نية ويمكن أن تفشل؛ والأحداث تعبّر عن تاريخ ولا يمكن 'رفضها' (وقعت أصلًا). وEDA يقلب الأنظمة من استدعاء بعضها إلى التفاعل مع أحداث بعضها.</span> ",
-  " 2.\n<span>ما هو تخزين الأحداث (event sourcing)؟</span> ",
-  " <span>تخزين تسلسل الأحداث كمصدر الحقيقة، واشتقاق الحالة الحالية بإعادة تشغيلها (طيّها) — بدل تخزين أحدث حالة فقط</span> ",
-  " <span>تسجيل الأحداث في ملفّ للتنقيح</span> ",
-  " <span>إرسال الأحداث عبر طابور</span> ",
-  " <span>تعمية تيار الأحداث</span> ",
-  " <span>بدل UPDATE يكتب فوق الرصيد، يُلحِق تخزين الأحداث أحداثًا (Deposited 100، Withdrew 30) ويحسب الرصيد بطيّها. وسجلّ الأحداث مصدر الحقيقة، مُعطيًا أثر تدقيق كاملًا، والقدرة على إعادة بناء الحالة أو اشتقاق إسقاطات جديدة، والسفر زمنيًّا لأي حالة ماضية. والكلفة تعقيد وأن الحالة الحالية حساب، لا صفّ.</span> ",
-  " 3.\n<span>ماذا يفصل CQRS؟</span> ",
-  " <span>نموذج الكتابة (أوامر تغيّر الحالة) عن نموذج القراءة (استعلامات) — غالبًا بمخطّطات/مخازن مختلفة مُحسَّنة لكلٍّ</span> ",
-  " <span>العميل عن الخادم</span> ",
-  " <span>التعمية عن الضغط</span> ",
-  " <span>قاعدتا بيانات مختلفتان يجب أن تبقيا متطابقتين بايتًا</span> ",
-  " <span>CQRS (فصل مسؤولية الأمر عن الاستعلام) يستخدم نماذج منفصلة للكتابة والقراءة. الكتابات تمرّ عبر معالِجات أوامر (وغالبًا سجلّ أحداث)؛ والقراءات تأتي من إسقاطات/مناظير مُحسَّنة للاستعلام مبنية من تلك الأحداث. ويقترن طبيعيًّا بتخزين الأحداث ويتيح لكل جانب التوسّع والتشكّل باستقلال — بكلفة اتّساق نهائيّ بين جانبَي الكتابة والقراءة.</span> ",
-  " 4.\n<span>الأنظمة المدفوعة بالأحداث 'متّسقة نهائيًّا'. ماذا يعني ذلك عمليًّا؟</span> ",
-  " <span>بعد تغيير، تتقارب أجزاء النظام المختلفة إلى الحالة الجديدة بعد بعض التأخير — ليست متّسقة فورًا، فيجب أن تصمّم للنافذة البينية</span> ",
-  " <span>النظام غير متّسق دائمًا</span> ",
-  " <span>الاتّساق مستحيل</span> ",
-  " <span>يعني أن البيانات لا تُحفَظ أبدًا</span> ",
-  " <span>لأن الخدمات تتفاعل مع الأحداث لامتزامنًا، ثمّة نافذة تعرف فيها خدمة الطلب عن طلب لكن نموذج القراءة / خدمة المخزون لم يعالج الحدث بعد. تتقارب 'نهائيًّا' (عادةً ميلي ثوانٍ). تصمّم حولها: الواجهة تُظهِر 'قيد المعالجة'، والقراءات تتحمّل تقادمًا طفيفًا، ولا تفترض أن تابعًا تفاعل لحظة نشرك. هذه المقايضة الجوهرية لفكّ الاقتران.</span> ",
-  " 5.\n<span>تصميم الرقص مقابل التنسيق المركزيّ لتنسيق سير عمل مدفوع بالأحداث؟</span> ",
-  " <span>تصميم الرقص: تتفاعل الخدمات مع أحداث بعضها بلا مُنسِّق مركزيّ (مفكوك الاقتران، لكن التدفّق ضمنيّ)؛ التنسيق المركزيّ: مُنسِّق مركزيّ يوجّه كل خطوة (تدفّق صريح، لكن مُنسِّق تصونه)</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>تصميم الرقص يتطلّب قاعدة بيانات؛ والتنسيق لا</span> ",
-  " <span>التنسيق يعني عدم استخدام أحداث</span> ",
-  " <span>في تصميم الرقص تُصغي كل خدمة لأحداث وتُصدِر خاصّتها، فينبثق سير العمل من تفاعلات محلية — مفكوك الاقتران أقصى، لكن التدفّق الطرف-لطرف صعب الرؤية والتنقيح. وفي التنسيق المركزيّ يقود مُنسِّق (غالبًا مُنسِّق saga) صراحةً 'افعل الخطوة 1، ثم 2، ثم 3'، مُظهِرًا التدفّق وأسهل لإدارة التعويضات، بكلفة مكوّن مركزيّ. وكثير من الأنظمة تمزج كليهما.</span> "
+ {
+  "en": "📣 Analogy",
+  "ar": "<span>📣 تشبيه</span>"
+ },
+ {
+  "en": "A command-driven system is a manager phoning each worker: “you, do this; you, do that.” An event-driven system is an office where someone announces “the order shipped!” and whoever cares reacts — billing files the invoice, the warehouse updates stock, email notifies the customer — without the announcer knowing or waiting for any of them. Adding a new reaction (fraud check) means adding a new listener, not editing the announcer. The system grows by adding ears, not rewiring calls.",
+  "ar": "النظام المدفوع بالأوامر مدير يتّصل بكل عامل: «أنت، افعل هذا؛ أنت، افعل ذاك». والنظام المدفوع بالأحداث مكتب يُعلِن فيه أحدٌ «شُحِن الطلب!» فيتفاعل من يهتمّ — الفوترة تُسجِّل الفاتورة، والمستودع يحدّث المخزون، والبريد يُشعِر الزبون — دون أن يعرف المُعلِن أو ينتظر أيًّا منهم. وإضافة تفاعل جديد (فحص احتيال) تعني إضافة مُستمِع جديد، لا تعديل المُعلِن. النظام ينمو بإضافة آذان، لا بإعادة توصيل اتصالات."
+ },
+ {
+  "en": "Commands vs events",
+  "ar": "الأوامر مقابل الأحداث"
+ },
+ {
+  "en": "The mental flip of EDA is from calling services to reacting to facts:",
+  "ar": "القلب الذهنيّ لـ EDA من <em>استدعاء</em> الخدمات إلى <em>التفاعل</em> مع الحقائق:"
+ },
+ {
+  "en": "Command — “PlaceOrder”: an imperative request to one handler that can accept or reject it.",
+  "ar": "<strong>أمر</strong> — «PlaceOrder»: طلب أمريّ لمعالِج واحد يستطيع قبوله أو رفضه."
+ },
+ {
+  "en": "Event — “OrderPlaced”: an immutable record that something happened, published to zero or many subscribers who each react independently.",
+  "ar": "<strong>حدث</strong> — «OrderPlaced»: سجلّ لا يتغيّر بأن شيئًا <em>وقع</em>، منشور لصفر أو كثير من المشترِكين يتفاعل كلٌّ باستقلال."
+ },
+ {
+  "en": "Adding the fraud check is a new subscriber — the order service doesn’t change. That’s the decoupling EDA buys.",
+  "ar": "إضافة فحص الاحتيال مشترِك جديد — وخدمة الطلب لا تتغيّر. ذلك فكّ الاقتران الذي يشتريه EDA."
+ },
+ {
+  "en": "See it: event sourcing",
+  "ar": "شاهِده: تخزين الأحداث (event sourcing)"
+ },
+ {
+  "en": "In event sourcing, the log of events is the source of truth, and current state is derived by folding them. This runs here — an account balance rebuilt from its event history, deterministically:",
+  "ar": "في <strong>تخزين الأحداث</strong>، سجلّ الأحداث <em>هو</em> مصدر الحقيقة، والحالة الحالية تُشتقّ بـ <strong>طيّها</strong>. هذا يعمل هنا — رصيد حساب مُعاد بناؤه من تاريخ أحداثه، حتميًّا:"
+ },
+ {
+  "en": "The balance is never stored — it’s fold(events). That gives a complete audit trail, the ability to time-travel to any past state, and to derive new projections (read models) by replaying the log differently. The cost is real complexity, so reserve it for domains where history matters (finance, audit, ledgers).",
+  "ar": "الرصيد لا يُخزَّن أبدًا — إنه <code>fold(events)</code>. ذلك يعطي <strong>أثر تدقيق</strong> كاملًا، والقدرة على <strong>السفر زمنيًّا</strong> لأي حالة ماضية، واشتقاق <strong>إسقاطات</strong> جديدة (نماذج قراءة) بإعادة تشغيل السجلّ بشكل مختلف. والكلفة تعقيد حقيقيّ، فاحفظه لمجالات يهمّ فيها التاريخ (مالية، تدقيق، دفاتر)."
+ },
+ {
+  "en": "CQRS and eventual consistency",
+  "ar": "CQRS والاتّساق النهائيّ"
+ },
+ {
+  "en": "Event sourcing pairs with CQRS (Command Query Responsibility Segregation): the write model appends events; read models are query-optimized projections built by consuming those events. Because projections update asynchronously, the system is eventually consistent — a brief window where the write side knows something the read side hasn’t projected yet. You design for it: show “processing”, tolerate slight staleness, and never assume a downstream reacted the instant you published.",
+  "ar": "تخزين الأحداث يقترن بـ <strong>CQRS</strong> (فصل مسؤولية الأمر عن الاستعلام): <strong>نموذج الكتابة</strong> يُلحِق الأحداث؛ و<strong>نماذج القراءة</strong> إسقاطات مُحسَّنة للاستعلام مبنية باستهلاك تلك الأحداث. ولأن الإسقاطات تُحدَّث لامتزامنًا، يكون النظام <strong>متّسقًا نهائيًّا</strong> — نافذة وجيزة يعرف فيها جانب الكتابة شيئًا لم يُسقِطه جانب القراءة بعد. تصمّم له: أظهِر «قيد المعالجة»، تحمّل تقادمًا طفيفًا، ولا تفترض أبدًا أن تابعًا تفاعل لحظة نشرك."
+ },
+ {
+  "en": "Coordinating multi-step workflows is then either choreography (services react to each other’s events, fully decoupled) or orchestration (a coordinator drives the steps explicitly) — the same axis the saga pattern sits on.",
+  "ar": "تنسيق سيور العمل متعدّدة الخطوات يكون عندها إما <strong>تصميم رقص (choreography)</strong> (تتفاعل الخدمات مع أحداث بعضها، مفكوكة الاقتران تمامًا) أو <strong>تنسيق مركزيّ (orchestration)</strong> (مُنسِّق يقود الخطوات صراحةً) — المحور نفسه الذي يجلس عليه <a href=\"/cloud/distributed-transactions/\">نمط الـ saga</a>."
+ },
+ {
+  "en": "🐹 Events are immutable facts — model them that way",
+  "ar": "<span>🐹 الأحداث حقائق لا تتغيّر — انمذِجها كذلك</span>"
+ },
+ {
+  "en": "Treat events as append-only, past-tense, immutable records: name them in the past tense (OrderPlaced, not PlaceOrder), never mutate a published event, and version your event schemas so old events still replay as the format evolves (add fields, don’t repurpose them). In Go, events are plain structs serialized to JSON/protobuf on the wire; an interface with a sealed set of event types plus a switch in Apply models the fold cleanly. The discipline that makes EDA work is treating the log as history you can append to but never rewrite.",
+  "ar": "عامِل الأحداث كسجلّات تُلحَق-فقط، ماضية، لا تتغيّر: سمِّها بصيغة الماضي (<code>OrderPlaced</code>، لا <code>PlaceOrder</code>)، لا تُغيّر حدثًا منشورًا أبدًا، وأصدِر نُسَخًا من مخطّطات أحداثك كي تظل الأحداث القديمة تُعاد تشغيلها مع تطوّر الصيغة (أضِف حقولًا، لا تعِد استخدامها). في Go، الأحداث structs عادية تُسلسَل إلى JSON/protobuf على السلك؛ وواجهة بمجموعة مغلقة من أنواع الأحداث زائد <code>switch</code> في <code>Apply</code> تنمذِج الطيّ بنظافة. والانضباط الذي يجعل EDA يعمل معاملة السجلّ كتاريخ تُلحِق به لكن لا تعيد كتابته أبدًا."
+ },
+ {
+  "en": "⚠️ EDA trades simplicity for decoupling — don't reach for it reflexively",
+  "ar": "<span>⚠️ EDA يقايض البساطة بفكّ الاقتران — لا تلجأ إليه بلا تفكير</span>"
+ },
+ {
+  "en": "Event-driven architecture and event sourcing are powerful but add real cost: eventual consistency to reason about, harder debugging (the flow is implicit across many listeners), event schema versioning, duplicate/ordering handling, and operational complexity. For a CRUD app with simple, synchronous needs, a plain database and direct calls are clearer and correct. Reach for EDA when you genuinely need decoupling, independent scaling, audit history, or many reactions to one fact — not because it sounds advanced. The hardest part isn’t publishing events; it’s living with eventual consistency.",
+  "ar": "المعمارية المدفوعة بالأحداث وتخزين الأحداث قويّان لكنهما يضيفان كلفةً حقيقية: اتّساق نهائيّ تفكّر فيه، وتنقيح أصعب (التدفّق ضمنيّ عبر مُستمِعين كثيرين)، وإصدار مخطّطات الأحداث، ومعالجة التكرار/الترتيب، وتعقيد تشغيليّ. لتطبيق CRUD باحتياجات بسيطة متزامنة، قاعدة بيانات عادية واستدعاءات مباشرة أوضح وصحيحة. الجأ إلى EDA حين تحتاج فعلًا فكّ اقتران، أو توسّعًا مستقلًّا، أو تاريخ تدقيق، أو تفاعلات كثيرة مع حقيقة واحدة — لا لأنه يبدو متقدّمًا. الجزء الأصعب ليس نشر الأحداث؛ بل العيش مع الاتّساق النهائيّ."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Message queues — the transport events travel on.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — النقل الذي تسافر عليه الأحداث."
+ },
+ {
+  "en": "The outbox pattern — publishing events reliably with your data write.",
+  "ar": "<a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a> — نشر الأحداث بموثوقية مع كتابة بياناتك."
+ },
+ {
+  "en": "Distributed transactions — sagas for multi-service workflows.",
+  "ar": "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — sagas لسيور العمل متعدّدة الخدمات."
+ },
+ {
+  "en": "Encoding/JSON (stdlib) — serializing events on the wire.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">Encoding/JSON (المكتبة القياسية)</a> — تسلسل الأحداث على السلك."
+ },
+ {
+  "en": "Next: publishing events without losing them — the outbox pattern.",
+  "ar": "التالي: نشر الأحداث دون فقدانها — <a href=\"/cloud/the-outbox-pattern/\">نمط صندوق الصادر</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between a command and an event?",
+  "ar": " 1.\n<span>ما الفرق بين أمر وحدث؟</span> "
+ },
+ {
+  "en": "A command is a request to DO something (imperative, can be rejected); an event is a record that something HAPPENED (past tense, immutable fact)",
+  "ar": " <span>الأمر طلب لفِعل شيء (أمريّ، يمكن رفضه)؛ والحدث سجلّ بأن شيئًا وقع (صيغة ماضٍ، حقيقة لا تتغيّر)</span> "
+ },
+ {
+  "en": "They are the same message",
+  "ar": " <span>إنهما الرسالة نفسها</span> "
+ },
+ {
+  "en": "A command is async; an event is sync",
+  "ar": " <span>الأمر لامتزامن؛ والحدث متزامن</span> "
+ },
+ {
+  "en": "Events are only for logging",
+  "ar": " <span>الأحداث للتسجيل فقط</span> "
+ },
+ {
+  "en": "A command ('PlaceOrder') is directed at one handler that may accept or reject it. An event ('OrderPlaced') is an immutable statement of fact, published to whoever cares — zero or many subscribers react. Commands express intent and can fail; events express history and can't be 'rejected' (they already happened). EDA flips systems from calling each other to reacting to each other's events.",
+  "ar": " <span>الأمر ('PlaceOrder') مُوجَّه لمعالِج واحد قد يقبله أو يرفضه. والحدث ('OrderPlaced') عبارة حقيقة لا تتغيّر، منشورة لمن يهتمّ — صفر أو كثير من المشترِكين يتفاعل. الأوامر تعبّر عن نية ويمكن أن تفشل؛ والأحداث تعبّر عن تاريخ ولا يمكن 'رفضها' (وقعت أصلًا). وEDA يقلب الأنظمة من استدعاء بعضها إلى التفاعل مع أحداث بعضها.</span> "
+ },
+ {
+  "en": "2.What is event sourcing?",
+  "ar": " 2.\n<span>ما هو تخزين الأحداث (event sourcing)؟</span> "
+ },
+ {
+  "en": "Storing the sequence of events as the source of truth, and deriving current state by replaying (folding) them — instead of storing only the latest state",
+  "ar": " <span>تخزين تسلسل الأحداث كمصدر الحقيقة، واشتقاق الحالة الحالية بإعادة تشغيلها (طيّها) — بدل تخزين أحدث حالة فقط</span> "
+ },
+ {
+  "en": "Logging events to a file for debugging",
+  "ar": " <span>تسجيل الأحداث في ملفّ للتنقيح</span> "
+ },
+ {
+  "en": "Sending events over a queue",
+  "ar": " <span>إرسال الأحداث عبر طابور</span> "
+ },
+ {
+  "en": "Encrypting the event stream",
+  "ar": " <span>تعمية تيار الأحداث</span> "
+ },
+ {
+  "en": "Instead of an UPDATE that overwrites the balance, event sourcing appends events (Deposited 100, Withdrew 30) and computes the balance by folding them. The event log is the source of truth, giving a complete audit trail, the ability to rebuild state or derive new projections, and time-travel to any past state. The cost is complexity and that current state is a computation, not a row.",
+  "ar": " <span>بدل UPDATE يكتب فوق الرصيد، يُلحِق تخزين الأحداث أحداثًا (Deposited 100، Withdrew 30) ويحسب الرصيد بطيّها. وسجلّ الأحداث مصدر الحقيقة، مُعطيًا أثر تدقيق كاملًا، والقدرة على إعادة بناء الحالة أو اشتقاق إسقاطات جديدة، والسفر زمنيًّا لأي حالة ماضية. والكلفة تعقيد وأن الحالة الحالية حساب، لا صفّ.</span> "
+ },
+ {
+  "en": "3.What does CQRS separate?",
+  "ar": " 3.\n<span>ماذا يفصل CQRS؟</span> "
+ },
+ {
+  "en": "The write model (commands that change state) from the read model (queries) — often with different schemas/stores optimized for each",
+  "ar": " <span>نموذج الكتابة (أوامر تغيّر الحالة) عن نموذج القراءة (استعلامات) — غالبًا بمخطّطات/مخازن مختلفة مُحسَّنة لكلٍّ</span> "
+ },
+ {
+  "en": "The client from the server",
+  "ar": " <span>العميل عن الخادم</span> "
+ },
+ {
+  "en": "Encryption from compression",
+  "ar": " <span>التعمية عن الضغط</span> "
+ },
+ {
+  "en": "Two different databases that must stay byte-identical",
+  "ar": " <span>قاعدتا بيانات مختلفتان يجب أن تبقيا متطابقتين بايتًا</span> "
+ },
+ {
+  "en": "CQRS (Command Query Responsibility Segregation) uses separate models for writing and reading. Writes go through command handlers (and often an event log); reads come from query-optimized projections/views built from those events. It pairs naturally with event sourcing and lets each side scale and be shaped independently — at the cost of eventual consistency between write and read sides.",
+  "ar": " <span>CQRS (فصل مسؤولية الأمر عن الاستعلام) يستخدم نماذج منفصلة للكتابة والقراءة. الكتابات تمرّ عبر معالِجات أوامر (وغالبًا سجلّ أحداث)؛ والقراءات تأتي من إسقاطات/مناظير مُحسَّنة للاستعلام مبنية من تلك الأحداث. ويقترن طبيعيًّا بتخزين الأحداث ويتيح لكل جانب التوسّع والتشكّل باستقلال — بكلفة اتّساق نهائيّ بين جانبَي الكتابة والقراءة.</span> "
+ },
+ {
+  "en": "4.Event-driven systems are 'eventually consistent.' What does that mean in practice?",
+  "ar": " 4.\n<span>الأنظمة المدفوعة بالأحداث 'متّسقة نهائيًّا'. ماذا يعني ذلك عمليًّا؟</span> "
+ },
+ {
+  "en": "After a change, different parts of the system converge to the new state after some delay — they're not instantly consistent, so you must design for the in-between window",
+  "ar": " <span>بعد تغيير، تتقارب أجزاء النظام المختلفة إلى الحالة الجديدة بعد بعض التأخير — ليست متّسقة فورًا، فيجب أن تصمّم للنافذة البينية</span> "
+ },
+ {
+  "en": "The system is permanently inconsistent",
+  "ar": " <span>النظام غير متّسق دائمًا</span> "
+ },
+ {
+  "en": "Consistency is impossible",
+  "ar": " <span>الاتّساق مستحيل</span> "
+ },
+ {
+  "en": "It means data is never saved",
+  "ar": " <span>يعني أن البيانات لا تُحفَظ أبدًا</span> "
+ },
+ {
+  "en": "Because services react to events asynchronously, there's a window where the order service knows about an order but the read model / inventory service hasn't processed the event yet. They converge 'eventually' (usually milliseconds). You design around it: the UI shows 'processing', reads tolerate slight staleness, and you don't assume a downstream has reacted the instant you publish. This is the core trade for decoupling.",
+  "ar": " <span>لأن الخدمات تتفاعل مع الأحداث لامتزامنًا، ثمّة نافذة تعرف فيها خدمة الطلب عن طلب لكن نموذج القراءة / خدمة المخزون لم يعالج الحدث بعد. تتقارب 'نهائيًّا' (عادةً ميلي ثوانٍ). تصمّم حولها: الواجهة تُظهِر 'قيد المعالجة'، والقراءات تتحمّل تقادمًا طفيفًا، ولا تفترض أن تابعًا تفاعل لحظة نشرك. هذه المقايضة الجوهرية لفكّ الاقتران.</span> "
+ },
+ {
+  "en": "5.Choreography vs orchestration for coordinating an event-driven workflow?",
+  "ar": " 5.\n<span>تصميم الرقص مقابل التنسيق المركزيّ لتنسيق سير عمل مدفوع بالأحداث؟</span> "
+ },
+ {
+  "en": "Choreography: services react to each other's events with no central coordinator (decoupled, but flow is implicit); orchestration: a central coordinator directs each step (explicit flow, but a coordinator to maintain)",
+  "ar": " <span>تصميم الرقص: تتفاعل الخدمات مع أحداث بعضها بلا مُنسِّق مركزيّ (مفكوك الاقتران، لكن التدفّق ضمنيّ)؛ التنسيق المركزيّ: مُنسِّق مركزيّ يوجّه كل خطوة (تدفّق صريح، لكن مُنسِّق تصونه)</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Choreography requires a database; orchestration doesn't",
+  "ar": " <span>تصميم الرقص يتطلّب قاعدة بيانات؛ والتنسيق لا</span> "
+ },
+ {
+  "en": "Orchestration means no events are used",
+  "ar": " <span>التنسيق يعني عدم استخدام أحداث</span> "
+ },
+ {
+  "en": "In choreography each service listens for events and emits its own, so the workflow emerges from local reactions — maximally decoupled but the end-to-end flow is hard to see and debug. In orchestration a coordinator (often a saga orchestrator) explicitly drives 'do step 1, then 2, then 3', making the flow visible and easier to manage compensations, at the cost of a central component. Many systems mix both.",
+  "ar": " <span>في تصميم الرقص تُصغي كل خدمة لأحداث وتُصدِر خاصّتها، فينبثق سير العمل من تفاعلات محلية — مفكوك الاقتران أقصى، لكن التدفّق الطرف-لطرف صعب الرؤية والتنقيح. وفي التنسيق المركزيّ يقود مُنسِّق (غالبًا مُنسِّق saga) صراحةً 'افعل الخطوة 1، ثم 2، ثم 3'، مُظهِرًا التدفّق وأسهل لإدارة التعويضات، بكلفة مكوّن مركزيّ. وكثير من الأنظمة تمزج كليهما.</span> "
+ }
 ]

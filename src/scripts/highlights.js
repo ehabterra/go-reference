@@ -16,6 +16,7 @@ import {
   newId,
   HL_COLORS,
 } from '../lib/highlight-store';
+import { collectProseBlocks } from '../i18n/blocks.js';
 import { pushState, hlItem } from '../lib/state-sync';
 import { fetchStats, reportBlocks, statsOptedOut, setStatsOptOut } from '../lib/highlight-stats';
 import { t } from '../lib/i18n-client';
@@ -152,19 +153,13 @@ function wrapRange(index, start, end, hl) {
 
 const currentLang = () => (document.documentElement.dataset.lang === 'ar' ? 'ar' : 'en');
 
-// The page's translatable prose blocks, in document order. MUST mirror
-// i18nBlocks() in scripts/ui.js so block index N means the same paragraph in
-// either language — that positional alignment is what lets an English
-// highlight light up its Arabic counterpart.
+// The page's translatable prose blocks, in document order — the same set the
+// language toggle swaps, so block index N means the same paragraph in either
+// language. That alignment is what lets an English highlight light up its
+// Arabic counterpart (the toggle replaces each block's innerHTML in place, so
+// the elements, and therefore these indices, survive it).
 function proseBlocks() {
-  const body = getRoot();
-  if (!body) return [];
-  return Array.from(body.querySelectorAll('h2,h3,h4,p,li,.dp-opt')).filter(
-    (el) =>
-      !el.closest('pre, .dp-mermaid, .dp-pg, .dp-grid, .dp-pager, table') &&
-      !el.classList.contains('dp-card__intent') &&
-      (el.textContent || '').trim().length > 0
-  );
+  return collectProseBlocks(getRoot());
 }
 
 function blocksInRange(range) {

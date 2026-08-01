@@ -1,69 +1,270 @@
 [
-  "<span>🚦 تشبيه</span>",
-  "تمنحك معظم اللغات درجًا مليئًا بأدوات التكرار — <code>while</code> و<code>do-while</code> و<code>for</code> و<code>foreach</code>. أما Go فتمنحك مفكًّا واحدًا، <code>for</code>، يلائم كل برغي. كلمات مفتاحية أقل، وقرارات أقل، وكودٌ يُقرأ دائمًا بالطريقة نفسها. وهذا التبسيط ذاته يسري في بقية تحكّم التدفق في Go: حلقة واحدة، و<code>switch</code> لا ينساب (does not fall through)، و<code>defer</code> لمعالجة ”افعل هذا عند الخروج”.",
-  "الفلسفة: بنى قليلة، لا مفاجآت",
-  "تُبقي Go عمدًا مفرداتِ تحكّم التدفق صغيرة. هناك كلمة حلقة <strong>واحدة</strong>، و<code>switch</code> يكسر (breaks) افتراضيًا، وشروط تفرّع لا تحتاج إلى أقواس، وآلية واحدة — <code>defer</code> — للتنظيف. والهدف أن يقدر أي مبرمج Go على قراءة تحكّم تدفّق غيره بنظرة واحدة، دون نحوٍ ذكي يحتاج إلى فك تشفير. وكل ما يلي ما هو إلا تنويعٌ على حفنة من الصيغ.",
-  "خيطٌ يسري في كل هذه الصيغ هو <strong>نطاق الـ block (block scope)</strong>: إذ يمكن لكل من <code>if</code> و<code>for</code> و<code>switch</code> أن يبدأ بـ<em>عبارة init</em> قصيرة تعيش متغيراتها داخل تلك البنية فقط. وهذا يمنع المؤقتات — وخصوصًا <code>err</code> — من التسرّب إلى الدالة المحيطة.",
-  "if — مع init اختياري",
-  "لا يأخذ <code>if</code> أقواسًا حول شرطه، وبإمكانه تنفيذ عبارة قصيرة أولًا. وأي متغيرات تُصرّح عنها تلك العبارة تكون منحصرة في نطاق الـ <code>if</code> <em>وأيضًا</em> فروع الـ <code>else</code> الخاصة به، ولا شيء سواها:",
-  "صيغة الـ init موجودة في كل مكان في Go. فهي تقرن استدعاءً باختبار نتيجته وتحصر النتيجة في أصغر نطاق ممكن — فلا يمكن لـ <code>err</code> من عملية أن يُقرأ (أو يُظلَّل) بالخطأ من العملية التالية.",
-  "for — الحلقة الوحيدة",
-  "كلمة مفتاحية واحدة، أربع أشكال. الثلاثة الأولى هي حلقة بنمط C مع إسقاط الجمل تدريجيًا؛ والرابع هو <code>range</code>:",
-  "<code>continue</code> يتخطّى إلى التكرار التالي؛ و<code>break</code> يخرج من الحلقة. وعبارة الـ post (أي <code>i++</code>) تُنفَّذ <em>بعد</em> الجسم و<em>قبل</em> اختبار الشرط التالي.",
-  "range على كل شيء",
-  "يتكيّف <code>range</code> مع ما تكرّر عليه. ويعني متغيرا الحلقة أشياء مختلفة بحسب النوع، ويمكنك إسقاط ما لا تحتاجه منهما بـ <code>_</code> (أو حذفهما كليًا). ولاحظ أن التكرار على <strong>map</strong> يزور المفاتيح بترتيب <em>عشوائي</em> عن تصميم — فلا تعتمد عليه أبدًا.",
-  "منذ <strong>Go 1.23</strong>، يقبل <code>range</code> أيضًا <strong>دالة مكرِّر (iterator function)</strong> — دالة من النوع <code>iter.Seq[V]</code> أو <code>iter.Seq2[K, V]</code> (ما يُسمى ”range-over-func”). وهذا يتيح لأنواعك الخاصة ولمساعِدات حزمتي <code>slices</code>/<code>maps</code> (<code>slices.All</code>، <code>maps.Keys</code>، …) أن تقود حلقة <code>for range</code> تمامًا كأي مجموعة مدمجة، دون تجسيد slice.",
-  "switch — تفرّع متعدد المسارات نظيف",
-  "يكسر <code>switch</code> في Go تلقائيًا بعد كل case (لا حاجة إلى <code>break</code>)، فيُقرأ بنظافة. ويأتي بنكهات عدة، جميعها معروضة هنا: <strong>switch تعبيري (expression switch)</strong> يقارن قيمة، و<strong>switch بلا وسم (tagless switch)</strong> (دون شرط — سلسلة <code>if/else if</code> أنيقة)، و<strong>cases متعددة القيم</strong> مجمّعة بالفواصل، و<strong>عبارة init</strong> اختيارية، وكلمة <strong><code>fallthrough</code></strong> الصريحة للحالة النادرة التي تريد فيها استمرارًا بنمط C:",
-  "<strong>switch النوع (type switch)</strong> صيغة خاصة تتفرّع بحسب <em>النوع الديناميكي (dynamic type)</em> لقيمة واجهة (interface) — بما في ذلك أنواع المؤشرات — رابطةً القيمة بمتغير جديد من النوع المُطابَق. وهو مشروح بتعمّق في <a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> و<a href=\"/fundamentals/interfaces/\">الواجهات</a>:",
-  "break وcontinue الموسومان",
-  "إن <code>break</code>/<code>continue</code> العادي لا يؤثر إلا في الحلقة <strong>الأعمق</strong>. وللقفز خارج (أو إعادة تشغيل) حلقة <em>خارجية</em> من عمق داخلها، أرفِق بها <strong>label</strong> وسمِّ الـ label. وهذا يغني عن رقصة متغير العَلَم (flag-variable) التي كنت ستحتاجها لولاه:",
-  "تعمل الـ labels أيضًا مع <code>goto</code>، لكن <code>goto</code> نادر في Go الاصطلاحية؛ فـ <code>break</code>/<code>continue</code> الموسومان يغطيان كل حاجة فعلية تقريبًا.",
-  "defer — التنظيف عند الخروج",
-  "يجدول <code>defer</code> استدعاء دالة لتُنفَّذ عند <strong>عودة الدالة المحيطة</strong> — بأي مسار، بما في ذلك <code>panic</code>. وهو كيف تعالج Go التنظيف دون <code>try/finally</code>: افتح موردًا وعجّل بـ <code>defer</code> لإغلاقه، فيعيش الاثنان جنبًا إلى جنب ولا يمكن نسيان الإغلاق. وهناك قاعدتان لا بد من إتقانهما:",
-  "<strong>تُنفَّذ الاستدعاءات المؤجَّلة بترتيب LIFO</strong> — آخر ما أُجِّل أول ما يُنفَّذ.",
-  "<strong>تُقيَّم المعاملات حين يُنفَّذ <code>defer</code></strong>، لا حين يُطلَق الاستدعاء أخيرًا. فالـ <em>استدعاء</em> مؤجَّل؛ أما الـ <em>معاملات</em> فتُلتقَط لقطةً فورًا.",
-  "يثبت الخرج كلتا القاعدتين: استدعاءات defer في <code>main</code> تطبع 3 و2 و1؛ وفي <code>demoArgEval</code>، التقط <code>defer fmt.Println(\"…\", i)</code> المباشر القيمة <code>i == 0</code>، بينما طبع الـ closure القيمة النهائية <code>i == 99</code>.",
-  "<span>⚠️ defer داخل حلقة</span>",
-  "<code>defer</code> مرتبط بالـ <strong>دالة</strong> لا بالـ block، فالـ <code>defer</code> داخل حلقة <code>for</code> <strong>لا</strong> يُنفَّذ في نهاية كل تكرار — بل تتراكم كل الاستدعاءات المؤجَّلة وتُطلَق فقط حين تعود <em>الدالة بأكملها</em>. افتح ألف ملف في حلقة بـ <code>defer f.Close()</code> فتُبقي ألف مقبض (handle) مفتوحًا في آنٍ واحد، ربما مستنزفًا حدّ نظام التشغيل. والحلول: أغلق صراحةً في نهاية كل تكرار، أو انقل جسم الحلقة إلى دالة خاصة به فيُطلَق <code>defer</code> كل استدعاء لكل تكرار:",
-  "احذر أيضًا من الجمع بين <code>defer</code> وقيم الإرجاع المسماة (named return values): إذ <em>يستطيع</em> closure مؤجَّل تعديل نتيجة مسماة قبل إرجاعها — قويٌ لتغليف الأخطاء، ومفاجئ إن لم يكن مقصودًا.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/variables-and-types/\">المتغيرات والأنواع</a> — عبارات init الخاصة بـ <code>:=</code> والتظليل الذي تمنعه قواعد النطاق.",
-  "<a href=\"/fundamentals/functions/\">الدوال</a> — القيم المُرجَعة المتعددة، والنتائج المسماة، وكيف يتفاعل <code>defer</code> معها.",
-  "<a href=\"/fundamentals/errors/\">الأخطاء</a> — نمط <code>if err != nil</code> الذي بُنيت صيغة الـ init لأجله.",
-  "<a href=\"/fundamentals/panic-recover/\">Panic وrecover</a> — كيف يستطيع استدعاء مؤجَّل اعتراض panic.",
-  "<a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> — صيغة type-switch بكاملها.",
-  "التالي: تجميع المنطق في وحدات قابلة لإعادة الاستخدام — <a href=\"/fundamentals/functions/\">الدوال</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كم كلمة مفتاحية للتكرار في Go؟</span> ",
-  " <span>واحدة — `for` يفعل كل شيء (while، واللانهائي، وrange، ونمط C)</span> ",
-  " <span>ثلاث — for وwhile وdo-while</span> ",
-  " <span>اثنتان — for وwhile</span> ",
-  " <span>أربع</span> ",
-  "<span>لدى Go كلمة حلقة واحدة بالضبط، `for`. أسقط الجمل لتحصل على حلقة while (`for cond {}`)، أو أسقط كل شيء لحلقة لانهائية (`for {}`)، أو استخدم `for range` للتكرار على المجموعات و(منذ Go 1.22) على الأعداد الصحيحة.</span>",
-  " 2.\n<span>ماذا يحدث بعد case مطابِق في `switch` بلغة Go؟</span> ",
-  " <span>يتوقف — لا انسياب تلقائي إلى الـ case التالي</span> ",
-  " <span>ينساب إلى الـ case التالي كما في C</span> ",
-  " <span>يعود إلى الأعلى في حلقة</span> ",
-  " <span>يُحدث panic ما لم تستخدم break</span> ",
-  "<span>تكسر switch في Go تلقائيًا بعد الـ case المطابِق — لا حاجة إلى `break`. وإن أردت فعلًا الاستمرار إلى الـ case التالي، فاستخدم كلمة `fallthrough` الصريحة، التي تقفز دون قيد أو شرط (ولا تعيد اختبار شرط الـ case التالي).</span>",
-  " 3.\n<span>متى تُقيَّم معاملات استدعاء مؤجَّل؟</span> ",
-  " <span>فورًا، حين تُنفَّذ عبارة `defer` — لا حين يُطلَق الاستدعاء عند العودة</span> ",
-  " <span>حين تعود الدالة</span> ",
-  " <span>أبدًا — فهي تُقرأ من جديد وقت الاستدعاء</span> ",
-  " <span>فقط إن أحدثت الدالة panic</span> ",
-  "<span>تُقيَّم معاملات دالة مؤجَّلة لحظة تنفيذ عبارة defer؛ ويُؤجَّل الاستدعاء نفسه فقط. فـ `defer fmt.Println(i)` يلتقط قيمة i الآن، رغم أن الطباعة تحدث لاحقًا. أما الـ closures فترى، بالمقابل، القيمة النهائية للمتغير.</span>",
-  " 4.\n<span>ما المميِّز في المتغير في `if v := f(); v &gt; 0 {`؟</span> ",
-  " <span>v منحصر في نطاق الـ if/else — ولا يتسرّب إلى الدالة المحيطة</span> ",
-  " <span>v عام (global)</span> ",
-  " <span>يجب أن يكون v من نوع bool</span> ",
-  " <span>إنه خطأ نحوي</span> ",
-  "<span>عبارة init الاختيارية تُصرّح عن متغيرات منحصرة في نطاق الـ if وكل فروع else الخاصة به — مثالية لنمط `if err := do(); err != nil {`، فتُبقي err خارج النطاق الأوسع. وتقبل switch وfor جملة init ذاتها.</span>",
-  " 5.\n<span>في الحلقات المتداخلة، كيف تخرج من الحلقة الخارجية من داخل الداخلية؟</span> ",
-  " <span>سمِّ الحلقة الخارجية بـ label واستخدم `break Label`</span> ",
-  " <span>الـ `break` العادي يخرج من كل الحلقات</span> ",
-  " <span>استخدم `return`</span> ",
-  " <span>استخدم `goto`</span> ",
-  "<span>إن `break`/`continue` العادي لا يؤثر إلا في الحلقة الأعمق. أرفِق label بالحلقة الخارجية (`outer:`) واكتب `break outer` أو `continue outer` لاستهدافها. وهذا هو البديل الاصطلاحي لمتغير العَلَم.</span>"
+ {
+  "en": "🚦 Analogy",
+  "ar": "<span>🚦 تشبيه</span>"
+ },
+ {
+  "en": "Most languages hand you a drawer full of looping tools — while, do-while, for, foreach. Go gives you one screwdriver, for, that fits every screw. Fewer keywords, fewer decisions, and code that always reads the same way. The same minimalism runs through the rest of Go’s control flow: one loop, a switch that doesn’t fall through, and defer to handle “do this on the way out.”",
+  "ar": "تمنحك معظم اللغات درجًا مليئًا بأدوات التكرار — <code>while</code> و<code>do-while</code> و<code>for</code> و<code>foreach</code>. أما Go فتمنحك مفكًّا واحدًا، <code>for</code>، يلائم كل برغي. كلمات مفتاحية أقل، وقرارات أقل، وكودٌ يُقرأ دائمًا بالطريقة نفسها. وهذا التبسيط ذاته يسري في بقية تحكّم التدفق في Go: حلقة واحدة، و<code>switch</code> لا ينساب (does not fall through)، و<code>defer</code> لمعالجة ”افعل هذا عند الخروج”."
+ },
+ {
+  "en": "The philosophy: few constructs, no surprises",
+  "ar": "الفلسفة: بنى قليلة، لا مفاجآت"
+ },
+ {
+  "en": "Go deliberately keeps its control-flow vocabulary tiny. There is one loop keyword, a switch that breaks by default, branch conditions that need no parentheses, and a single mechanism — defer — for cleanup. The goal is that any Go programmer can read any other’s control flow at a glance, with no clever syntax to decode. Everything below is a variation on a handful of forms.",
+  "ar": "تُبقي Go عمدًا مفرداتِ تحكّم التدفق صغيرة. هناك كلمة حلقة <strong>واحدة</strong>، و<code>switch</code> يكسر (breaks) افتراضيًا، وشروط تفرّع لا تحتاج إلى أقواس، وآلية واحدة — <code>defer</code> — للتنظيف. والهدف أن يقدر أي مبرمج Go على قراءة تحكّم تدفّق غيره بنظرة واحدة، دون نحوٍ ذكي يحتاج إلى فك تشفير. وكل ما يلي ما هو إلا تنويعٌ على حفنة من الصيغ."
+ },
+ {
+  "en": "A thread running through all of them is block scope: if, for, and switch can each begin with a short init statement whose variables live only inside that construct. This keeps temporaries — especially err — from leaking into the surrounding function.",
+  "ar": "خيطٌ يسري في كل هذه الصيغ هو <strong>نطاق الـ block (block scope)</strong>: إذ يمكن لكل من <code>if</code> و<code>for</code> و<code>switch</code> أن يبدأ بـ<em>عبارة init</em> قصيرة تعيش متغيراتها داخل تلك البنية فقط. وهذا يمنع المؤقتات — وخصوصًا <code>err</code> — من التسرّب إلى الدالة المحيطة."
+ },
+ {
+  "en": "if — with an optional init",
+  "ar": "if — مع init اختياري"
+ },
+ {
+  "en": "if takes no parentheses around its condition, and it can run a short statement first. Any variables that statement declares are scoped to the if and its else branches, and nowhere else:",
+  "ar": "لا يأخذ <code>if</code> أقواسًا حول شرطه، وبإمكانه تنفيذ عبارة قصيرة أولًا. وأي متغيرات تُصرّح عنها تلك العبارة تكون منحصرة في نطاق الـ <code>if</code> <em>وأيضًا</em> فروع الـ <code>else</code> الخاصة به، ولا شيء سواها:"
+ },
+ {
+  "en": "The init form is everywhere in Go. It pairs a call with the test of its result and confines the result to the smallest possible scope — so err from one operation can’t accidentally be read (or shadowed) by the next.",
+  "ar": "صيغة الـ init موجودة في كل مكان في Go. فهي تقرن استدعاءً باختبار نتيجته وتحصر النتيجة في أصغر نطاق ممكن — فلا يمكن لـ <code>err</code> من عملية أن يُقرأ (أو يُظلَّل) بالخطأ من العملية التالية."
+ },
+ {
+  "en": "for — the only loop",
+  "ar": "for — الحلقة الوحيدة"
+ },
+ {
+  "en": "One keyword, four shapes. The first three are the C-style loop with clauses progressively dropped; the fourth is range:",
+  "ar": "كلمة مفتاحية واحدة، أربع أشكال. الثلاثة الأولى هي حلقة بنمط C مع إسقاط الجمل تدريجيًا؛ والرابع هو <code>range</code>:"
+ },
+ {
+  "en": "continue skips to the next iteration; break exits the loop. The post statement (i++) runs after the body and before the next condition test.",
+  "ar": "<code>continue</code> يتخطّى إلى التكرار التالي؛ و<code>break</code> يخرج من الحلقة. وعبارة الـ post (أي <code>i++</code>) تُنفَّذ <em>بعد</em> الجسم و<em>قبل</em> اختبار الشرط التالي."
+ },
+ {
+  "en": "range over everything",
+  "ar": "range على كل شيء"
+ },
+ {
+  "en": "range adapts to what you iterate. The two loop variables mean different things per type, and you can drop the ones you don’t need with _ (or omit them entirely). Note that ranging over a map visits keys in random order by design — never rely on it.",
+  "ar": "يتكيّف <code>range</code> مع ما تكرّر عليه. ويعني متغيرا الحلقة أشياء مختلفة بحسب النوع، ويمكنك إسقاط ما لا تحتاجه منهما بـ <code>_</code> (أو حذفهما كليًا). ولاحظ أن التكرار على <strong>map</strong> يزور المفاتيح بترتيب <em>عشوائي</em> عن تصميم — فلا تعتمد عليه أبدًا."
+ },
+ {
+  "en": "Since Go 1.23, range also accepts an iterator function — a function of type iter.Seq[V] or iter.Seq2[K, V] (a “range-over-func”). This lets your own types and the slices/maps package helpers (slices.All, maps.Keys, …) drive a for range loop just like a built-in collection, without materializing a slice. It’s a whole topic of its own — see Iterators & range-over-func.",
+  "ar": "منذ <strong>Go 1.23</strong>، يقبل <code>range</code> أيضًا <strong>دالة مكرِّر (iterator function)</strong> — دالة من النوع <code>iter.Seq[V]</code> أو <code>iter.Seq2[K, V]</code> (ما يُسمى ”range-over-func”). وهذا يتيح لأنواعك الخاصة ولمساعِدات حزمتي <code>slices</code>/<code>maps</code> (<code>slices.All</code>، <code>maps.Keys</code>، …) أن تقود حلقة <code>for range</code> تمامًا كأي مجموعة مدمجة، دون تجسيد slice."
+ },
+ {
+  "en": "switch — clean multi-way branching",
+  "ar": "switch — تفرّع متعدد المسارات نظيف"
+ },
+ {
+  "en": "A Go switch breaks after each case automatically (no break), so it reads cleanly. It comes in several flavors, all on display here: an expression switch that compares a value, a tagless switch (no condition — a tidy if/else if chain), multi-value cases grouped with commas, an optional init statement, and the explicit fallthrough keyword for the rare case you want C-style continuation:",
+  "ar": "يكسر <code>switch</code> في Go تلقائيًا بعد كل case (لا حاجة إلى <code>break</code>)، فيُقرأ بنظافة. ويأتي بنكهات عدة، جميعها معروضة هنا: <strong>switch تعبيري (expression switch)</strong> يقارن قيمة، و<strong>switch بلا وسم (tagless switch)</strong> (دون شرط — سلسلة <code>if/else if</code> أنيقة)، و<strong>cases متعددة القيم</strong> مجمّعة بالفواصل، و<strong>عبارة init</strong> اختيارية، وكلمة <strong><code>fallthrough</code></strong> الصريحة للحالة النادرة التي تريد فيها استمرارًا بنمط C:"
+ },
+ {
+  "en": "A type switch is a special form that branches on the dynamic type of an interface value — including pointer types — binding the value to a new variable of the matched type. It’s covered in depth in type assertions and interfaces:",
+  "ar": "<strong>switch النوع (type switch)</strong> صيغة خاصة تتفرّع بحسب <em>النوع الديناميكي (dynamic type)</em> لقيمة واجهة (interface) — بما في ذلك أنواع المؤشرات — رابطةً القيمة بمتغير جديد من النوع المُطابَق. وهو مشروح بتعمّق في <a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> و<a href=\"/fundamentals/interfaces/\">الواجهات</a>:"
+ },
+ {
+  "en": "Labeled break and continue",
+  "ar": "break وcontinue الموسومان"
+ },
+ {
+  "en": "A plain break/continue only affects the innermost loop. To jump out of (or restart) an outer loop from deep inside, attach a label to it and name the label. This replaces the flag-variable dance you’d otherwise need:",
+  "ar": "إن <code>break</code>/<code>continue</code> العادي لا يؤثر إلا في الحلقة <strong>الأعمق</strong>. وللقفز خارج (أو إعادة تشغيل) حلقة <em>خارجية</em> من عمق داخلها، أرفِق بها <strong>label</strong> وسمِّ الـ label. وهذا يغني عن رقصة متغير العَلَم (flag-variable) التي كنت ستحتاجها لولاه:"
+ },
+ {
+  "en": "Labels also work with goto, but goto is rare in idiomatic Go; labeled break/continue covers almost every real need.",
+  "ar": "تعمل الـ labels أيضًا مع <code>goto</code>، لكن <code>goto</code> نادر في Go الاصطلاحية؛ فـ <code>break</code>/<code>continue</code> الموسومان يغطيان كل حاجة فعلية تقريبًا."
+ },
+ {
+  "en": "defer — cleanup on the way out",
+  "ar": "defer — التنظيف عند الخروج"
+ },
+ {
+  "en": "defer schedules a function call to run when the surrounding function returns — by any path, including a panic. It’s how Go handles cleanup without try/finally: open a resource and immediately defer its close, so the two live side by side and the close can’t be forgotten. Two rules are essential to get right:",
+  "ar": "يجدول <code>defer</code> استدعاء دالة لتُنفَّذ عند <strong>عودة الدالة المحيطة</strong> — بأي مسار، بما في ذلك <code>panic</code>. وهو كيف تعالج Go التنظيف دون <code>try/finally</code>: افتح موردًا وعجّل بـ <code>defer</code> لإغلاقه، فيعيش الاثنان جنبًا إلى جنب ولا يمكن نسيان الإغلاق. وهناك قاعدتان لا بد من إتقانهما:"
+ },
+ {
+  "en": "Deferred calls run in LIFO order — last deferred, first executed.",
+  "ar": "<strong>تُنفَّذ الاستدعاءات المؤجَّلة بترتيب LIFO</strong> — آخر ما أُجِّل أول ما يُنفَّذ."
+ },
+ {
+  "en": "Arguments are evaluated when defer runs, not when the call finally fires. The call is postponed; the arguments are snapshotted immediately.",
+  "ar": "<strong>تُقيَّم المعاملات حين يُنفَّذ <code>defer</code></strong>، لا حين يُطلَق الاستدعاء أخيرًا. فالـ <em>استدعاء</em> مؤجَّل؛ أما الـ <em>معاملات</em> فتُلتقَط لقطةً فورًا."
+ },
+ {
+  "en": "Output proves both rules: the main defers print 3, 2, 1; in demoArgEval, the direct defer fmt.Println(\"…\", i) captured i == 0, while the closure printed the final i == 99.",
+  "ar": "يثبت الخرج كلتا القاعدتين: استدعاءات defer في <code>main</code> تطبع 3 و2 و1؛ وفي <code>demoArgEval</code>، التقط <code>defer fmt.Println(\"…\", i)</code> المباشر القيمة <code>i == 0</code>، بينما طبع الـ closure القيمة النهائية <code>i == 99</code>."
+ },
+ {
+  "en": "⚠️ defer inside a loop",
+  "ar": "<span>⚠️ defer داخل حلقة</span>"
+ },
+ {
+  "en": "defer is tied to the function, not the block, so a defer inside a for loop does not run at the end of each iteration — every deferred call piles up and fires only when the whole function returns. Open a thousand files in a loop with defer f.Close() and you hold a thousand handles open at once, possibly exhausting the OS limit. Fixes: close at the end of each iteration explicitly, or move the loop body into its own function so each call’s defer fires per iteration:",
+  "ar": "<code>defer</code> مرتبط بالـ <strong>دالة</strong> لا بالـ block، فالـ <code>defer</code> داخل حلقة <code>for</code> <strong>لا</strong> يُنفَّذ في نهاية كل تكرار — بل تتراكم كل الاستدعاءات المؤجَّلة وتُطلَق فقط حين تعود <em>الدالة بأكملها</em>. افتح ألف ملف في حلقة بـ <code>defer f.Close()</code> فتُبقي ألف مقبض (handle) مفتوحًا في آنٍ واحد، ربما مستنزفًا حدّ نظام التشغيل. والحلول: أغلق صراحةً في نهاية كل تكرار، أو انقل جسم الحلقة إلى دالة خاصة به فيُطلَق <code>defer</code> كل استدعاء لكل تكرار:"
+ },
+ {
+  "en": "Also beware combining defer with named return values: a deferred closure can modify a named result before it’s returned — powerful for wrapping errors, surprising if unintended.",
+  "ar": "احذر أيضًا من الجمع بين <code>defer</code> وقيم الإرجاع المسماة (named return values): إذ <em>يستطيع</em> closure مؤجَّل تعديل نتيجة مسماة قبل إرجاعها — قويٌ لتغليف الأخطاء، ومفاجئ إن لم يكن مقصودًا."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Variables & types — the := init statements and the shadowing that scope rules prevent.",
+  "ar": "<a href=\"/fundamentals/variables-and-types/\">المتغيرات والأنواع</a> — عبارات init الخاصة بـ <code>:=</code> والتظليل الذي تمنعه قواعد النطاق."
+ },
+ {
+  "en": "Functions — multiple returns, named results, and how defer interacts with them.",
+  "ar": "<a href=\"/fundamentals/functions/\">الدوال</a> — القيم المُرجَعة المتعددة، والنتائج المسماة، وكيف يتفاعل <code>defer</code> معها."
+ },
+ {
+  "en": "Errors — the if err != nil pattern that the init form was built for.",
+  "ar": "<a href=\"/fundamentals/errors/\">الأخطاء</a> — نمط <code>if err != nil</code> الذي بُنيت صيغة الـ init لأجله."
+ },
+ {
+  "en": "Panic & recover — how a deferred call can intercept a panic.",
+  "ar": "<a href=\"/fundamentals/panic-recover/\">Panic وrecover</a> — كيف يستطيع استدعاء مؤجَّل اعتراض panic."
+ },
+ {
+  "en": "Type assertions — the type-switch form in full.",
+  "ar": "<a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> — صيغة type-switch بكاملها."
+ },
+ {
+  "en": "Next: packaging logic into reusable units — functions.",
+  "ar": "التالي: تجميع المنطق في وحدات قابلة لإعادة الاستخدام — <a href=\"/fundamentals/functions/\">الدوال</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How many looping keywords does Go have?",
+  "ar": " 1.\n<span>كم كلمة مفتاحية للتكرار في Go؟</span> "
+ },
+ {
+  "en": "One — `for` does everything (while, infinite, range, C-style)",
+  "ar": " <span>واحدة — `for` يفعل كل شيء (while، واللانهائي، وrange، ونمط C)</span> "
+ },
+ {
+  "en": "Three — for, while, and do-while",
+  "ar": " <span>ثلاث — for وwhile وdo-while</span> "
+ },
+ {
+  "en": "Two — for and while",
+  "ar": " <span>اثنتان — for وwhile</span> "
+ },
+ {
+  "en": "Four",
+  "ar": " <span>أربع</span> "
+ },
+ {
+  "en": "Go has exactly one loop keyword, `for`. Drop the clauses for a while-loop (`for cond {}`), drop everything for an infinite loop (`for {}`), or use `for range` to iterate over collections and (since Go 1.22) integers.",
+  "ar": "<span>لدى Go كلمة حلقة واحدة بالضبط، `for`. أسقط الجمل لتحصل على حلقة while (`for cond {}`)، أو أسقط كل شيء لحلقة لانهائية (`for {}`)، أو استخدم `for range` للتكرار على المجموعات و(منذ Go 1.22) على الأعداد الصحيحة.</span>"
+ },
+ {
+  "en": "2.What happens after a matching `case` in a Go `switch`?",
+  "ar": " 2.\n<span>ماذا يحدث بعد case مطابِق في `switch` بلغة Go؟</span> "
+ },
+ {
+  "en": "It stops — there's no automatic fall-through to the next case",
+  "ar": " <span>يتوقف — لا انسياب تلقائي إلى الـ case التالي</span> "
+ },
+ {
+  "en": "It falls through to the next case like C",
+  "ar": " <span>ينساب إلى الـ case التالي كما في C</span> "
+ },
+ {
+  "en": "It loops back to the top",
+  "ar": " <span>يعود إلى الأعلى في حلقة</span> "
+ },
+ {
+  "en": "It panics unless you break",
+  "ar": " <span>يُحدث panic ما لم تستخدم break</span> "
+ },
+ {
+  "en": "Go switches break automatically after the matching case — no `break` needed. If you actually want to continue into the next case, use the explicit `fallthrough` keyword, which jumps unconditionally (it does not re-test the next case's condition).",
+  "ar": "<span>تكسر switch في Go تلقائيًا بعد الـ case المطابِق — لا حاجة إلى `break`. وإن أردت فعلًا الاستمرار إلى الـ case التالي، فاستخدم كلمة `fallthrough` الصريحة، التي تقفز دون قيد أو شرط (ولا تعيد اختبار شرط الـ case التالي).</span>"
+ },
+ {
+  "en": "3.When are a deferred call's arguments evaluated?",
+  "ar": " 3.\n<span>متى تُقيَّم معاملات استدعاء مؤجَّل؟</span> "
+ },
+ {
+  "en": "Immediately, when the `defer` statement runs — not when the call fires on return",
+  "ar": " <span>فورًا، حين تُنفَّذ عبارة `defer` — لا حين يُطلَق الاستدعاء عند العودة</span> "
+ },
+ {
+  "en": "When the function returns",
+  "ar": " <span>حين تعود الدالة</span> "
+ },
+ {
+  "en": "Never — they're re-read at call time",
+  "ar": " <span>أبدًا — فهي تُقرأ من جديد وقت الاستدعاء</span> "
+ },
+ {
+  "en": "Only if the function panics",
+  "ar": " <span>فقط إن أحدثت الدالة panic</span> "
+ },
+ {
+  "en": "Arguments to a deferred function are evaluated at the moment the defer statement executes; only the call itself is postponed. So `defer fmt.Println(i)` captures i's value now, even though the print happens later. Closures, by contrast, see the variable's final value.",
+  "ar": "<span>تُقيَّم معاملات دالة مؤجَّلة لحظة تنفيذ عبارة defer؛ ويُؤجَّل الاستدعاء نفسه فقط. فـ `defer fmt.Println(i)` يلتقط قيمة i الآن، رغم أن الطباعة تحدث لاحقًا. أما الـ closures فترى، بالمقابل، القيمة النهائية للمتغير.</span>"
+ },
+ {
+  "en": "4.What's special about the variable in `if v := f(); v > 0 {`?",
+  "ar": " 4.\n<span>ما المميِّز في المتغير في `if v := f(); v &gt; 0 {`؟</span> "
+ },
+ {
+  "en": "v is scoped to the if/else — it doesn't leak into the surrounding function",
+  "ar": " <span>v منحصر في نطاق الـ if/else — ولا يتسرّب إلى الدالة المحيطة</span> "
+ },
+ {
+  "en": "v is global",
+  "ar": " <span>v عام (global)</span> "
+ },
+ {
+  "en": "v must be a bool",
+  "ar": " <span>يجب أن يكون v من نوع bool</span> "
+ },
+ {
+  "en": "It's a syntax error",
+  "ar": " <span>إنه خطأ نحوي</span> "
+ },
+ {
+  "en": "The optional init statement declares variables scoped to the if and all its else branches — perfect for the `if err := do(); err != nil {` pattern, keeping err out of the wider scope. switch and for accept the same init clause.",
+  "ar": "<span>عبارة init الاختيارية تُصرّح عن متغيرات منحصرة في نطاق الـ if وكل فروع else الخاصة به — مثالية لنمط `if err := do(); err != nil {`، فتُبقي err خارج النطاق الأوسع. وتقبل switch وfor جملة init ذاتها.</span>"
+ },
+ {
+  "en": "5.In nested loops, how do you break out of the OUTER loop from inside the inner one?",
+  "ar": " 5.\n<span>في الحلقات المتداخلة، كيف تخرج من الحلقة الخارجية من داخل الداخلية؟</span> "
+ },
+ {
+  "en": "Label the outer loop and use `break Label`",
+  "ar": " <span>سمِّ الحلقة الخارجية بـ label واستخدم `break Label`</span> "
+ },
+ {
+  "en": "A plain `break` exits all loops",
+  "ar": " <span>الـ `break` العادي يخرج من كل الحلقات</span> "
+ },
+ {
+  "en": "Use `return`",
+  "ar": " <span>استخدم `return`</span> "
+ },
+ {
+  "en": "Use `goto`",
+  "ar": " <span>استخدم `goto`</span> "
+ },
+ {
+  "en": "A plain `break`/`continue` only affects the innermost loop. Attach a label to the outer loop (`outer:`) and write `break outer` or `continue outer` to target it. This is the idiomatic alternative to a flag variable.",
+  "ar": "<span>إن `break`/`continue` العادي لا يؤثر إلا في الحلقة الأعمق. أرفِق label بالحلقة الخارجية (`outer:`) واكتب `break outer` أو `continue outer` لاستهدافها. وهذا هو البديل الاصطلاحي لمتغير العَلَم.</span>"
+ }
 ]

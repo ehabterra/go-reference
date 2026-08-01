@@ -1,61 +1,238 @@
 [
-  " <span>🎫 تشبيه</span> ",
-  "موزّع تذاكر يُنتج أرقامًا عند الطلب: تسحب واحدة، ثم التالية، ثم التالية. إنه لا يطبع مسبقًا مليون تذكرة — بل يصنع كلًّا منها حين تطلبها. الـ generator هو ذلك الموزّع، يسلّم القيم إلى مستهلك واحدةً تلو الأخرى عبر channel.",
-  "المشكلة",
-  "تريد تسلسلًا — قد يكون لانهائيًا — يقرؤه مستهلك بكسل (lazily) دون بناء الشيء كاملًا في الذاكرة أولًا. في Go، الشكل الطبيعي هو دالة <strong>تعيد channel</strong> وتشغّل goroutine تغذّيه. ويكتفي المستهلك بتنفيذ <code>range</code> على الـ channel.",
-  "البنية",
-  "Go الاصطلاحية",
-  "ينتج <code>count</code> أعدادًا صحيحة إلى الأبد؛ ويأخذ المستهلك ما يحتاجه فقط ويلغي البقية عبر <code>done</code>. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 مصدر كل pipeline</span> ",
-  "الـ generator هو ببساطة المرحلة الأولى من <a href=\"/patterns/pipeline/\">Pipeline</a>: ينتج، والمراحل اللاحقة تحوّل. وتنتقل قاعدتان: <strong>المُنتِج يغلق الـ channel</strong>، ويجب على generator لانهائي أن <strong>يستخدم select على إشارة إلغاء</strong> (channel باسم <code>done</code> أو <code>ctx.Done()</code>) حتى لا يحظر إلى الأبد بمجرد أن ينصرف المستهلك. وللتسلسلات المتزامنة (synchronous) بلا تزامن، يكون range-over-func في Go 1.23 (<code>iter.Seq</code>) الأداة الأبسط — انظر <a href=\"/patterns/iterator/\">Iterator</a>.",
-  "مولّد channel مقابل range-over-func",
-  "أعطت Go 1.23 المولّدات شقيقًا متزامنًا. اختر بحسب ما إذا كان الإنتاج <em>متزامنًا</em>:",
-  "إن لم يكن هناك تزامن، فضّل <code>iter.Seq</code> — فهو لا يمكن أن يسرّب goroutine. والجأ إلى شكل الـ channel حين يعمل المنتِج فعلًا بمحاذاة المستهلك (قارئ شبكة، مرحلة pipeline). راجع <a href=\"/patterns/iterator/\">Iterator</a> لشكل range-over-func.",
-  "في المكتبة القياسية",
-  "<strong><code>time.Tick</code> / <code>time.NewTicker</code></strong> يولّدان تدفقًا من الطوابع الزمنية.",
-  "<strong><code>context.Context.Done()</code></strong> هو generator أحادي اللقطة لإشارة إلغاء.",
-  "<strong><code>bufio.Scanner</code></strong> هو القريب المتزامن (synchronous) — generator رموز قائم على السحب (pull).",
-  "المزالق",
-  " <span>⚠️ generator لانهائي بلا مخرج يتسرّب</span> ",
-  "لو لم يكن لدى <code>count</code> الحالة <code>case &lt;-done</code>، فإنه في اللحظة التي يتوقف فيها المستهلك عن الاستقبال، تحظر goroutine الـ generator إلى الأبد عند <code>out &lt;- i</code> — تسرّبٌ يبقى حتى موت العملية. امنح دائمًا generator غير محدود طريقة للخروج.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تريد تسلسلًا كسولًا أو لانهائيًا يستطيع المستهلك السحب منه بإيقاعه الخاص.",
-  "تبني مرحلة المصدر من pipeline.",
-  "تريد فصل إنتاج القيم عن استهلاكها.",
-  "⛔ أعد التفكير عندما",
-  "يكون شريحة (slice) صغيرة منتهية — فقط نفّذ عليها `range`.",
-  "لا حاجة إلى التزامن — فـ range-over-func في Go 1.23 (`iter.Seq`) أبسط للتسلسلات المتزامنة.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يعيد generator في Go؟</span> ",
-  " <span>channel للاستقبال فقط تغذّيه goroutine</span> ",
-  " <span>شريحة بكل القيم</span> ",
-  " <span>خطأ (error)</span> ",
-  " <span>mutex</span> ",
-  " <span>التعبير الاصطلاحي هو `func gen(...) &lt;-chan T` — يبدأ goroutine ترسل القيم على channel يعيده، فيسحبها المستدعي بكسل.</span> ",
-  " 2.\n<span>من يغلق channel الـ generator؟</span> ",
-  " <span>goroutine الـ generator، عبر defer close(out)</span> ",
-  " <span>المستهلك</span> ",
-  " <span>يجب ألا يُغلق أبدًا</span> ",
-  " <span>جامع المهملات (garbage collector)</span> ",
-  " <span>يملك المُنتِج الـ channel ويغلقه عند الانتهاء، فينتهي `range` المستهلك بنظافة.</span> ",
-  " 3.\n<span>كيف توقف generator لانهائيًا دون تسريب goroutine الخاصة به؟</span> ",
-  " <span>استخدم select على channel باسم done/ctx داخل الـ generator وارجع عندما يُطلق</span> ",
-  " <span>استدعِ runtime.GC()</span> ",
-  " <span>اضبط الـ channel على nil</span> ",
-  " <span>لا تستطيع</span> ",
-  " <span>يجب على generator لانهائي أن يراقب إشارة إلغاء (channel باسم done أو ctx.Done())؛ وإلا حظر إلى الأبد عند إرسالٍ بمجرد توقف المستهلك عن القراءة.</span> ",
-  " 4.\n<span>متى تستعمل مولّد channel مقابل range-over-func (iter.Seq) في Go 1.23؟</span> ",
-  " <span>مولّد channel حين يكون المنتِج متزامنًا/حاجبًا (إدخال/إخراج، goroutine خاصّته)؛ وiter.Seq للتسلسلات الكسولة المتزامنة داخل السطر بلا goroutine</span> ",
-  " <span>استعمل channels دائمًا — iter.Seq أبطأ</span> ",
-  " <span>استعمل iter.Seq دائمًا — channels مهجورة</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>مولّد الـ channel يُشغّل المنتِج في goroutine خاصّته — مناسب حين يكون الإنتاج متزامنًا أو يحجب على إدخال/إخراج، لكنه يكلّف goroutine ويحتاج إلغاءً. وiter.Seq (range-over-func) سحبٌ متزامن بلا goroutine ولا channel ولا خطر تسريب — أفضل للتسلسلات داخل العملية الخالصة.</span> ",
-  " 5.\n<span>بقناة غير مخزَّنة، بأي سرعة يُنتج المولّد؟</span> ",
-  " <span>بسرعة سحب المستهلك بالضبط — كل إرسال يحجب حتى يُستقبَل (ضغط خلفيّ طبيعيّ)</span> ",
-  " <span>بأقصى سرعة المعالج، مخزّنًا كل شيء</span> ",
-  " <span>يحسب كل القيم مسبقًا</span> ",
-  " <span>قيمة واحدة في الثانية</span> ",
-  " <span>القناة غير المخزَّنة تقرن المنتِج بالمستهلك: يحجب المولّد على الإرسال حتى يستقبل المستهلك، فيُنتِج بكسل وتبقى الذاكرة محدودة — الضغط الخلفيّ نفسه الذي يجعل <a href=\"/patterns/pipeline/\">الـ pipelines</a> آمنة.</span> "
+ {
+  "en": "🎫 Analogy",
+  "ar": " <span>🎫 تشبيه</span> "
+ },
+ {
+  "en": "A ticket dispenser produces numbers on demand: you pull one, then the next, then the next. It doesn’t pre-print a million tickets — it makes each as you ask. A generator is that dispenser, handing values to a consumer one at a time over a channel.",
+  "ar": "موزّع تذاكر يُنتج أرقامًا عند الطلب: تسحب واحدة، ثم التالية، ثم التالية. إنه لا يطبع مسبقًا مليون تذكرة — بل يصنع كلًّا منها حين تطلبها. الـ generator هو ذلك الموزّع، يسلّم القيم إلى مستهلك واحدةً تلو الأخرى عبر channel."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You want a sequence — maybe infinite — that a consumer reads lazily, without building the whole thing in memory first. In Go, the natural shape is a function that returns a channel and runs a goroutine that feeds it. The consumer just ranges the channel.",
+  "ar": "تريد تسلسلًا — قد يكون لانهائيًا — يقرؤه مستهلك بكسل (lazily) دون بناء الشيء كاملًا في الذاكرة أولًا. في Go، الشكل الطبيعي هو دالة <strong>تعيد channel</strong> وتشغّل goroutine تغذّيه. ويكتفي المستهلك بتنفيذ <code>range</code> على الـ channel."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "Go الاصطلاحية"
+ },
+ {
+  "en": "count produces integers forever; the consumer takes only what it needs and cancels the rest via done. Edit and Run:",
+  "ar": "ينتج <code>count</code> أعدادًا صحيحة إلى الأبد؛ ويأخذ المستهلك ما يحتاجه فقط ويلغي البقية عبر <code>done</code>. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 The source of every pipeline",
+  "ar": " <span>🐹 مصدر كل pipeline</span> "
+ },
+ {
+  "en": "A generator is just the first stage of a Pipeline: it produces, downstream stages transform. Two rules carry over — the producer closes the channel, and an infinite generator must select on a cancellation signal (a done channel or ctx.Done()) so it can’t block forever once the consumer walks away. For synchronous sequences with no concurrency, Go 1.23’s range-over-func (iter.Seq) is the simpler tool — see Iterator.",
+  "ar": "الـ generator هو ببساطة المرحلة الأولى من <a href=\"/patterns/pipeline/\">Pipeline</a>: ينتج، والمراحل اللاحقة تحوّل. وتنتقل قاعدتان: <strong>المُنتِج يغلق الـ channel</strong>، ويجب على generator لانهائي أن <strong>يستخدم select على إشارة إلغاء</strong> (channel باسم <code>done</code> أو <code>ctx.Done()</code>) حتى لا يحظر إلى الأبد بمجرد أن ينصرف المستهلك. وللتسلسلات المتزامنة (synchronous) بلا تزامن، يكون range-over-func في Go 1.23 (<code>iter.Seq</code>) الأداة الأبسط — انظر <a href=\"/patterns/iterator/\">Iterator</a>."
+ },
+ {
+  "en": "Channel generator vs range-over-func",
+  "ar": "مولّد channel مقابل range-over-func"
+ },
+ {
+  "en": "Go 1.23 gave generators a synchronous sibling. Choose by whether production is concurrent:",
+  "ar": "أعطت Go 1.23 المولّدات شقيقًا متزامنًا. اختر بحسب ما إذا كان الإنتاج <em>متزامنًا</em>:"
+ },
+ {
+  "en": "If there’s no concurrency, prefer iter.Seq — it can’t leak a goroutine. Reach for the channel form when the producer genuinely runs alongside the consumer (a network reader, a pipeline stage). See Iterator for the range-over-func form.",
+  "ar": "إن لم يكن هناك تزامن، فضّل <code>iter.Seq</code> — فهو لا يمكن أن يسرّب goroutine. والجأ إلى شكل الـ channel حين يعمل المنتِج فعلًا بمحاذاة المستهلك (قارئ شبكة، مرحلة pipeline). راجع <a href=\"/patterns/iterator/\">Iterator</a> لشكل range-over-func."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "time.Tick / time.NewTicker generate a stream of timestamps.",
+  "ar": "<strong><code>time.Tick</code> / <code>time.NewTicker</code></strong> يولّدان تدفقًا من الطوابع الزمنية."
+ },
+ {
+  "en": "context.Context.Done() is a one-shot generator of a cancellation signal.",
+  "ar": "<strong><code>context.Context.Done()</code></strong> هو generator أحادي اللقطة لإشارة إلغاء."
+ },
+ {
+  "en": "bufio.Scanner is the synchronous cousin — a pull-based token generator.",
+  "ar": "<strong><code>bufio.Scanner</code></strong> هو القريب المتزامن (synchronous) — generator رموز قائم على السحب (pull)."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ An infinite generator with no exit leaks",
+  "ar": " <span>⚠️ generator لانهائي بلا مخرج يتسرّب</span> "
+ },
+ {
+  "en": "If count had no case <-done, then the moment the consumer stops receiving, the generator’s goroutine blocks forever on out <- i — a leak that survives until the process dies. Always give an unbounded generator a way out.",
+  "ar": "لو لم يكن لدى <code>count</code> الحالة <code>case &lt;-done</code>، فإنه في اللحظة التي يتوقف فيها المستهلك عن الاستقبال، تحظر goroutine الـ generator إلى الأبد عند <code>out &lt;- i</code> — تسرّبٌ يبقى حتى موت العملية. امنح دائمًا generator غير محدود طريقة للخروج."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You want a lazy or infinite sequence the consumer can pull from at its own pace.",
+  "ar": "تريد تسلسلًا كسولًا أو لانهائيًا يستطيع المستهلك السحب منه بإيقاعه الخاص."
+ },
+ {
+  "en": "You're building the source stage of a pipeline.",
+  "ar": "تبني مرحلة المصدر من pipeline."
+ },
+ {
+  "en": "You want to decouple producing values from consuming them.",
+  "ar": "تريد فصل إنتاج القيم عن استهلاكها."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير عندما"
+ },
+ {
+  "en": "It's a small finite slice — just `range` it.",
+  "ar": "يكون شريحة (slice) صغيرة منتهية — فقط نفّذ عليها `range`."
+ },
+ {
+  "en": "No concurrency is needed — Go 1.23 range-over-func (`iter.Seq`) is simpler for synchronous sequences.",
+  "ar": "لا حاجة إلى التزامن — فـ range-over-func في Go 1.23 (`iter.Seq`) أبسط للتسلسلات المتزامنة."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does a Go generator return?",
+  "ar": " 1.\n<span>ماذا يعيد generator في Go؟</span> "
+ },
+ {
+  "en": "A receive-only channel that a goroutine feeds",
+  "ar": " <span>channel للاستقبال فقط تغذّيه goroutine</span> "
+ },
+ {
+  "en": "A slice of all values",
+  "ar": " <span>شريحة بكل القيم</span> "
+ },
+ {
+  "en": "An error",
+  "ar": " <span>خطأ (error)</span> "
+ },
+ {
+  "en": "A mutex",
+  "ar": " <span>mutex</span> "
+ },
+ {
+  "en": "The idiom is `func gen(...) <-chan T` — it starts a goroutine that sends values on a channel it returns, so the caller pulls them lazily.",
+  "ar": " <span>التعبير الاصطلاحي هو `func gen(...) &lt;-chan T` — يبدأ goroutine ترسل القيم على channel يعيده، فيسحبها المستدعي بكسل.</span> "
+ },
+ {
+  "en": "2.Who closes the generator's channel?",
+  "ar": " 2.\n<span>من يغلق channel الـ generator؟</span> "
+ },
+ {
+  "en": "The generator goroutine, with defer close(out)",
+  "ar": " <span>goroutine الـ generator، عبر defer close(out)</span> "
+ },
+ {
+  "en": "The consumer",
+  "ar": " <span>المستهلك</span> "
+ },
+ {
+  "en": "It must never be closed",
+  "ar": " <span>يجب ألا يُغلق أبدًا</span> "
+ },
+ {
+  "en": "The garbage collector",
+  "ar": " <span>جامع المهملات (garbage collector)</span> "
+ },
+ {
+  "en": "The producer owns the channel and closes it when finished, so the consumer's `range` ends cleanly.",
+  "ar": " <span>يملك المُنتِج الـ channel ويغلقه عند الانتهاء، فينتهي `range` المستهلك بنظافة.</span> "
+ },
+ {
+  "en": "3.How do you stop an infinite generator without leaking its goroutine?",
+  "ar": " 3.\n<span>كيف توقف generator لانهائيًا دون تسريب goroutine الخاصة به؟</span> "
+ },
+ {
+  "en": "Select on a done/ctx channel inside the generator and return when it fires",
+  "ar": " <span>استخدم select على channel باسم done/ctx داخل الـ generator وارجع عندما يُطلق</span> "
+ },
+ {
+  "en": "Call runtime.GC()",
+  "ar": " <span>استدعِ runtime.GC()</span> "
+ },
+ {
+  "en": "Set the channel to nil",
+  "ar": " <span>اضبط الـ channel على nil</span> "
+ },
+ {
+  "en": "You can't",
+  "ar": " <span>لا تستطيع</span> "
+ },
+ {
+  "en": "An infinite generator must watch a cancellation signal (a done channel or ctx.Done()); otherwise it blocks forever on a send once the consumer stops reading.",
+  "ar": " <span>يجب على generator لانهائي أن يراقب إشارة إلغاء (channel باسم done أو ctx.Done())؛ وإلا حظر إلى الأبد عند إرسالٍ بمجرد توقف المستهلك عن القراءة.</span> "
+ },
+ {
+  "en": "4.When should you use a channel generator vs Go 1.23's range-over-func (iter.Seq)?",
+  "ar": " 4.\n<span>متى تستعمل مولّد channel مقابل range-over-func (iter.Seq) في Go 1.23؟</span> "
+ },
+ {
+  "en": "Channel generator when the producer is concurrent/blocking (I/O, its own goroutine); iter.Seq for synchronous, in-line lazy sequences with no goroutine",
+  "ar": " <span>مولّد channel حين يكون المنتِج متزامنًا/حاجبًا (إدخال/إخراج، goroutine خاصّته)؛ وiter.Seq للتسلسلات الكسولة المتزامنة داخل السطر بلا goroutine</span> "
+ },
+ {
+  "en": "Always use channels — iter.Seq is slower",
+  "ar": " <span>استعمل channels دائمًا — iter.Seq أبطأ</span> "
+ },
+ {
+  "en": "Always use iter.Seq — channels are deprecated",
+  "ar": " <span>استعمل iter.Seq دائمًا — channels مهجورة</span> "
+ },
+ {
+  "en": "They're identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "A channel generator runs the producer in its own goroutine — right when production is concurrent or blocks on I/O, but it costs a goroutine and needs cancellation. iter.Seq (range-over-func) is a synchronous pull with no goroutine, no channel, no leak risk — better for pure in-process sequences.",
+  "ar": " <span>مولّد الـ channel يُشغّل المنتِج في goroutine خاصّته — مناسب حين يكون الإنتاج متزامنًا أو يحجب على إدخال/إخراج، لكنه يكلّف goroutine ويحتاج إلغاءً. وiter.Seq (range-over-func) سحبٌ متزامن بلا goroutine ولا channel ولا خطر تسريب — أفضل للتسلسلات داخل العملية الخالصة.</span> "
+ },
+ {
+  "en": "5.With an unbuffered channel, how fast does the generator produce?",
+  "ar": " 5.\n<span>بقناة غير مخزَّنة، بأي سرعة يُنتج المولّد؟</span> "
+ },
+ {
+  "en": "Exactly as fast as the consumer pulls — each send blocks until received (natural back-pressure)",
+  "ar": " <span>بسرعة سحب المستهلك بالضبط — كل إرسال يحجب حتى يُستقبَل (ضغط خلفيّ طبيعيّ)</span> "
+ },
+ {
+  "en": "As fast as the CPU allows, buffering everything",
+  "ar": " <span>بأقصى سرعة المعالج، مخزّنًا كل شيء</span> "
+ },
+ {
+  "en": "It precomputes all values first",
+  "ar": " <span>يحسب كل القيم مسبقًا</span> "
+ },
+ {
+  "en": "One value per second",
+  "ar": " <span>قيمة واحدة في الثانية</span> "
+ },
+ {
+  "en": "An unbuffered channel couples producer to consumer: the generator blocks on send until the consumer receives, so it produces lazily and memory stays bounded — the same back-pressure that makes [pipelines](/patterns/pipeline/) safe.",
+  "ar": " <span>القناة غير المخزَّنة تقرن المنتِج بالمستهلك: يحجب المولّد على الإرسال حتى يستقبل المستهلك، فيُنتِج بكسل وتبقى الذاكرة محدودة — الضغط الخلفيّ نفسه الذي يجعل <a href=\"/patterns/pipeline/\">الـ pipelines</a> آمنة.</span> "
+ }
 ]

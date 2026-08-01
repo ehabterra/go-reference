@@ -1,55 +1,214 @@
 [
-  "<span>📦 تشبيه</span>",
-  "تتبّع طلب عبر الخدمات المصغّرة هو تتبّع طرود لبياناتك. المقياس يخبرك «متوسّط التسليم بطيء هذا الأسبوع»؛ والسجلّ يخبرك «مركز ممفيس مسح طردًا». لكن <em>رقم التتبّع</em> يتبع طردًا واحدًا عبر كل مركز، بطابع زمنيّ عند كلٍّ — فترى أنه قبع في ممفيس يومين. والتتبّع رقم التتبّع ذاك لطلب: مُعرِّف واحد، ومسح مختوم بالوقت (span) عند كل خدمة، مُجمَّعة في الرحلة الكاملة كي ترى بالضبط أين علِق.",
-  "التتبّعات والـ spans",
-  "<strong>التتبّع (trace)</strong> رحلة طلب واحد بأكملها، تتشارك <strong>مُعرِّف تتبّع</strong> واحدًا. والـ <strong>span</strong> وحدة عمل مؤقَّتة واحدة داخله — معالجة الطلب، استدعاء خدمة تابعة، تشغيل استعلام — كلٌّ بمُعرِّف span، وأب، ومدّة، وسمات. والـ spans تتداخل في شلّال:",
-  "ذلك الشلّال يُظهِر فورًا أن <code>payments.Charge</code> التهم معظم الـ 240مل ثانية — شيء لا يستطيع مقياس («/checkout بطيء») ولا سجلّ (أحداث خدمة واحدة) تحديده.",
-  "شاهِده: انتشار السياق يبني التتبّع",
-  "الآلية <strong>انتشار السياق</strong>: مُعرِّفات التتبّع/الـ span تركب في <code>context.Context</code> محليًّا وفي الترويسات عبر الشبكة. هذا يعمل هنا — مُتتبِّع مُبسَّط يُمرِّر المُعرِّفات عبر استدعاءات متداخلة لبناء شجرة الـ span:",
-  "كل span يتشارك الـ <code>trace=trace-7f3a</code> الواحد لأن المُعرِّف ينتشر عبر <code>ctx</code>. وعبر الشبكة، يحقنه العميل في ترويسة <strong>W3C <code>traceparent</code></strong> ويستخرجه الخادم — فتنضمّ spans من خدمات مختلفة إلى التتبّع نفسه. هذه النسخة المُصاغة من <a href=\"/cloud/structured-logging-in-prod/\">مُعرِّفات الربط</a> من التسجيل.",
-  "OpenTelemetry يفعل هذا حقًّا",
-  "لا تصنع مُتتبِّعات يدويًّا. <strong>OpenTelemetry</strong> (<a href=\"https://opentelemetry.io/docs/languages/go/\" target=\"_blank\" rel=\"noopener\">opentelemetry.io</a>) المعيار المحايد للبائع: جهّز مرّةً، صدّر لأي خلفية (Jaeger، Tempo، Datadog). ومكتبات Go الخاصّة به تُجهِّز تلقائيًّا <code>net/http</code> وgRPC و<code>database/sql</code> (مُسيَّج — SDK خارجيّ):",
-  "على النطاق <strong>تأخذ عيّنة</strong>: احتفظ بـ ~1% من التتبّعات زائد 100% من البطيئة/المُخطئة، فتُبقي الإشارة دون كلفة التخزين. وقرار أخذ العيّنة يركب في سياق التتبّع كي تتّفق كل الخدمات.",
-  "<span>🐹 مرّر ctx في كل مكان — إنه العمود الفقريّ للانتشار</span>",
-  "التتبّع يعمل فقط إن تدفّق سياق التتبّع عبر مسار استدعائك كله، وهو بالضبط لماذا اصطلاح Go هو <code>ctx context.Context</code> كالوسيط الأول لكل دالة بنطاق الطلب. السياق الذي يحمل <a href=\"/concurrency/context/\">الإلغاء والمواعيد النهائية</a> يحمل أيضًا مُعرِّفات التتبّع والـ span. مرّره من معالِج HTTP عبر منطق عملك إلى قاعدة البيانات والعملاء التابعين، ويُنشئ تجهيز OpenTelemetry spans مُسنَدة الأب بشكل صحيح تلقائيًّا. ودالة تُسقِط <code>ctx</code> تكسر التتبّع (والإلغاء) لكل ما تحتها.",
-  "<span>⚠️ التتبّع ناقص إن لم تنشر أي قفزة</span>",
-  "التتبّع ينكسر بصمت عند أضعف حلقة: إن فشلت خدمة (أو استدعاء عميل) في نشر سياق التتبّع — معالِج يتجاهل <code>ctx</code>، عميل HTTP بلا نقل otel، رسالة منشورة دون حقن الترويسات — انقسم التتبّع، وحصلت على شلّال مبتور يخفي القفزة نفسها التي تطاردها. استخدم التجهيز التلقائيّ لـ <code>net/http</code>/gRPC/SQL، وانشر السياق عبر <a href=\"/cloud/message-queues/\">حدود الرسائل اللامتزامنة</a> أيضًا (احقن traceparent في الرسالة)، وتحقّق من التتبّعات الطرف-لطرف في التجهيز. التتبّع بقدر اكتمال أقلّ خدماته تجهيزًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/structured-logging-in-prod/\">التسجيل المُهيكل</a> — مُعرِّفات الربط، سلف الـ spans.",
-  "<a href=\"/cloud/metrics-with-prometheus/\">المقاييس بـ Prometheus</a> — التجميع الذي يخبرك بأن <em>تنظر</em> في تتبّع.",
-  "<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — الحدود التي تعبرها التتبّعات.",
-  "<a href=\"/concurrency/context/\">context (التزامن)</a> — حامل سياق التتبّع.",
-  "التالي: النظر داخل عملية واحدة حين تكون عنق الزجاجة — <a href=\"/cloud/profiling-in-production/\">التحليل في الإنتاج</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما المشكلة التي يحلّها التتبّع الموزّع ولا تحلّها السجلّات والمقاييس؟</span> ",
-  " <span>يخيط مسار طلب واحد عبر خدمات كثيرة في خطّ زمنيّ واحد من spans، مُظهِرًا أين ذهب الوقت وأي قفزة فشلت</span> ",
-  " <span>يستبدل الحاجة لقاعدة بيانات</span> ",
-  " <span>يعمّي الطلبات</span> ",
-  " <span>يجعل الطلبات أسرع تلقائيًّا</span> ",
-  " <span>المقاييس تخبرك أن الخدمة بطيئة؛ والسجلّات تُظهِر أحداثًا داخل خدمة واحدة. ولا يتبع أيّ منهما طلبًا واحدًا وهو يتوزّع عبر gateway → auth → orders → payments → db. والتتبّع يفعل: كل خدمة تسجّل spans مربوطة بمُعرِّف تتبّع واحد، مُجمَّعة في شلّال يُظهِر بالضبط أي استدعاء تابع التهم الكُمون أو أعاد الخطأ.</span> ",
-  " 2.\n<span>ما هما التتبّع والـ span؟</span> ",
-  " <span>التتبّع رحلة طلب واحد كاملة، مُعرَّفة بمُعرِّف تتبّع؛ والـ span وحدة عمل واحدة داخله (استدعاء خدمة، استعلام قاعدة بيانات) بأوقات بدء/نهاية وأب</span> ",
-  " <span>التتبّع سطر سجلّ؛ والـ span مقياس</span> ",
-  " <span>إنهما كلمتان للشيء نفسه</span> ",
-  " <span>الـ span هو الطلب كله؛ والتتبّع خطوة واحدة</span> ",
-  " <span>التتبّع = الطلب الكامل، يتشارك مُعرِّف تتبّع واحدًا. والـ span = عملية مؤقَّتة داخله (معالجة طلب HTTP، استدعاء payments، تشغيل استعلام)، كلٌّ بمُعرِّف span، ومُعرِّف span أب، ومدّة، وسمات. وتتداخل الـ spans في شجرة/شلّال، فترى بنية وتوقيت الطلب عبر الخدمات معًا.</span> ",
-  " 3.\n<span>كيف يبقى التتبّع متّصلًا وهو يعبر حدود خدمة؟</span> ",
-  " <span>انتشار السياق — مُعرِّفات التتبّع/الـ span تسافر في سياق الطلب محليًّا وفي الترويسات (W3C traceparent) عبر الشبكة، فتُكمِل الخدمة التالية التتبّع نفسه</span> ",
-  " <span>كل خدمة تبدأ تتبّعًا جديدًا غير مرتبط</span> ",
-  " <span>بمطابقة الطوابع الزمنية لاحقًا</span> ",
-  " <span>قاعدة البيانات تربط التتبّعات</span> ",
-  " <span>داخل عملية يركب سياق التتبّع في context.Context؛ وعبر الشبكة يُحقَن في الترويسات (ترويسة W3C traceparent) بواسطة العميل ويستخرجه الخادم، الذي يبدأ span ابنًا تحت مُعرِّف التتبّع نفسه. ذلك الانتشار هو ما يربط spans من خدمات مختلفة في تتبّع واحد — ولهذا يهمّ تمرير ctx في كل مكان.</span> ",
-  " 4.\n<span>ما أخذ العيّنة في التتبّع، ولماذا تستخدمه؟</span> ",
-  " <span>تسجيل جزء فقط من التتبّعات (أو إبقاء البطيئة/المُخطئة) للتحكّم في حجم وكلفة بيانات التتبّع عند معدّلات طلب عالية</span> ",
-  " <span>إسقاط الطلبات عشوائيًّا لتقليل الحِمل</span> ",
-  " <span>تعمية عيّنة من الحركة</span> ",
-  " <span>اختبار مجموعة فرعية من النقاط</span> ",
-  " <span>تتبّع كل طلب على النطاق يولّد بيانات هائلة. وأخذ العيّنة يُبقي مجموعة فرعية ممثِّلة أو مثيرة — مثلًا 1% من كل التتبّعات زائد 100% من البطيئة/المُخطئة (أخذ عيّنة قائم على الذيل) — فتُبقي الإشارة مع التحكّم في التخزين والكلفة. ويحمل سياق التتبّع قرار أخذ العيّنة كي تتّفق كل الخدمات في تتبّع واحد على التسجيل أو التخطّي.</span> ",
-  " 5.\n<span>ما هو OpenTelemetry (OTel)؟</span> ",
-  " <span>معيار + SDK محايد للبائع لتوليد وتصدير التتبّعات والمقاييس والسجلّات — جهّز مرّةً، أرسِل لأي خلفية (Jaeger، Tempo، Datadog)</span> ",
-  " <span>قاعدة بيانات محدّدة للتتبّعات</span> ",
-  " <span>إطار ويب لـ Go</span> ",
-  " <span>بديل لـ Kubernetes</span> ",
-  " <span>OpenTelemetry معيار CNCF للقياس عن بُعد: واجهة/SDK مشتركة (بتطبيق Go) وصيغة سلك (OTLP) فتجهّز كودك مرّةً وتصدّر لأي خلفية تختارها، متجنّبًا حبس البائع. ومكتباته تُجهِّز تلقائيًّا net/http وgRPC وdatabase/sql، فيُتولَّى الكثير من الانتشار وإنشاء الـ spans عنك.</span> "
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه</span>"
+ },
+ {
+  "en": "Tracing a request across microservices is package tracking for your data. A metric tells you “average delivery is slow this week”; a log tells you “the Memphis hub scanned a package.” But a tracking number follows one parcel through every hub, with a timestamp at each — so you see it sat in Memphis for two days. A trace is that tracking number for a request: one ID, a timestamped scan (span) at every service, assembled into the full journey so you can see exactly where it got stuck.",
+  "ar": "تتبّع طلب عبر الخدمات المصغّرة هو تتبّع طرود لبياناتك. المقياس يخبرك «متوسّط التسليم بطيء هذا الأسبوع»؛ والسجلّ يخبرك «مركز ممفيس مسح طردًا». لكن <em>رقم التتبّع</em> يتبع طردًا واحدًا عبر كل مركز، بطابع زمنيّ عند كلٍّ — فترى أنه قبع في ممفيس يومين. والتتبّع رقم التتبّع ذاك لطلب: مُعرِّف واحد، ومسح مختوم بالوقت (span) عند كل خدمة، مُجمَّعة في الرحلة الكاملة كي ترى بالضبط أين علِق."
+ },
+ {
+  "en": "Traces and spans",
+  "ar": "التتبّعات والـ spans"
+ },
+ {
+  "en": "A trace is one request’s entire journey, sharing a single trace ID. A span is one timed unit of work within it — handling the request, calling a downstream service, running a query — each with a span ID, a parent, a duration, and attributes. Spans nest into a waterfall:",
+  "ar": "<strong>التتبّع (trace)</strong> رحلة طلب واحد بأكملها، تتشارك <strong>مُعرِّف تتبّع</strong> واحدًا. والـ <strong>span</strong> وحدة عمل مؤقَّتة واحدة داخله — معالجة الطلب، استدعاء خدمة تابعة، تشغيل استعلام — كلٌّ بمُعرِّف span، وأب، ومدّة، وسمات. والـ spans تتداخل في شلّال:"
+ },
+ {
+  "en": "That waterfall instantly shows payments.Charge ate most of the 240ms — something neither a metric (“/checkout is slow”) nor a log (one service’s events) could pinpoint.",
+  "ar": "ذلك الشلّال يُظهِر فورًا أن <code>payments.Charge</code> التهم معظم الـ 240مل ثانية — شيء لا يستطيع مقياس («/checkout بطيء») ولا سجلّ (أحداث خدمة واحدة) تحديده."
+ },
+ {
+  "en": "See it: context propagation builds the trace",
+  "ar": "شاهِده: انتشار السياق يبني التتبّع"
+ },
+ {
+  "en": "The mechanism is context propagation: the trace/span IDs ride in context.Context locally and in headers across the network. This runs here — a simplified tracer threading IDs through nested calls to build the span tree:",
+  "ar": "الآلية <strong>انتشار السياق</strong>: مُعرِّفات التتبّع/الـ span تركب في <code>context.Context</code> محليًّا وفي الترويسات عبر الشبكة. هذا يعمل هنا — مُتتبِّع مُبسَّط يُمرِّر المُعرِّفات عبر استدعاءات متداخلة لبناء شجرة الـ span:"
+ },
+ {
+  "en": "Every span shares the one trace=trace-7f3a because the ID propagates through ctx. Across the network, the client injects it into the W3C traceparent header and the server extracts it — so spans from different services join the same trace. This is the formalized version of the correlation IDs from logging.",
+  "ar": "كل span يتشارك الـ <code>trace=trace-7f3a</code> الواحد لأن المُعرِّف ينتشر عبر <code>ctx</code>. وعبر الشبكة، يحقنه العميل في ترويسة <strong>W3C <code>traceparent</code></strong> ويستخرجه الخادم — فتنضمّ spans من خدمات مختلفة إلى التتبّع نفسه. هذه النسخة المُصاغة من <a href=\"/cloud/structured-logging-in-prod/\">مُعرِّفات الربط</a> من التسجيل."
+ },
+ {
+  "en": "OpenTelemetry does this for real",
+  "ar": "OpenTelemetry يفعل هذا حقًّا"
+ },
+ {
+  "en": "You don’t hand-roll tracers. OpenTelemetry (opentelemetry.io) is the vendor-neutral standard: instrument once, export to any backend (Jaeger, Tempo, Datadog). Its Go libraries auto-instrument net/http, gRPC, and database/sql (fenced — third-party SDK):",
+  "ar": "لا تصنع مُتتبِّعات يدويًّا. <strong>OpenTelemetry</strong> (<a href=\"https://opentelemetry.io/docs/languages/go/\" target=\"_blank\" rel=\"noopener\">opentelemetry.io</a>) المعيار المحايد للبائع: جهّز مرّةً، صدّر لأي خلفية (Jaeger، Tempo، Datadog). ومكتبات Go الخاصّة به تُجهِّز تلقائيًّا <code>net/http</code> وgRPC و<code>database/sql</code> (مُسيَّج — SDK خارجيّ):"
+ },
+ {
+  "en": "At scale you sample: keep ~1% of traces plus 100% of slow/errored ones, so you keep the signal without the storage cost. The sampling decision rides in the trace context so all services agree.",
+  "ar": "على النطاق <strong>تأخذ عيّنة</strong>: احتفظ بـ ~1% من التتبّعات زائد 100% من البطيئة/المُخطئة، فتُبقي الإشارة دون كلفة التخزين. وقرار أخذ العيّنة يركب في سياق التتبّع كي تتّفق كل الخدمات."
+ },
+ {
+  "en": "🐹 Pass ctx everywhere — it's the propagation backbone",
+  "ar": "<span>🐹 مرّر ctx في كل مكان — إنه العمود الفقريّ للانتشار</span>"
+ },
+ {
+  "en": "Tracing only works if the trace context flows through your whole call path, which is exactly why Go’s convention is ctx context.Context as the first argument of every request-scoped function. The context that carries cancellation and deadlines also carries the trace and span IDs. Thread it from the HTTP handler through your business logic to the database and downstream clients, and OpenTelemetry’s instrumentation creates correctly-parented spans automatically. A function that drops ctx breaks the trace (and cancellation) for everything below it.",
+  "ar": "التتبّع يعمل فقط إن تدفّق سياق التتبّع عبر مسار استدعائك كله، وهو بالضبط لماذا اصطلاح Go هو <code>ctx context.Context</code> كالوسيط الأول لكل دالة بنطاق الطلب. السياق الذي يحمل <a href=\"/concurrency/context/\">الإلغاء والمواعيد النهائية</a> يحمل أيضًا مُعرِّفات التتبّع والـ span. مرّره من معالِج HTTP عبر منطق عملك إلى قاعدة البيانات والعملاء التابعين، ويُنشئ تجهيز OpenTelemetry spans مُسنَدة الأب بشكل صحيح تلقائيًّا. ودالة تُسقِط <code>ctx</code> تكسر التتبّع (والإلغاء) لكل ما تحتها."
+ },
+ {
+  "en": "⚠️ A trace is incomplete if any hop doesn't propagate",
+  "ar": "<span>⚠️ التتبّع ناقص إن لم تنشر أي قفزة</span>"
+ },
+ {
+  "en": "Tracing breaks silently at the weakest link: if one service (or one client call) fails to propagate the trace context — a handler that ignores ctx, an HTTP client without the otel transport, a message published without injecting the headers — the trace splits, and you get a truncated waterfall that hides the very hop you’re hunting. Use the auto-instrumentation for net/http/gRPC/SQL, propagate context across async message boundaries too (inject traceparent into the message), and verify end-to-end traces in staging. A trace is only as complete as its least-instrumented service.",
+  "ar": "التتبّع ينكسر بصمت عند أضعف حلقة: إن فشلت خدمة (أو استدعاء عميل) في نشر سياق التتبّع — معالِج يتجاهل <code>ctx</code>، عميل HTTP بلا نقل otel، رسالة منشورة دون حقن الترويسات — انقسم التتبّع، وحصلت على شلّال مبتور يخفي القفزة نفسها التي تطاردها. استخدم التجهيز التلقائيّ لـ <code>net/http</code>/gRPC/SQL، وانشر السياق عبر <a href=\"/cloud/message-queues/\">حدود الرسائل اللامتزامنة</a> أيضًا (احقن traceparent في الرسالة)، وتحقّق من التتبّعات الطرف-لطرف في التجهيز. التتبّع بقدر اكتمال أقلّ خدماته تجهيزًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Structured logging — correlation IDs, the precursor to spans.",
+  "ar": "<a href=\"/cloud/structured-logging-in-prod/\">التسجيل المُهيكل</a> — مُعرِّفات الربط، سلف الـ spans."
+ },
+ {
+  "en": "Metrics with Prometheus — the aggregate that tells you to look at a trace.",
+  "ar": "<a href=\"/cloud/metrics-with-prometheus/\">المقاييس بـ Prometheus</a> — التجميع الذي يخبرك بأن <em>تنظر</em> في تتبّع."
+ },
+ {
+  "en": "gRPC & service comms — the boundaries traces cross.",
+  "ar": "<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — الحدود التي تعبرها التتبّعات."
+ },
+ {
+  "en": "context (concurrency) — the carrier of trace context.",
+  "ar": "<a href=\"/concurrency/context/\">context (التزامن)</a> — حامل سياق التتبّع."
+ },
+ {
+  "en": "Next: looking inside one process when it’s the bottleneck — profiling in production.",
+  "ar": "التالي: النظر داخل عملية واحدة حين تكون عنق الزجاجة — <a href=\"/cloud/profiling-in-production/\">التحليل في الإنتاج</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What problem does distributed tracing solve that logs and metrics don't?",
+  "ar": " 1.\n<span>ما المشكلة التي يحلّها التتبّع الموزّع ولا تحلّها السجلّات والمقاييس؟</span> "
+ },
+ {
+  "en": "It stitches one request's path across MANY services into a single timeline of spans, showing where the time went and which hop failed",
+  "ar": " <span>يخيط مسار طلب واحد عبر خدمات كثيرة في خطّ زمنيّ واحد من spans، مُظهِرًا أين ذهب الوقت وأي قفزة فشلت</span> "
+ },
+ {
+  "en": "It replaces the need for a database",
+  "ar": " <span>يستبدل الحاجة لقاعدة بيانات</span> "
+ },
+ {
+  "en": "It encrypts requests",
+  "ar": " <span>يعمّي الطلبات</span> "
+ },
+ {
+  "en": "It makes requests faster automatically",
+  "ar": " <span>يجعل الطلبات أسرع تلقائيًّا</span> "
+ },
+ {
+  "en": "Metrics tell you the service is slow; logs show events within one service. Neither follows a single request as it fans out across gateway → auth → orders → payments → db. A trace does: each service records spans tied to one trace ID, assembled into a waterfall that shows exactly which downstream call ate the latency or returned the error.",
+  "ar": " <span>المقاييس تخبرك أن الخدمة بطيئة؛ والسجلّات تُظهِر أحداثًا داخل خدمة واحدة. ولا يتبع أيّ منهما طلبًا واحدًا وهو يتوزّع عبر gateway → auth → orders → payments → db. والتتبّع يفعل: كل خدمة تسجّل spans مربوطة بمُعرِّف تتبّع واحد، مُجمَّعة في شلّال يُظهِر بالضبط أي استدعاء تابع التهم الكُمون أو أعاد الخطأ.</span> "
+ },
+ {
+  "en": "2.What are a trace and a span?",
+  "ar": " 2.\n<span>ما هما التتبّع والـ span؟</span> "
+ },
+ {
+  "en": "A trace is one request's whole journey, identified by a trace ID; a span is one unit of work within it (a service call, a DB query) with start/end times and a parent",
+  "ar": " <span>التتبّع رحلة طلب واحد كاملة، مُعرَّفة بمُعرِّف تتبّع؛ والـ span وحدة عمل واحدة داخله (استدعاء خدمة، استعلام قاعدة بيانات) بأوقات بدء/نهاية وأب</span> "
+ },
+ {
+  "en": "A trace is a log line; a span is a metric",
+  "ar": " <span>التتبّع سطر سجلّ؛ والـ span مقياس</span> "
+ },
+ {
+  "en": "They are two words for the same thing",
+  "ar": " <span>إنهما كلمتان للشيء نفسه</span> "
+ },
+ {
+  "en": "A span is the whole request; a trace is one step",
+  "ar": " <span>الـ span هو الطلب كله؛ والتتبّع خطوة واحدة</span> "
+ },
+ {
+  "en": "A trace = the full request, sharing one trace ID. A span = a timed operation within it (handle the HTTP request, call payments, run a query), each with a span ID, a parent span ID, a duration, and attributes. Spans nest into a tree/waterfall, so you see both the structure and the timing of the request across services.",
+  "ar": " <span>التتبّع = الطلب الكامل، يتشارك مُعرِّف تتبّع واحدًا. والـ span = عملية مؤقَّتة داخله (معالجة طلب HTTP، استدعاء payments، تشغيل استعلام)، كلٌّ بمُعرِّف span، ومُعرِّف span أب، ومدّة، وسمات. وتتداخل الـ spans في شجرة/شلّال، فترى بنية وتوقيت الطلب عبر الخدمات معًا.</span> "
+ },
+ {
+  "en": "3.How does a trace stay connected as a request crosses a service boundary?",
+  "ar": " 3.\n<span>كيف يبقى التتبّع متّصلًا وهو يعبر حدود خدمة؟</span> "
+ },
+ {
+  "en": "Context propagation — the trace/span IDs travel in the request context locally and in headers (W3C traceparent) across the network, so the next service continues the same trace",
+  "ar": " <span>انتشار السياق — مُعرِّفات التتبّع/الـ span تسافر في سياق الطلب محليًّا وفي الترويسات (W3C traceparent) عبر الشبكة، فتُكمِل الخدمة التالية التتبّع نفسه</span> "
+ },
+ {
+  "en": "Each service starts a brand-new unrelated trace",
+  "ar": " <span>كل خدمة تبدأ تتبّعًا جديدًا غير مرتبط</span> "
+ },
+ {
+  "en": "By matching timestamps after the fact",
+  "ar": " <span>بمطابقة الطوابع الزمنية لاحقًا</span> "
+ },
+ {
+  "en": "The database joins the traces",
+  "ar": " <span>قاعدة البيانات تربط التتبّعات</span> "
+ },
+ {
+  "en": "Within a process the trace context rides in context.Context; across the network it's injected into headers (the W3C traceparent header) by the client and extracted by the server, which starts a child span under the same trace ID. That propagation is what links spans from different services into one trace — and it's why passing ctx everywhere matters.",
+  "ar": " <span>داخل عملية يركب سياق التتبّع في context.Context؛ وعبر الشبكة يُحقَن في الترويسات (ترويسة W3C traceparent) بواسطة العميل ويستخرجه الخادم، الذي يبدأ span ابنًا تحت مُعرِّف التتبّع نفسه. ذلك الانتشار هو ما يربط spans من خدمات مختلفة في تتبّع واحد — ولهذا يهمّ تمرير ctx في كل مكان.</span> "
+ },
+ {
+  "en": "4.What is sampling in tracing, and why use it?",
+  "ar": " 4.\n<span>ما أخذ العيّنة في التتبّع، ولماذا تستخدمه؟</span> "
+ },
+ {
+  "en": "Recording only a fraction of traces (or keeping ones that are slow/errored) to control the volume and cost of trace data at high request rates",
+  "ar": " <span>تسجيل جزء فقط من التتبّعات (أو إبقاء البطيئة/المُخطئة) للتحكّم في حجم وكلفة بيانات التتبّع عند معدّلات طلب عالية</span> "
+ },
+ {
+  "en": "Randomly dropping requests to reduce load",
+  "ar": " <span>إسقاط الطلبات عشوائيًّا لتقليل الحِمل</span> "
+ },
+ {
+  "en": "Encrypting a sample of traffic",
+  "ar": " <span>تعمية عيّنة من الحركة</span> "
+ },
+ {
+  "en": "Testing a subset of endpoints",
+  "ar": " <span>اختبار مجموعة فرعية من النقاط</span> "
+ },
+ {
+  "en": "Tracing every request at scale generates enormous data. Sampling keeps a representative or interesting subset — e.g. 1% of all traces plus 100% of slow/errored ones (tail-based sampling) — so you keep the signal while controlling storage and cost. The trace context carries the sampling decision so all services in one trace agree to record or skip it.",
+  "ar": " <span>تتبّع كل طلب على النطاق يولّد بيانات هائلة. وأخذ العيّنة يُبقي مجموعة فرعية ممثِّلة أو مثيرة — مثلًا 1% من كل التتبّعات زائد 100% من البطيئة/المُخطئة (أخذ عيّنة قائم على الذيل) — فتُبقي الإشارة مع التحكّم في التخزين والكلفة. ويحمل سياق التتبّع قرار أخذ العيّنة كي تتّفق كل الخدمات في تتبّع واحد على التسجيل أو التخطّي.</span> "
+ },
+ {
+  "en": "5.What is OpenTelemetry (OTel)?",
+  "ar": " 5.\n<span>ما هو OpenTelemetry (OTel)؟</span> "
+ },
+ {
+  "en": "A vendor-neutral standard + SDK for generating and exporting traces, metrics, and logs — instrument once, send to any backend (Jaeger, Tempo, Datadog)",
+  "ar": " <span>معيار + SDK محايد للبائع لتوليد وتصدير التتبّعات والمقاييس والسجلّات — جهّز مرّةً، أرسِل لأي خلفية (Jaeger، Tempo، Datadog)</span> "
+ },
+ {
+  "en": "A specific database for traces",
+  "ar": " <span>قاعدة بيانات محدّدة للتتبّعات</span> "
+ },
+ {
+  "en": "A Go web framework",
+  "ar": " <span>إطار ويب لـ Go</span> "
+ },
+ {
+  "en": "A replacement for Kubernetes",
+  "ar": " <span>بديل لـ Kubernetes</span> "
+ },
+ {
+  "en": "OpenTelemetry is the CNCF standard for telemetry: a common API/SDK (with a Go implementation) and wire format (OTLP) so you instrument your code once and export to whatever backend you choose, avoiding vendor lock-in. Its libraries auto-instrument net/http, gRPC, and database/sql, so much of the propagation and span creation is handled for you.",
+  "ar": " <span>OpenTelemetry معيار CNCF للقياس عن بُعد: واجهة/SDK مشتركة (بتطبيق Go) وصيغة سلك (OTLP) فتجهّز كودك مرّةً وتصدّر لأي خلفية تختارها، متجنّبًا حبس البائع. ومكتباته تُجهِّز تلقائيًّا net/http وgRPC وdatabase/sql، فيُتولَّى الكثير من الانتشار وإنشاء الـ spans عنك.</span> "
+ }
 ]

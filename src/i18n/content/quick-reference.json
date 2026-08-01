@@ -1,50 +1,194 @@
 [
-  "كل ما يهمّ في تزامن Go على صفحة واحدة. كل صف يرتبط بالموضوع الكامل؛ تصفّح بسرعة للتذكير، ثم تعمّق.",
-  "<span>🎯 المقولتان</span>",
-  "<strong>”لا تتواصل بمشاركة الذاكرة؛ بل شارِك الذاكرة بالتواصل.“</strong> و<strong>”الـ concurrency ليست parallelism“</strong> — التزامن هو كيف <em>تبني</em> العمل المستقل؛ والتوازي هو تشغيله فعليًا في آنٍ واحد. كل ما تحت تقريبًا ينبع من أخذ هاتين على محمل الجد. انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">Concurrency vs Parallelism</a>.",
-  "بديهيّات الـ channels — ماذا تفعل كل عملية",
-  "قواعد سريعة: الـ <strong>مُرسِل</strong> يملك الـ channel ويغلقه؛ والإغلاق يشير إلى ”لا مزيد من القيم“؛ و<code>for range ch</code> يستنزفه حتى الإغلاق. والـ channels ذات الـ buffer تفصل المُرسِل عن المُستقبِل حتى حجم الـ buffer. انظر <a href=\"/concurrency/channels/\">Channels</a>.",
-  "select — اختَر حالةً جاهزة",
-  "يحجب <code>select</code> حتى تجهز إحدى الحالات؛ وإن جهزت عدّة، يختار واحدةً <strong>عشوائيًا</strong> (يمنع التجويع). انظر <a href=\"/concurrency/select/\">select</a>.",
-  "صندوق أدوات sync",
-  "الأنماط القابلة للتركيب",
-  "اختصارات القرار — ”أحتاج إلى…“",
-  "<span>✅ channel أم mutex، وأي أداة</span>",
-  "<strong>…نقل ملكية البيانات بين الـ goroutines</strong> → <a href=\"/concurrency/channels/\">channel</a>",
-  "<strong>…حماية الحقول الداخلية لـ struct</strong> → <a href=\"/concurrency/sync-package/\"><code>Mutex</code></a>",
-  "<strong>…انتظار انتهاء مجموعة</strong> → <a href=\"/concurrency/sync-package/\"><code>WaitGroup</code></a>",
-  "<strong>…تشغيل مهام متزامنة قد تفشل</strong> → <a href=\"/patterns/errgroup/\">errgroup</a>",
-  "<strong>…تحديد عدد ما يعمل في آنٍ واحد</strong> → <a href=\"/patterns/semaphore/\">Semaphore</a> / <a href=\"/patterns/worker-pool/\">Worker Pool</a>",
-  "<strong>…إلغاء شجرة كاملة من الـ goroutines</strong> → <a href=\"/patterns/context-cancellation/\"><code>context</code></a>",
-  "<strong>…التهيئة مرّة واحدة بالضبط</strong> → <a href=\"/concurrency/sync-package/\"><code>sync.Once</code></a>",
-  "<strong>…عدّاد سريع دون قفل</strong> → <a href=\"/concurrency/atomic/\"><code>atomic</code></a>",
-  "مزالق تؤذي",
-  "<span>⚠️ احفظها في ذاكرتك العضلية</span>",
-  "<strong>الإرسال على channel مغلق يسبّب panic</strong>؛ والإغلاق مرّتين يسبّب panic؛ والاستقبال من مغلق يُرجع القيمة الصفرية فورًا.",
-  "<strong>الـ channel الذي قيمته nil يحجب للأبد</strong> — مفيد لتعطيل حالة <code>select</code>، ومفاجئ في غير ذلك.",
-  "<strong>كل goroutine يحتاج مخرجًا</strong> — واحد محجوب للأبد هو <a href=\"/concurrency/goroutines/\">تسريب</a>؛ امنحه <code>done</code>/<code>ctx</code>.",
-  "<strong><code>WaitGroup.Add</code> قبل أن تُطلِق</strong> الـ goroutine، و<code>Done</code> داخل <code>defer</code>.",
-  "<strong>الـ <code>map</code> العادية ليست آمنة للكتابة المتزامنة</strong> — احمِها أو استخدم <code>sync.Map</code>؛ وشغّل <a href=\"/concurrency/race-conditions/\">race detector</a> بـ <code>-race</code>.",
-  "<strong>لا تنسخ <code>Mutex</code>/<code>WaitGroup</code></strong> — مرّر الـ struct عبر مؤشّر.",
-  "<strong>التقاط متغيّر الحلقة</strong> في <code>go func(){…}</code> أُصلِح في Go 1.22؛ على الإصدارات الأقدم، مرّره كوسيط.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يحدث عند الإرسال على channel مغلق؟</span> ",
-  " <span>يسبّب panic</span> ",
-  " <span>يحجب للأبد</span> ",
-  " <span>تُسقَط القيمة بصمت</span> ",
-  " <span>يُرجع خطأً (error)</span> ",
-  "<span>الإرسال على channel مغلق يسبّب panic؛ وكذلك إغلاقه مرّتين. أما الاستقبال من channel مغلق فآمن — يُرجع القيمة الصفرية مع ok=false، فورًا.</span>",
-  " 2.\n<span>أنت تنقل ملكية بيانات من goroutine إلى أخرى. channel أم mutex؟</span> ",
-  " <span>channel — ”شارِك الذاكرة بالتواصل“</span> ",
-  " <span>mutex — لأنه أسرع</span> ",
-  " <span>لا هذا ولا ذاك؛ استخدم متغيّرًا عامًا</span> ",
-  " <span>دائمًا sync.Once</span> ",
-  "<span>الـ channels لنقل الملكية والتنسيق؛ أما الـ mutexes فلحماية الحالة الداخلية لـ struct. اختر حسب القصد لا حسب السرعة.</span>",
-  " 3.\n<span>ماذا يفعل الاستقبال على channel قيمته nil؟</span> ",
-  " <span>يحجب للأبد — مفيد لتعطيل حالة في select</span> ",
-  " <span>يسبّب panic</span> ",
-  " <span>يُرجع القيمة الصفرية فورًا</span> ",
-  " <span>يغلق الـ channel</span> ",
-  "<span>الإرسال والاستقبال على channel قيمته nil كلاهما يحجب للأبد. وضبط متغيّر channel إلى nil لإخراج حالته من الـ select أسلوب اصطلاحي حقيقي.</span>"
+ {
+  "en": "Everything that matters about Go concurrency on one page. Each row links to the full topic; skim to refresh, then dive in.",
+  "ar": "كل ما يهمّ في تزامن Go على صفحة واحدة. كل صف يرتبط بالموضوع الكامل؛ تصفّح بسرعة للتذكير، ثم تعمّق."
+ },
+ {
+  "en": "🎯 The two proverbs",
+  "ar": "<span>🎯 المقولتان</span>"
+ },
+ {
+  "en": "“Don’t communicate by sharing memory; share memory by communicating.” And “concurrency is not parallelism” — concurrency is how you structure independent work; parallelism is it actually running at once. Almost everything below follows from taking those seriously. See Concurrency vs Parallelism.",
+  "ar": "<strong>”لا تتواصل بمشاركة الذاكرة؛ بل شارِك الذاكرة بالتواصل.“</strong> و<strong>”الـ concurrency ليست parallelism“</strong> — التزامن هو كيف <em>تبني</em> العمل المستقل؛ والتوازي هو تشغيله فعليًا في آنٍ واحد. كل ما تحت تقريبًا ينبع من أخذ هاتين على محمل الجد. انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">Concurrency vs Parallelism</a>."
+ },
+ {
+  "en": "Channel axioms — what each operation does",
+  "ar": "بديهيّات الـ channels — ماذا تفعل كل عملية"
+ },
+ {
+  "en": "Rules of thumb: the sender owns and closes the channel; closing signals “no more values”; a for range ch drains until close. Buffered channels decouple sender and receiver up to the buffer size. See Channels.",
+  "ar": "قواعد سريعة: الـ <strong>مُرسِل</strong> يملك الـ channel ويغلقه؛ والإغلاق يشير إلى ”لا مزيد من القيم“؛ و<code>for range ch</code> يستنزفه حتى الإغلاق. والـ channels ذات الـ buffer تفصل المُرسِل عن المُستقبِل حتى حجم الـ buffer. انظر <a href=\"/concurrency/channels/\">Channels</a>."
+ },
+ {
+  "en": "select — pick a ready case",
+  "ar": "select — اختَر حالةً جاهزة"
+ },
+ {
+  "en": "A select blocks until one case is ready; if several are, it picks one at random (prevents starvation). See select.",
+  "ar": "يحجب <code>select</code> حتى تجهز إحدى الحالات؛ وإن جهزت عدّة، يختار واحدةً <strong>عشوائيًا</strong> (يمنع التجويع). انظر <a href=\"/concurrency/select/\">select</a>."
+ },
+ {
+  "en": "The sync toolbox",
+  "ar": "صندوق أدوات sync"
+ },
+ {
+  "en": "Composable patterns",
+  "ar": "الأنماط القابلة للتركيب"
+ },
+ {
+  "en": "Decision shortcuts — “I need to…”",
+  "ar": "اختصارات القرار — ”أحتاج إلى…“"
+ },
+ {
+  "en": "✅ Channel or mutex, and which tool",
+  "ar": "<span>✅ channel أم mutex، وأي أداة</span>"
+ },
+ {
+  "en": "…transfer ownership of data between goroutines → channel",
+  "ar": "<strong>…نقل ملكية البيانات بين الـ goroutines</strong> → <a href=\"/concurrency/channels/\">channel</a>"
+ },
+ {
+  "en": "…guard a struct’s internal fields → Mutex",
+  "ar": "<strong>…حماية الحقول الداخلية لـ struct</strong> → <a href=\"/concurrency/sync-package/\"><code>Mutex</code></a>"
+ },
+ {
+  "en": "…wait for a group to finish → WaitGroup",
+  "ar": "<strong>…انتظار انتهاء مجموعة</strong> → <a href=\"/concurrency/sync-package/\"><code>WaitGroup</code></a>"
+ },
+ {
+  "en": "…run concurrent tasks that can fail → errgroup",
+  "ar": "<strong>…تشغيل مهام متزامنة قد تفشل</strong> → <a href=\"/patterns/errgroup/\">errgroup</a>"
+ },
+ {
+  "en": "…cap how many run at once → Semaphore / Worker Pool",
+  "ar": "<strong>…تحديد عدد ما يعمل في آنٍ واحد</strong> → <a href=\"/patterns/semaphore/\">Semaphore</a> / <a href=\"/patterns/worker-pool/\">Worker Pool</a>"
+ },
+ {
+  "en": "…cancel a whole tree of goroutines → context",
+  "ar": "<strong>…إلغاء شجرة كاملة من الـ goroutines</strong> → <a href=\"/patterns/context-cancellation/\"><code>context</code></a>"
+ },
+ {
+  "en": "…init exactly once → sync.Once",
+  "ar": "<strong>…التهيئة مرّة واحدة بالضبط</strong> → <a href=\"/concurrency/sync-package/\"><code>sync.Once</code></a>"
+ },
+ {
+  "en": "…a fast counter without a lock → atomic",
+  "ar": "<strong>…عدّاد سريع دون قفل</strong> → <a href=\"/concurrency/atomic/\"><code>atomic</code></a>"
+ },
+ {
+  "en": "Gotchas that bite",
+  "ar": "مزالق تؤذي"
+ },
+ {
+  "en": "⚠️ Keep these in muscle memory",
+  "ar": "<span>⚠️ احفظها في ذاكرتك العضلية</span>"
+ },
+ {
+  "en": "Send on a closed channel panics; closing twice panics; receive on closed returns the zero value immediately.",
+  "ar": "<strong>الإرسال على channel مغلق يسبّب panic</strong>؛ والإغلاق مرّتين يسبّب panic؛ والاستقبال من مغلق يُرجع القيمة الصفرية فورًا."
+ },
+ {
+  "en": "A nil channel blocks forever — handy to disable a select case, surprising otherwise.",
+  "ar": "<strong>الـ channel الذي قيمته nil يحجب للأبد</strong> — مفيد لتعطيل حالة <code>select</code>، ومفاجئ في غير ذلك."
+ },
+ {
+  "en": "Every goroutine needs an exit — one blocked forever is a leak; give it a done/ctx.",
+  "ar": "<strong>كل goroutine يحتاج مخرجًا</strong> — واحد محجوب للأبد هو <a href=\"/concurrency/goroutines/\">تسريب</a>؛ امنحه <code>done</code>/<code>ctx</code>."
+ },
+ {
+  "en": "WaitGroup.Add before you launch the goroutine, and Done in a defer.",
+  "ar": "<strong><code>WaitGroup.Add</code> قبل أن تُطلِق</strong> الـ goroutine، و<code>Done</code> داخل <code>defer</code>."
+ },
+ {
+  "en": "A plain map isn’t safe for concurrent writes — guard it or use sync.Map; run the race detector with -race.",
+  "ar": "<strong>الـ <code>map</code> العادية ليست آمنة للكتابة المتزامنة</strong> — احمِها أو استخدم <code>sync.Map</code>؛ وشغّل <a href=\"/concurrency/race-conditions/\">race detector</a> بـ <code>-race</code>."
+ },
+ {
+  "en": "Don’t copy a Mutex/WaitGroup — pass the struct by pointer.",
+  "ar": "<strong>لا تنسخ <code>Mutex</code>/<code>WaitGroup</code></strong> — مرّر الـ struct عبر مؤشّر."
+ },
+ {
+  "en": "Loop-variable capture in go func(){…} was fixed in Go 1.22; on older versions, pass it as an argument.",
+  "ar": "<strong>التقاط متغيّر الحلقة</strong> في <code>go func(){…}</code> أُصلِح في Go 1.22؛ على الإصدارات الأقدم، مرّره كوسيط."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What happens when you send on a closed channel?",
+  "ar": " 1.\n<span>ماذا يحدث عند الإرسال على channel مغلق؟</span> "
+ },
+ {
+  "en": "It panics",
+  "ar": " <span>يسبّب panic</span> "
+ },
+ {
+  "en": "It blocks forever",
+  "ar": " <span>يحجب للأبد</span> "
+ },
+ {
+  "en": "The value is silently dropped",
+  "ar": " <span>تُسقَط القيمة بصمت</span> "
+ },
+ {
+  "en": "It returns an error",
+  "ar": " <span>يُرجع خطأً (error)</span> "
+ },
+ {
+  "en": "Sending on a closed channel panics; so does closing it twice. Receiving from a closed channel is fine — it yields the zero value with ok=false, immediately.",
+  "ar": "<span>الإرسال على channel مغلق يسبّب panic؛ وكذلك إغلاقه مرّتين. أما الاستقبال من channel مغلق فآمن — يُرجع القيمة الصفرية مع ok=false، فورًا.</span>"
+ },
+ {
+  "en": "2.You're transferring ownership of data from one goroutine to another. Channel or mutex?",
+  "ar": " 2.\n<span>أنت تنقل ملكية بيانات من goroutine إلى أخرى. channel أم mutex؟</span> "
+ },
+ {
+  "en": "Channel — 'share memory by communicating'",
+  "ar": " <span>channel — ”شارِك الذاكرة بالتواصل“</span> "
+ },
+ {
+  "en": "Mutex — it's faster",
+  "ar": " <span>mutex — لأنه أسرع</span> "
+ },
+ {
+  "en": "Neither; use a global variable",
+  "ar": " <span>لا هذا ولا ذاك؛ استخدم متغيّرًا عامًا</span> "
+ },
+ {
+  "en": "Always a sync.Once",
+  "ar": " <span>دائمًا sync.Once</span> "
+ },
+ {
+  "en": "Channels are for transferring ownership and coordinating; mutexes are for guarding a struct's internal state. Pick by intent, not by speed.",
+  "ar": "<span>الـ channels لنقل الملكية والتنسيق؛ أما الـ mutexes فلحماية الحالة الداخلية لـ struct. اختر حسب القصد لا حسب السرعة.</span>"
+ },
+ {
+  "en": "3.What does a receive on a nil channel do?",
+  "ar": " 3.\n<span>ماذا يفعل الاستقبال على channel قيمته nil؟</span> "
+ },
+ {
+  "en": "Blocks forever — useful to disable a case in select",
+  "ar": " <span>يحجب للأبد — مفيد لتعطيل حالة في select</span> "
+ },
+ {
+  "en": "Panics",
+  "ar": " <span>يسبّب panic</span> "
+ },
+ {
+  "en": "Returns the zero value immediately",
+  "ar": " <span>يُرجع القيمة الصفرية فورًا</span> "
+ },
+ {
+  "en": "Closes the channel",
+  "ar": " <span>يغلق الـ channel</span> "
+ },
+ {
+  "en": "Send and receive on a nil channel both block forever. Setting a channel variable to nil to take its select case out of play is a real, idiomatic technique.",
+  "ar": "<span>الإرسال والاستقبال على channel قيمته nil كلاهما يحجب للأبد. وضبط متغيّر channel إلى nil لإخراج حالته من الـ select أسلوب اصطلاحي حقيقي.</span>"
+ }
 ]

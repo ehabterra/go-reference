@@ -1,55 +1,214 @@
 [
-  "المسار كله في صفحة واحدة — النموذج الذهنيّ، والتكاليف، والمقابض. كل صف يرتبط بالصفحة الكاملة؛ تصفّح لتجد ما تحتاجه، ثم تعمّق.",
-  "<span>🎯 كيف تقرأ هذا</span>",
-  "البنية الداخلية تهمّ لـ <strong>التشخيص</strong>، لا الترميز اليوميّ: تكتب Go دون التفكير في أيّ من هذا حتى ترسلك مشكلة ذاكرة أو زمن استجابة أو تخصيص للبحث. وهذه الجداول هي الخريطة من <em>عَرَض</em> إلى <em>آليّة</em> إلى <em>مقبض</em>.",
-  "الصورة الكبيرة",
-  "الذاكرة والـ GC في لمحة",
-  "تمثيل القيم",
-  "رتّب حقول الـ struct <strong>أكبر-محاذاة أولًا</strong> لتقليل الحشو. والـ interface هو <code>(itab/نوع، بيانات)</code> — nil فقط حين تكون الكلمتان <strong>كلتاهما</strong> nil. راجع <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة</a> و<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a>.",
-  "المجدوِل",
-  "التفصيل الكامل: <a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a>.",
-  "المقابض",
-  "سلسلة الأدوات",
-  "<span>✅ العَرَض ← الآليّة ← الإصلاح</span>",
-  "<strong>قفزات زمن استجابة عالية</strong> ← توقّفات GC أو تجويع المجدوِل ← افحص <code>gctrace</code>/<code>schedtrace</code>؛ قلّل التخصيص، اضبط <code>GOMEMLIMIT</code>. <br>\n<strong>الذاكرة تظلّ تنمو</strong> ← تسريب قابل للوصول (goroutine لا تنتهي، map غير مُقلَّم) ← <code>NumGoroutine</code>، تحليل heap — الـ <a href=\"/internals/garbage-collector/\">GC</a> لا يستطيع تحرير الكائنات القابلة للوصول. <br>\n<strong>تخصيصات مفاجئة</strong> ← هروب ← <code>-gcflags=-m</code>، ثم اقطع تعليب الـ interface / أرجِع قيمًا لا مؤشّرات. <br>\n<strong>ملف ثنائيّ كبير</strong> ← runtime + رموز مُضمَّنة ← <code>-ldflags=\"-s -w\"</code>، <code>CGO_ENABLED=0</code>. <br>\n<strong>لا يعمل على صورة scratch</strong> ← cgo مربوط libc ديناميكيًّا ← <code>CGO_ENABLED=0</code>.",
-  "<span>⚠️ المزالق المتكرّرة</span>",
-  "<strong>لا تستدعِ <code>runtime.GC()</code></strong> لإصلاح ضغط الـ GC — قلّل المهملات بدلًا منه. <strong>لا تضبط <code>GOGC=off</code></strong> في الإنتاج — استعمل <code>GOMEMLIMIT</code>. <strong>الـ interfaces ‏nil المُنمَّطة</strong> تكسر بصمت <code>err != nil</code> — أرجِع <code>nil</code> حرفيًّا. <strong><code>uintptr</code> ليس مرجعًا</strong> — لا تحتجزه أبدًا عبر عبارات؛ فالـ GC قد ينقل/يحرّر الهدف. <strong>التخطيط/الـ assembly خاصّان بالمعمارية والإصدار</strong> — لا تُثبِّت أبدًا إزاحات أو افتراضات توليد كود. <strong>حسّن بعد القياس</strong> — pprof وbenchmarks أولًا، البنية الداخلية ثانيًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — مقابض الـ GC ونموذجه.",
-  "<a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a> — G-M-P، sysmon، الـ preemption.",
-  "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — MemStats، runtime/metrics، GODEBUG.",
-  "<a href=\"/internals/compile-and-link/\">التصريف والربط</a> — رايات البناء والملف الثنائيّ.",
-  "هذا مسار البنية الداخلية. تاليًا، اطّلع على كيف تُشغّل هذه الأسس أنظمةً حقيقية عبر مسارَي <a href=\"/web/\">الشبكات والويب</a> و<a href=\"/concurrency/\">التزامن</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ترى GCCPUFraction عاليًا ودورات GC متكرّرة. ما أول إصلاح تجرّبه؟</span> ",
-  " <span>قلّل معدّل التخصيص — اقطع الهروب، أعِد استعمال المخازن (sync.Pool)، خصّص الـ slices مسبقًا — لا أن تستدعي runtime.GC()</span> ",
-  " <span>استدعِ runtime.GC() أكثر</span> ",
-  " <span>اضبط GOGC=off في الإنتاج</span> ",
-  " <span>أضِف goroutines أكثر</span> ",
-  "<span>كلفة الـ GC تقودها كمّية المهملات التي تصنعها. والرافعة هي معدّل التخصيص: هروب أقلّ، مخازن مُجمَّعة، slices مخصَّصة مسبقًا، أنواع قيم. وفرض الـ GC يزيد الأمر سوءًا؛ وGOGC=off يخاطر بنفاد الذاكرة. اضبط المهملات، لا الجامع.</span>",
-  " 2.\n<span>struct{ a bool; b int64; c bool } يهدر الذاكرة. لماذا، وما الذي يصلحه؟</span> ",
-  " <span>حشو المحاذاة حول الـ int64 يجعله 24 بايت؛ أعِد الترتيب أكبر-أولًا (int64, bool, bool) للحصول على 16</span> ",
-  " <span>لا خطأ؛ إنه 10 بايت</span> ",
-  " <span>bool هو 8 بايت؛ لا شيء يساعد</span> ",
-  " <span>استعمل مؤشّرات لكل حقل</span> ",
-  "<span>الـ int64 يجب أن يُحاذى بـ 8، مُجبِرًا على حشو حول الـ bools. وترتيب الحقول من أكبر محاذاة إلى أصغر يحزمها ويُسقِط الحجم من 24 إلى 16. ويهمّ على نطاق واسع (slices كبيرة)؛ استعمل fieldalignment لإيجاد المخالفين.</span>",
-  " 3.\n<span>أي متغيّر بيئيّ يحدّ الذاكرة الإجمالية لتفادي نفادها في حاوية؟</span> ",
-  " <span>GOMEMLIMIT (سقف ذاكرة إجماليّ ليّن، Go 1.19+)</span> ",
-  " <span>GOGC</span> ",
-  " <span>GOMAXPROCS</span> ",
-  " <span>GODEBUG</span> ",
-  "<span>GOGC نسبيّ للـ heap الحيّ وقد يتجاوز حدّ حاوية صلبًا على دفقة. وGOMEMLIMIT يضبط هدف ذاكرة إجماليّ ليّن تعمل الـ GC للبقاء تحته، الدفاع القياسيّ ضدّ القتل بسبب نفاد الذاكرة في Kubernetes.</span>",
-  " 4.\n<span>interface يحمل *T ‏nil يقارَن != nil. لماذا؟</span> ",
-  " <span>الـ interface هو (نوع، بيانات)؛ كلمة النوع مضبوطة إلى *T، فهو غير nil رغم أن البيانات nil</span> ",
-  " <span>إنه عطب مُصرِّف</span> ",
-  " <span>مؤشّرات nil غير nil</span> ",
-  " <span>بسبب الـ GC</span> ",
-  "<span>الـ interface ‏nil فقط حين تكون كلمتا نوعه وبياناته nil كلتاهما. وإسناد مؤشّر nil مُنمَّط يضبط كلمة النوع، فالـ interface غير nil — عطب الـ nil المُنمَّط الكلاسيكيّ. أرجِع nil حرفيًّا في مسار النجاح.</span>",
-  " 5.\n<span>أي أمر ينتج ملفًّا ثنائيًّا سكونيًّا صغيرًا بالكامل لحاوية scratch؟</span> ",
-  " <span>CGO_ENABLED=0 go build -ldflags=\"-s -w\"</span> ",
-  " <span>go build -O3</span> ",
-  " <span>go build --static</span> ",
-  " <span>go run .</span> ",
-  "<span>CGO_ENABLED=0 يفرض خالص-Go (سكونيّ، بلا libc) و-ldflags=\"-s -w\" يجرّد جدول الرموز وDWARF لتقليصه. والنتيجة تعمل على scratch/distroless بلا اعتماديات.</span>"
+ {
+  "en": "The whole track on one page — the mental model, the costs, and the knobs. Each row links to the full page; skim to find what you need, then dive in.",
+  "ar": "المسار كله في صفحة واحدة — النموذج الذهنيّ، والتكاليف، والمقابض. كل صف يرتبط بالصفحة الكاملة؛ تصفّح لتجد ما تحتاجه، ثم تعمّق."
+ },
+ {
+  "en": "🎯 How to read this",
+  "ar": "<span>🎯 كيف تقرأ هذا</span>"
+ },
+ {
+  "en": "Internals matter for diagnosis, not daily coding: you write Go without thinking about any of this until a memory, latency, or allocation problem sends you looking. These tables are the map from a symptom to the mechanism and the knob.",
+  "ar": "البنية الداخلية تهمّ لـ <strong>التشخيص</strong>، لا الترميز اليوميّ: تكتب Go دون التفكير في أيّ من هذا حتى ترسلك مشكلة ذاكرة أو زمن استجابة أو تخصيص للبحث. وهذه الجداول هي الخريطة من <em>عَرَض</em> إلى <em>آليّة</em> إلى <em>مقبض</em>."
+ },
+ {
+  "en": "The big picture",
+  "ar": "الصورة الكبيرة"
+ },
+ {
+  "en": "Memory & GC at a glance",
+  "ar": "الذاكرة والـ GC في لمحة"
+ },
+ {
+  "en": "Value representation",
+  "ar": "تمثيل القيم"
+ },
+ {
+  "en": "Order struct fields largest-alignment first to minimize padding. An interface is (itab/type, data) — nil only when both words are nil. See memory layout and interfaces, itab & eface.",
+  "ar": "رتّب حقول الـ struct <strong>أكبر-محاذاة أولًا</strong> لتقليل الحشو. والـ interface هو <code>(itab/نوع، بيانات)</code> — nil فقط حين تكون الكلمتان <strong>كلتاهما</strong> nil. راجع <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة</a> و<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a>."
+ },
+ {
+  "en": "The scheduler",
+  "ar": "المجدوِل"
+ },
+ {
+  "en": "Full detail: scheduler internals.",
+  "ar": "التفصيل الكامل: <a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a>."
+ },
+ {
+  "en": "The knobs",
+  "ar": "المقابض"
+ },
+ {
+  "en": "Toolchain",
+  "ar": "سلسلة الأدوات"
+ },
+ {
+  "en": "✅ Symptom → mechanism → fix",
+  "ar": "<span>✅ العَرَض ← الآليّة ← الإصلاح</span>"
+ },
+ {
+  "en": "High latency spikes → GC pauses or scheduler starvation → check gctrace/schedtrace; reduce allocation, set GOMEMLIMIT. Memory keeps growing → a reachable leak (goroutine that never exits, unpruned map) → NumGoroutine, heap profile — the GC can’t free reachable objects. Surprising allocations → escapes → -gcflags=-m, then cut interface boxing / return values not pointers. Big binary → embedded runtime + symbols → -ldflags=\"-s -w\", CGO_ENABLED=0. Won’t run on scratch image → cgo dynamic-linked libc → CGO_ENABLED=0.",
+  "ar": "<strong>قفزات زمن استجابة عالية</strong> ← توقّفات GC أو تجويع المجدوِل ← افحص <code>gctrace</code>/<code>schedtrace</code>؛ قلّل التخصيص، اضبط <code>GOMEMLIMIT</code>. <br>\n<strong>الذاكرة تظلّ تنمو</strong> ← تسريب قابل للوصول (goroutine لا تنتهي، map غير مُقلَّم) ← <code>NumGoroutine</code>، تحليل heap — الـ <a href=\"/internals/garbage-collector/\">GC</a> لا يستطيع تحرير الكائنات القابلة للوصول. <br>\n<strong>تخصيصات مفاجئة</strong> ← هروب ← <code>-gcflags=-m</code>، ثم اقطع تعليب الـ interface / أرجِع قيمًا لا مؤشّرات. <br>\n<strong>ملف ثنائيّ كبير</strong> ← runtime + رموز مُضمَّنة ← <code>-ldflags=\"-s -w\"</code>، <code>CGO_ENABLED=0</code>. <br>\n<strong>لا يعمل على صورة scratch</strong> ← cgo مربوط libc ديناميكيًّا ← <code>CGO_ENABLED=0</code>."
+ },
+ {
+  "en": "⚠️ The recurring traps",
+  "ar": "<span>⚠️ المزالق المتكرّرة</span>"
+ },
+ {
+  "en": "Don’t call runtime.GC() to fix GC pressure — reduce garbage instead. Don’t set GOGC=off in production — use GOMEMLIMIT. Typed-nil interfaces silently break err != nil — return literal nil. uintptr is not a reference — never hold one across statements; the GC may move/free the target. Layout/assembly are arch- and version-specific — never hard-code offsets or codegen assumptions. Optimize after measuring — pprof and benchmarks first, internals second.",
+  "ar": "<strong>لا تستدعِ <code>runtime.GC()</code></strong> لإصلاح ضغط الـ GC — قلّل المهملات بدلًا منه. <strong>لا تضبط <code>GOGC=off</code></strong> في الإنتاج — استعمل <code>GOMEMLIMIT</code>. <strong>الـ interfaces ‏nil المُنمَّطة</strong> تكسر بصمت <code>err != nil</code> — أرجِع <code>nil</code> حرفيًّا. <strong><code>uintptr</code> ليس مرجعًا</strong> — لا تحتجزه أبدًا عبر عبارات؛ فالـ GC قد ينقل/يحرّر الهدف. <strong>التخطيط/الـ assembly خاصّان بالمعمارية والإصدار</strong> — لا تُثبِّت أبدًا إزاحات أو افتراضات توليد كود. <strong>حسّن بعد القياس</strong> — pprof وbenchmarks أولًا، البنية الداخلية ثانيًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "the garbage collector — the GC knobs and model.",
+  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — مقابض الـ GC ونموذجه."
+ },
+ {
+  "en": "scheduler internals — G-M-P, sysmon, preemption.",
+  "ar": "<a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a> — G-M-P، sysmon، الـ preemption."
+ },
+ {
+  "en": "runtime introspection — MemStats, runtime/metrics, GODEBUG.",
+  "ar": "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — MemStats، runtime/metrics، GODEBUG."
+ },
+ {
+  "en": "compile & link — build flags and the binary.",
+  "ar": "<a href=\"/internals/compile-and-link/\">التصريف والربط</a> — رايات البناء والملف الثنائيّ."
+ },
+ {
+  "en": "That’s the internals track. Next, see how these foundations power real systems across the networking & web and concurrency tracks.",
+  "ar": "هذا مسار البنية الداخلية. تاليًا، اطّلع على كيف تُشغّل هذه الأسس أنظمةً حقيقية عبر مسارَي <a href=\"/web/\">الشبكات والويب</a> و<a href=\"/concurrency/\">التزامن</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.You see high GCCPUFraction and frequent GC cycles. What's the first fix to try?",
+  "ar": " 1.\n<span>ترى GCCPUFraction عاليًا ودورات GC متكرّرة. ما أول إصلاح تجرّبه؟</span> "
+ },
+ {
+  "en": "Reduce allocation rate — cut escapes, reuse buffers (sync.Pool), preallocate slices — not call runtime.GC()",
+  "ar": " <span>قلّل معدّل التخصيص — اقطع الهروب، أعِد استعمال المخازن (sync.Pool)، خصّص الـ slices مسبقًا — لا أن تستدعي runtime.GC()</span> "
+ },
+ {
+  "en": "Call runtime.GC() more often",
+  "ar": " <span>استدعِ runtime.GC() أكثر</span> "
+ },
+ {
+  "en": "Set GOGC=off in production",
+  "ar": " <span>اضبط GOGC=off في الإنتاج</span> "
+ },
+ {
+  "en": "Add more goroutines",
+  "ar": " <span>أضِف goroutines أكثر</span> "
+ },
+ {
+  "en": "GC cost is driven by how much garbage you create. The lever is the allocation rate: fewer escapes, pooled buffers, preallocated slices, value types. Forcing GC makes it worse; GOGC=off risks OOM. Tune the garbage, not the collector.",
+  "ar": "<span>كلفة الـ GC تقودها كمّية المهملات التي تصنعها. والرافعة هي معدّل التخصيص: هروب أقلّ، مخازن مُجمَّعة، slices مخصَّصة مسبقًا، أنواع قيم. وفرض الـ GC يزيد الأمر سوءًا؛ وGOGC=off يخاطر بنفاد الذاكرة. اضبط المهملات، لا الجامع.</span>"
+ },
+ {
+  "en": "2.A struct{ a bool; b int64; c bool } wastes memory. Why, and what fixes it?",
+  "ar": " 2.\n<span>struct{ a bool; b int64; c bool } يهدر الذاكرة. لماذا، وما الذي يصلحه؟</span> "
+ },
+ {
+  "en": "Alignment padding around the int64 makes it 24 bytes; reorder largest-first (int64, bool, bool) to get 16",
+  "ar": " <span>حشو المحاذاة حول الـ int64 يجعله 24 بايت؛ أعِد الترتيب أكبر-أولًا (int64, bool, bool) للحصول على 16</span> "
+ },
+ {
+  "en": "Nothing's wrong; it's 10 bytes",
+  "ar": " <span>لا خطأ؛ إنه 10 بايت</span> "
+ },
+ {
+  "en": "bool is 8 bytes; nothing helps",
+  "ar": " <span>bool هو 8 بايت؛ لا شيء يساعد</span> "
+ },
+ {
+  "en": "Use pointers for every field",
+  "ar": " <span>استعمل مؤشّرات لكل حقل</span> "
+ },
+ {
+  "en": "The int64 must be 8-aligned, forcing padding around the bools. Ordering fields from largest alignment to smallest packs them and drops the size from 24 to 16. Matters at scale (large slices); use fieldalignment to find offenders.",
+  "ar": "<span>الـ int64 يجب أن يُحاذى بـ 8، مُجبِرًا على حشو حول الـ bools. وترتيب الحقول من أكبر محاذاة إلى أصغر يحزمها ويُسقِط الحجم من 24 إلى 16. ويهمّ على نطاق واسع (slices كبيرة)؛ استعمل fieldalignment لإيجاد المخالفين.</span>"
+ },
+ {
+  "en": "3.Which environment variable caps total memory to avoid OOM in a container?",
+  "ar": " 3.\n<span>أي متغيّر بيئيّ يحدّ الذاكرة الإجمالية لتفادي نفادها في حاوية؟</span> "
+ },
+ {
+  "en": "GOMEMLIMIT (a soft total-memory ceiling, Go 1.19+)",
+  "ar": " <span>GOMEMLIMIT (سقف ذاكرة إجماليّ ليّن، Go 1.19+)</span> "
+ },
+ {
+  "en": "GOGC",
+  "ar": " <span>GOGC</span> "
+ },
+ {
+  "en": "GOMAXPROCS",
+  "ar": " <span>GOMAXPROCS</span> "
+ },
+ {
+  "en": "GODEBUG",
+  "ar": " <span>GODEBUG</span> "
+ },
+ {
+  "en": "GOGC is relative to live heap and can overshoot a hard container limit on a burst. GOMEMLIMIT sets a soft total-memory target the GC works to stay under, the standard defense against Kubernetes OOM-kills.",
+  "ar": "<span>GOGC نسبيّ للـ heap الحيّ وقد يتجاوز حدّ حاوية صلبًا على دفقة. وGOMEMLIMIT يضبط هدف ذاكرة إجماليّ ليّن تعمل الـ GC للبقاء تحته، الدفاع القياسيّ ضدّ القتل بسبب نفاد الذاكرة في Kubernetes.</span>"
+ },
+ {
+  "en": "4.An interface holding a nil *T compares != nil. Why?",
+  "ar": " 4.\n<span>interface يحمل *T ‏nil يقارَن != nil. لماذا؟</span> "
+ },
+ {
+  "en": "An interface is (type, data); the type word is set to *T, so it's non-nil even though data is nil",
+  "ar": " <span>الـ interface هو (نوع، بيانات)؛ كلمة النوع مضبوطة إلى *T، فهو غير nil رغم أن البيانات nil</span> "
+ },
+ {
+  "en": "It's a compiler bug",
+  "ar": " <span>إنه عطب مُصرِّف</span> "
+ },
+ {
+  "en": "nil pointers are non-nil",
+  "ar": " <span>مؤشّرات nil غير nil</span> "
+ },
+ {
+  "en": "Because of the GC",
+  "ar": " <span>بسبب الـ GC</span> "
+ },
+ {
+  "en": "An interface is nil only when both its type and data words are nil. Assigning a typed nil pointer sets the type word, so the interface is non-nil — the classic typed-nil error bug. Return a literal nil on the success path.",
+  "ar": "<span>الـ interface ‏nil فقط حين تكون كلمتا نوعه وبياناته nil كلتاهما. وإسناد مؤشّر nil مُنمَّط يضبط كلمة النوع، فالـ interface غير nil — عطب الـ nil المُنمَّط الكلاسيكيّ. أرجِع nil حرفيًّا في مسار النجاح.</span>"
+ },
+ {
+  "en": "5.Which command produces a small, fully static binary for a scratch container?",
+  "ar": " 5.\n<span>أي أمر ينتج ملفًّا ثنائيًّا سكونيًّا صغيرًا بالكامل لحاوية scratch؟</span> "
+ },
+ {
+  "en": "CGO_ENABLED=0 go build -ldflags=\"-s -w\"",
+  "ar": " <span>CGO_ENABLED=0 go build -ldflags=\"-s -w\"</span> "
+ },
+ {
+  "en": "go build -O3",
+  "ar": " <span>go build -O3</span> "
+ },
+ {
+  "en": "go build --static",
+  "ar": " <span>go build --static</span> "
+ },
+ {
+  "en": "go run .",
+  "ar": " <span>go run .</span> "
+ },
+ {
+  "en": "CGO_ENABLED=0 forces pure-Go (static, no libc) and -ldflags=\"-s -w\" strips the symbol table and DWARF to shrink it. The result runs on scratch/distroless with no dependencies.",
+  "ar": "<span>CGO_ENABLED=0 يفرض خالص-Go (سكونيّ، بلا libc) و-ldflags=\"-s -w\" يجرّد جدول الرموز وDWARF لتقليصه. والنتيجة تعمل على scratch/distroless بلا اعتماديات.</span>"
+ }
 ]

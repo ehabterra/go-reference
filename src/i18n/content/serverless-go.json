@@ -1,1 +1,206 @@
-["<span>🚕 تشبيه</span>","امتلاكُ سيّارة (خادمٌ تقليديّ) يعني أنها تقف في مَمَرِّك تكلّف مالًا قُدتَ أم لا، وتتولّى صيانتها. وserverless هو استيقاف سيّارة أجرة: تظهر حين تحتاج توصيلة، وتدفع للرحلة فقط، وغيرك يملك الأسطول ويصونه. والمصيدة الانتظار الوجيز لوصول السيّارة (<em>الأبدء البارد</em>) — وتطبيق Go راكبٌ نادرٌ تصل سيّارته بميلّي ثوانٍ.","serverless ≠ بلا خوادم","يعني أن <em>أنت</em> لا تزوِّد ولا تدير خوادم. تناوِل المنصّة كودك أو حاويتك؛ وهي تتولّى السعة والتوسّع (بما فيه <a href=\"/cloud/autoscaling/\">إلى صفر</a>) والترقيع والتوفّر، وتحاسبك <strong>على الاستعمال</strong> بدل نسخةٍ دائمة-التشغيل. نكهتان:","<strong>FaaS</strong> — انشُر <strong>دالّة معالِجٍ</strong> واحدة؛ والمنصّة تستدعيها لكل حدث (HTTP، طابور، جدول). قيودٌ على وقت التشغيل والحجم والمدّة.","<strong>حاويات serverless</strong> — انشُر أيّ <strong>حاوية تخدم HTTP</strong> — أي خادم Go الويب العاديّ. أكثر قابلية للنقل، وقيودٌ أقلّ. وغالبًا الأنسب لـ Go.","شاهِده: نموذج المعالِج","كلا النموذجَين يتقلّص إلى «دالّةٍ تأخذ حدثًا وتُعيد ردًّا». تستطيع كتابة واختبار ذلك المعالِج كـ Go صرفة — بلا حاجة لسحابة. وهذا يعمل هنا:","على AWS Lambda تغلّف <code>Handle</code> بـ <code>lambda.Start(Handle)</code> من <code>aws-lambda-go</code>؛ وعلى Cloud Run تخدمه عبر <code>net/http</code>. و<em>المنطق</em> هو دالّة Go نفسها القابلة للاختبار في الحالتَين.","<span>🐹 Go من أفضل أوقات تشغيل serverless</span>","سمتان في Go تجعلانها تتألّق هنا. <strong>أبدءٌ بارد ضئيل سريع</strong>: ثنائيٌّ ساكن واحد بلا آلةٍ افتراضية/مفسّرٍ ليسخن يبدأ بميلّي ثوانٍ، فالتوسّع-إلى-صفر عمليّ وحساب الدفع-بالاستعمال ينجح. و<strong>ذاكرةٌ منخفضة + تزامنٌ عالٍ</strong>: الـ goroutines تتيح لنسخة حاوية-serverless واحدة معالجة طلباتٍ متزامنة كثيرة برخص (رائعٌ على Cloud Run، الذي يحاسب على وقت-النسخة ويستطيع خدمة طلباتٍ متزامنة). لـ FaaS، استعمل <a href=\"https://github.com/aws/aws-lambda-go\" target=\"_blank\" rel=\"noopener\">aws-lambda-go</a> (أو SDK المزوّد)؛ ولحاويات serverless، فقط <a href=\"/cloud/dockerizing-go/\">ابنِ صورتك الضئيلة العادية</a> وانشُرها — بلا إطارٍ خاصّ. هيّئ الأشياء الغالية (مجمّعات قاعدة البيانات، العملاء) <em>مرّةً</em> في نطاق الحزمة/init كي تُعاد بين الاستدعاءات الساخنة.","<span>⚠️ عابرة، وربّما مكرَّرة، وليست أرخص دائمًا</span>","صمِّم لواقع النموذج. النسخ <strong>عابرة</strong> — لا تثق بحالةٍ في-الذاكرة أو على القرص المحلّيّ بين النداءات؛ ثبِّت في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. والأحداث غالبًا <strong>على-الأقل-مرّة</strong> — الاستدعاء نفسه قد يصل مرّتَين، فاجعل المعالِجات <a href=\"/cloud/the-outbox-pattern/\">خاملة (idempotent)</a> (مفاتيح خمول، عمليّات upsert) لتجنّب الآثار المضاعفة. وانتبِه لـ<strong>الحدود</strong> — أسقُف وقت التشغيل والذاكرة والحمولة تجعل المهامّ الطويلة أو الثقيلة ملاءمةً سيّئة. وserverless <em>ليست</em> أرخص عالميًّا: للمرور العالي المستدام، النسخ الدائمة-التشغيل غالبًا أقلّ كلفة، وكُمون الأبدء البارد قد يكون غير مقبول على المسارات الحارّة. لائِم serverless مع العمل المتموّج أو المُوجَّه بالأحداث أو منخفض/متغيّر المرور.","انظر أيضًا","<a href=\"/cloud/dockerizing-go/\">حوسبة Go بالحاويات</a> — الحاوية التي تشغّلها منصّات حاويات-serverless.","<a href=\"/cloud/autoscaling/\">التوسّع التلقائيّ</a> — التوسّع-إلى-صفر ومقايضة الأبدء البارد.","<a href=\"/cloud/why-cloud-native/\">لماذا Go السحابية الأصلية</a> — خصائص الثنائيّ-الساكن التي تجعل Go صديقة لـ serverless.","<a href=\"https://github.com/aws/aws-lambda-go\">aws-lambda-go</a> و<a href=\"https://cloud.google.com/run\">Cloud Run</a> — SDK لـ FaaS ومنصّةُ حاويات-serverless.","هذا هو إضافات السحابة الأصلية — عُد إلى <a href=\"/cloud/\">فهرس السحابة الأصلية</a>، أو استكشِف <a href=\"/architecture/\">مسار المعمارية</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ماذا تعني «serverless» فعلًا؟</span> "," <span>لا تزال تعمل على خوادم، لكن المزوّد يديرها — تنشر كودًا/حاويات تتوسّع تلقائيًّا (بما فيه إلى صفر) وتدفع على الاستعمال، لا على خادمٍ مزوَّد</span> "," <span>لا خوادم حرفيًّا</span> "," <span>تعمل للمواقع الساكنة فقط</span> "," <span>يجب أن تدير نظام التشغيل والترقيع بنفسك</span> ","<span>serverless لا تعني بلا خوادم — بل تعني أنك لا تزوّد ولا تديرها. تناوِل المنصّة كودك (FaaS) أو حاويتك (حاويات serverless)؛ وهي تتولّى السعة والتوسّع والترقيع والتوفّر، متوسّعةً عند الطلب وغالبًا إلى صفر حين تخمل. والمحاسبة مبنية على الاستعمال (لكل طلب / لكل 100 ميلّي ثانية حوسبة) بدل نسخٍ دائمة-التشغيل. والمقايضة تحكّمٌ أقلّ مقابل عبءٍ تشغيليّ أقلّ بكثير.</span>"," 2.\n<span>ما الفرق بين FaaS (مثلًا AWS Lambda) وحاويات serverless (مثلًا Cloud Run)؟</span> "," <span>FaaS تشغّل دالّة معالِجٍ واحدة بتحزيمٍ وقيودٍ خاصّة بالمنصّة؛ وحاويات serverless تشغّل أيّ صورة حاوية تخدم HTTP، مانحةً قابلية نقلٍ أكثر وقيود وقت تشغيلٍ أقلّ</span> "," <span>FaaS أرخص دائمًا وأفضل قطعًا</span> "," <span>حاويات serverless لا تستطيع التوسّع التلقائيّ</span> "," <span>هما متطابقتان</span> ","<span>FaaS (Lambda، Cloud Functions) تشغّل دالّةً فردية خلف نموذج استدعاءٍ وتحزيمٍ خاصّ بالمنصّة، بقيود (وقت التنفيذ، حجم الحزمة، انعدام الحالة). وحاويات serverless (Cloud Run، Fargate، Container Apps) تشغّل أيّ حاوية تستمع على منفذٍ وتخدم HTTP — أي خادم Go الويب العاديّ، قابلٌ للنقل عبر المنصّات، بقيودٍ أقلّ. ولـ Go، حاويات serverless غالبًا تبدو الأنسب؛ وFaaS تلائم الدوالّ الصغيرة المُطلَقة بالأحداث.</span>"," 3.\n<span>ما «الأبدء البارد (cold start)» ولماذا تتولّاه Go جيّدًا؟</span> "," <span>الكُمون حين يجب على المنصّة إطلاق نسخةٍ جديدة لطلبٍ بعد خمولٍ/توسّع؛ وثنائيّ Go الساكن الصغير وبدؤه السريع يجعلان أبدءه البارد قصيرًا جدًّا</span> "," <span>الوقت لترجمة كود Go في كل طلب</span> "," <span>خطأٌ يُعطِب الدالّة</span> "," <span>الطلب الأول يفشل دائمًا</span> ","<span>الأبدء البارد هو الكُمون الإضافيّ حين لا توجد نسخةٌ ساخنة ويجب على المنصّة تهيئة واحدة (تحميل وقت التشغيل وكودك واعتماديّاتك) قبل الخدمة. واللغات التي تُقلِع آلةً افتراضية/مفسّرًا ثقيلًا (JVM، بعض إعدادات Node) تدفع أكثر. وبرنامج Go المترجَم ثنائيٌّ ساكن واحد ببدءٍ ضئيل ولا وقت تشغيلٍ ليسخن، فأبدؤه البارد عادةً ميلّي ثوانٍ — مجعلًا Go لغة serverless ممتازة، خصوصًا مع التوسّع-إلى-صفر.</span>"," 4.\n<span>لماذا يجب أن تكون دوالّ serverless عديمة الحالة وصديقةً للخمول (idempotent)؟</span> "," <span>النسخ عابرة وتُنشأ/تُدمَّر متى شاءت، والأحداث قد تُسلَّم أكثر من مرّة — فلا تستطيع الاعتماد على حالةٍ في-الذاكرة بين النداءات، وينبغي أن تحتمل المعالِجات الاستدعاءات المكرَّرة</span> "," <span>لأن serverless لا تستطيع استعمال قواعد البيانات</span> "," <span>لأن الدوالّ تعمل إلى الأبد</span> "," <span>لأن الحالة تجعلها تعمل أسرع</span> ","<span>المنصّة تُنشئ النسخ وتُدمّرها بحريّة وقد تشغّل كثيرًا بالتوازي، فأيّ شيءٍ تخزّنه في الذاكرة أو القرص المحلّيّ قد يختفي أو لا يُتشارَك — والحالة المستمرّة يجب أن تعيش في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. ولأن مصادر الأحداث غالبًا تضمن تسليمًا على-الأقل-مرّة، فالحدث نفسه قد يصل مرّتَين؛ وينبغي أن تكون المعالِجات خاملة (استعمل مفتاح خمول، أو upsert بدل insert) كي لا تحاسِب إعادةٌ مرّتَين. صمِّم لتنفيذٍ عابرٍ ربّما مكرَّر.</span>"," 5.\n<span>متى تكون serverless ملاءمةً سيّئة؟</span> "," <span>أحمالٌ مستدامة عالية الإنتاجية (حيث النسخ الدائمة-التشغيل أرخص)، ومساراتٌ حرجة الكُمون لا تحتمل الأبدء البارد، ومهامٌّ طويلة تتجاوز الحدود، أو عملٌ يحتاج حالةً محلّية كثيرة</span> "," <span>أيّ حِملٍ يستعمل HTTP</span> "," <span>مهامٌّ صغيرة متموّجة مُوجَّهة بالأحداث</span> "," <span>أيّ شيءٍ مكتوب بـ Go</span> ","<span>serverless تتألّق للأحمال المتموّجة أو المُوجَّهة بالأحداث أو منخفضة/متغيّرة المرور حيث يوفّر الدفع-بالاستعمال والتوسّع-إلى-صفر مالًا وتشغيلًا. وتلائم بضعفٍ المرور المستقرّ عالي الحجم (خدمةٌ مشغولة باستمرار غالبًا أرخص على نسخٍ محجوزة)، والمسارات الحقيقية-الزمن الصارمة التي لا تمتصّ كُمون الأبدء البارد، والمهامّ الطويلة أو كثيفة الحوسبة التي تبلغ حدود وقت-التنفيذ/الذاكرة، والأحمال المحتاجة حالةً محلّية كبيرة أو اتّصالاتٍ مستمرّة. لائِم النموذج مع شكل المرور.</span>"]
+[
+ {
+  "en": "🚕 Analogy",
+  "ar": "<span>🚕 تشبيه</span>"
+ },
+ {
+  "en": "Owning a car (a traditional server) means it sits in your driveway costing money whether you drive or not, and you handle the maintenance. Serverless is hailing a taxi: one appears when you need a ride, you pay only for the trip, and someone else owns and services the fleet. The catch is the brief wait for the cab to arrive (the cold start) — and a Go app is the rare passenger whose taxi shows up in milliseconds.",
+  "ar": "امتلاكُ سيّارة (خادمٌ تقليديّ) يعني أنها تقف في مَمَرِّك تكلّف مالًا قُدتَ أم لا، وتتولّى صيانتها. وserverless هو استيقاف سيّارة أجرة: تظهر حين تحتاج توصيلة، وتدفع للرحلة فقط، وغيرك يملك الأسطول ويصونه. والمصيدة الانتظار الوجيز لوصول السيّارة (<em>الأبدء البارد</em>) — وتطبيق Go راكبٌ نادرٌ تصل سيّارته بميلّي ثوانٍ."
+ },
+ {
+  "en": "Serverless ≠ no servers",
+  "ar": "serverless ≠ بلا خوادم"
+ },
+ {
+  "en": "It means you don’t provision or manage them. You hand the platform your code or container; it handles capacity, scaling (including to zero), patching, and availability, and bills you per use instead of per always-on instance. Two flavors:",
+  "ar": "يعني أن <em>أنت</em> لا تزوِّد ولا تدير خوادم. تناوِل المنصّة كودك أو حاويتك؛ وهي تتولّى السعة والتوسّع (بما فيه <a href=\"/cloud/autoscaling/\">إلى صفر</a>) والترقيع والتوفّر، وتحاسبك <strong>على الاستعمال</strong> بدل نسخةٍ دائمة-التشغيل. نكهتان:"
+ },
+ {
+  "en": "FaaS — deploy a single handler function; the platform invokes it per event (HTTP, queue, schedule). Constraints on runtime, size, and duration.",
+  "ar": "<strong>FaaS</strong> — انشُر <strong>دالّة معالِجٍ</strong> واحدة؛ والمنصّة تستدعيها لكل حدث (HTTP، طابور، جدول). قيودٌ على وقت التشغيل والحجم والمدّة."
+ },
+ {
+  "en": "Serverless containers — deploy any container that serves HTTP — i.e. your ordinary Go web server. More portable, fewer limits. Often the most natural fit for Go.",
+  "ar": "<strong>حاويات serverless</strong> — انشُر أيّ <strong>حاوية تخدم HTTP</strong> — أي خادم Go الويب العاديّ. أكثر قابلية للنقل، وقيودٌ أقلّ. وغالبًا الأنسب لـ Go."
+ },
+ {
+  "en": "See it: the handler model",
+  "ar": "شاهِده: نموذج المعالِج"
+ },
+ {
+  "en": "Both models reduce to “a function that takes an event and returns a response.” You can write and test that handler as plain Go — no cloud needed. This runs here:",
+  "ar": "كلا النموذجَين يتقلّص إلى «دالّةٍ تأخذ حدثًا وتُعيد ردًّا». تستطيع كتابة واختبار ذلك المعالِج كـ Go صرفة — بلا حاجة لسحابة. وهذا يعمل هنا:"
+ },
+ {
+  "en": "On AWS Lambda you’d wrap Handle with lambda.Start(Handle) from aws-lambda-go; on Cloud Run you’d serve it via net/http. The logic is the same testable Go function either way.",
+  "ar": "على AWS Lambda تغلّف <code>Handle</code> بـ <code>lambda.Start(Handle)</code> من <code>aws-lambda-go</code>؛ وعلى Cloud Run تخدمه عبر <code>net/http</code>. و<em>المنطق</em> هو دالّة Go نفسها القابلة للاختبار في الحالتَين."
+ },
+ {
+  "en": "🐹 Go is one of the best serverless runtimes",
+  "ar": "<span>🐹 Go من أفضل أوقات تشغيل serverless</span>"
+ },
+ {
+  "en": "Two Go traits make it shine here. Tiny, fast cold starts: a single static binary with no VM/interpreter to warm up starts in milliseconds, so scale-to-zero is practical and the pay-per-use math works. Low memory + high concurrency: goroutines let one serverless-container instance handle many concurrent requests cheaply (great on Cloud Run, which bills per-instance-time and can serve concurrent requests). For FaaS, use aws-lambda-go (or the provider’s SDK); for serverless containers, just build your normal tiny image and deploy it — no special framework. Initialize expensive things (DB pools, clients) once at package/init scope so they’re reused across warm invocations.",
+  "ar": "سمتان في Go تجعلانها تتألّق هنا. <strong>أبدءٌ بارد ضئيل سريع</strong>: ثنائيٌّ ساكن واحد بلا آلةٍ افتراضية/مفسّرٍ ليسخن يبدأ بميلّي ثوانٍ، فالتوسّع-إلى-صفر عمليّ وحساب الدفع-بالاستعمال ينجح. و<strong>ذاكرةٌ منخفضة + تزامنٌ عالٍ</strong>: الـ goroutines تتيح لنسخة حاوية-serverless واحدة معالجة طلباتٍ متزامنة كثيرة برخص (رائعٌ على Cloud Run، الذي يحاسب على وقت-النسخة ويستطيع خدمة طلباتٍ متزامنة). لـ FaaS، استعمل <a href=\"https://github.com/aws/aws-lambda-go\" target=\"_blank\" rel=\"noopener\">aws-lambda-go</a> (أو SDK المزوّد)؛ ولحاويات serverless، فقط <a href=\"/cloud/dockerizing-go/\">ابنِ صورتك الضئيلة العادية</a> وانشُرها — بلا إطارٍ خاصّ. هيّئ الأشياء الغالية (مجمّعات قاعدة البيانات، العملاء) <em>مرّةً</em> في نطاق الحزمة/init كي تُعاد بين الاستدعاءات الساخنة."
+ },
+ {
+  "en": "⚠️ Ephemeral, possibly-duplicated, and not always cheaper",
+  "ar": "<span>⚠️ عابرة، وربّما مكرَّرة، وليست أرخص دائمًا</span>"
+ },
+ {
+  "en": "Design for the model’s realities. Instances are ephemeral — don’t trust in-memory or local-disk state between calls; persist to a DB/cache/object store. Events are often at-least-once — the same invocation can arrive twice, so make handlers idempotent (idempotency keys, upserts) to avoid double effects. Mind limits — execution time, memory, and payload caps make long-running or heavy jobs a bad fit. And serverless is not universally cheaper: for sustained high traffic, always-on instances often cost less, and cold-start latency can be unacceptable on hot paths. Match serverless to spiky, event-driven, or low/variable-traffic work.",
+  "ar": "صمِّم لواقع النموذج. النسخ <strong>عابرة</strong> — لا تثق بحالةٍ في-الذاكرة أو على القرص المحلّيّ بين النداءات؛ ثبِّت في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. والأحداث غالبًا <strong>على-الأقل-مرّة</strong> — الاستدعاء نفسه قد يصل مرّتَين، فاجعل المعالِجات <a href=\"/cloud/the-outbox-pattern/\">خاملة (idempotent)</a> (مفاتيح خمول، عمليّات upsert) لتجنّب الآثار المضاعفة. وانتبِه لـ<strong>الحدود</strong> — أسقُف وقت التشغيل والذاكرة والحمولة تجعل المهامّ الطويلة أو الثقيلة ملاءمةً سيّئة. وserverless <em>ليست</em> أرخص عالميًّا: للمرور العالي المستدام، النسخ الدائمة-التشغيل غالبًا أقلّ كلفة، وكُمون الأبدء البارد قد يكون غير مقبول على المسارات الحارّة. لائِم serverless مع العمل المتموّج أو المُوجَّه بالأحداث أو منخفض/متغيّر المرور."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Dockerizing Go — the container serverless-container platforms run.",
+  "ar": "<a href=\"/cloud/dockerizing-go/\">حوسبة Go بالحاويات</a> — الحاوية التي تشغّلها منصّات حاويات-serverless."
+ },
+ {
+  "en": "Autoscaling — scale-to-zero and the cold-start trade-off.",
+  "ar": "<a href=\"/cloud/autoscaling/\">التوسّع التلقائيّ</a> — التوسّع-إلى-صفر ومقايضة الأبدء البارد."
+ },
+ {
+  "en": "Why cloud-native Go — the static-binary properties that make Go serverless-friendly.",
+  "ar": "<a href=\"/cloud/why-cloud-native/\">لماذا Go السحابية الأصلية</a> — خصائص الثنائيّ-الساكن التي تجعل Go صديقة لـ serverless."
+ },
+ {
+  "en": "aws-lambda-go & Cloud Run — a FaaS SDK and a serverless-container platform.",
+  "ar": "<a href=\"https://github.com/aws/aws-lambda-go\">aws-lambda-go</a> و<a href=\"https://cloud.google.com/run\">Cloud Run</a> — SDK لـ FaaS ومنصّةُ حاويات-serverless."
+ },
+ {
+  "en": "That’s the cloud-native extras — back to the Cloud-Native index, or explore the Architecture track.",
+  "ar": "هذا هو إضافات السحابة الأصلية — عُد إلى <a href=\"/cloud/\">فهرس السحابة الأصلية</a>، أو استكشِف <a href=\"/architecture/\">مسار المعمارية</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does 'serverless' actually mean?",
+  "ar": " 1.\n<span>ماذا تعني «serverless» فعلًا؟</span> "
+ },
+ {
+  "en": "You still run on servers, but the provider manages them — you deploy code/containers that scale automatically (including to zero) and you pay per use, not per provisioned server",
+  "ar": " <span>لا تزال تعمل على خوادم، لكن المزوّد يديرها — تنشر كودًا/حاويات تتوسّع تلقائيًّا (بما فيه إلى صفر) وتدفع على الاستعمال، لا على خادمٍ مزوَّد</span> "
+ },
+ {
+  "en": "There are literally no servers involved",
+  "ar": " <span>لا خوادم حرفيًّا</span> "
+ },
+ {
+  "en": "It only works for static websites",
+  "ar": " <span>تعمل للمواقع الساكنة فقط</span> "
+ },
+ {
+  "en": "You must manage the OS and patching yourself",
+  "ar": " <span>يجب أن تدير نظام التشغيل والترقيع بنفسك</span> "
+ },
+ {
+  "en": "Serverless doesn't mean no servers — it means you don't provision or manage them. You hand the platform your code (FaaS) or container (serverless containers); it handles capacity, scaling, patching, and availability, scaling out on demand and often to zero when idle. Billing is usage-based (per request / per 100ms of compute) rather than for always-on instances. The trade is less control for far less operational burden.",
+  "ar": "<span>serverless لا تعني بلا خوادم — بل تعني أنك لا تزوّد ولا تديرها. تناوِل المنصّة كودك (FaaS) أو حاويتك (حاويات serverless)؛ وهي تتولّى السعة والتوسّع والترقيع والتوفّر، متوسّعةً عند الطلب وغالبًا إلى صفر حين تخمل. والمحاسبة مبنية على الاستعمال (لكل طلب / لكل 100 ميلّي ثانية حوسبة) بدل نسخٍ دائمة-التشغيل. والمقايضة تحكّمٌ أقلّ مقابل عبءٍ تشغيليّ أقلّ بكثير.</span>"
+ },
+ {
+  "en": "2.What's the difference between FaaS (e.g. AWS Lambda) and serverless containers (e.g. Cloud Run)?",
+  "ar": " 2.\n<span>ما الفرق بين FaaS (مثلًا AWS Lambda) وحاويات serverless (مثلًا Cloud Run)؟</span> "
+ },
+ {
+  "en": "FaaS runs a single handler function with platform-specific packaging and limits; serverless containers run any container image that serves HTTP, giving more portability and fewer runtime constraints",
+  "ar": " <span>FaaS تشغّل دالّة معالِجٍ واحدة بتحزيمٍ وقيودٍ خاصّة بالمنصّة؛ وحاويات serverless تشغّل أيّ صورة حاوية تخدم HTTP، مانحةً قابلية نقلٍ أكثر وقيود وقت تشغيلٍ أقلّ</span> "
+ },
+ {
+  "en": "FaaS is always cheaper and strictly better",
+  "ar": " <span>FaaS أرخص دائمًا وأفضل قطعًا</span> "
+ },
+ {
+  "en": "Serverless containers can't autoscale",
+  "ar": " <span>حاويات serverless لا تستطيع التوسّع التلقائيّ</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>هما متطابقتان</span> "
+ },
+ {
+  "en": "FaaS (Lambda, Cloud Functions) runs an individual function behind a platform-specific invocation model and packaging, with constraints (execution time, package size, statelessness). Serverless containers (Cloud Run, Fargate, Container Apps) run any container that listens on a port and serves HTTP — so it's just your normal Go web server, portable across platforms, with fewer limits. For Go, serverless containers often feel the most natural; FaaS suits small, event-triggered functions.",
+  "ar": "<span>FaaS (Lambda، Cloud Functions) تشغّل دالّةً فردية خلف نموذج استدعاءٍ وتحزيمٍ خاصّ بالمنصّة، بقيود (وقت التنفيذ، حجم الحزمة، انعدام الحالة). وحاويات serverless (Cloud Run، Fargate، Container Apps) تشغّل أيّ حاوية تستمع على منفذٍ وتخدم HTTP — أي خادم Go الويب العاديّ، قابلٌ للنقل عبر المنصّات، بقيودٍ أقلّ. ولـ Go، حاويات serverless غالبًا تبدو الأنسب؛ وFaaS تلائم الدوالّ الصغيرة المُطلَقة بالأحداث.</span>"
+ },
+ {
+  "en": "3.What is a 'cold start' and why does Go handle it well?",
+  "ar": " 3.\n<span>ما «الأبدء البارد (cold start)» ولماذا تتولّاه Go جيّدًا؟</span> "
+ },
+ {
+  "en": "The latency when the platform must spin up a new instance for a request after idle/scale-up; Go's small static binary and fast startup make its cold starts very short",
+  "ar": " <span>الكُمون حين يجب على المنصّة إطلاق نسخةٍ جديدة لطلبٍ بعد خمولٍ/توسّع؛ وثنائيّ Go الساكن الصغير وبدؤه السريع يجعلان أبدءه البارد قصيرًا جدًّا</span> "
+ },
+ {
+  "en": "The time to compile Go code on each request",
+  "ar": " <span>الوقت لترجمة كود Go في كل طلب</span> "
+ },
+ {
+  "en": "An error that crashes the function",
+  "ar": " <span>خطأٌ يُعطِب الدالّة</span> "
+ },
+ {
+  "en": "The first request always failing",
+  "ar": " <span>الطلب الأول يفشل دائمًا</span> "
+ },
+ {
+  "en": "A cold start is the extra latency when no warm instance exists and the platform must initialize one (load the runtime, your code, and dependencies) before serving. Languages that boot a heavy VM/interpreter (JVM, some Node setups) pay more. A compiled Go program is a single static binary with negligible startup and no runtime to warm up, so its cold starts are typically milliseconds — making Go an excellent serverless language, especially with scale-to-zero.",
+  "ar": "<span>الأبدء البارد هو الكُمون الإضافيّ حين لا توجد نسخةٌ ساخنة ويجب على المنصّة تهيئة واحدة (تحميل وقت التشغيل وكودك واعتماديّاتك) قبل الخدمة. واللغات التي تُقلِع آلةً افتراضية/مفسّرًا ثقيلًا (JVM، بعض إعدادات Node) تدفع أكثر. وبرنامج Go المترجَم ثنائيٌّ ساكن واحد ببدءٍ ضئيل ولا وقت تشغيلٍ ليسخن، فأبدؤه البارد عادةً ميلّي ثوانٍ — مجعلًا Go لغة serverless ممتازة، خصوصًا مع التوسّع-إلى-صفر.</span>"
+ },
+ {
+  "en": "4.Why must serverless functions be stateless and idempotent-friendly?",
+  "ar": " 4.\n<span>لماذا يجب أن تكون دوالّ serverless عديمة الحالة وصديقةً للخمول (idempotent)؟</span> "
+ },
+ {
+  "en": "Instances are ephemeral and created/destroyed at will, and events may be delivered more than once — so you can't rely on in-memory state between calls, and handlers should tolerate duplicate invocations",
+  "ar": " <span>النسخ عابرة وتُنشأ/تُدمَّر متى شاءت، والأحداث قد تُسلَّم أكثر من مرّة — فلا تستطيع الاعتماد على حالةٍ في-الذاكرة بين النداءات، وينبغي أن تحتمل المعالِجات الاستدعاءات المكرَّرة</span> "
+ },
+ {
+  "en": "Because serverless can't use databases",
+  "ar": " <span>لأن serverless لا تستطيع استعمال قواعد البيانات</span> "
+ },
+ {
+  "en": "Because functions run forever",
+  "ar": " <span>لأن الدوالّ تعمل إلى الأبد</span> "
+ },
+ {
+  "en": "Because state makes them run faster",
+  "ar": " <span>لأن الحالة تجعلها تعمل أسرع</span> "
+ },
+ {
+  "en": "The platform creates and destroys instances freely and may run many in parallel, so anything you stash in memory or local disk can vanish or not be shared — persistent state must live in a database/cache/object store. And because event sources often guarantee at-least-once delivery, the same event can arrive twice; handlers should be idempotent (use an idempotency key, upsert instead of insert) so a retry doesn't double-charge. Design for ephemeral, possibly-duplicated execution.",
+  "ar": "<span>المنصّة تُنشئ النسخ وتُدمّرها بحريّة وقد تشغّل كثيرًا بالتوازي، فأيّ شيءٍ تخزّنه في الذاكرة أو القرص المحلّيّ قد يختفي أو لا يُتشارَك — والحالة المستمرّة يجب أن تعيش في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. ولأن مصادر الأحداث غالبًا تضمن تسليمًا على-الأقل-مرّة، فالحدث نفسه قد يصل مرّتَين؛ وينبغي أن تكون المعالِجات خاملة (استعمل مفتاح خمول، أو upsert بدل insert) كي لا تحاسِب إعادةٌ مرّتَين. صمِّم لتنفيذٍ عابرٍ ربّما مكرَّر.</span>"
+ },
+ {
+  "en": "5.When is serverless a poor fit?",
+  "ar": " 5.\n<span>متى تكون serverless ملاءمةً سيّئة؟</span> "
+ },
+ {
+  "en": "Sustained high-throughput workloads (where always-on instances are cheaper), latency-critical paths that can't tolerate cold starts, long-running jobs that exceed limits, or work needing lots of local state",
+  "ar": " <span>أحمالٌ مستدامة عالية الإنتاجية (حيث النسخ الدائمة-التشغيل أرخص)، ومساراتٌ حرجة الكُمون لا تحتمل الأبدء البارد، ومهامٌّ طويلة تتجاوز الحدود، أو عملٌ يحتاج حالةً محلّية كثيرة</span> "
+ },
+ {
+  "en": "Any workload that uses HTTP",
+  "ar": " <span>أيّ حِملٍ يستعمل HTTP</span> "
+ },
+ {
+  "en": "Small, bursty, event-driven tasks",
+  "ar": " <span>مهامٌّ صغيرة متموّجة مُوجَّهة بالأحداث</span> "
+ },
+ {
+  "en": "Anything written in Go",
+  "ar": " <span>أيّ شيءٍ مكتوب بـ Go</span> "
+ },
+ {
+  "en": "Serverless shines for spiky, event-driven, or low/variable-traffic workloads where pay-per-use and scale-to-zero save money and ops. It fits poorly for steady high-volume traffic (a constantly-busy service is often cheaper on reserved instances), hard real-time paths that can't absorb cold-start latency, long-running or compute-heavy jobs that hit execution-time/memory limits, and workloads needing large local state or persistent connections. Match the model to the traffic shape.",
+  "ar": "<span>serverless تتألّق للأحمال المتموّجة أو المُوجَّهة بالأحداث أو منخفضة/متغيّرة المرور حيث يوفّر الدفع-بالاستعمال والتوسّع-إلى-صفر مالًا وتشغيلًا. وتلائم بضعفٍ المرور المستقرّ عالي الحجم (خدمةٌ مشغولة باستمرار غالبًا أرخص على نسخٍ محجوزة)، والمسارات الحقيقية-الزمن الصارمة التي لا تمتصّ كُمون الأبدء البارد، والمهامّ الطويلة أو كثيفة الحوسبة التي تبلغ حدود وقت-التنفيذ/الذاكرة، والأحمال المحتاجة حالةً محلّية كبيرة أو اتّصالاتٍ مستمرّة. لائِم النموذج مع شكل المرور.</span>"
+ }
+]

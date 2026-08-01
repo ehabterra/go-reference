@@ -1,67 +1,262 @@
 [
-  " <span>🏭 تشبيه</span> ",
-  "خط تجميع في مصنع: محطة تختم القطعة، والتالية تطليها، والتالية تُعبّئها. كل محطة تؤدي عملًا واحدًا وتُسلّم النتيجة إلى التالية، وكلها تعمل في الوقت نفسه على عناصر مختلفة. وإن تباطأت محطة التعبئة، يتراكم الخط طبيعيًا — ولا أحد يكدّس القطع على الأرض. هذا هو الـ pipeline.",
-  "المشكلة",
-  "لديك تدفّق من البيانات وعدة تحويلات لتطبيقها. القيام بها في حلقة واحدة كبيرة بسيط لكنه تسلسلي — ويخلط الخطوات معًا. يُعطي الـ pipeline <strong>كل مرحلة goroutine خاصًا بها</strong>، موصولة بقنوات، فتعمل المراحل بالتوازي، وتبقى مفكوكة الاقتران، وتحصل على الضغط الخلفي (back-pressure) والإلغاء مجانًا.",
-  "البنية",
-  "تتبع كل مرحلة الشكل نفسه: تأخذ قناة واردة، وتُعيد قناة صادرة جديدة، وتُشغّل goroutine يقرأ ← يُحوّل ← يُرسل، وتُغلق (<code>close</code>) المُخرَج عند نفاد المُدخَل.",
-  "أسلوب Go الاصطلاحي",
-  "يُحوّل المولّد القيم إلى تدفّق؛ وتقرأ كل مرحلة قناة وتكتب التالية؛ ويمرّ <code>main</code> (range) على القناة النهائية. وتتيح قناة <code>done</code> لكل شيء أن يُلغى بنظافة. عدّل و<strong>شغّل</strong>:",
-  "المولّدات و take",
-  "أسلوب أكثر قابلية للتركيب، شاع بفضل <em>Concurrency in Go</em>، يستعمل <code>repeatFn</code> يُنتج تدفّقًا <strong>لا نهائيًا</strong> و<code>take</code> يسحب أول N فقط — وكلاهما يحترم <code>done</code>:",
-  "ولأن كل مرحلة تُجري select على <code>&lt;-done</code>، فإن إغلاق <code>done</code> يفكّ حتى المولّد اللانهائي — دون أي goroutines مُسرَّبة.",
-  " <span>🐹 القواعد الثلاث التي تجعل الـ pipelines آمنة</span> ",
-  "<strong>1. المرحلة التي تكتب قناةً تُغلقها</strong> (<code>defer close(out)</code>)، لا القارئ أبدًا. <strong>2. كل إرسال واستقبال يُجري select أيضًا على <code>&lt;-done</code></strong> (أو <code>ctx.Done()</code>)، كي لا يُسبّب الإلغاء deadlock. <strong>3. دع القنوات تحمل الضغط الخلفي (back-pressure)</strong> — فالقنوات غير المُخزَّنة (unbuffered) تمنع مرحلة سريعة من السبق على مرحلة بطيئة، فتبقى الذاكرة مقيّدة دون أي تحكّم يدوي.",
-  "من قناة done إلى context",
-  "في الإنتاج عادةً تستبدل قناة <code>done</code> بـ <a href=\"/patterns/context-cancellation/\"><code>context.Context</code></a> — نمط الـ select متطابق، لكنك تحصل أيضًا على مُهَل ومواعيد نهائية ونشرٍ عبر حدود الـ API:",
-  "إلى أين يقود",
-  "الـ pipeline هو الأساس لبقية عُدّة التزامن في Go:",
-  "وازِ مرحلةً بطيئة بـ <a href=\"/patterns/fan-in-fan-out/\">Fan-out / Fan-in</a>.",
-  "قيّد عدد العناصر الجارية بـ <a href=\"/patterns/worker-pool/\">Worker Pool</a>.",
-  "استبدل قناة <code>done</code> بـ <a href=\"/patterns/context-cancellation/\"><code>context.Context</code></a> للمواعيد النهائية ونطاق الطلب.",
-  "لُفّ تدفّقًا كي يتوقف دائمًا عند الإلغاء بـ <a href=\"/patterns/or-done-channel/\">قناة Or-done</a>.",
-  "المزالق",
-  " <span>⚠️ تحدث التسريبات عندما يتوقف المستهلك مبكرًا</span> ",
-  "إن خرج <code>main</code> من حلقة المرور (range) قبل استنزاف التدفّق، فقد تُحجب المراحل في المنبع إلى الأبد على عملية إرسال لا يستقبلها أحد — تسرّب goroutine. قناة <code>done</code> (المُغلقة عبر <code>defer</code>) هي ما يُنقذك: فهي تُشير إلى كل مرحلة بأن تتخلى عن إرسالها المعلّق وتعود. لا تبدأ مرحلة pipeline أبدًا بلا مسار إلغاء.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تُحوّل تدفّقًا في خطوات متمايزة (قراءة ← تحليل ← ترشيح ← كتابة) وتريدها أن تعمل بالتوازي.",
-  "تريد ضغطًا خلفيًا (back-pressure) طبيعيًا وذاكرة مقيّدة، مع مراحل مفكوكة الاقتران بعضها عن بعض.",
-  "تحتاج إلى إلغاء نظيف كي يتوقف العمل الجزئي دون تسريب goroutines.",
-  "⛔ أعِد التفكير عندما",
-  "يكون تحويلًا واحدًا رخيصًا — فالحلقة العادية أبسط وأسرع.",
-  "تكون المراحل صغيرة جدًا حتى يهيمن عبء القنوات على العمل الفعلي.",
-  "تحتاج ترتيبًا عالميًا صارمًا بعد توزيع (fanning out) مرحلة على عمّال كثيرين.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>في pipeline لـ Go، من يُغلق قناة مُخرَج المرحلة؟</span> ",
-  " <span>المرحلة التي تملكها (تكتب إليها) — عبر defer close(out) عندما ينتهي goroutine الخاص بها</span> ",
-  " <span>المستهلك في المصبّ</span> ",
-  " <span>الدالة main، دائمًا</span> ",
-  " <span>لا أحد — فالقنوات تُغلق نفسها</span> ",
-  " <span>تملك كل مرحلة قناة مُخرَجها وتُغلقها عند الانتهاء. الإغلاق من جانب المستقبل سيُسبّب panic؛ والمرور (range) على القناة في المصبّ ينتهي بنظافة بمجرد إغلاقها.</span> ",
-  " 2.\n<span>ما الغرض من قناة `done`؟</span> ",
-  " <span>الإشارة إلى الإلغاء كي تستطيع كل مرحلة التوقف دون تسريب goroutine الخاص بها</span> ",
-  " <span>عدّ كم عنصرًا تمت معالجته</span> ",
-  " <span>تخزين المُخرَج في buffer</span> ",
-  " <span>فرز التدفّق</span> ",
-  " <span>تُجري كل مرحلة select على &lt;-done إلى جانب إرسالها/استقبالها. وإغلاق done يفكّ حجبها جميعًا فتعود — مانعًا الـ goroutines من العلوق إلى الأبد على قناة لا يقرؤها أحد.</span> ",
-  " 3.\n<span>من أين يأتي الضغط الخلفي (back-pressure)؟</span> ",
-  " <span>من القنوات غير المُخزَّنة (unbuffered) — فالمرحلة السريعة تُحجب حتى تكون المرحلة التالية جاهزة للاستقبال</span> ",
-  " <span>من محدّد معدّل (rate limiter) عالمي</span> ",
-  " <span>من time.Sleep بين العناصر</span> ",
-  " <span>من جامع النفايات (garbage collector)</span> ",
-  " <span>مع القنوات غير المُخزَّنة (أو صغيرة التخزين)، لا يستطيع المنتج السبق على مستهلكه — فهو يُحجب عند الإرسال حتى يستقبل المستهلك، مُبقيًا الذاكرة مقيّدة تلقائيًا.</span> ",
-  " 4.\n<span>ماذا يضيف استبدال قناة done بـ context.Context؟</span> ",
-  " <span>مُهَلًا/مواعيد نهائية، وقيمًا مرتبطة بالطلب، وإلغاءً ينتشر عبر حدود الـ API — نمط select نفسه، قوّة أكثر</span> ",
-  " <span>قنوات أسرع</span> ",
-  " <span>ترتيبًا تلقائيًّا</span> ",
-  " <span>لا شيء — إنه تجميليّ بحت</span> ",
-  " <span>قناة done تشير 'توقّف'. وcontext تفعل ذلك (ctx.Done()) إضافةً إلى المُهَل (WithTimeout) والمواعيد النهائية ونشر القيم، وتمرّ طبيعيًّا عبر تواقيع الدوال بين الحزم — ولهذا تأخذ الـ pipelines الإنتاجية ctx.</span> ",
-  " 5.\n<span>بعد توزيع مرحلة على عدّة عمّال، هل يُحفَظ ترتيب العناصر الأصليّ في الأسفل؟</span> ",
-  " <span>لا — العمّال المتوازون ينتهون بترتيب غير حتميّ؛ يجب إعادة الفرز (مثلًا بوسم فهرس) إن كان الترتيب مهمًّا</span> ",
-  " <span>نعم، دائمًا</span> ",
-  " <span>فقط بقنوات مخزَّنة</span> ",
-  " <span>يُحفَظ الترتيب إن كان العمّال أقلّ من 4</span> ",
-  " <span>التوزيع يقايض الترتيب بالإنتاجية: تصل النتائج كما ينتهي العمّال، لا بترتيب المُدخل. إن احتجت التسلسل الأصليّ، احمل فهرسًا مع كل عنصر وأعِد التجميع، أو لا توزّع تلك المرحلة.</span> "
+ {
+  "en": "🏭 Analogy",
+  "ar": " <span>🏭 تشبيه</span> "
+ },
+ {
+  "en": "A factory assembly line: one station stamps the part, the next paints it, the next boxes it. Each station does one job and hands the result to the next, all working at the same time on different items. If boxing slows down, the line naturally backs up — nobody piles parts on the floor. That’s a pipeline.",
+  "ar": "خط تجميع في مصنع: محطة تختم القطعة، والتالية تطليها، والتالية تُعبّئها. كل محطة تؤدي عملًا واحدًا وتُسلّم النتيجة إلى التالية، وكلها تعمل في الوقت نفسه على عناصر مختلفة. وإن تباطأت محطة التعبئة، يتراكم الخط طبيعيًا — ولا أحد يكدّس القطع على الأرض. هذا هو الـ pipeline."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You have a stream of data and several transformations to apply. Doing them in one big loop is simple but serial — and mixes the steps together. A pipeline gives each stage its own goroutine, connected by channels, so stages run concurrently, stay decoupled, and get back-pressure and cancellation for free.",
+  "ar": "لديك تدفّق من البيانات وعدة تحويلات لتطبيقها. القيام بها في حلقة واحدة كبيرة بسيط لكنه تسلسلي — ويخلط الخطوات معًا. يُعطي الـ pipeline <strong>كل مرحلة goroutine خاصًا بها</strong>، موصولة بقنوات، فتعمل المراحل بالتوازي، وتبقى مفكوكة الاقتران، وتحصل على الضغط الخلفي (back-pressure) والإلغاء مجانًا."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Each stage follows the same shape: take an inbound channel, return a new outbound channel, run a goroutine that reads → transforms → sends, and close the output when the input is exhausted.",
+  "ar": "تتبع كل مرحلة الشكل نفسه: تأخذ قناة واردة، وتُعيد قناة صادرة جديدة، وتُشغّل goroutine يقرأ ← يُحوّل ← يُرسل، وتُغلق (<code>close</code>) المُخرَج عند نفاد المُدخَل."
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "A generator turns values into a stream; each stage reads one channel and writes the next; main ranges the final channel. The done channel lets everything cancel cleanly. Edit and Run:",
+  "ar": "يُحوّل المولّد القيم إلى تدفّق؛ وتقرأ كل مرحلة قناة وتكتب التالية؛ ويمرّ <code>main</code> (range) على القناة النهائية. وتتيح قناة <code>done</code> لكل شيء أن يُلغى بنظافة. عدّل و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "Generators & take",
+  "ar": "المولّدات و take"
+ },
+ {
+  "en": "A more composable style, popularized by Concurrency in Go, uses a repeatFn that produces an infinite stream and a take that pulls just the first N — both honoring done:",
+  "ar": "أسلوب أكثر قابلية للتركيب، شاع بفضل <em>Concurrency in Go</em>، يستعمل <code>repeatFn</code> يُنتج تدفّقًا <strong>لا نهائيًا</strong> و<code>take</code> يسحب أول N فقط — وكلاهما يحترم <code>done</code>:"
+ },
+ {
+  "en": "Because every stage selects on <-done, closing done unwinds even the infinite generator — no leaked goroutines.",
+  "ar": "ولأن كل مرحلة تُجري select على <code>&lt;-done</code>، فإن إغلاق <code>done</code> يفكّ حتى المولّد اللانهائي — دون أي goroutines مُسرَّبة."
+ },
+ {
+  "en": "🐹 The three rules that make pipelines safe",
+  "ar": " <span>🐹 القواعد الثلاث التي تجعل الـ pipelines آمنة</span> "
+ },
+ {
+  "en": "1. The stage that writes a channel closes it (defer close(out)), never the reader. 2. Every send and receive also selects on <-done (or ctx.Done()), so cancellation can’t deadlock. 3. Let channels carry the back-pressure — unbuffered channels keep a fast stage from racing ahead of a slow one, so memory stays bounded without any manual throttling.",
+  "ar": "<strong>1. المرحلة التي تكتب قناةً تُغلقها</strong> (<code>defer close(out)</code>)، لا القارئ أبدًا. <strong>2. كل إرسال واستقبال يُجري select أيضًا على <code>&lt;-done</code></strong> (أو <code>ctx.Done()</code>)، كي لا يُسبّب الإلغاء deadlock. <strong>3. دع القنوات تحمل الضغط الخلفي (back-pressure)</strong> — فالقنوات غير المُخزَّنة (unbuffered) تمنع مرحلة سريعة من السبق على مرحلة بطيئة، فتبقى الذاكرة مقيّدة دون أي تحكّم يدوي."
+ },
+ {
+  "en": "From done channel to context",
+  "ar": "من قناة done إلى context"
+ },
+ {
+  "en": "In production you’ll usually swap the done channel for a context.Context — the select pattern is identical, but you also get timeouts, deadlines, and propagation across API boundaries:",
+  "ar": "في الإنتاج عادةً تستبدل قناة <code>done</code> بـ <a href=\"/patterns/context-cancellation/\"><code>context.Context</code></a> — نمط الـ select متطابق، لكنك تحصل أيضًا على مُهَل ومواعيد نهائية ونشرٍ عبر حدود الـ API:"
+ },
+ {
+  "en": "Where it leads",
+  "ar": "إلى أين يقود"
+ },
+ {
+  "en": "The pipeline is the foundation for the rest of Go’s concurrency toolkit:",
+  "ar": "الـ pipeline هو الأساس لبقية عُدّة التزامن في Go:"
+ },
+ {
+  "en": "Parallelize a slow stage with Fan-out / Fan-in.",
+  "ar": "وازِ مرحلةً بطيئة بـ <a href=\"/patterns/fan-in-fan-out/\">Fan-out / Fan-in</a>."
+ },
+ {
+  "en": "Bound how many items are in flight with a Worker Pool.",
+  "ar": "قيّد عدد العناصر الجارية بـ <a href=\"/patterns/worker-pool/\">Worker Pool</a>."
+ },
+ {
+  "en": "Replace the done channel with context.Context for deadlines and request scope.",
+  "ar": "استبدل قناة <code>done</code> بـ <a href=\"/patterns/context-cancellation/\"><code>context.Context</code></a> للمواعيد النهائية ونطاق الطلب."
+ },
+ {
+  "en": "Wrap a stream so it always stops on cancel with the Or-done channel.",
+  "ar": "لُفّ تدفّقًا كي يتوقف دائمًا عند الإلغاء بـ <a href=\"/patterns/or-done-channel/\">قناة Or-done</a>."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Leaks happen when a consumer stops early",
+  "ar": " <span>⚠️ تحدث التسريبات عندما يتوقف المستهلك مبكرًا</span> "
+ },
+ {
+  "en": "If main breaks out of the range loop before the stream is drained, upstream stages can block forever on a send nobody receives — a goroutine leak. The done channel (closed via defer) is what saves you: it signals every stage to abandon its pending send and return. Never start a pipeline stage without a cancellation path.",
+  "ar": "إن خرج <code>main</code> من حلقة المرور (range) قبل استنزاف التدفّق، فقد تُحجب المراحل في المنبع إلى الأبد على عملية إرسال لا يستقبلها أحد — تسرّب goroutine. قناة <code>done</code> (المُغلقة عبر <code>defer</code>) هي ما يُنقذك: فهي تُشير إلى كل مرحلة بأن تتخلى عن إرسالها المعلّق وتعود. لا تبدأ مرحلة pipeline أبدًا بلا مسار إلغاء."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You transform a stream in distinct steps (read → parse → filter → write) and want them to run concurrently.",
+  "ar": "تُحوّل تدفّقًا في خطوات متمايزة (قراءة ← تحليل ← ترشيح ← كتابة) وتريدها أن تعمل بالتوازي."
+ },
+ {
+  "en": "You want natural back-pressure and bounded memory, with stages decoupled from each other.",
+  "ar": "تريد ضغطًا خلفيًا (back-pressure) طبيعيًا وذاكرة مقيّدة، مع مراحل مفكوكة الاقتران بعضها عن بعض."
+ },
+ {
+  "en": "You need clean cancellation so partial work shuts down without leaking goroutines.",
+  "ar": "تحتاج إلى إلغاء نظيف كي يتوقف العمل الجزئي دون تسريب goroutines."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعِد التفكير عندما"
+ },
+ {
+  "en": "It's a single, cheap transformation — a plain loop is simpler and faster.",
+  "ar": "يكون تحويلًا واحدًا رخيصًا — فالحلقة العادية أبسط وأسرع."
+ },
+ {
+  "en": "Stages are so tiny that channel overhead dominates the actual work.",
+  "ar": "تكون المراحل صغيرة جدًا حتى يهيمن عبء القنوات على العمل الفعلي."
+ },
+ {
+  "en": "You need strict global ordering after fanning a stage out to many workers.",
+  "ar": "تحتاج ترتيبًا عالميًا صارمًا بعد توزيع (fanning out) مرحلة على عمّال كثيرين."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.In a Go pipeline, who closes a stage's output channel?",
+  "ar": " 1.\n<span>في pipeline لـ Go، من يُغلق قناة مُخرَج المرحلة؟</span> "
+ },
+ {
+  "en": "The stage that owns (writes to) it — via defer close(out) when its goroutine finishes",
+  "ar": " <span>المرحلة التي تملكها (تكتب إليها) — عبر defer close(out) عندما ينتهي goroutine الخاص بها</span> "
+ },
+ {
+  "en": "The downstream consumer",
+  "ar": " <span>المستهلك في المصبّ</span> "
+ },
+ {
+  "en": "The main function, always",
+  "ar": " <span>الدالة main، دائمًا</span> "
+ },
+ {
+  "en": "Nobody — channels close themselves",
+  "ar": " <span>لا أحد — فالقنوات تُغلق نفسها</span> "
+ },
+ {
+  "en": "Each stage owns its output channel and closes it when done. Closing from the receiver side would panic; ranging over the channel downstream ends cleanly once it's closed.",
+  "ar": " <span>تملك كل مرحلة قناة مُخرَجها وتُغلقها عند الانتهاء. الإغلاق من جانب المستقبل سيُسبّب panic؛ والمرور (range) على القناة في المصبّ ينتهي بنظافة بمجرد إغلاقها.</span> "
+ },
+ {
+  "en": "2.What is the `done` channel for?",
+  "ar": " 2.\n<span>ما الغرض من قناة `done`؟</span> "
+ },
+ {
+  "en": "Signalling cancellation so every stage can stop and not leak its goroutine",
+  "ar": " <span>الإشارة إلى الإلغاء كي تستطيع كل مرحلة التوقف دون تسريب goroutine الخاص بها</span> "
+ },
+ {
+  "en": "Counting how many items were processed",
+  "ar": " <span>عدّ كم عنصرًا تمت معالجته</span> "
+ },
+ {
+  "en": "Buffering the output",
+  "ar": " <span>تخزين المُخرَج في buffer</span> "
+ },
+ {
+  "en": "Sorting the stream",
+  "ar": " <span>فرز التدفّق</span> "
+ },
+ {
+  "en": "Each stage selects on <-done alongside its send/receive. Closing done unblocks them all so they return — preventing goroutines stuck forever on a channel nobody reads.",
+  "ar": " <span>تُجري كل مرحلة select على &lt;-done إلى جانب إرسالها/استقبالها. وإغلاق done يفكّ حجبها جميعًا فتعود — مانعًا الـ goroutines من العلوق إلى الأبد على قناة لا يقرؤها أحد.</span> "
+ },
+ {
+  "en": "3.Where does back-pressure come from?",
+  "ar": " 3.\n<span>من أين يأتي الضغط الخلفي (back-pressure)؟</span> "
+ },
+ {
+  "en": "Unbuffered channels — a fast stage blocks until the next stage is ready to receive",
+  "ar": " <span>من القنوات غير المُخزَّنة (unbuffered) — فالمرحلة السريعة تُحجب حتى تكون المرحلة التالية جاهزة للاستقبال</span> "
+ },
+ {
+  "en": "A global rate limiter",
+  "ar": " <span>من محدّد معدّل (rate limiter) عالمي</span> "
+ },
+ {
+  "en": "time.Sleep between items",
+  "ar": " <span>من time.Sleep بين العناصر</span> "
+ },
+ {
+  "en": "The garbage collector",
+  "ar": " <span>من جامع النفايات (garbage collector)</span> "
+ },
+ {
+  "en": "With unbuffered (or small-buffered) channels, a producer can't outrun its consumer — it blocks on send until the consumer receives, keeping memory bounded automatically.",
+  "ar": " <span>مع القنوات غير المُخزَّنة (أو صغيرة التخزين)، لا يستطيع المنتج السبق على مستهلكه — فهو يُحجب عند الإرسال حتى يستقبل المستهلك، مُبقيًا الذاكرة مقيّدة تلقائيًا.</span> "
+ },
+ {
+  "en": "4.What does replacing the done channel with context.Context add?",
+  "ar": " 4.\n<span>ماذا يضيف استبدال قناة done بـ context.Context؟</span> "
+ },
+ {
+  "en": "Deadlines/timeouts, request-scoped values, and cancellation that propagates across API boundaries — same select pattern, more power",
+  "ar": " <span>مُهَلًا/مواعيد نهائية، وقيمًا مرتبطة بالطلب، وإلغاءً ينتشر عبر حدود الـ API — نمط select نفسه، قوّة أكثر</span> "
+ },
+ {
+  "en": "Faster channels",
+  "ar": " <span>قنوات أسرع</span> "
+ },
+ {
+  "en": "Automatic ordering",
+  "ar": " <span>ترتيبًا تلقائيًّا</span> "
+ },
+ {
+  "en": "Nothing — it's purely cosmetic",
+  "ar": " <span>لا شيء — إنه تجميليّ بحت</span> "
+ },
+ {
+  "en": "A done channel signals 'stop.' A context does that (ctx.Done()) plus timeouts (WithTimeout), deadlines, and value propagation, and it threads naturally through function signatures across packages — which is why production pipelines take a ctx.",
+  "ar": " <span>قناة done تشير 'توقّف'. وcontext تفعل ذلك (ctx.Done()) إضافةً إلى المُهَل (WithTimeout) والمواعيد النهائية ونشر القيم، وتمرّ طبيعيًّا عبر تواقيع الدوال بين الحزم — ولهذا تأخذ الـ pipelines الإنتاجية ctx.</span> "
+ },
+ {
+  "en": "5.After you fan a stage out to several workers, is the original item order preserved downstream?",
+  "ar": " 5.\n<span>بعد توزيع مرحلة على عدّة عمّال، هل يُحفَظ ترتيب العناصر الأصليّ في الأسفل؟</span> "
+ },
+ {
+  "en": "No — parallel workers finish in nondeterministic order; you must re-sort (e.g. by an index tag) if order matters",
+  "ar": " <span>لا — العمّال المتوازون ينتهون بترتيب غير حتميّ؛ يجب إعادة الفرز (مثلًا بوسم فهرس) إن كان الترتيب مهمًّا</span> "
+ },
+ {
+  "en": "Yes, always",
+  "ar": " <span>نعم، دائمًا</span> "
+ },
+ {
+  "en": "Only with buffered channels",
+  "ar": " <span>فقط بقنوات مخزَّنة</span> "
+ },
+ {
+  "en": "Order is preserved if there are fewer than 4 workers",
+  "ar": " <span>يُحفَظ الترتيب إن كان العمّال أقلّ من 4</span> "
+ },
+ {
+  "en": "Fan-out trades ordering for throughput: results arrive as workers finish, not in input order. If you need the original sequence, carry an index with each item and reassemble, or don't fan that stage out.",
+  "ar": " <span>التوزيع يقايض الترتيب بالإنتاجية: تصل النتائج كما ينتهي العمّال، لا بترتيب المُدخل. إن احتجت التسلسل الأصليّ، احمل فهرسًا مع كل عنصر وأعِد التجميع، أو لا توزّع تلك المرحلة.</span> "
+ }
 ]

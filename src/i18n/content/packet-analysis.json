@@ -1,56 +1,218 @@
 [
-  "<span>✉️ تشبيه</span>",
-  "الحزمة رسالة داخل ظرف داخل كيس بريد. كيس البريد (Ethernet) يقول أي شاحنة؛ والظرف (IP) يقول أي مبنى؛ وسطر العنوان (منفذ TCP/UDP) يقول أي شقّة؛ والرسالة بالداخل (الحمولة) هي المضمون. تحليل الحِزَم فرز البريد: تقرأ عنوان كل طبقة لتعرف إلى أين تذهب التالية. وحتى حين تكون الرسالة مختومة (TLS)، لا يزال الظرف والكيس يخبرانك من يكلّم من، وكم، ومتى.",
-  "الحِزَم طبقات",
-  "الإطار المُلتقَط <strong>مُغلَّف</strong> — كل طبقة تغلّف التالية:",
-  "لتحليل حزمة تقشّر الطبقات بالترتيب. كل ترويسة تخطيط بايتات شبه ثابت يحدّده RFC، بحقول متعدّدة البايتات بـ <strong>big-endian</strong> (ترتيب بايتات الشبكة) — وهو بالضبط ما يقرؤه <code>encoding/binary</code>.",
-  "شاهِده: حلّل ترويسات IP + TCP يدويًّا",
-  "لا حاجة لمكتبة التقاط لـ <em>تحليل</em> البايتات — هذا يعمل هنا مباشرة. نفُكّ ترويسة IPv4 حقيقية وترويسة TCP داخلها، مستخرجين العناوين والبروتوكول والمنافذ والرايات:",
-  "تلك <code>flags=0x02 SYN</code> إلى المنفذ 443 هي الحزمة الافتتاحية لاتصال TLS — نفس SYN الذي يرسله <a href=\"/security/port-scanning/\">فحص SYN</a>. قراءة الرايات هي كيف تميّز محاولة اتصال عن حركة قائمة، وكيف يتعرّف IDS على فحص.",
-  "الالتقاط الحيّ بـ gopacket",
-  "تحليل البايتات Go محض؛ أما <em>التقاطها</em> من واجهة فيحتاج صلاحيات ومكتبة C <code>libpcap</code>، عبر <code>github.com/google/gopacket</code>. هذا مُسيَّج — يتطلّب root وcgo وبطاقة شبكة حقيقية:",
-  "<code>gopacket</code> يقشّر الطبقات عنك ويدعم <strong>مرشّحات BPF</strong> (مُصرَّفة في النواة، فتنسخ فقط الحِزَم التي تهمّك). إنه أساس معظم أدوات الشبكة المبنية بـ Go.",
-  "القلب الدفاعيّ: الكشف والمراقبة",
-  "<span>🐹 تحليل الحِزَم مهارة فريق أزرق غالبًا</span>",
-  "أكبر استخدام لقراءة الحِزَم ليس الهجوم — بل <strong>الدفاع</strong>. أنظمة كشف التسلّل (Snort، Suricata، Zeek) ومراقبات الشبكة تراقب الحركة بحثًا عن أنماط فحص (كثير من SYN، بلا ACK)، وتواقيع معروفة سيئة، وبروتوكولات غير متوقّعة على منافذ غريبة، وفترات منارة تشمّ كبرمجيّة خبيثة، أو حجم مفاجئ يبدو تسريبًا. Go + gopacket منظومة شائعة لبنائها — من شامّ سريع «نبّه على فحوص المنافذ» إلى خطّ تحليل تدفّق كامل. تعلّم قراءة الحِزَم يجعلك مدافعًا أفضل أكثر بكثير من مهاجم أفضل.",
-  "<span>⚠️ التعمية تخفي المحتوى، لا البيانات الوصفية</span>",
-  "شمّ حركة TLS لن يعطيك طلب HTTP — الحمولة مُعمّاة. لكن لا تستنتج أن المحادثة خاصّة: ترويسات IP (من يكلّم من)، والمنافذ، و<strong>أحجام الحِزَم وتوقيتها</strong> كلها مرئية، وتحليل الحركة قد يستنتج قدرًا مفاجئًا (أي صفحة حُمِّلت، متى يكون المستخدم نشطًا). وحتى يصير Encrypted Client Hello عامًّا، يسرّب حقل <strong>SNI</strong> في TLS اسم المضيف بنصّ صريح. والتقاط حركة الآخرين منظَّم بشدّة أيضًا — قوانين التنصّت تنطبق — فلا تشمّ إلا شبكات تملكها أو لديك تصريح بمراقبتها.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — حِزَم SYN التي ستراها IDS يُعلِّمها.",
-  "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — ماذا تخفي التعمية وماذا لا تخفي على السلك.",
-  "<a href=\"/web/tcp-sockets/\">مقابس TCP وUDP</a> — البروتوكولات التي تحلّل ترويساتها.",
-  "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات</a> — قراءة تخطيطات ثنائية ثابتة بـ encoding/binary.",
-  "التالي: التعمية الصحيحة، بدءًا بالتجزئة وتخزين كلمات المرور — <a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>حين تلتقط حزمةً خامًا من السلك، كيف تكون مُهيكلة؟</span> ",
-  " <span>كطبقات متداخلة — إطار Ethernet يغلّف حزمة IP تغلّف مقطع TCP/UDP يغلّف بيانات التطبيق</span> ",
-  " <span>ككائن JSON مسطّح واحد</span> ",
-  " <span>كبايتات مُعمّاة لا يمكن تحليلها بلا مفتاح</span> ",
-  " <span>كبيانات التطبيق الخام فقط</span> ",
-  " <span>الحِزَم مُطبَّقة (تغليف): طبقة الوصلة (Ethernet) تحمل طبقة الشبكة (IPv4/IPv6)، التي تحمل طبقة النقل (TCP/UDP)، التي تحمل حمولة التطبيق. لتحليل حزمة تقشّر الطبقات بالترتيب، كل ترويسة تخبرك كيف تفسّر التالية — بالضبط ما يفعله encoding/binary أو gopacket عنك.</span> ",
-  " 2.\n<span>لماذا يستخدم تحليل الترويسات الثنائية encoding/binary بترتيب بايتات ثابت؟</span> ",
-  " <span>بروتوكولات الشبكة تحدّد الحقول متعدّدة البايتات بـ big-endian ('ترتيب بايتات الشبكة')، فيجب قراءتها بـ binary.BigEndian للحصول على قيم صحيحة على أي معالج</span> ",
-  " <span>لأن Go لا تستطيع قراءة البايتات غير ذلك</span> ",
-  " <span>encoding/binary يعمّي الترويسة</span> ",
-  " <span>little-endian غير قانونيّ في Go</span> ",
-  " <span>بروتوكولات الإنترنت تحدّد big-endian للأعداد الصحيحة متعدّدة البايتات (تسمّيها الـ RFCs ترتيب بايتات الشبكة). معالجك قد يكون little-endian، فقراءة منفذ أو طول بالترتيب الخطأ تعطي هراءً. binary.BigEndian.Uint16(b) يقرؤه صحيحًا بصرف النظر عن معمارية المضيف.</span> ",
-  " 3.\n<span>لماذا يتطلّب الالتقاط الحيّ للحِزَم (libpcap/gopacket) عادةً root ويكسر قوّة الملفّ السكونيّ في Go؟</span> ",
-  " <span>الشمّ يحتاج وصول مقبس خام مُمتاز، وgopacket يربط مكتبة C libpcap عبر cgo — فيحتاج الملفّ cgo ووجود الـ .so</span> ",
-  " <span>لأن التقاط الحِزَم غير قانونيّ</span> ",
-  " <span>gopacket مكتوب بـ Python</span> ",
-  " <span>Go لا تستطيع فتح مقابس</span> ",
-  " <span>قراءة كل الحركة على واجهة تتطلّب صلاحيات مرفوعة (root أو CAP_NET_RAW) ومقبسًا خامًا/AF_PACKET. ومكتبة gopacket الشائعة تغلّف C libpcap، فتحتاج cgo — أي تخسر الملفّ السكونيّ المُصرَّف عابرًا ما لم تستخدم خلفية التقاط Go محضة. ولتحليل بايتات مُلتقَطة أصلًا، لا حاجة لصلاحيات ولا cgo.</span> ",
-  " 4.\n<span>ما الاستخدام الدفاعيّ الأساسيّ لتحليل الحِزَم؟</span> ",
-  " <span>كشف التسلّل ومراقبة الشبكة — رصد الفحوص والتسريب والحركة المُشوَّهة والشذوذ في الوقت الفعليّ</span> ",
-  " <span>تسريع الشبكة</span> ",
-  " <span>تعمية كل الحركة تلقائيًّا</span> ",
-  " <span>استبدال الجدار الناريّ</span> ",
-  " <span>قراءة الحِزَم هي كيف تعمل أنظمة IDS/IPS (Snort، Suricata، Zeek) وأدوات المراقبة: تراقب الحركة بحثًا عن أنماط فحص، وتواقيع معروفة سيئة، وبروتوكولات غير متوقّعة، أو شذوذ حجم يشير إلى تسريب. تحليل الحِزَم الدفاعيّ مجال ضخم — وGo (عبر gopacket) لغة شائعة لبناء هذه الأدوات.</span> ",
-  " 5.\n<span>تشمّ حركة HTTPS. ماذا ترى فعلًا؟</span> ",
-  " <span>البيانات الوصفية — عناوين IP والمنافذ وأحجام/توقيت الحِزَم واسم مضيف SNI في TLS — لكن ليس حمولة التطبيق المُعمّاة</span> ",
-  " <span>الطلب والرد المفكوكَي التعمية كاملين</span> ",
-  " <span>لا شيء إطلاقًا؛ TLS يخفي ترويسات IP أيضًا</span> ",
-  " <span>كلمات المرور فقط</span> ",
-  " <span>TLS يعمّي الحمولة، فلا تستطيع قراءة جسم HTTP أو ترويساته. لكن الطبقات الأدنى لا تزال مرئية: عناوين IP المصدر/الوجهة والمنافذ، وأحجام الحِزَم وتوقيتها (تحليل الحركة)، و — حتى يصير Encrypted Client Hello عامًّا — حقل SNI الذي يسمّي المضيف المُزار. التعمية تحمي المحتوى، لا وجود المحادثة وشكلها.</span> "
+ {
+  "en": "✉️ Analogy",
+  "ar": "<span>✉️ تشبيه</span>"
+ },
+ {
+  "en": "A packet is a letter inside an envelope inside a mailbag. The mailbag (Ethernet) says which truck; the envelope (IP) says which building; the address line (TCP/UDP port) says which apartment; and the letter inside (the payload) is the message. Packet analysis is sorting the mail: you read each layer’s label to know where the next one goes. Even when the letter is sealed (TLS), the envelope and bag still tell you who’s talking to whom, how much, and when.",
+  "ar": "الحزمة رسالة داخل ظرف داخل كيس بريد. كيس البريد (Ethernet) يقول أي شاحنة؛ والظرف (IP) يقول أي مبنى؛ وسطر العنوان (منفذ TCP/UDP) يقول أي شقّة؛ والرسالة بالداخل (الحمولة) هي المضمون. تحليل الحِزَم فرز البريد: تقرأ عنوان كل طبقة لتعرف إلى أين تذهب التالية. وحتى حين تكون الرسالة مختومة (TLS)، لا يزال الظرف والكيس يخبرانك من يكلّم من، وكم، ومتى."
+ },
+ {
+  "en": "Packets are layers",
+  "ar": "الحِزَم طبقات"
+ },
+ {
+  "en": "A captured frame is encapsulated — each layer wraps the next:",
+  "ar": "الإطار المُلتقَط <strong>مُغلَّف</strong> — كل طبقة تغلّف التالية:"
+ },
+ {
+  "en": "To analyze a packet you peel the layers in order. Each header is a fixed-ish byte layout defined by an RFC, with multi-byte fields in big-endian (network byte order) — which is exactly what encoding/binary reads.",
+  "ar": "لتحليل حزمة تقشّر الطبقات بالترتيب. كل ترويسة تخطيط بايتات شبه ثابت يحدّده RFC، بحقول متعدّدة البايتات بـ <strong>big-endian</strong> (ترتيب بايتات الشبكة) — وهو بالضبط ما يقرؤه <code>encoding/binary</code>."
+ },
+ {
+  "en": "See it: parse IP + TCP headers by hand",
+  "ar": "شاهِده: حلّل ترويسات IP + TCP يدويًّا"
+ },
+ {
+  "en": "No capture library needed to parse bytes — this runs right here. We decode a real IPv4 header and the TCP header inside it, pulling out addresses, protocol, ports, and flags:",
+  "ar": "لا حاجة لمكتبة التقاط لـ <em>تحليل</em> البايتات — هذا يعمل هنا مباشرة. نفُكّ ترويسة IPv4 حقيقية وترويسة TCP داخلها، مستخرجين العناوين والبروتوكول والمنافذ والرايات:"
+ },
+ {
+  "en": "That flags=0x02 SYN to port 443 is the opening packet of a TLS connection — the same SYN a SYN scan sends. Reading flags is how you tell a connection attempt from established traffic, and how an IDS recognizes a scan.",
+  "ar": "تلك <code>flags=0x02 SYN</code> إلى المنفذ 443 هي الحزمة الافتتاحية لاتصال TLS — نفس SYN الذي يرسله <a href=\"/security/port-scanning/\">فحص SYN</a>. قراءة الرايات هي كيف تميّز محاولة اتصال عن حركة قائمة، وكيف يتعرّف IDS على فحص."
+ },
+ {
+  "en": "Live capture with gopacket",
+  "ar": "الالتقاط الحيّ بـ gopacket"
+ },
+ {
+  "en": "Parsing bytes is pure Go; capturing them off an interface needs privileges and the C libpcap library, via github.com/google/gopacket. This is fenced — it requires root, cgo, and a real NIC:",
+  "ar": "تحليل البايتات Go محض؛ أما <em>التقاطها</em> من واجهة فيحتاج صلاحيات ومكتبة C <code>libpcap</code>، عبر <code>github.com/google/gopacket</code>. هذا مُسيَّج — يتطلّب root وcgo وبطاقة شبكة حقيقية:"
+ },
+ {
+  "en": "gopacket does the layer-peeling for you and supports BPF filters (compiled in the kernel, so you only copy the packets you care about). It’s the foundation of most Go-based network tools.",
+  "ar": "<code>gopacket</code> يقشّر الطبقات عنك ويدعم <strong>مرشّحات BPF</strong> (مُصرَّفة في النواة، فتنسخ فقط الحِزَم التي تهمّك). إنه أساس معظم أدوات الشبكة المبنية بـ Go."
+ },
+ {
+  "en": "The defensive heart: detection and monitoring",
+  "ar": "القلب الدفاعيّ: الكشف والمراقبة"
+ },
+ {
+  "en": "🐹 Packet analysis is mostly a blue-team skill",
+  "ar": "<span>🐹 تحليل الحِزَم مهارة فريق أزرق غالبًا</span>"
+ },
+ {
+  "en": "The biggest use of reading packets isn’t attacking — it’s defending. Intrusion-detection systems (Snort, Suricata, Zeek) and network monitors watch traffic for scan patterns (many SYNs, no ACKs), known-bad signatures, unexpected protocols on odd ports, beaconing intervals that smell like malware, or sudden volume that looks like exfiltration. Go + gopacket is a common stack for building these — from a quick “alert on port scans” sniffer to a full flow-analysis pipeline. Learning to read packets makes you a better defender far more than a better attacker.",
+  "ar": "أكبر استخدام لقراءة الحِزَم ليس الهجوم — بل <strong>الدفاع</strong>. أنظمة كشف التسلّل (Snort، Suricata، Zeek) ومراقبات الشبكة تراقب الحركة بحثًا عن أنماط فحص (كثير من SYN، بلا ACK)، وتواقيع معروفة سيئة، وبروتوكولات غير متوقّعة على منافذ غريبة، وفترات منارة تشمّ كبرمجيّة خبيثة، أو حجم مفاجئ يبدو تسريبًا. Go + gopacket منظومة شائعة لبنائها — من شامّ سريع «نبّه على فحوص المنافذ» إلى خطّ تحليل تدفّق كامل. تعلّم قراءة الحِزَم يجعلك مدافعًا أفضل أكثر بكثير من مهاجم أفضل."
+ },
+ {
+  "en": "⚠️ Encryption hides content, not metadata",
+  "ar": "<span>⚠️ التعمية تخفي المحتوى، لا البيانات الوصفية</span>"
+ },
+ {
+  "en": "Sniffing TLS traffic won’t give you the HTTP request — the payload is encrypted. But don’t conclude the conversation is private: the IP headers (who is talking to whom), the ports, and the packet sizes and timing are all visible, and traffic analysis can infer a surprising amount (which page was loaded, when a user is active). Until Encrypted Client Hello is universal, the TLS SNI field even leaks the hostname in plaintext. Capturing other people’s traffic is also heavily regulated — wiretap laws apply — so only sniff networks you own or are authorized to monitor.",
+  "ar": "شمّ حركة TLS لن يعطيك طلب HTTP — الحمولة مُعمّاة. لكن لا تستنتج أن المحادثة خاصّة: ترويسات IP (من يكلّم من)، والمنافذ، و<strong>أحجام الحِزَم وتوقيتها</strong> كلها مرئية، وتحليل الحركة قد يستنتج قدرًا مفاجئًا (أي صفحة حُمِّلت، متى يكون المستخدم نشطًا). وحتى يصير Encrypted Client Hello عامًّا، يسرّب حقل <strong>SNI</strong> في TLS اسم المضيف بنصّ صريح. والتقاط حركة الآخرين منظَّم بشدّة أيضًا — قوانين التنصّت تنطبق — فلا تشمّ إلا شبكات تملكها أو لديك تصريح بمراقبتها."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Port scanning — the SYN packets you’ll see an IDS flag.",
+  "ar": "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — حِزَم SYN التي ستراها IDS يُعلِّمها."
+ },
+ {
+  "en": "TLS & PKI — what encryption does and doesn’t hide on the wire.",
+  "ar": "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — ماذا تخفي التعمية وماذا لا تخفي على السلك."
+ },
+ {
+  "en": "TCP & UDP sockets — the protocols whose headers you’re parsing.",
+  "ar": "<a href=\"/web/tcp-sockets/\">مقابس TCP وUDP</a> — البروتوكولات التي تحلّل ترويساتها."
+ },
+ {
+  "en": "Framing & protocols — reading fixed binary layouts with encoding/binary.",
+  "ar": "<a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات</a> — قراءة تخطيطات ثنائية ثابتة بـ encoding/binary."
+ },
+ {
+  "en": "Next: doing cryptography right, starting with hashing and password storage — hashing & passwords.",
+  "ar": "التالي: التعمية الصحيحة، بدءًا بالتجزئة وتخزين كلمات المرور — <a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.When you capture a raw packet off the wire, how is it structured?",
+  "ar": " 1.\n<span>حين تلتقط حزمةً خامًا من السلك، كيف تكون مُهيكلة؟</span> "
+ },
+ {
+  "en": "As nested layers — Ethernet frame wrapping an IP packet wrapping a TCP/UDP segment wrapping the application data",
+  "ar": " <span>كطبقات متداخلة — إطار Ethernet يغلّف حزمة IP تغلّف مقطع TCP/UDP يغلّف بيانات التطبيق</span> "
+ },
+ {
+  "en": "As a single flat JSON object",
+  "ar": " <span>ككائن JSON مسطّح واحد</span> "
+ },
+ {
+  "en": "As encrypted bytes that can't be parsed without a key",
+  "ar": " <span>كبايتات مُعمّاة لا يمكن تحليلها بلا مفتاح</span> "
+ },
+ {
+  "en": "As the raw application data only",
+  "ar": " <span>كبيانات التطبيق الخام فقط</span> "
+ },
+ {
+  "en": "Packets are layered (encapsulation): the link layer (Ethernet) carries the network layer (IPv4/IPv6), which carries the transport layer (TCP/UDP), which carries the application payload. To analyze a packet you peel the layers in order, each header telling you how to interpret the next — exactly what encoding/binary or gopacket does for you.",
+  "ar": " <span>الحِزَم مُطبَّقة (تغليف): طبقة الوصلة (Ethernet) تحمل طبقة الشبكة (IPv4/IPv6)، التي تحمل طبقة النقل (TCP/UDP)، التي تحمل حمولة التطبيق. لتحليل حزمة تقشّر الطبقات بالترتيب، كل ترويسة تخبرك كيف تفسّر التالية — بالضبط ما يفعله encoding/binary أو gopacket عنك.</span> "
+ },
+ {
+  "en": "2.Why does parsing binary headers use encoding/binary with a fixed byte order?",
+  "ar": " 2.\n<span>لماذا يستخدم تحليل الترويسات الثنائية encoding/binary بترتيب بايتات ثابت؟</span> "
+ },
+ {
+  "en": "Network protocols define multi-byte fields in big-endian ('network byte order'), so you must read them with binary.BigEndian to get correct values on any CPU",
+  "ar": " <span>بروتوكولات الشبكة تحدّد الحقول متعدّدة البايتات بـ big-endian ('ترتيب بايتات الشبكة')، فيجب قراءتها بـ binary.BigEndian للحصول على قيم صحيحة على أي معالج</span> "
+ },
+ {
+  "en": "Because Go can't read bytes otherwise",
+  "ar": " <span>لأن Go لا تستطيع قراءة البايتات غير ذلك</span> "
+ },
+ {
+  "en": "encoding/binary encrypts the header",
+  "ar": " <span>encoding/binary يعمّي الترويسة</span> "
+ },
+ {
+  "en": "Little-endian is illegal in Go",
+  "ar": " <span>little-endian غير قانونيّ في Go</span> "
+ },
+ {
+  "en": "Internet protocols specify big-endian for multi-byte integers (the RFCs call it network byte order). Your CPU may be little-endian, so reading a port or length with the wrong order gives garbage. binary.BigEndian.Uint16(b) reads it correctly regardless of host architecture.",
+  "ar": " <span>بروتوكولات الإنترنت تحدّد big-endian للأعداد الصحيحة متعدّدة البايتات (تسمّيها الـ RFCs ترتيب بايتات الشبكة). معالجك قد يكون little-endian، فقراءة منفذ أو طول بالترتيب الخطأ تعطي هراءً. binary.BigEndian.Uint16(b) يقرؤه صحيحًا بصرف النظر عن معمارية المضيف.</span> "
+ },
+ {
+  "en": "3.Why does live packet capture (libpcap/gopacket) usually require root and break Go's static-binary superpower?",
+  "ar": " 3.\n<span>لماذا يتطلّب الالتقاط الحيّ للحِزَم (libpcap/gopacket) عادةً root ويكسر قوّة الملفّ السكونيّ في Go؟</span> "
+ },
+ {
+  "en": "Sniffing needs privileged raw-socket access, and gopacket binds to the C libpcap library via cgo — so the binary needs cgo and the .so present",
+  "ar": " <span>الشمّ يحتاج وصول مقبس خام مُمتاز، وgopacket يربط مكتبة C libpcap عبر cgo — فيحتاج الملفّ cgo ووجود الـ .so</span> "
+ },
+ {
+  "en": "Because capturing packets is illegal",
+  "ar": " <span>لأن التقاط الحِزَم غير قانونيّ</span> "
+ },
+ {
+  "en": "gopacket is written in Python",
+  "ar": " <span>gopacket مكتوب بـ Python</span> "
+ },
+ {
+  "en": "Go cannot open sockets",
+  "ar": " <span>Go لا تستطيع فتح مقابس</span> "
+ },
+ {
+  "en": "Reading all traffic on an interface requires elevated privileges (root or CAP_NET_RAW) and a raw/AF_PACKET socket. The popular gopacket library wraps the C libpcap, so it needs cgo — meaning you lose the static, cross-compiled binary unless you use a pure-Go capture backend. For pure analysis of already-captured bytes, no privileges or cgo are needed.",
+  "ar": " <span>قراءة كل الحركة على واجهة تتطلّب صلاحيات مرفوعة (root أو CAP_NET_RAW) ومقبسًا خامًا/AF_PACKET. ومكتبة gopacket الشائعة تغلّف C libpcap، فتحتاج cgo — أي تخسر الملفّ السكونيّ المُصرَّف عابرًا ما لم تستخدم خلفية التقاط Go محضة. ولتحليل بايتات مُلتقَطة أصلًا، لا حاجة لصلاحيات ولا cgo.</span> "
+ },
+ {
+  "en": "4.What is the primary DEFENSIVE use of packet analysis?",
+  "ar": " 4.\n<span>ما الاستخدام الدفاعيّ الأساسيّ لتحليل الحِزَم؟</span> "
+ },
+ {
+  "en": "Intrusion detection and network monitoring — spotting scans, exfiltration, malformed traffic, and anomalies in real time",
+  "ar": " <span>كشف التسلّل ومراقبة الشبكة — رصد الفحوص والتسريب والحركة المُشوَّهة والشذوذ في الوقت الفعليّ</span> "
+ },
+ {
+  "en": "Speeding up the network",
+  "ar": " <span>تسريع الشبكة</span> "
+ },
+ {
+  "en": "Encrypting all traffic automatically",
+  "ar": " <span>تعمية كل الحركة تلقائيًّا</span> "
+ },
+ {
+  "en": "Replacing the firewall",
+  "ar": " <span>استبدال الجدار الناريّ</span> "
+ },
+ {
+  "en": "Reading packets is how IDS/IPS systems (Snort, Suricata, Zeek) and monitoring tools work: they watch traffic for scan patterns, known-bad signatures, unexpected protocols, or volume anomalies that signal exfiltration. Defensive packet analysis is a huge field — and Go (via gopacket) is a common language for building these tools.",
+  "ar": " <span>قراءة الحِزَم هي كيف تعمل أنظمة IDS/IPS (Snort، Suricata، Zeek) وأدوات المراقبة: تراقب الحركة بحثًا عن أنماط فحص، وتواقيع معروفة سيئة، وبروتوكولات غير متوقّعة، أو شذوذ حجم يشير إلى تسريب. تحليل الحِزَم الدفاعيّ مجال ضخم — وGo (عبر gopacket) لغة شائعة لبناء هذه الأدوات.</span> "
+ },
+ {
+  "en": "5.You're sniffing HTTPS traffic. What can you actually see?",
+  "ar": " 5.\n<span>تشمّ حركة HTTPS. ماذا ترى فعلًا؟</span> "
+ },
+ {
+  "en": "Metadata — IPs, ports, packet sizes/timing, and the TLS SNI hostname — but not the encrypted application payload",
+  "ar": " <span>البيانات الوصفية — عناوين IP والمنافذ وأحجام/توقيت الحِزَم واسم مضيف SNI في TLS — لكن ليس حمولة التطبيق المُعمّاة</span> "
+ },
+ {
+  "en": "The full decrypted request and response",
+  "ar": " <span>الطلب والرد المفكوكَي التعمية كاملين</span> "
+ },
+ {
+  "en": "Nothing at all; TLS hides the IP headers too",
+  "ar": " <span>لا شيء إطلاقًا؛ TLS يخفي ترويسات IP أيضًا</span> "
+ },
+ {
+  "en": "Only the passwords",
+  "ar": " <span>كلمات المرور فقط</span> "
+ },
+ {
+  "en": "TLS encrypts the payload, so you can't read the HTTP body or headers. But the lower layers are still visible: source/destination IPs and ports, packet sizes and timing (traffic analysis), and — until Encrypted Client Hello is universal — the SNI field naming the host being visited. Encryption protects content, not the existence and shape of the conversation.",
+  "ar": " <span>TLS يعمّي الحمولة، فلا تستطيع قراءة جسم HTTP أو ترويساته. لكن الطبقات الأدنى لا تزال مرئية: عناوين IP المصدر/الوجهة والمنافذ، وأحجام الحِزَم وتوقيتها (تحليل الحركة)، و — حتى يصير Encrypted Client Hello عامًّا — حقل SNI الذي يسمّي المضيف المُزار. التعمية تحمي المحتوى، لا وجود المحادثة وشكلها.</span> "
+ }
 ]

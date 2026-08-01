@@ -1,79 +1,310 @@
 [
-  " <span>🔑 تشبيه</span> ",
-  "إن كانت channels سيوراً ناقلة تحرّك القطع بين العمال، فحزمة <code>sync</code> هي مجموعة <strong>الأقفال على خزانة الأدوات المشتركة</strong>. حين يمدّ عدة عمال أيديهم إلى <em>الدرج نفسه</em> (حقول struct)، يضمن القفل أن يداً واحدة فقط بالداخل في كل مرة. مهمة مختلفة، أداة مختلفة — ومعظم البرامج تستخدم كليهما.",
-  "النموذج الذهني: احمِ البيانات، لا الكود",
-  "توجد حزمة <code>sync</code> لسبب واحد: حين تلمس goroutineان الذاكرة نفسها وتكتب إحداهما على الأقل، يكون لديك <a href=\"/concurrency/race-conditions/\">سباق بيانات</a> — سلوك غير معرّف، لا مجرد رقم خاطئ. البِنى الأولية هنا تمنح goroutine <strong>وصولاً حصرياً (أو منسَّقاً)</strong> إلى منطقة من الذاكرة لفترة من الوقت.",
-  "التحوّل الذهني الحاسم: الـ mutex لا يحمي <em>الكود</em>، بل يحمي <em>البيانات</em>. القفل مجرد اصطلاح — «لن ألمس الحقل <code>n</code> إلا وأنا أحمل <code>mu</code>». لا شيء يمنع فيزيائياً goroutine أخرى من قراءة <code>n</code> دون القفل؛ والضمان لا يصمد إلا إذا وافق <strong>كل</strong> وصول على أخذ القفل أولاً. لذا فالتصميم الصحيح هو جعل الحقول المحمية غير مُصدَّرة وإجبار كل وصول عبر توابع تقفل. وينبغي أن يعيش القفل والبيانات التي يحرسها جنباً إلى جنب تماماً:",
-  "تحت الغطاء، هذه رخيصة. فـ <code>sync.Mutex</code> غير متنازَع عليه هو في جوهره مقارنة-وتبديل ذرّية واحدة (compare-and-swap) على كلمة ذاكرة — بلا استدعاء نظام، بلا إيقاف goroutine. ولا يتدخل وقت التشغيل إلا حين يكون القفل <em>متنازَعاً عليه</em>: يدور الخاسر قليلاً، ثم يُوقِف الـ goroutine في طابور انتظار ويسلّم المعالج للمجدوِل. لهذا «اقفل لأقصر وقت ممكن» هي القاعدة الذهبية — فقفل مُحتجَز تحت تنازع يحوّل العمل المتوازي إلى عمل تسلسلي.",
-  "Mutex — الوصول الحصري",
-  "يجعل <code>sync.Mutex</code> القسم الحرج حصرياً: بين <code>Lock()</code> و<code>Unlock()</code>، تُشغّل goroutine واحدة بالضبط ذلك الكود. والعدّاد نفسه الذي <a href=\"/concurrency/race-conditions/\">تسابق سابقاً</a> صار الآن صحيحاً. <strong>شغّله</strong>:",
-  "ثلاث تفاصيل مهمة:",
-  "<strong><code>defer c.mu.Unlock()</code></strong> اصطلاحي لأنه يحرّر القفل على <em>كل</em> مسار خروج — بما في ذلك <code>panic</code> أو <code>return</code> مبكر عميق في الدالة. ونسيان <code>Unlock</code> يُجمّد الـ goroutine التالية إلى الأبد.",
-  "<strong>القيمة الصفرية جاهزة للاستخدام.</strong> <code>var mu sync.Mutex</code> هو mutex قابل للاستخدام وغير مقفول — لا تُنشئه بـ <code>new</code> أو <code>make</code> خصيصاً أبداً. ولا تُنفّذ <code>Unlock</code> على mutex لم تُنفّذ عليه <code>Lock</code>؛ فهذا يُصيب بـ panic.",
-  "<strong>التوابع تأخذ مستقبِل مؤشر</strong> (<code>func (c *Counter)</code>). فمستقبِل القيمة سينسخ الـ <code>Counter</code>، <em>وmutexه</em>، عند كل استدعاء — انظر فخّ copylocks أدناه.",
-  "RWMutex — قرّاء كثيرون أو كاتب واحد",
-  "حين تفوق القراءات الكتابات بكثرة، يُسلسِل mutex عادي قرّاءً لا يتعارضون أبداً بعضهم مع بعض. يصلح <code>sync.RWMutex</code> ذلك: أي عدد من الـ goroutines قد يحمل قفل <strong>القراءة</strong> (<code>RLock</code>/<code>RUnlock</code>) بالتزامن، لكن قفل <strong>الكتابة</strong> (<code>Lock</code>/<code>Unlock</code>) حصري ويُقصي كل القرّاء. الاستخدام الكلاسيكي: ذاكرة تخبئة كثيفة القراءة.",
-  "<code>RWMutex</code> ليس مجانياً: فهو يتتبّع عدد القرّاء وراية كاتب-منتظِر، فكل <code>RLock</code>/<code>RUnlock</code> يعمل أكثر من <code>Mutex</code>. ولا يفوز إلا حين تسيطر القراءات ويكون القسم الحرج غير تافه. أما لقسم حرج صغير (قراءة حقل واحد)، فـ <code>Mutex</code> عادي — أو <a href=\"/concurrency/atomic/\">ذرّية</a> — أسرع عادةً. قِس قبل أن تفترض أن <code>RWMutex</code> هو الترقية.",
-  " <span>⚠️ RWMutex ليس قابلاً لإعادة الدخول — ولا يمكنك الترقية</span> ",
-  "أقفال Go <strong>ليست قابلة لإعادة الدخول (re-entrant)</strong>: إن حملت goroutine القفل واستدعت تابعاً يحاول أخذه ثانيةً، تجمّدت ضد نفسها. ولا يوجد «ترقية RLock إلى Lock» — فتحرير قفل القراءة واكتساب قفل الكتابة خطوتان منفصلتان، بينهما فجوة يستطيع كاتب آخر التسلّل فيها. أعِد فحص افتراضاتك بعد إعادة الاكتساب. وإن وجدت نفسك تريد إعادة الدخول، فأعِد هيكلة الكود كي يعيش القفل والعمل في توابع منفصلة.",
-  "WaitGroup — نقطة الالتقاء في fork-join",
-  "ينتظر <code>WaitGroup</code> مجموعة من الـ goroutines حتى تنتهي. <code>Add(n)</code> يسجّل <code>n</code> مهمة معلّقة، وكل goroutine تستدعي <code>Done()</code> (التي تطرح واحداً) حين تنتهي، و<code>Wait()</code> يحجب حتى يبلغ العدّاد صفراً. رأيته في كل مثال أعلاه. القاعدة الواحدة التي تعضّ الناس:",
-  "استدعِ <code>Add</code> <em>قبل</em> إطلاق الـ goroutine، لا داخلها أبداً. إن نفّذت <code>Add</code> من داخل الـ goroutine، فقد يعمل <code>Wait</code> قبل جدولة تلك الـ goroutine — فيرى العدّاد صفراً أصلاً، ويعود مبكراً. (في Go 1.25 يمكنك أيضاً كتابة <code>wg.Go(func(){ ... })</code>، التي تدمج نمطية <code>Add(1)</code>/<code>go</code>/<code>defer Done()</code> في استدعاء واحد.)",
-  "Once — تهيئة مرة-واحدة-بالضبط",
-  "يُشغّل <code>sync.Once</code> دالة مرة واحدة فقط، مهما تسابق عدد من الـ goroutines على استدعائها — الـ <a href=\"/patterns/singleton/\">Singleton</a> الكسول الاصطلاحي. والأهم، <code>Do</code> <strong>يحجب</strong> كل مستدعٍ متزامن حتى ينتهي الاستدعاء الأول، فيرون جميعاً حالة مُهيّأة بالكامل.",
-  "<code>Once</code> هو الجواب الصحيح للإعداد الكسول على مستوى الحزمة (regexp مُترجَم، مقبض قاعدة بيانات، قالب مُحلَّل). إنه يتفوّق على <code>if initialized</code> محروس بـ <code>Mutex</code> لأنه يلتقط النية بدقة ويتجنّب خلل «افحص، تسابَق، هيّئ مرتين» الدقيق. أضافت Go 1.21 <code>sync.OnceFunc</code> و<code>sync.OnceValue</code> و<code>sync.OnceValues</code> — مُغلّفات راحة تُعيد دالة مُحفِّظة (memoizing)، أنظف غالباً من <code>Once</code> عارٍ مع متغير حزمة.",
-  "Cond — انتظر شرطاً (نادر)",
-  "يتيح <code>sync.Cond</code> للـ goroutines الانتظار حتى يصير شرط ما صحيحاً، تُوقَظ بـ <code>Signal</code> (منتظِر واحد) أو <code>Broadcast</code> (الجميع). إنه أدنى بِنية أولية مستوى هنا وأقلها لجوءاً إليها — فـ channel يعبّر عادةً عن «انتظر حتى X» أوضح. المتطلّب غير البديهي: تحمل القفل المرتبط حول <code>Wait</code>، ويجب إعادة فحص الشرط في حلقة <code>for</code> لأن <code>Wait</code> قد يعود زائفاً وقد يكون الشرط تغيّر بحلول وقت إعادة اكتسابك القفل:",
-  "إن كانت مشكلتك «انتظر حدثاً واحداً»، فـ <code>chan struct{}</code> تُنفّذ عليه <code>close()</code> أبسط ويتركّب مع <code>select</code>. الجأ إلى <code>Cond</code> فقط حين تنتظر goroutines كثيرة محمولاً مشتركاً كثير التغيّر وقِست أن channels سيئة الملاءمة.",
-  "Pool — أعِد استخدام التخصيصات لتقليل ضغط الـ GC",
-  "<code>sync.Pool</code> قائمة حرّة من كائنات قابلة لإعادة الاستخدام. <code>Get</code> يُعيد كائناً من المجمع (أو يستدعي <code>New</code> إن كان المجمع فارغاً)؛ و<code>Put</code> يُعيد واحداً لإعادة الاستخدام لاحقاً. غرضه كله تقليل التخصيص وضغط جامع المهملات على المسارات الساخنة التي تستهلك عازِلات قصيرة العمر.",
-  "أمران غير قابلين للتفاوض مع <code>Pool</code>: <strong>أعِد ضبط الكائنات المُستعارة</strong> قبل إعادة الاستخدام (العازِل لا يزال يحمل بايتات المستدعي السابق)، و<strong>لا تفترض أبداً أن كائناً يبقى</strong> — فقد يُخرِج الـ GC الكائنات المُجمَّعة في أي وقت، فالـ <code>Pool</code> تلميح أداء لا مخزّن. تستخدمه المكتبة القياسية بكثافة (<code>fmt</code> و<code>encoding/json</code> و<code>net/http</code> كلها تُجمّع عازِلات). الجأ إليه فقط حين يُظهر تحليل أداء أن التخصيص كلفة حقيقية؛ فمجمع فارغ يستدعي <code>New</code> باستمرار هو عبء خالص.",
-  "مرجع: عُدّة sync",
-  "Mutex أم channel؟",
-  "الشعار المُعرِّف لتزامن Go: <strong>الـ mutex يحرس الحالة؛ والـ channel ينقل الملكية.</strong> إن احتاجت goroutine لمسَ حقول تشاركها مع غيرها بأمان، فالـ mutex أنظف أداة. وإن كنت تسلّم قطعة عمل <em>من</em> goroutine <em>إلى</em> أخرى — كي يملكها واحدة فقط في كل مرة — فالـ channel يُرمِّز ذلك التسليم مباشرةً ويختفي «القفل».",
-  " <span>🐹 القواعد التي تُبقي sync آمنة</span> ",
-  "<strong>لا تنسخ</strong> <code>Mutex</code> أو <code>WaitGroup</code> أو <code>Once</code> أو <code>Cond</code> أو <code>Pool</code> بعد أول استخدام — شارِك بالمؤشر (فحص <strong>copylocks</strong> في <code>go vet</code> يُعلِّم النسخ، ولهذا تضمّن هذه الأنواع علامة <code>noCopy</code>). الفخّ صامت: تمرير struct-فيه-mutex بالقيمة، أو المرور بـ <code>for _, x := range slice</code> على structs، أو إعادة واحد بالقيمة كلٌّ يصنع قفلاً جديداً مستقلاً لا يحرس شيئاً. <strong>اقفل لأقصر وقت</strong>، ولا تُجرِ I/O أو نوماً أو تستدعِ كوداً مجهولاً وأنت تحمل قفلاً — هكذا يبدأ التنازع والجمود. و<strong><code>Add</code> إلى <code>WaitGroup</code> قبل</strong> تعليمة <code>go</code>، لا داخل الـ goroutine أبداً.",
-  " <span>✅ إرشاد Go: طابِق الأداة مع المهمة</span> ",
-  "نصيحة Go نفسها هي تفضيل channels حين تلائم المشكلة، واللجوء إلى <code>sync</code> حين يكون أبسط بوضوح. والـ mutexes ليست رائحة كود سيئة — لحماية حقول نوع خاصة به هي غالباً الخيار الأنظف والأسرع. ابنِ الصحّة واضعاً <a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a> في ذهنك (فـ <code>Mutex.Unlock</code> يحدث قبل الـ <code>Lock</code> التالي، وهو ما ينشر كتاباتك إلى الـ goroutine التالية)، وتحقّق بـ <code>go test -race</code>.",
-  "التالي: قراءات وكتابات خالية من الأقفال لقيمة واحدة — <a href=\"/concurrency/atomic/\">sync/atomic</a>.",
-  "متى تستخدمها — ومتى لا",
-  "✅ الجأ إليها حين",
-  "تحرس الحالة الداخلية الخاصة بـ struct (عدّاد، ذاكرة تخبئة، map).",
-  "تحتاج التقاءً بسيطاً (WaitGroup) أو تهيئة لمرة واحدة (Once).",
-  "قسم حرج ضيّق حرج الأداء يضرّ فيه عبء الـ channel.",
-  "⛔ فكّر مرتين حين",
-  "تنقل ملكية بيانات أو تنسّق pipeline — استخدم channels.",
-  "تُغريك بناء إشارات معقّدة بـ Cond — channel أوضح عادةً.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>متى ينبغي أن تفضّل Mutex على channel؟</span> ",
-  " <span>لحراسة الحالة الداخلية لـ struct بقسم حرج صغير</span> ",
-  " <span>لنقل ملكية بيانات بين الـ goroutines</span> ",
-  " <span>لبناء pipeline معالجة</span> ",
-  " <span>دائماً — channels عتيقة</span> ",
-  " <span>تتألق الـ mutexes في حماية حالة محلية لنوع. وتتألق channels في تحريك البيانات وتنسيق الـ goroutines. الشعار: الـ mutex يحرس الحالة، والـ channel ينقل الملكية.</span> ",
-  " 2.\n<span>ماذا يضمن sync.Once؟</span> ",
-  " <span>الدالة المُمرَّرة إلى Do تعمل مرة واحدة بالضبط، حتى تحت استدعاءات متزامنة، وDo يحجب حتى تنتهي</span> ",
-  " <span>تعمل الدالة مرة لكل goroutine</span> ",
-  " <span>لا تعمل الدالة أكثر من مرة في الثانية</span> ",
-  " <span>تعمل الدالة مرة لكن Do يعود فوراً دون انتظار</span> ",
-  " <span>Once.Do يُشغّل دالته مرة واحدة عبر البرنامج كله، وكل مستدعٍ متزامن يحجب حتى يكتمل ذلك التشغيل — فيلاحظون جميعاً النتيجة المُهيّأة بالكامل. إنه الـ Singleton الكسول الاصطلاحي.</span> ",
-  " 3.\n<span>لماذا يُعلِّم `go vet` نسخ sync.Mutex (فحص copylocks)؟</span> ",
-  " <span>النسخة تكرّر الحالة الداخلية للقفل، فلم تعد النسختان تُقصيان بعضهما — وتنكسر الحماية بصمت</span> ",
-  " <span>نسخ Mutex خطأ ترجمة</span> ",
-  " <span>يهدر بضعة بايتات من الذاكرة</span> ",
-  " <span>الـ mutexes لا يمكن أن تعيش إلا في الكومة</span> ",
-  " <span>ضمان الـ Mutex يأتي من تنازع كل goroutine على كلمة القفل نفسها. انسخها — بتمرير struct بالقيمة، أو المرور على شريحة structs، أو إعادة واحد — فتحصل على قفلين مستقلّين لا يحرسان شيئاً. فحص copylocks في vet يلتقط هذا؛ والإصلاح هو المشاركة بالمؤشر.</span> ",
-  " 4.\n<span>goroutine تحمل RWMutex.RLock وقرّاء كثيرون نشطون. يستدعي كاتب Lock. ماذا يحدث لقارئ جديد يصل؟</span> ",
-  " <span>يحجب — بمجرد انتظار كاتب، يصطفّ القرّاء الجدد خلفه كي لا يُجوَّع الكاتب</span> ",
-  " <span>يمضي فوراً لأن القرّاء لا يحجبون بعضهم أبداً</span> ",
-  " <span>يُصاب بـ panic لأن كاتباً معلّق</span> ",
-  " <span>يُرقّي Lock الكاتب المعلّق إلى RLock</span> ",
-  " <span>RWMutex في Go يحجب استدعاءات RLock الجديدة بمجرد انتظار كاتب. وبدون تلك القاعدة قد يُجوّع تيار ثابت من القرّاء الكاتبَ إلى الأبد. لهذا لا يُجدي RWMutex إلا حين تفوق القراءات الكتابات بكثرة — وإلا كلّفت المحاسبة أكثر من Mutex عادي.</span> ",
-  " 5.\n<span>كائن أعدتَه بـ Put إلى sync.Pool قد...</span> ",
-  " <span>يُجمَع كمهملات في أي وقت — فالـ Pool ذاكرة تخبئة لكائنات قد-تتوفّر، لا مخزّن مضمون</span> ",
-  " <span>يُحتفَظ به إلى الأبد حتى تستنزف المجمع صراحةً</span> ",
-  " <span>يُعاد إلى الـ goroutine نفسها بالضبط التي وضعته</span> ",
-  " <span>يُعاد ضبطه تلقائياً إلى قيمته الصفرية قبل الـ Get التالي</span> ",
-  " <span>Pool لا يَعِد بشيء: يستطيع وقت التشغيل إسقاط الكائنات المُجمَّعة أثناء الـ GC، وقد يُعيد Get كائناً جديداً تماماً عبر New. عليك إعادة ضبط الكائنات المُستعارة بنفسك قبل إعادة الاستخدام. الـ Pool محض تحسين لتقليل التخصيص، وليس أبداً مكاناً لخزن حالة تحتاج استرجاعها.</span> "
+ {
+  "en": "🔑 Analogy",
+  "ar": " <span>🔑 تشبيه</span> "
+ },
+ {
+  "en": "If channels are conveyor belts moving parts between workers, the sync package is the set of locks on the shared tool cabinet. When several workers reach into the same drawer (a struct’s fields), a lock makes sure only one hand is inside at a time. Different job, different tool — and most programs use both.",
+  "ar": "إن كانت channels سيوراً ناقلة تحرّك القطع بين العمال، فحزمة <code>sync</code> هي مجموعة <strong>الأقفال على خزانة الأدوات المشتركة</strong>. حين يمدّ عدة عمال أيديهم إلى <em>الدرج نفسه</em> (حقول struct)، يضمن القفل أن يداً واحدة فقط بالداخل في كل مرة. مهمة مختلفة، أداة مختلفة — ومعظم البرامج تستخدم كليهما."
+ },
+ {
+  "en": "Mental model: protect the data, not the code",
+  "ar": "النموذج الذهني: احمِ البيانات، لا الكود"
+ },
+ {
+  "en": "The sync package exists for one reason: when two goroutines touch the same memory and at least one writes, you have a data race — undefined behavior, not just a wrong number. The primitives here give a goroutine exclusive (or coordinated) access to a region of memory for a stretch of time.",
+  "ar": "توجد حزمة <code>sync</code> لسبب واحد: حين تلمس اثنتان من الـ goroutines الذاكرة نفسها وتكتب إحداهما على الأقل، يكون لديك <a href=\"/concurrency/race-conditions/\">سباق بيانات</a> — سلوك غير معرّف، لا مجرد رقم خاطئ. البِنى الأولية هنا تمنح goroutine <strong>وصولاً حصرياً (أو منسَّقاً)</strong> إلى منطقة من الذاكرة لفترة من الوقت."
+ },
+ {
+  "en": "The crucial mental shift: a mutex doesn’t protect code, it protects data. The lock is just a convention — “I will only touch field n while holding mu.” Nothing physically stops another goroutine from reading n without the lock; the guarantee only holds if every access agrees to take the lock first. So the right design is to make the protected fields unexported and force all access through methods that lock. The lock and the data it guards should live right next to each other:",
+  "ar": "التحوّل الذهني الحاسم: الـ mutex لا يحمي <em>الكود</em>، بل يحمي <em>البيانات</em>. القفل مجرد اصطلاح — «لن ألمس الحقل <code>n</code> إلا وأنا أحمل <code>mu</code>». لا شيء يمنع فيزيائياً goroutine أخرى من قراءة <code>n</code> دون القفل؛ والضمان لا يصمد إلا إذا وافق <strong>كل</strong> وصول على أخذ القفل أولاً. لذا فالتصميم الصحيح هو جعل الحقول المحمية غير مُصدَّرة وإجبار كل وصول عبر توابع تقفل. وينبغي أن يعيش القفل والبيانات التي يحرسها جنباً إلى جنب تماماً:"
+ },
+ {
+  "en": "Under the hood these are cheap. An uncontended sync.Mutex is essentially a single atomic compare-and-swap on a word of memory — no system call, no goroutine parking. Only when a lock is contended does the runtime get involved: the loser spins briefly, then parks the goroutine on a wait queue and hands the CPU to the scheduler. That’s why “lock for the shortest time possible” is the golden rule — a held lock under contention turns parallel work back into serial work.",
+  "ar": "تحت الغطاء، هذه رخيصة. فـ <code>sync.Mutex</code> غير متنازَع عليه هو في جوهره مقارنة-وتبديل ذرّية واحدة (compare-and-swap) على كلمة ذاكرة — بلا استدعاء نظام، بلا إيقاف goroutine. ولا يتدخل وقت التشغيل إلا حين يكون القفل <em>متنازَعاً عليه</em>: يدور الخاسر قليلاً، ثم يُوقِف الـ goroutine في طابور انتظار ويسلّم المعالج للمجدوِل. لهذا «اقفل لأقصر وقت ممكن» هي القاعدة الذهبية — فقفل مُحتجَز تحت تنازع يحوّل العمل المتوازي إلى عمل تسلسلي."
+ },
+ {
+  "en": "Mutex — exclusive access",
+  "ar": "Mutex — الوصول الحصري"
+ },
+ {
+  "en": "A sync.Mutex makes a critical section exclusive: between Lock() and Unlock(), exactly one goroutine runs that code. The same counter that raced earlier is now correct. Run it:",
+  "ar": "يجعل <code>sync.Mutex</code> القسم الحرج حصرياً: بين <code>Lock()</code> و<code>Unlock()</code>، تُشغّل goroutine واحدة بالضبط ذلك الكود. والعدّاد نفسه الذي <a href=\"/concurrency/race-conditions/\">تسابق سابقاً</a> صار الآن صحيحاً. <strong>شغّله</strong>:"
+ },
+ {
+  "en": "Three details that matter:",
+  "ar": "ثلاث تفاصيل مهمة:"
+ },
+ {
+  "en": "defer c.mu.Unlock() is idiomatic because it releases the lock on every exit path — including a panic or an early return deep in the function. Forgetting an Unlock deadlocks the next goroutine forever.",
+  "ar": "<strong><code>defer c.mu.Unlock()</code></strong> اصطلاحي لأنه يحرّر القفل على <em>كل</em> مسار خروج — بما في ذلك <code>panic</code> أو <code>return</code> مبكر عميق في الدالة. ونسيان <code>Unlock</code> يُجمّد الـ goroutine التالية إلى الأبد."
+ },
+ {
+  "en": "The zero value is ready to use. var mu sync.Mutex is a usable, unlocked mutex — never new or make one specially. Do not Unlock a mutex you didn’t Lock; it panics.",
+  "ar": "<strong>القيمة الصفرية جاهزة للاستخدام.</strong> <code>var mu sync.Mutex</code> هو mutex قابل للاستخدام وغير مقفول — لا تُنشئه بـ <code>new</code> أو <code>make</code> خصيصاً أبداً. ولا تُنفّذ <code>Unlock</code> على mutex لم تُنفّذ عليه <code>Lock</code>؛ فهذا يُصيب بـ panic."
+ },
+ {
+  "en": "Methods take a pointer receiver (func (c *Counter)). A value receiver would copy the Counter, and its mutex, on every call — see the copylocks gotcha below.",
+  "ar": "<strong>التوابع تأخذ مستقبِل مؤشر</strong> (<code>func (c *Counter)</code>). فمستقبِل القيمة سينسخ الـ <code>Counter</code>، <em>ومعه الـ mutex</em>، عند كل استدعاء — انظر فخّ copylocks أدناه."
+ },
+ {
+  "en": "RWMutex — many readers or one writer",
+  "ar": "RWMutex — قرّاء كثيرون أو كاتب واحد"
+ },
+ {
+  "en": "When reads vastly outnumber writes, a plain mutex serializes readers that never conflict with each other. sync.RWMutex fixes that: any number of goroutines may hold the read lock (RLock/RUnlock) simultaneously, but the write lock (Lock/Unlock) is exclusive and excludes all readers. Classic use: a read-heavy cache.",
+  "ar": "حين تفوق القراءات الكتابات بكثرة، يُسلسِل mutex عادي قرّاءً لا يتعارضون أبداً بعضهم مع بعض. يصلح <code>sync.RWMutex</code> ذلك: أي عدد من الـ goroutines قد يحمل قفل <strong>القراءة</strong> (<code>RLock</code>/<code>RUnlock</code>) بالتزامن، لكن قفل <strong>الكتابة</strong> (<code>Lock</code>/<code>Unlock</code>) حصري ويُقصي كل القرّاء. الاستخدام الكلاسيكي: ذاكرة تخبئة كثيفة القراءة."
+ },
+ {
+  "en": "RWMutex is not free: it tracks a reader count and a writer-waiting flag, so each RLock/RUnlock does more work than a Mutex. It only wins when reads dominate and the critical section is non-trivial. For a tiny critical section (a single field read), a plain Mutex — or an atomic — is usually faster. Measure before assuming RWMutex is the upgrade.",
+  "ar": "<code>RWMutex</code> ليس مجانياً: فهو يتتبّع عدد القرّاء وراية كاتب-منتظِر، فكل <code>RLock</code>/<code>RUnlock</code> يعمل أكثر من <code>Mutex</code>. ولا يفوز إلا حين تسيطر القراءات ويكون القسم الحرج غير تافه. أما لقسم حرج صغير (قراءة حقل واحد)، فـ <code>Mutex</code> عادي — أو <a href=\"/concurrency/atomic/\">ذرّية</a> — أسرع عادةً. قِس قبل أن تفترض أن <code>RWMutex</code> هو الترقية."
+ },
+ {
+  "en": "⚠️ RWMutex is not re-entrant — and you can't upgrade",
+  "ar": " <span>⚠️ RWMutex ليس قابلاً لإعادة الدخول — ولا يمكنك الترقية</span> "
+ },
+ {
+  "en": "Go locks are not re-entrant: if a goroutine holds the lock and calls a method that tries to take it again, it deadlocks against itself. And there is no “upgrade an RLock to a Lock” — releasing the read lock and acquiring the write lock is two separate steps, with a gap where another writer can sneak in. Re-check your assumptions after re-acquiring. If you find yourself wanting re-entrancy, restructure so the locking and the work live in separate methods.",
+  "ar": "أقفال Go <strong>ليست قابلة لإعادة الدخول (re-entrant)</strong>: إن حملت goroutine القفل واستدعت تابعاً يحاول أخذه ثانيةً، تجمّدت ضد نفسها. ولا يوجد «ترقية RLock إلى Lock» — فتحرير قفل القراءة واكتساب قفل الكتابة خطوتان منفصلتان، بينهما فجوة يستطيع كاتب آخر التسلّل فيها. أعِد فحص افتراضاتك بعد إعادة الاكتساب. وإن وجدت نفسك تريد إعادة الدخول، فأعِد هيكلة الكود كي يعيش القفل والعمل في توابع منفصلة."
+ },
+ {
+  "en": "WaitGroup — the join point of fork-join",
+  "ar": "WaitGroup — نقطة الالتقاء في fork-join"
+ },
+ {
+  "en": "A WaitGroup waits for a collection of goroutines to finish. Add(n) registers n pending tasks, each goroutine calls Done() (which subtracts one) when it finishes, and Wait() blocks until the counter hits zero. You saw it in every example above. The one rule that bites people:",
+  "ar": "ينتظر <code>WaitGroup</code> مجموعة من الـ goroutines حتى تنتهي. <code>Add(n)</code> يسجّل <code>n</code> مهمة معلّقة، وكل goroutine تستدعي <code>Done()</code> (التي تطرح واحداً) حين تنتهي، و<code>Wait()</code> يحجب حتى يبلغ العدّاد صفراً. رأيته في كل مثال أعلاه. القاعدة الواحدة التي تعضّ الناس:"
+ },
+ {
+  "en": "Call Add before launching the goroutine, never inside it. If you Add from within the goroutine, Wait might run before that goroutine is scheduled — see the counter as already zero, and return early. (In Go 1.25 you can also write wg.Go(func(){ ... }), which fuses the Add(1)/go/defer Done() boilerplate into one call.)",
+  "ar": "استدعِ <code>Add</code> <em>قبل</em> إطلاق الـ goroutine، لا داخلها أبداً. إن نفّذت <code>Add</code> من داخل الـ goroutine، فقد يعمل <code>Wait</code> قبل جدولة تلك الـ goroutine — فيرى العدّاد صفراً أصلاً، ويعود مبكراً. (في Go 1.25 يمكنك أيضاً كتابة <code>wg.Go(func(){ ... })</code>، التي تدمج نمطية <code>Add(1)</code>/<code>go</code>/<code>defer Done()</code> في استدعاء واحد.)"
+ },
+ {
+  "en": "Once — exactly-once initialization",
+  "ar": "Once — تهيئة مرة-واحدة-بالضبط"
+ },
+ {
+  "en": "sync.Once runs a function a single time, ever, no matter how many goroutines race to call it — the idiomatic lazy Singleton. Crucially, Do blocks every concurrent caller until the first invocation finishes, so they all see fully initialized state.",
+  "ar": "يُشغّل <code>sync.Once</code> دالة مرة واحدة فقط، مهما تسابق عدد من الـ goroutines على استدعائها — الـ <a href=\"/patterns/singleton/\">Singleton</a> الكسول الاصطلاحي. والأهم، <code>Do</code> <strong>يحجب</strong> كل مستدعٍ متزامن حتى ينتهي الاستدعاء الأول، فيرون جميعاً حالة مُهيّأة بالكامل."
+ },
+ {
+  "en": "Once is the right answer for lazy package-level setup (a compiled regexp, a database handle, a parsed template). It beats a Mutex-guarded if initialized because it captures the intent precisely and avoids the subtle “check, race, double-init” bug. Go 1.21 added sync.OnceFunc, sync.OnceValue, and sync.OnceValues — convenience wrappers that return a memoizing function, often cleaner than a bare Once plus a package variable.",
+  "ar": "<code>Once</code> هو الجواب الصحيح للإعداد الكسول على مستوى الحزمة (regexp مُترجَم، مقبض قاعدة بيانات، قالب مُحلَّل). إنه يتفوّق على <code>if initialized</code> محروس بـ <code>Mutex</code> لأنه يلتقط النية بدقة ويتجنّب خلل «افحص، تسابَق، هيّئ مرتين» الدقيق. أضافت Go 1.21 <code>sync.OnceFunc</code> و<code>sync.OnceValue</code> و<code>sync.OnceValues</code> — مُغلّفات راحة تُعيد دالة مُحفِّظة (memoizing)، أنظف غالباً من <code>Once</code> عارٍ مع متغير حزمة."
+ },
+ {
+  "en": "Cond — wait for a condition (rare)",
+  "ar": "Cond — انتظر شرطاً (نادر)"
+ },
+ {
+  "en": "sync.Cond lets goroutines wait until some condition becomes true, woken by Signal (one waiter) or Broadcast (all). It’s the lowest-level primitive here and the one you’ll reach for least — a channel usually expresses “wait until X” more clearly. The non-obvious requirement: you hold the associated lock around Wait, and you must re-check the condition in a for loop because Wait can return spuriously and the condition may have changed by the time you re-acquire the lock:",
+  "ar": "يتيح <code>sync.Cond</code> للـ goroutines الانتظار حتى يصير شرط ما صحيحاً، تُوقَظ بـ <code>Signal</code> (منتظِر واحد) أو <code>Broadcast</code> (الجميع). إنه أدنى بِنية أولية مستوى هنا وأقلها لجوءاً إليها — فـ channel يعبّر عادةً عن «انتظر حتى X» أوضح. المتطلّب غير البديهي: تحمل القفل المرتبط حول <code>Wait</code>، ويجب إعادة فحص الشرط في حلقة <code>for</code> لأن <code>Wait</code> قد يعود زائفاً وقد يكون الشرط تغيّر بحلول وقت إعادة اكتسابك القفل:"
+ },
+ {
+  "en": "If your problem is “wait for a single event,” a chan struct{} you close() is simpler and composes with select. Reach for Cond only when many goroutines wait on a frequently-changing shared predicate and you’ve measured channels to be a poor fit.",
+  "ar": "إن كانت مشكلتك «انتظر حدثاً واحداً»، فـ <code>chan struct{}</code> تُنفّذ عليه <code>close()</code> أبسط ويتركّب مع <code>select</code>. الجأ إلى <code>Cond</code> فقط حين تنتظر goroutines كثيرة محمولاً مشتركاً كثير التغيّر وقِست أن channels سيئة الملاءمة."
+ },
+ {
+  "en": "Pool — reuse allocations to cut GC pressure",
+  "ar": "Pool — أعِد استخدام التخصيصات لتقليل ضغط الـ GC"
+ },
+ {
+  "en": "sync.Pool is a free list of reusable objects. Get returns a pooled object (or calls New if the pool is empty); Put returns one for later reuse. Its whole purpose is to reduce allocation and garbage-collector pressure on hot paths that churn through short-lived buffers.",
+  "ar": "<code>sync.Pool</code> قائمة حرّة من كائنات قابلة لإعادة الاستخدام. <code>Get</code> يُعيد كائناً من المجمع (أو يستدعي <code>New</code> إن كان المجمع فارغاً)؛ و<code>Put</code> يُعيد واحداً لإعادة الاستخدام لاحقاً. غرضه كله تقليل التخصيص وضغط جامع المهملات على المسارات الساخنة التي تستهلك عازِلات قصيرة العمر."
+ },
+ {
+  "en": "Two non-negotiables with Pool: reset borrowed objects before reuse (a buffer still holds the previous caller’s bytes), and never assume an object survives — the GC may evict pooled objects at any time, so a Pool is a performance hint, not storage. The standard library uses it heavily (fmt, encoding/json, net/http all pool buffers). Reach for it only when a profile shows allocation as a real cost; an empty pool that constantly calls New is pure overhead.",
+  "ar": "أمران غير قابلين للتفاوض مع <code>Pool</code>: <strong>أعِد ضبط الكائنات المُستعارة</strong> قبل إعادة الاستخدام (العازِل لا يزال يحمل بايتات المستدعي السابق)، و<strong>لا تفترض أبداً أن كائناً يبقى</strong> — فقد يُخرِج الـ GC الكائنات المُجمَّعة في أي وقت، فالـ <code>Pool</code> تلميح أداء لا مخزّن. تستخدمه المكتبة القياسية بكثافة (<code>fmt</code> و<code>encoding/json</code> و<code>net/http</code> كلها تُجمّع عازِلات). الجأ إليه فقط حين يُظهر تحليل أداء أن التخصيص كلفة حقيقية؛ فمجمع فارغ يستدعي <code>New</code> باستمرار هو عبء خالص."
+ },
+ {
+  "en": "Reference: the sync toolkit",
+  "ar": "مرجع: عُدّة sync"
+ },
+ {
+  "en": "Mutex or channel?",
+  "ar": "Mutex أم channel؟"
+ },
+ {
+  "en": "The defining slogan of Go concurrency: a mutex guards state; a channel transfers ownership. If a goroutine needs to safely touch fields it shares with others, a mutex is the cleanest tool. If you’re handing a piece of work from one goroutine to another — so that only one owns it at a time — a channel encodes that handoff directly and the “lock” disappears.",
+  "ar": "الشعار المُعرِّف لتزامن Go: <strong>الـ mutex يحرس الحالة؛ والـ channel ينقل الملكية.</strong> إن احتاجت goroutine لمسَ حقول تشاركها مع غيرها بأمان، فالـ mutex أنظف أداة. وإن كنت تسلّم قطعة عمل <em>من</em> goroutine <em>إلى</em> أخرى — كي يملكها واحدة فقط في كل مرة — فالـ channel يُرمِّز ذلك التسليم مباشرةً ويختفي «القفل»."
+ },
+ {
+  "en": "🐹 The rules that keep sync safe",
+  "ar": " <span>🐹 القواعد التي تُبقي sync آمنة</span> "
+ },
+ {
+  "en": "Don’t copy a Mutex, WaitGroup, Once, Cond, or Pool after first use — share by pointer (go vet’s copylocks check flags copies, which is why these types embed a noCopy marker). The trap is silent: passing a struct-with-a-mutex by value, ranging for _, x := range slice over structs, or returning one by value each makes a fresh, independent lock that guards nothing. Lock for the shortest time, and never do I/O, sleep, or call into unknown code while holding a lock — that’s how contention and deadlock start. And Add to a WaitGroup before the go statement, never inside the goroutine.",
+  "ar": "<strong>لا تنسخ</strong> <code>Mutex</code> أو <code>WaitGroup</code> أو <code>Once</code> أو <code>Cond</code> أو <code>Pool</code> بعد أول استخدام — شارِك بالمؤشر (فحص <strong>copylocks</strong> في <code>go vet</code> يُعلِّم النسخ، ولهذا تضمّن هذه الأنواع علامة <code>noCopy</code>). الفخّ صامت: تمرير struct-فيه-mutex بالقيمة، أو المرور بـ <code>for _, x := range slice</code> على structs، أو إعادة واحد بالقيمة كلٌّ يصنع قفلاً جديداً مستقلاً لا يحرس شيئاً. <strong>اقفل لأقصر وقت</strong>، ولا تُجرِ I/O أو نوماً أو تستدعِ كوداً مجهولاً وأنت تحمل قفلاً — هكذا يبدأ التنازع والجمود. و<strong><code>Add</code> إلى <code>WaitGroup</code> قبل</strong> تعليمة <code>go</code>، لا داخل الـ goroutine أبداً."
+ },
+ {
+  "en": "✅ Go's guidance: match the tool to the job",
+  "ar": " <span>✅ إرشاد Go: طابِق الأداة مع المهمة</span> "
+ },
+ {
+  "en": "Go’s own advice is to prefer channels when they fit the problem, and reach for sync when it’s clearly simpler. Mutexes aren’t a code smell — for protecting a type’s own fields they’re often the cleanest, fastest choice. Build correctness with the memory model in mind (a Mutex.Unlock happens-before the next Lock, which is what publishes your writes to the next goroutine), and verify with go test -race.",
+  "ar": "نصيحة Go نفسها هي تفضيل channels حين تلائم المشكلة، واللجوء إلى <code>sync</code> حين يكون أبسط بوضوح. والـ mutexes ليست رائحة كود سيئة — لحماية حقول نوع خاصة به هي غالباً الخيار الأنظف والأسرع. ابنِ الصحّة واضعاً <a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a> في ذهنك (فـ <code>Mutex.Unlock</code> يحدث قبل الـ <code>Lock</code> التالي، وهو ما ينشر كتاباتك إلى الـ goroutine التالية)، وتحقّق بـ <code>go test -race</code>."
+ },
+ {
+  "en": "Next: lock-free reads and writes of a single value — sync/atomic.",
+  "ar": "التالي: قراءات وكتابات خالية من الأقفال لقيمة واحدة — <a href=\"/concurrency/atomic/\">sync/atomic</a>."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمها — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليها حين"
+ },
+ {
+  "en": "You're guarding a struct's own internal state (a counter, a cache, a map).",
+  "ar": "تحرس الحالة الداخلية الخاصة بـ struct (عدّاد، ذاكرة تخبئة، map)."
+ },
+ {
+  "en": "You need a simple join (WaitGroup) or one-time init (Once).",
+  "ar": "تحتاج التقاءً بسيطاً (WaitGroup) أو تهيئة لمرة واحدة (Once)."
+ },
+ {
+  "en": "A tight, performance-critical critical section where channel overhead would hurt.",
+  "ar": "قسم حرج ضيّق حرج الأداء يضرّ فيه عبء الـ channel."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "You're transferring ownership of data or coordinating a pipeline — use channels.",
+  "ar": "تنقل ملكية بيانات أو تنسّق pipeline — استخدم channels."
+ },
+ {
+  "en": "You're tempted to build complex signalling with Cond — a channel is usually clearer.",
+  "ar": "تُغريك بناء إشارات معقّدة بـ Cond — channel أوضح عادةً."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.When should you prefer a Mutex over a channel?",
+  "ar": " 1.\n<span>متى ينبغي أن تفضّل Mutex على channel؟</span> "
+ },
+ {
+  "en": "To guard a struct's internal state with a small critical section",
+  "ar": " <span>لحراسة الحالة الداخلية لـ struct بقسم حرج صغير</span> "
+ },
+ {
+  "en": "To transfer ownership of data between goroutines",
+  "ar": " <span>لنقل ملكية بيانات بين الـ goroutines</span> "
+ },
+ {
+  "en": "To build a processing pipeline",
+  "ar": " <span>لبناء pipeline معالجة</span> "
+ },
+ {
+  "en": "Always — channels are obsolete",
+  "ar": " <span>دائماً — channels عتيقة</span> "
+ },
+ {
+  "en": "Mutexes shine for protecting state local to a type. Channels shine for moving data and coordinating goroutines. The slogan: a mutex guards state, a channel transfers ownership.",
+  "ar": " <span>تتألق الـ mutexes في حماية حالة محلية لنوع. وتتألق channels في تحريك البيانات وتنسيق الـ goroutines. الشعار: الـ mutex يحرس الحالة، والـ channel ينقل الملكية.</span> "
+ },
+ {
+  "en": "2.What does sync.Once guarantee?",
+  "ar": " 2.\n<span>ماذا يضمن sync.Once؟</span> "
+ },
+ {
+  "en": "The function passed to Do runs exactly once, even under concurrent calls, and Do blocks until it has finished",
+  "ar": " <span>الدالة المُمرَّرة إلى Do تعمل مرة واحدة بالضبط، حتى تحت استدعاءات متزامنة، وDo يحجب حتى تنتهي</span> "
+ },
+ {
+  "en": "The function runs once per goroutine",
+  "ar": " <span>تعمل الدالة مرة لكل goroutine</span> "
+ },
+ {
+  "en": "The function never runs more than once per second",
+  "ar": " <span>لا تعمل الدالة أكثر من مرة في الثانية</span> "
+ },
+ {
+  "en": "The function runs once but Do returns immediately without waiting",
+  "ar": " <span>تعمل الدالة مرة لكن Do يعود فوراً دون انتظار</span> "
+ },
+ {
+  "en": "Once.Do runs its function a single time across the whole program, and every concurrent caller blocks until that run completes — so they all observe the fully initialized result. It's the idiomatic lazy Singleton.",
+  "ar": " <span>Once.Do يُشغّل دالته مرة واحدة عبر البرنامج كله، وكل مستدعٍ متزامن يحجب حتى يكتمل ذلك التشغيل — فيلاحظون جميعاً النتيجة المُهيّأة بالكامل. إنه الـ Singleton الكسول الاصطلاحي.</span> "
+ },
+ {
+  "en": "3.Why does `go vet` flag copying a sync.Mutex (the copylocks check)?",
+  "ar": " 3.\n<span>لماذا يُعلِّم `go vet` نسخ sync.Mutex (فحص copylocks)؟</span> "
+ },
+ {
+  "en": "A copy duplicates the lock's internal state, so the two copies no longer exclude each other — the protection silently breaks",
+  "ar": " <span>النسخة تكرّر الحالة الداخلية للقفل، فلم تعد النسختان تُقصيان بعضهما — وتنكسر الحماية بصمت</span> "
+ },
+ {
+  "en": "Copying a Mutex is a compile error",
+  "ar": " <span>نسخ Mutex خطأ ترجمة</span> "
+ },
+ {
+  "en": "It wastes a few bytes of memory",
+  "ar": " <span>يهدر بضعة بايتات من الذاكرة</span> "
+ },
+ {
+  "en": "Mutexes can only live on the heap",
+  "ar": " <span>الـ mutexes لا يمكن أن تعيش إلا في الكومة</span> "
+ },
+ {
+  "en": "A Mutex's guarantee comes from every goroutine contending on the SAME lock word. Copy it — by passing a struct by value, ranging over a slice of structs, or returning one — and you get two independent locks that guard nothing. vet's copylocks pass catches this; the fix is to share by pointer.",
+  "ar": " <span>ضمان الـ Mutex يأتي من تنازع كل goroutine على كلمة القفل نفسها. انسخها — بتمرير struct بالقيمة، أو المرور على شريحة structs، أو إعادة واحد — فتحصل على قفلين مستقلّين لا يحرسان شيئاً. فحص copylocks في vet يلتقط هذا؛ والإصلاح هو المشاركة بالمؤشر.</span> "
+ },
+ {
+  "en": "4.A goroutine holds an RWMutex.RLock and many readers are active. A writer calls Lock. What happens to a NEW reader that arrives?",
+  "ar": " 4.\n<span>goroutine تحمل RWMutex.RLock وقرّاء كثيرون نشطون. يستدعي كاتب Lock. ماذا يحدث لقارئ جديد يصل؟</span> "
+ },
+ {
+  "en": "It blocks — once a writer is waiting, new readers queue behind it so the writer isn't starved",
+  "ar": " <span>يحجب — بمجرد انتظار كاتب، يصطفّ القرّاء الجدد خلفه كي لا يُجوَّع الكاتب</span> "
+ },
+ {
+  "en": "It proceeds immediately because readers never block each other",
+  "ar": " <span>يمضي فوراً لأن القرّاء لا يحجبون بعضهم أبداً</span> "
+ },
+ {
+  "en": "It panics because a writer is pending",
+  "ar": " <span>يُصاب بـ panic لأن كاتباً معلّق</span> "
+ },
+ {
+  "en": "It upgrades the pending writer's Lock into an RLock",
+  "ar": " <span>يُرقّي Lock الكاتب المعلّق إلى RLock</span> "
+ },
+ {
+  "en": "Go's RWMutex blocks new RLock calls once a writer is waiting. Without that rule a steady stream of readers could starve the writer forever. It's why RWMutex only pays off when reads vastly outnumber writes — otherwise the bookkeeping costs more than a plain Mutex.",
+  "ar": " <span>RWMutex في Go يحجب استدعاءات RLock الجديدة بمجرد انتظار كاتب. وبدون تلك القاعدة قد يُجوّع تيار ثابت من القرّاء الكاتبَ إلى الأبد. لهذا لا يُجدي RWMutex إلا حين تفوق القراءات الكتابات بكثرة — وإلا كلّفت المحاسبة أكثر من Mutex عادي.</span> "
+ },
+ {
+  "en": "5.An object you Put back into a sync.Pool may be...",
+  "ar": " 5.\n<span>كائن أعدتَه بـ Put إلى sync.Pool قد...</span> "
+ },
+ {
+  "en": "Garbage-collected at any time — a Pool is a cache of maybe-available objects, not a guaranteed store",
+  "ar": " <span>يُجمَع كمهملات في أي وقت — فالـ Pool ذاكرة تخبئة لكائنات قد-تتوفّر، لا مخزّن مضمون</span> "
+ },
+ {
+  "en": "Kept forever until you explicitly drain the pool",
+  "ar": " <span>يُحتفَظ به إلى الأبد حتى تستنزف المجمع صراحةً</span> "
+ },
+ {
+  "en": "Returned to the exact same goroutine that put it",
+  "ar": " <span>يُعاد إلى الـ goroutine نفسها بالضبط التي وضعته</span> "
+ },
+ {
+  "en": "Automatically reset to its zero value before the next Get",
+  "ar": " <span>يُعاد ضبطه تلقائياً إلى قيمته الصفرية قبل الـ Get التالي</span> "
+ },
+ {
+  "en": "Pool makes no promises: the runtime can drop pooled objects during GC, and Get may return a brand-new object via New. You must reset borrowed objects yourself before reuse. Pool is purely an allocation-reduction optimization, never a place to stash state you need back.",
+  "ar": " <span>Pool لا يَعِد بشيء: يستطيع وقت التشغيل إسقاط الكائنات المُجمَّعة أثناء الـ GC، وقد يُعيد Get كائناً جديداً تماماً عبر New. عليك إعادة ضبط الكائنات المُستعارة بنفسك قبل إعادة الاستخدام. الـ Pool محض تحسين لتقليل التخصيص، وليس أبداً مكاناً لخزن حالة تحتاج استرجاعها.</span> "
+ }
 ]

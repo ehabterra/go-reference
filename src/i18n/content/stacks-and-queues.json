@@ -1,50 +1,194 @@
 [
-  "<span>🍽️ تشبيه تقريبي</span>",
-  "<strong>المكدّس (stack)</strong> كومة أطباق: تضيف وتأخذ من الأعلى، فآخر طبق يُوضَع أول ما يُؤخَذ (LIFO). و<strong>الطابور (queue)</strong> صفّ مقهى: تنضمّ من الخلف وتُخدَم من المقدّمة، فأول داخل أول خارج (FIFO). البيانات نفسها، انضباط معاكس.",
-  "طرفان، انضباطان",
-  "المكدّس مجرّد slice",
-  "نهاية الـ slice هي القمّة. يدفع <code>append</code>؛ وإعادة التقطيع لإسقاط العنصر الأخير تُخرِج — كلاهما O(1). والاستعمال الكلاسيكيّ مطابقة الأقواس:",
-  "الطابور يحتاج عناية أكثر",
-  "المزلق: <code>Dequeue</code> كـ <code>q = q[1:]</code> يبدو O(1)، لكن الرأس ينجرف للأمام بينما مصفوفة الدعم — وكل ما قبل الرأس — لا يُستردّ أبدًا. احتفظ بـ <strong>فهرس رأس</strong> واضغط (compact) من حين لآخر:",
-  "لطابور ذي طرفين (دفع/إخراج من الطرفين) الجأ إلى <a href=\"https://pkg.go.dev/container/list\"><code>container/list</code></a>، أو مخزن حلقيّ (ring buffer) حين يكون الحجم الأقصى معروفًا.",
-  "<span>🐹 الـ channels طابور Go المتزامن</span>",
-  "حين يعمل المنتِجون والمستهلكون في goroutines مختلفة، عادةً لا تبني طابورًا أصلًا — فـ <strong>channel</strong> مخزَّن <em>هو</em> FIFO آمن للخيوط بحجب وضغط خلفيّ مُدمَجين. انظر <a href=\"/patterns/worker-pool/\">مجمّع العمّال</a> و<a href=\"/patterns/pipeline/\">خطّ الأنابيب</a>.",
-  "اطّلع أيضًا",
-  "<a href=\"/dsa/linked-lists/\">القوائم المترابطة</a> — الدعم الآخر للمكدّسات/الطوابير؛ و<code>container/list</code> لطابور ذي طرفين.",
-  "<a href=\"/dsa/arrays-and-slices/\">المصفوفات والشرائح</a> — لماذا دفع/إخراج الـ slice مُستهلَك O(1).",
-  "<a href=\"/dsa/graphs/\">الرسوم البيانية</a> — مرور BFS (طابور) و DFS (مكدّس) عمليًا.",
-  "<a href=\"/patterns/worker-pool/\">مجمّع العمّال</a> — channel مخزَّن كطابور متزامن.",
-  "التالي: مفاتيح بدل المواضع — <a href=\"/dsa/hash-tables/\">جداول الـ hash</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>المكدّس LIFO. ماذا يعني ذلك؟</span> ",
-  " <span>آخر داخل أول خارج — أحدث عنصر مدفوع هو أول ما يُخرَج</span> ",
-  " <span>تخرج العناصر بترتيب مفروز</span> ",
-  " <span>أول داخل أول خارج — كصفّ الدفع</span> ",
-  " <span>تخرج العناصر بترتيب عشوائيّ</span> ",
-  "<span>المكدّس يمسّ طرفًا واحدًا فقط: الدفع والإخراج كلاهما يعمل على القمّة، فآخر شيء داخل أول شيء خارج — ككومة أطباق.</span>",
-  " 2.\n<span>لماذا التكرار `q = q[1:]` للإخراج مشكلة؟</span> ",
-  " <span>يستمرّ الرأس في التقدّم لكن مصفوفة الدعم لا تُستردّ أبدًا، فتنمو الذاكرة بلا حدّ</span> ",
-  " <span>يُحدِث panic عند الاستدعاء الثاني</span> ",
-  " <span>يعكس الطابور</span> ",
-  " <span>يجعل الإخراج O(log n)</span> ",
-  "<span>إعادة التقطيع تحرّك البداية للأمام لكنها تُبقي المصفوفة الأصلية كلها حيّة، والعناصر السابقة لا تُحرَّر أبدًا. تتبّع فهرس رأس (واضغط أحيانًا) أو استعمل container/list.</span>",
-  " 3.\n<span>كيف تحقّق مكدّسًا على slice في Go؟</span> ",
-  " <span>ادفع بـ append(s, x)؛ وأخرِج بـ s[len(s)-1] ثم s = s[:len(s)-1]</span> ",
-  " <span>ادفع بـ s = s[1:]؛ وأخرِج بـ append</span> ",
-  " <span>لا تستطيع — الشرائح لا تدعمه</span> ",
-  " <span>استعمل خريطة مُفهرَسة بالفهرس</span> ",
-  "<span>نهاية الـ slice هي القمّة الطبيعية: append يدفع (مُستهلَك O(1)) وإعادة التقطيع لإسقاط العنصر الأخير تُخرِج (O(1)).</span>",
-  " 4.\n<span>أي مرور يستعمل مكدّسًا وأيّها يستعمل طابورًا؟</span> ",
-  " <span>DFS يستعمل مكدّسًا (أو مكدّس الاستدعاء عبر التعاود)؛ و BFS يستعمل طابورًا</span> ",
-  " <span>كلاهما يستعمل طابورًا</span> ",
-  " <span>DFS يستعمل طابورًا؛ و BFS مكدّسًا</span> ",
-  " <span>لا أحد منهما يستعمل أيّهما</span> ",
-  "<span>البحث بالعمق أولًا يغوص في مسار قبل التراجع — LIFO، مكدّس (مكدّس الاستدعاء في التعاود هو ذلك بالضبط). والبحث بالعرض أولًا يزور مستوًى مستوًى — FIFO، طابور. وتبديل البنية يبدّل ترتيب المرور. والمكدّسات تشغّل أيضًا التراجع (undo) وتقييم التعابير ومطابقة الأقواس.</span>",
-  " 5.\n<span>عبر goroutines، لماذا تفضّل channel مخزَّنًا على طابور مصنوع يدويًا؟</span> ",
-  " <span>الـ channel المخزَّن أصلًا FIFO آمن للخيوط بحجب وضغط خلفيّ — بلا mutex أو ضغط (compaction) تكتبه</span> ",
-  " <span>الـ channels أسرع من الشرائح لكل شيء</span> ",
-  " <span>طابور الـ slice لا يستطيع حمل structs</span> ",
-  " <span>الـ channels تفرز العناصر</span> ",
-  "<span>حين يكون المنتِجون والمستهلكون goroutines منفصلة، يمنحك channel مخزَّن FIFO متزامنًا جاهزًا: ترسل ترسالات تُحجَب حين يمتلئ، واستقبالات تُحجَب حين يفرغ (ضغط خلفيّ)، كلها بلا سباق. ابنِ طابور slice/list خاصًّا بك لاستعمال goroutine واحد فقط.</span>"
+ {
+  "en": "🍽️ Analogy",
+  "ar": "<span>🍽️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A stack is a pile of plates: you add and take from the top, so the last plate on is the first off (LIFO). A queue is the line at a coffee shop: you join at the back and are served from the front, so first in is first out (FIFO). Same data, opposite discipline.",
+  "ar": "<strong>المكدّس (stack)</strong> كومة أطباق: تضيف وتأخذ من الأعلى، فآخر طبق يُوضَع أول ما يُؤخَذ (LIFO). و<strong>الطابور (queue)</strong> صفّ مقهى: تنضمّ من الخلف وتُخدَم من المقدّمة، فأول داخل أول خارج (FIFO). البيانات نفسها، انضباط معاكس."
+ },
+ {
+  "en": "Two ends, two disciplines",
+  "ar": "طرفان، انضباطان"
+ },
+ {
+  "en": "A stack is just a slice",
+  "ar": "المكدّس مجرّد slice"
+ },
+ {
+  "en": "The end of a slice is the top. append pushes; reslicing off the last element pops — both O(1). The classic use is matching brackets:",
+  "ar": "نهاية الـ slice هي القمّة. يدفع <code>append</code>؛ وإعادة التقطيع لإسقاط العنصر الأخير تُخرِج — كلاهما O(1). والاستعمال الكلاسيكيّ مطابقة الأقواس:"
+ },
+ {
+  "en": "A queue needs more care",
+  "ar": "الطابور يحتاج عناية أكثر"
+ },
+ {
+  "en": "The trap: Dequeue as q = q[1:] looks O(1), but the head drifts forward while the backing array — and everything before the head — is never reclaimed. Keep a head index and compact occasionally:",
+  "ar": "المزلق: <code>Dequeue</code> كـ <code>q = q[1:]</code> يبدو O(1)، لكن الرأس ينجرف للأمام بينما مصفوفة الدعم — وكل ما قبل الرأس — لا يُستردّ أبدًا. احتفظ بـ <strong>فهرس رأس</strong> واضغط (compact) من حين لآخر:"
+ },
+ {
+  "en": "For a double-ended queue (push/pop at both ends) reach for container/list, or a ring buffer when the maximum size is known.",
+  "ar": "لطابور ذي طرفين (دفع/إخراج من الطرفين) الجأ إلى <a href=\"https://pkg.go.dev/container/list\"><code>container/list</code></a>، أو مخزن حلقيّ (ring buffer) حين يكون الحجم الأقصى معروفًا."
+ },
+ {
+  "en": "🐹 Channels are Go's concurrent queue",
+  "ar": "<span>🐹 الـ channels طابور Go المتزامن</span>"
+ },
+ {
+  "en": "When producers and consumers run in different goroutines, you usually don’t build a queue at all — a buffered channel is a thread-safe FIFO with blocking and backpressure built in. See worker pool and pipeline.",
+  "ar": "حين يعمل المنتِجون والمستهلكون في goroutines مختلفة، عادةً لا تبني طابورًا أصلًا — فـ <strong>channel</strong> مخزَّن <em>هو</em> FIFO آمن للخيوط بحجب وضغط خلفيّ مُدمَجين. انظر <a href=\"/patterns/worker-pool/\">مجمّع العمّال</a> و<a href=\"/patterns/pipeline/\">خطّ الأنابيب</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "linked lists — the other backing for stacks/queues; container/list for a deque.",
+  "ar": "<a href=\"/dsa/linked-lists/\">القوائم المترابطة</a> — الدعم الآخر للمكدّسات/الطوابير؛ و<code>container/list</code> لطابور ذي طرفين."
+ },
+ {
+  "en": "arrays & slices — why slice push/pop is amortized O(1).",
+  "ar": "<a href=\"/dsa/arrays-and-slices/\">المصفوفات والشرائح</a> — لماذا دفع/إخراج الـ slice مُستهلَك O(1)."
+ },
+ {
+  "en": "graphs — BFS (queue) and DFS (stack) traversal in action.",
+  "ar": "<a href=\"/dsa/graphs/\">الرسوم البيانية</a> — مرور BFS (طابور) و DFS (مكدّس) عمليًا."
+ },
+ {
+  "en": "worker pool — a buffered channel as a concurrent queue.",
+  "ar": "<a href=\"/patterns/worker-pool/\">مجمّع العمّال</a> — channel مخزَّن كطابور متزامن."
+ },
+ {
+  "en": "Next: keys instead of positions — hash tables.",
+  "ar": "التالي: مفاتيح بدل المواضع — <a href=\"/dsa/hash-tables/\">جداول الـ hash</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.A stack is LIFO. What does that mean?",
+  "ar": " 1.\n<span>المكدّس LIFO. ماذا يعني ذلك؟</span> "
+ },
+ {
+  "en": "Last In, First Out — the most recently pushed item is the first popped",
+  "ar": " <span>آخر داخل أول خارج — أحدث عنصر مدفوع هو أول ما يُخرَج</span> "
+ },
+ {
+  "en": "Items come out in sorted order",
+  "ar": " <span>تخرج العناصر بترتيب مفروز</span> "
+ },
+ {
+  "en": "First In, First Out — like a checkout line",
+  "ar": " <span>أول داخل أول خارج — كصفّ الدفع</span> "
+ },
+ {
+  "en": "Items come out in random order",
+  "ar": " <span>تخرج العناصر بترتيب عشوائيّ</span> "
+ },
+ {
+  "en": "A stack only touches one end: push and pop both act on the top, so the last thing in is the first thing out — like a stack of plates.",
+  "ar": "<span>المكدّس يمسّ طرفًا واحدًا فقط: الدفع والإخراج كلاهما يعمل على القمّة، فآخر شيء داخل أول شيء خارج — ككومة أطباق.</span>"
+ },
+ {
+  "en": "2.Why is repeatedly doing `q = q[1:]` to dequeue a problem?",
+  "ar": " 2.\n<span>لماذا التكرار `q = q[1:]` للإخراج مشكلة؟</span> "
+ },
+ {
+  "en": "The head keeps advancing but the backing array is never reclaimed, so memory grows unbounded",
+  "ar": " <span>يستمرّ الرأس في التقدّم لكن مصفوفة الدعم لا تُستردّ أبدًا، فتنمو الذاكرة بلا حدّ</span> "
+ },
+ {
+  "en": "It panics on the second call",
+  "ar": " <span>يُحدِث panic عند الاستدعاء الثاني</span> "
+ },
+ {
+  "en": "It reverses the queue",
+  "ar": " <span>يعكس الطابور</span> "
+ },
+ {
+  "en": "It makes dequeue O(log n)",
+  "ar": " <span>يجعل الإخراج O(log n)</span> "
+ },
+ {
+  "en": "Re-slicing moves the start forward but keeps the whole original array alive, and earlier elements are never freed. Track a head index (and occasionally compact) or use container/list.",
+  "ar": "<span>إعادة التقطيع تحرّك البداية للأمام لكنها تُبقي المصفوفة الأصلية كلها حيّة، والعناصر السابقة لا تُحرَّر أبدًا. تتبّع فهرس رأس (واضغط أحيانًا) أو استعمل container/list.</span>"
+ },
+ {
+  "en": "3.How do you implement a stack on a Go slice?",
+  "ar": " 3.\n<span>كيف تحقّق مكدّسًا على slice في Go؟</span> "
+ },
+ {
+  "en": "Push with append(s, x); pop with s[len(s)-1] then s = s[:len(s)-1]",
+  "ar": " <span>ادفع بـ append(s, x)؛ وأخرِج بـ s[len(s)-1] ثم s = s[:len(s)-1]</span> "
+ },
+ {
+  "en": "Push with s = s[1:]; pop with append",
+  "ar": " <span>ادفع بـ s = s[1:]؛ وأخرِج بـ append</span> "
+ },
+ {
+  "en": "You can't — slices don't support it",
+  "ar": " <span>لا تستطيع — الشرائح لا تدعمه</span> "
+ },
+ {
+  "en": "Use a map keyed by index",
+  "ar": " <span>استعمل خريطة مُفهرَسة بالفهرس</span> "
+ },
+ {
+  "en": "The end of a slice is the natural top: append pushes (amortized O(1)) and reslicing off the last element pops (O(1)).",
+  "ar": "<span>نهاية الـ slice هي القمّة الطبيعية: append يدفع (مُستهلَك O(1)) وإعادة التقطيع لإسقاط العنصر الأخير تُخرِج (O(1)).</span>"
+ },
+ {
+  "en": "4.Which traversal uses a stack and which uses a queue?",
+  "ar": " 4.\n<span>أي مرور يستعمل مكدّسًا وأيّها يستعمل طابورًا؟</span> "
+ },
+ {
+  "en": "DFS uses a stack (or the call stack via recursion); BFS uses a queue",
+  "ar": " <span>DFS يستعمل مكدّسًا (أو مكدّس الاستدعاء عبر التعاود)؛ و BFS يستعمل طابورًا</span> "
+ },
+ {
+  "en": "Both use a queue",
+  "ar": " <span>كلاهما يستعمل طابورًا</span> "
+ },
+ {
+  "en": "DFS uses a queue; BFS uses a stack",
+  "ar": " <span>DFS يستعمل طابورًا؛ و BFS مكدّسًا</span> "
+ },
+ {
+  "en": "Neither uses either",
+  "ar": " <span>لا أحد منهما يستعمل أيّهما</span> "
+ },
+ {
+  "en": "Depth-first search dives down one path before backtracking — LIFO, a stack (recursion's call stack is exactly that). Breadth-first search visits level by level — FIFO, a queue. Swapping the structure swaps the traversal order. Stacks also power undo, expression evaluation, and bracket matching.",
+  "ar": "<span>البحث بالعمق أولًا يغوص في مسار قبل التراجع — LIFO، مكدّس (مكدّس الاستدعاء في التعاود هو ذلك بالضبط). والبحث بالعرض أولًا يزور مستوًى مستوًى — FIFO، طابور. وتبديل البنية يبدّل ترتيب المرور. والمكدّسات تشغّل أيضًا التراجع (undo) وتقييم التعابير ومطابقة الأقواس.</span>"
+ },
+ {
+  "en": "5.Across goroutines, why prefer a buffered channel over a hand-rolled queue?",
+  "ar": " 5.\n<span>عبر goroutines، لماذا تفضّل channel مخزَّنًا على طابور مصنوع يدويًا؟</span> "
+ },
+ {
+  "en": "A buffered channel is already a thread-safe FIFO with blocking and backpressure — no mutex or compaction to write",
+  "ar": " <span>الـ channel المخزَّن أصلًا FIFO آمن للخيوط بحجب وضغط خلفيّ — بلا mutex أو ضغط (compaction) تكتبه</span> "
+ },
+ {
+  "en": "Channels are faster than slices for everything",
+  "ar": " <span>الـ channels أسرع من الشرائح لكل شيء</span> "
+ },
+ {
+  "en": "A slice queue can't hold structs",
+  "ar": " <span>طابور الـ slice لا يستطيع حمل structs</span> "
+ },
+ {
+  "en": "Channels sort the items",
+  "ar": " <span>الـ channels تفرز العناصر</span> "
+ },
+ {
+  "en": "When producers and consumers are separate goroutines, a buffered channel gives you a concurrent FIFO out of the box: sends block when full, receives block when empty (backpressure), all race-free. Build your own slice/list queue only for single-goroutine use.",
+  "ar": "<span>حين يكون المنتِجون والمستهلكون goroutines منفصلة، يمنحك channel مخزَّن FIFO متزامنًا جاهزًا: ترسل ترسالات تُحجَب حين يمتلئ، واستقبالات تُحجَب حين يفرغ (ضغط خلفيّ)، كلها بلا سباق. ابنِ طابور slice/list خاصًّا بك لاستعمال goroutine واحد فقط.</span>"
+ }
 ]

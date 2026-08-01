@@ -1,64 +1,250 @@
 [
-  " <span>🍔 تشبيه</span> ",
-  "عند منضدة \"اصنع برغرك بنفسك\" تبدأ من قاعدة وتضيف ما تريد — جبنة، لحمًا مقدّدًا، بلا بصل — بينما يجمّعه المطبخ خطوة بخطوة. أنت لا تتلو طلبًا ثابتًا من اثني عشر مكوّنًا؛ بل تحدّد تغييراتك فقط، والقيم الافتراضية تغطّي الباقي.",
-  "المشكلة",
-  "إن كائنًا بحقول كثيرة — نصفها اختياري — يجعل constructors بائسة. فـ <code>NewServer(\"localhost\", 8080, 30, true, false, nil)</code> غير قابل للقراءة، وتتكاثر constructors \"التلسكوبية\" (<code>NewServer</code> و<code>NewServerWithTLS</code> و<code>NewServerWithTLSAndTimeout</code>…) بلا نهاية. يفصل Builder بين <strong>الإنشاء</strong> و<strong>الكائن النهائي</strong>، ويتيح للمُستدعِين ضبط ما يهمهم فقط.",
-  "البنية",
-  "أسلوب Go المثالي — functional options",
-  "هذا هو الجواب المعياري لمجتمع Go. إذ يطبّق <code>NewServer</code> القيم الافتراضية، ثم يعدّل كل closure من نوع <code>Option</code> النتيجة. عدّل ثم <strong>Run</strong>:",
-  "الـ builder الانسيابي الكلاسيكي",
-  "يُعدّ builder بأسلوب \"تسلسل الطرق\" المنسوب إلى GoF صالحًا في Go أيضًا — وهو مفيد حين يكون الإنشاء مرحليًا أو يحتاج إلى خطوة تحقق نهائية بـ <code>Build()</code>:",
-  " <span>🐹 functional options تفوز في المكتبات</span> ",
-  "بما أن Go لا تملك معاملات افتراضية أو مُسمّاة، فإن <strong>functional options</strong> هي الـ builder المثالي — وهي ما تستخدمه gRPC وAWS SDK ومكتبات لا تُحصى. والميزة الحاسمة: يمكنك إضافة <code>WithKeepAlive(...)</code> لاحقًا ويظل كل مُستدعٍ قائم يُترجَم. والجأ إلى builder المتسلسل حين تحتاج فعلًا إلى إنشاء مرحلي أو إلى خطوة <code>Build()</code> تحقّق.",
-  "خيارات تتحقّق من الصحّة",
-  "كثيرًا ما تحتاج الـ builders الحقيقية إلى <em>رفض</em> المُدخل السيّئ وقت الإنشاء. اجعل الخيار يُرجِع <code>error</code> وتوقّف عند أول إخفاق — فيعيش التحقّق مع الإنشاء، لا مبعثرًا عند أول استعمال:",
-  "ثلاث طرق للتهيئة في Go",
-  "Builder ليس شكلًا واحدًا — اختر بحسب كيف ستتطوّر الواجهة:",
-  "في المكتبة القياسية",
-  "<strong><code>strings.Builder</code></strong> — يراكم string دون تخصيصات متكررة.",
-  "<strong><code>bytes.Buffer</code></strong> — يبني bytes تدريجيًا.",
-  "<strong><code>net/http</code></strong> و<strong><code>text/template</code></strong> تعتمدان على الضبط بأسلوب options.",
-  "المزالق",
-  " <span>⚠️ لا تُفرِط في بناء struct بثلاثة حقول</span> ",
-  "تتألق functional options حين تكثر المقابض الاختيارية. أما بالنسبة لـ struct صغير، فإن literal بحقول مُسمّاة — <code>Server{Host: \"x\", Port: 443}</code> — أوضح من كومة دوال <code>WithX</code>. أضِف هذه الآلية حين يبرّرها عدد الـ options فعلًا.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "يملك الكائن حقولًا كثيرة، عدد منها اختياري، وتريد قيمًا افتراضية معقولة.",
-  "تريد واجهة إنشاء قابلة للقراءة وللتوسعة — تضيف option دون كسر المُستدعِين.",
-  "ينبغي التحقق من الإنشاء أو إجراؤه على مراحل قبل أن يصبح الكائن صالحًا للاستخدام.",
-  "⛔ فكّر مرتين حين",
-  "يملك الكائن حقلين أو ثلاثة حقول مطلوبة — فـ literal بسيط لـ struct بأسماء حقول أوضح.",
-  "ستضيف builder لمجرد التناسق؛ لا تدفع ثمن آلية لا تحتاجها.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الصورة المثالية لـ Builder في Go؟</span> ",
-  " <span>functional options — دوال Option متغيّرة الوسائط، كل منها يعدّل الهدف</span> ",
-  " <span>constructor بعشرة معاملات موضعية</span> ",
-  " <span>الوراثة من builder مجرّد</span> ",
-  " <span>سجلّ عام</span> ",
-  " <span>لا تملك Go معاملات مُسمّاة أو افتراضية ولا تحميلًا زائدًا لـ constructor، فاستقر المجتمع على functional options: NewX(required, ...Option) حيث كل Option هو closure يضبط القيمة.</span> ",
-  " 2.\n<span>لماذا نفضّل functional options على constructor كبير واحد؟</span> ",
-  " <span>يضبط المُستدعون ما يحتاجونه فقط، وتملأ القيم الافتراضية الباقي، ولا تكسر options الجديدة التوقيع</span> ",
-  " <span>إنها تعمل أسرع</span> ",
-  " <span>إنها تستهلك ذاكرة أقل</span> ",
-  " <span>إنها تتجنب الواجهات</span> ",
-  " <span>إن constructor موضعيًا طويلًا غير قابل للقراءة وهشّ؛ بينما options موثِّقة لذاتها، ومستقلة عن الترتيب، ولها قيم افتراضية، وقابلة للتوسعة دون كسر الاستدعاءات القائمة.</span> ",
-  " 3.\n<span>أي نوع في المكتبة القياسية هو حرفيًا Builder؟</span> ",
-  " <span>strings.Builder — يراكم string بكفاءة</span> ",
-  " <span>time.Time</span> ",
-  " <span>sync.Mutex</span> ",
-  " <span>io.EOF</span> ",
-  " <span>يبني strings.Builder سلسلة قطعةً قطعةً بـ Write/WriteString، ثم تُعطي String() النتيجة — إنه Builder اسمًا وتصميمًا.</span> ",
-  " 4.\n<span>كيف تجعل خيارًا دالّيًا (functional option) يبلّغ عن قيمة غير صالحة؟</span> ",
-  " <span>اجعل الخيار يُرجِع error (‏Option = func(*T) error) واجعل الـ constructor يتوقّف عند أول واحد يُخفِق</span> ",
-  " <span>أطلق panic داخل الخيار</span> ",
-  " <span>الخيارات لا تستطيع التحقّق أبدًا — افحص لاحقًا فقط</span> ",
-  " <span>أرجِع bool من الـ constructor</span> ",
-  " <span>عرّف Option كـ func(*T) error؛ ويُطبّق NewX كلًّا منها ويعود مبكرًا عند أول خطأ. وهذا يُبقي التحقّق وقت الإنشاء (مثلًا WithPort يرفض منفذًا خارج المدى) بدل تأجيله إلى أول استعمال.</span> ",
-  " 5.\n<span>متى يكون config struct بسيط أفضل من الخيارات الدالّية؟</span> ",
-  " <span>حين تكون التهيئة داخلية ومجموعة الحقول مستقرّة — فحرفيّة struct أبسط ولا تحتاج آليّة Option</span> ",
-  " <span>أبدًا — الخيارات أفضل دائمًا</span> ",
-  " <span>فقط حين تزيد الحقول عن 20</span> ",
-  " <span>config structs لا تستطيع امتلاك قيم افتراضية، فأبدًا</span> ",
-  " <span>Config struct يُمرَّر إلى NewX ممتاز للكود الداخليّ بمجموعة حقول مستقرّة معظمها مطلوب. والخيارات الدالّية تستحقّ ثمنها في المكتبات بمقابض اختيارية كثيرة وواجهة متطوّرة، حيث يجب ألّا تكسر إضافة WithFoo لاحقًا المُستدعِين.</span> "
+ {
+  "en": "🍔 Analogy",
+  "ar": " <span>🍔 تشبيه</span> "
+ },
+ {
+  "en": "At a build-your-own-burger counter you start from a base and add what you want — cheese, bacon, hold the onions — while the kitchen assembles it step by step. You don’t recite a fixed 12-ingredient order; you specify only your changes, and defaults cover the rest.",
+  "ar": "عند منضدة \"اصنع برغرك بنفسك\" تبدأ من قاعدة وتضيف ما تريد — جبنة، لحمًا مقدّدًا، بلا بصل — بينما يجمّعه المطبخ خطوة بخطوة. أنت لا تتلو طلبًا ثابتًا من اثني عشر مكوّنًا؛ بل تحدّد تغييراتك فقط، والقيم الافتراضية تغطّي الباقي."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "An object with many fields — half of them optional — makes constructors miserable. NewServer(\"localhost\", 8080, 30, true, false, nil) is unreadable, and “telescoping” constructors (NewServer, NewServerWithTLS, NewServerWithTLSAndTimeout…) multiply forever. Builder separates construction from the final object, letting callers set only what they care about.",
+  "ar": "إن كائنًا بحقول كثيرة — نصفها اختياري — يجعل constructors بائسة. فـ <code>NewServer(\"localhost\", 8080, 30, true, false, nil)</code> غير قابل للقراءة، وتتكاثر constructors \"التلسكوبية\" (<code>NewServer</code> و<code>NewServerWithTLS</code> و<code>NewServerWithTLSAndTimeout</code>…) بلا نهاية. يفصل Builder بين <strong>الإنشاء</strong> و<strong>الكائن النهائي</strong>، ويتيح للمُستدعِين ضبط ما يهمهم فقط."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go — functional options",
+  "ar": "أسلوب Go المثالي — functional options"
+ },
+ {
+  "en": "This is the Go community’s standard answer. NewServer applies defaults, then each Option closure tweaks the result. Edit and Run:",
+  "ar": "هذا هو الجواب المعياري لمجتمع Go. إذ يطبّق <code>NewServer</code> القيم الافتراضية، ثم يعدّل كل closure من نوع <code>Option</code> النتيجة. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "The classic fluent builder",
+  "ar": "الـ builder الانسيابي الكلاسيكي"
+ },
+ {
+  "en": "The GoF “method-chaining” builder is also valid Go — useful when construction is staged or needs a final Build() validation step:",
+  "ar": "يُعدّ builder بأسلوب \"تسلسل الطرق\" المنسوب إلى GoF صالحًا في Go أيضًا — وهو مفيد حين يكون الإنشاء مرحليًا أو يحتاج إلى خطوة تحقق نهائية بـ <code>Build()</code>:"
+ },
+ {
+  "en": "🐹 Functional options win for libraries",
+  "ar": " <span>🐹 functional options تفوز في المكتبات</span> "
+ },
+ {
+  "en": "Because Go has no default or named parameters, functional options are the idiomatic builder — and they’re what gRPC, the AWS SDK, and countless libraries use. The killer feature: you can add WithKeepAlive(...) later and every existing caller still compiles. Reach for the chained builder when you genuinely need staged construction or a validating Build() step.",
+  "ar": "بما أن Go لا تملك معاملات افتراضية أو مُسمّاة، فإن <strong>functional options</strong> هي الـ builder المثالي — وهي ما تستخدمه gRPC وAWS SDK ومكتبات لا تُحصى. والميزة الحاسمة: يمكنك إضافة <code>WithKeepAlive(...)</code> لاحقًا ويظل كل مُستدعٍ قائم يُترجَم. والجأ إلى builder المتسلسل حين تحتاج فعلًا إلى إنشاء مرحلي أو إلى خطوة <code>Build()</code> تحقّق."
+ },
+ {
+  "en": "Options that validate",
+  "ar": "خيارات تتحقّق من الصحّة"
+ },
+ {
+  "en": "Real builders often need to reject bad input at construction time. Make the option return an error and stop at the first failure — validation lives with construction, not scattered at first use:",
+  "ar": "كثيرًا ما تحتاج الـ builders الحقيقية إلى <em>رفض</em> المُدخل السيّئ وقت الإنشاء. اجعل الخيار يُرجِع <code>error</code> وتوقّف عند أول إخفاق — فيعيش التحقّق مع الإنشاء، لا مبعثرًا عند أول استعمال:"
+ },
+ {
+  "en": "Three ways to configure in Go",
+  "ar": "ثلاث طرق للتهيئة في Go"
+ },
+ {
+  "en": "Builder isn’t one shape — pick by how the API will evolve:",
+  "ar": "Builder ليس شكلًا واحدًا — اختر بحسب كيف ستتطوّر الواجهة:"
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "strings.Builder — accumulate a string without repeated allocations.",
+  "ar": "<strong><code>strings.Builder</code></strong> — يراكم string دون تخصيصات متكررة."
+ },
+ {
+  "en": "bytes.Buffer — build up bytes incrementally.",
+  "ar": "<strong><code>bytes.Buffer</code></strong> — يبني bytes تدريجيًا."
+ },
+ {
+  "en": "net/http and text/template lean on option-style configuration.",
+  "ar": "<strong><code>net/http</code></strong> و<strong><code>text/template</code></strong> تعتمدان على الضبط بأسلوب options."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Don't out-build a three-field struct",
+  "ar": " <span>⚠️ لا تُفرِط في بناء struct بثلاثة حقول</span> "
+ },
+ {
+  "en": "Functional options shine when there are many optional knobs. For a small struct, a named-field literal — Server{Host: \"x\", Port: 443} — is clearer than a pile of WithX functions. Add the machinery when the option count actually justifies it.",
+  "ar": "تتألق functional options حين تكثر المقابض الاختيارية. أما بالنسبة لـ struct صغير، فإن literal بحقول مُسمّاة — <code>Server{Host: \"x\", Port: 443}</code> — أوضح من كومة دوال <code>WithX</code>. أضِف هذه الآلية حين يبرّرها عدد الـ options فعلًا."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "An object has many fields, several of them optional, and you want sensible defaults.",
+  "ar": "يملك الكائن حقولًا كثيرة، عدد منها اختياري، وتريد قيمًا افتراضية معقولة."
+ },
+ {
+  "en": "You want a readable, extensible construction API — add an option without breaking callers.",
+  "ar": "تريد واجهة إنشاء قابلة للقراءة وللتوسعة — تضيف option دون كسر المُستدعِين."
+ },
+ {
+  "en": "Construction should be validated or staged before the object is usable.",
+  "ar": "ينبغي التحقق من الإنشاء أو إجراؤه على مراحل قبل أن يصبح الكائن صالحًا للاستخدام."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "The object has two or three required fields — a plain struct literal with field names is clearer.",
+  "ar": "يملك الكائن حقلين أو ثلاثة حقول مطلوبة — فـ literal بسيط لـ struct بأسماء حقول أوضح."
+ },
+ {
+  "en": "You'd add a builder purely for symmetry; don't pay for machinery you don't need.",
+  "ar": "ستضيف builder لمجرد التناسق؛ لا تدفع ثمن آلية لا تحتاجها."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is the idiomatic Go form of Builder?",
+  "ar": " 1.\n<span>ما الصورة المثالية لـ Builder في Go؟</span> "
+ },
+ {
+  "en": "Functional options — variadic Option funcs that each mutate the target",
+  "ar": " <span>functional options — دوال Option متغيّرة الوسائط، كل منها يعدّل الهدف</span> "
+ },
+ {
+  "en": "A constructor with 10 positional parameters",
+  "ar": " <span>constructor بعشرة معاملات موضعية</span> "
+ },
+ {
+  "en": "Inheritance from an abstract builder",
+  "ar": " <span>الوراثة من builder مجرّد</span> "
+ },
+ {
+  "en": "A global registry",
+  "ar": " <span>سجلّ عام</span> "
+ },
+ {
+  "en": "Go has no named/default parameters or constructor overloading, so the community settled on functional options: NewX(required, ...Option) where each Option is a closure that configures the value.",
+  "ar": " <span>لا تملك Go معاملات مُسمّاة أو افتراضية ولا تحميلًا زائدًا لـ constructor، فاستقر المجتمع على functional options: NewX(required, ...Option) حيث كل Option هو closure يضبط القيمة.</span> "
+ },
+ {
+  "en": "2.Why prefer functional options over one big constructor?",
+  "ar": " 2.\n<span>لماذا نفضّل functional options على constructor كبير واحد؟</span> "
+ },
+ {
+  "en": "Callers set only what they need, defaults fill the rest, and new options don't break the signature",
+  "ar": " <span>يضبط المُستدعون ما يحتاجونه فقط، وتملأ القيم الافتراضية الباقي، ولا تكسر options الجديدة التوقيع</span> "
+ },
+ {
+  "en": "They run faster",
+  "ar": " <span>إنها تعمل أسرع</span> "
+ },
+ {
+  "en": "They use less memory",
+  "ar": " <span>إنها تستهلك ذاكرة أقل</span> "
+ },
+ {
+  "en": "They avoid interfaces",
+  "ar": " <span>إنها تتجنب الواجهات</span> "
+ },
+ {
+  "en": "A long positional constructor is unreadable and brittle; options are self-documenting, order-independent, defaulted, and extensible without breaking existing calls.",
+  "ar": " <span>إن constructor موضعيًا طويلًا غير قابل للقراءة وهشّ؛ بينما options موثِّقة لذاتها، ومستقلة عن الترتيب، ولها قيم افتراضية، وقابلة للتوسعة دون كسر الاستدعاءات القائمة.</span> "
+ },
+ {
+  "en": "3.Which standard-library type literally is a Builder?",
+  "ar": " 3.\n<span>أي نوع في المكتبة القياسية هو حرفيًا Builder؟</span> "
+ },
+ {
+  "en": "strings.Builder — accumulates a string efficiently",
+  "ar": " <span>strings.Builder — يراكم string بكفاءة</span> "
+ },
+ {
+  "en": "time.Time",
+  "ar": " <span>time.Time</span> "
+ },
+ {
+  "en": "sync.Mutex",
+  "ar": " <span>sync.Mutex</span> "
+ },
+ {
+  "en": "io.EOF",
+  "ar": " <span>io.EOF</span> "
+ },
+ {
+  "en": "strings.Builder builds a string piece by piece with Write/WriteString, then String() yields the result — Builder by name and by design.",
+  "ar": " <span>يبني strings.Builder سلسلة قطعةً قطعةً بـ Write/WriteString، ثم تُعطي String() النتيجة — إنه Builder اسمًا وتصميمًا.</span> "
+ },
+ {
+  "en": "4.How do you let a functional option report an invalid value?",
+  "ar": " 4.\n<span>كيف تجعل خيارًا دالّيًا (functional option) يبلّغ عن قيمة غير صالحة؟</span> "
+ },
+ {
+  "en": "Make the option return an error (Option = func(*T) error) and have the constructor stop at the first failing one",
+  "ar": " <span>اجعل الخيار يُرجِع error (‏Option = func(*T) error) واجعل الـ constructor يتوقّف عند أول واحد يُخفِق</span> "
+ },
+ {
+  "en": "Panic inside the option",
+  "ar": " <span>أطلق panic داخل الخيار</span> "
+ },
+ {
+  "en": "Options can never validate — check afterwards only",
+  "ar": " <span>الخيارات لا تستطيع التحقّق أبدًا — افحص لاحقًا فقط</span> "
+ },
+ {
+  "en": "Return a bool from the constructor",
+  "ar": " <span>أرجِع bool من الـ constructor</span> "
+ },
+ {
+  "en": "Define Option as func(*T) error; NewX applies each and returns early on the first error. This keeps validation at construction time (e.g. WithPort rejecting a negative port) instead of deferring it to first use.",
+  "ar": " <span>عرّف Option كـ func(*T) error؛ ويُطبّق NewX كلًّا منها ويعود مبكرًا عند أول خطأ. وهذا يُبقي التحقّق وقت الإنشاء (مثلًا WithPort يرفض منفذًا خارج المدى) بدل تأجيله إلى أول استعمال.</span> "
+ },
+ {
+  "en": "5.When is a plain config struct preferable to functional options?",
+  "ar": " 5.\n<span>متى يكون config struct بسيط أفضل من الخيارات الدالّية؟</span> "
+ },
+ {
+  "en": "When the config is internal and the field set is stable — a struct literal is simpler and needs no Option machinery",
+  "ar": " <span>حين تكون التهيئة داخلية ومجموعة الحقول مستقرّة — فحرفيّة struct أبسط ولا تحتاج آليّة Option</span> "
+ },
+ {
+  "en": "Never — options are always better",
+  "ar": " <span>أبدًا — الخيارات أفضل دائمًا</span> "
+ },
+ {
+  "en": "Only when there are more than 20 fields",
+  "ar": " <span>فقط حين تزيد الحقول عن 20</span> "
+ },
+ {
+  "en": "Config structs can't have defaults, so never",
+  "ar": " <span>config structs لا تستطيع امتلاك قيم افتراضية، فأبدًا</span> "
+ },
+ {
+  "en": "A Config struct passed to NewX is great for internal code with a stable, mostly-required field set. Functional options earn their keep in libraries with many optional knobs and an evolving API, where adding WithFoo later must not break callers.",
+  "ar": " <span>Config struct يُمرَّر إلى NewX ممتاز للكود الداخليّ بمجموعة حقول مستقرّة معظمها مطلوب. والخيارات الدالّية تستحقّ ثمنها في المكتبات بمقابض اختيارية كثيرة وواجهة متطوّرة، حيث يجب ألّا تكسر إضافة WithFoo لاحقًا المُستدعِين.</span> "
+ }
 ]

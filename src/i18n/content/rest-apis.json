@@ -1,56 +1,218 @@
 [
-  "<span>🗂️ تشبيه تقريبي</span>",
-  "تعامل واجهة REST بياناتك كـ <strong>موارد</strong> على عناوين ثابتة — <code>/todos</code>، <code>/todos/42</code> — وتستعمل <strong>فعل</strong> HTTP لتقول ماذا تفعل: <code>GET</code> للقراءة، و<code>POST</code> للإنشاء، و<code>PUT</code>/<code>PATCH</code> للتحديث، و<code>DELETE</code> للإزالة. إنها استعارة خزانة الملفّات: الـ URL يسمّي الدُرج والمجلّد، والطريقة هي الإجراء.",
-  "الموارد، والطرق، ورموز الحالة",
-  "اربط كل طريقة بالحالة الصحيحة: <strong>2xx</strong> نجاح (200 OK، 201 Created، 204 No Content)، و<strong>4xx</strong> خطأ العميل (400 Bad Request، 401/403 مصادقة، 404 Not Found، 409 Conflict، 422 Unprocessable)، و<strong>5xx</strong> خطأ الخادم (500). وإعادة الرمز الصحيح نصف الواجهة الجيّدة.",
-  "الاتّساق (idempotency) يهمّ لإعادة المحاولة: يستطيع عميل أو وسيط إعادة إرسال <code>GET</code>/<code>PUT</code>/<code>DELETE</code> بأمان، لكن إعادة إرسال <code>POST</code> قد تُنشئ نسخًا مكرّرة.",
-  "قراءة مورد",
-  "فُكّ ترميز JSON داخلًا، ورمّزه خارجًا، واختر الحالة — مقودًا داخل العملية فيعمل في أي مكان:",
-  "إنشاء مورد",
-  "مُعالِج <code>POST</code> هو الصورة المعكوسة: <strong>فُكّ، تحقّق، خزّن، 201</strong>. والتحقّق غير اختياريّ — فـ <code>Decode</code> يقبل بسرور JSON جزئيًا أو غير متوقّع، فافحص النتيجة وأعِد <code>422</code> على مُدخل سيّئ. واضبط ترويسة <code>Location</code> تشير إلى المورد الجديد:",
-  "غلاف خطأ متّسق",
-  "اختر شكل خطأ واحدًا واستعمله في كل مكان، كي يفكّ العملاء الاستجابات بانتظام:",
-  "أعِده بالحالة المطابِقة (<code>writeErr(w, 404, \"todo not found\")</code>)، ولا تُسرِّب التفاصيل الداخلية أبدًا — انظر <a href=\"/web/web-security/\">أمان الويب</a>.",
-  "مرجع",
-  "<span>⚠️ تحقّق من المُدخل، وحُدّ الجسم، وأصدِر نسخًا لواجهتك</span>",
-  "ينجح فكّ الترميز على JSON جزئيّ أو غير متوقّع، فـ <strong>تحقّق دائمًا</strong> من القيمة المُفكَّكة قبل الوثوق بها. حُدّ أجسام الطلبات بـ <code>http.MaxBytesReader</code> كي لا تستنزف حمولة ضخمة الذاكرة، وفكّر في <code>decoder.DisallowUnknownFields()</code> للواجهات الصارمة. ضع الاهتمامات الشاملة (المصادقة، التسجيل، التعافي) في <a href=\"/web/routing-and-middleware/\">الوسيطة</a>، وأبقِ المُعالِجات رفيعة، وأصدِر نسخًا لمساراتك (<code>/v1/...</code>) من اليوم الأول — فهو أسهل بكثير من ترحيل العملاء لاحقًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/http-server/\">خادم HTTP</a> — المُعالِجات، والـ mux، و<code>httptest</code>.",
-  "<a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة</a> — المصادقة والتسجيل والتعافي حول المُعالِجات.",
-  "<a href=\"/web/web-security/\">أمان الويب</a> — التحقّق، وحدود الجسم، والأخطاء الآمنة.",
-  "<a href=\"/web/grpc/\">gRPC</a> — بديل ذو نوع وعالي الأداء لـ JSON/HTTP.",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — التسلسل تحته.",
-  "التالي: واجهات ذات نوع وعالية الأداء بـ <a href=\"/web/grpc/\">gRPC</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>أي رمز حالة ينبغي أن يعيده إنشاء مورد ناجح (POST)؟</span> ",
-  " <span>201 Created (غالبًا مع ترويسة Location)</span> ",
-  " <span>200 OK دائمًا</span> ",
-  " <span>204 No Content</span> ",
-  " <span>302 Found</span> ",
-  "<span>200 OK مناسب للقراءات والتحديثات؛ و POST ناجح يُنشئ موردًا ينبغي أن يعيد 201 Created. و 204 No Content يناسب DELETE ناجحًا؛ و 400/404/409/422 تغطّي أخطاء العميل؛ و 500 خطأ خادم.</span>",
-  " 2.\n<span>كيف تفكّ ترميز جسم طلب JSON إلى struct في مُعالِج؟</span> ",
-  " <span>json.NewDecoder(r.Body).Decode(&amp;v) — وافحص الخطأ</span> ",
-  " <span>json.Marshal(r.Body)</span> ",
-  " <span>r.Body هو الـ struct بالفعل</span> ",
-  " <span>fmt.Sscanf(r.Body)</span> ",
-  "<span>بثّ الجسم مباشرةً إلى struct بـ json.NewDecoder(r.Body).Decode(&amp;v). افحص الخطأ دائمًا (JSON مشوّه، أنواع خاطئة) وتحقّق من النتيجة قبل استعمالها.</span>",
-  " 3.\n<span>لماذا تعيد الأخطاء كـ JSON بدلًا من نصّ عاديّ من واجهة JSON؟</span> ",
-  " <span>يحلّل العملاء شكلًا واحدًا متّسقًا؛ وخلط النصّ و JSON يجبرهم على التفرّع حسب نوع المحتوى</span> ",
-  " <span>النصّ العاديّ غير مسموح فوق HTTP</span> ",
-  " <span>أخطاء JSON أسرع</span> ",
-  " <span>يغيّر رمز الحالة</span> ",
-  "<span>غلاف خطأ متوقَّع مثل {\"error\":\"...\"} يتيح لكل عميل فكّ الاستجابات بالطريقة نفسها. اضبط Content-Type: application/json ورمز حالة دقيقًا على الأخطاء أيضًا.</span>",
-  " 4.\n<span>ماذا يعني أن PUT و DELETE مُتَّسِقان (idempotent) بينما POST ليس كذلك؟</span> ",
-  " <span>تكرار PUT/DELETE نفسه يترك الحالة النهائية نفسها؛ وتكرار POST قد يُنشئ نسخًا مكرّرة — فأعِد المحاولة تلقائيًا للطرق المُتَّسِقة فقط</span> ",
-  " <span>الطرق المُتَّسِقة أسرع</span> ",
-  " <span>POST لا يمكن تخزينه مؤقتًا</span> ",
-  " <span>المُتَّسِق يعني أن جسم الطلب فارغ</span> ",
-  "<span>PUT /todos/42 (استبدال كامل) و DELETE /todos/42 يبلغان الحالة نفسها مهما أرسلتهما. أما POST /todos فيُنشئ موردًا جديدًا في كل مرّة، فيجب ألّا يعيده عميل/وسيط بلا تمحيص. والاتّساق هو ما يجعل إعادة المحاولة الآمنة ممكنة.</span>",
-  " 5.\n<span>يصل طلب إلى مسار معروف بطريقة غير مدعومة (مثل PATCH على مسار GET فقط). ما الاستجابة الصحيحة؟</span> ",
-  " <span>405 Method Not Allowed — ويعيدها ServeMux في Go 1.22 تلقائيًا حين تكون الطريقة وحدها غير مطابِقة</span> ",
-  " <span>404 Not Found</span> ",
-  " <span>200 OK بجسم فارغ</span> ",
-  " <span>500 Internal Server Error</span> ",
-  "<span>404 يعني أن مسار المورد غير موجود؛ و 405 يعني أن المسار موجود لكن ليس لتلك الطريقة. ومنذ Go 1.22 يميّز الـ mux القياسيّ بينهما ويعيد 405 (بترويسة Allow) حين يطابق مسار لا طريقته.</span>"
+ {
+  "en": "🗂️ Analogy",
+  "ar": "<span>🗂️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A REST API treats your data as resources at stable addresses — /todos, /todos/42 — and uses the HTTP verb to say what to do: GET to read, POST to create, PUT/PATCH to update, DELETE to remove. It’s the filing cabinet metaphor: the URL names the drawer and folder, the method is the action.",
+  "ar": "تعامل واجهة REST بياناتك كـ <strong>موارد</strong> على عناوين ثابتة — <code>/todos</code>، <code>/todos/42</code> — وتستعمل <strong>فعل</strong> HTTP لتقول ماذا تفعل: <code>GET</code> للقراءة، و<code>POST</code> للإنشاء، و<code>PUT</code>/<code>PATCH</code> للتحديث، و<code>DELETE</code> للإزالة. إنها استعارة خزانة الملفّات: الـ URL يسمّي الدُرج والمجلّد، والطريقة هي الإجراء."
+ },
+ {
+  "en": "Resources, methods, status codes",
+  "ar": "الموارد، والطرق، ورموز الحالة"
+ },
+ {
+  "en": "Map each method to the right status: 2xx success (200 OK, 201 Created, 204 No Content), 4xx the client’s fault (400 Bad Request, 401/403 auth, 404 Not Found, 409 Conflict, 422 Unprocessable), 5xx the server’s fault (500). Returning the correct code is half of a good API.",
+  "ar": "اربط كل طريقة بالحالة الصحيحة: <strong>2xx</strong> نجاح (200 OK، 201 Created، 204 No Content)، و<strong>4xx</strong> خطأ العميل (400 Bad Request، 401/403 مصادقة، 404 Not Found، 409 Conflict، 422 Unprocessable)، و<strong>5xx</strong> خطأ الخادم (500). وإعادة الرمز الصحيح نصف الواجهة الجيّدة."
+ },
+ {
+  "en": "Idempotency matters for retries: a client or proxy may safely re-send a GET/PUT/DELETE, but re-sending a POST can create duplicates.",
+  "ar": "الاتّساق (idempotency) يهمّ لإعادة المحاولة: يستطيع عميل أو وسيط إعادة إرسال <code>GET</code>/<code>PUT</code>/<code>DELETE</code> بأمان، لكن إعادة إرسال <code>POST</code> قد تُنشئ نسخًا مكرّرة."
+ },
+ {
+  "en": "Reading a resource",
+  "ar": "قراءة مورد"
+ },
+ {
+  "en": "Decode JSON in, encode JSON out, pick the status — driven in-process so it runs anywhere:",
+  "ar": "فُكّ ترميز JSON داخلًا، ورمّزه خارجًا، واختر الحالة — مقودًا داخل العملية فيعمل في أي مكان:"
+ },
+ {
+  "en": "Creating a resource",
+  "ar": "إنشاء مورد"
+ },
+ {
+  "en": "A POST handler is the mirror image: decode, validate, store, 201. Validation is non-optional — Decode happily accepts partial or unexpected JSON, so check the result and return 422 on bad input. Set a Location header pointing at the new resource:",
+  "ar": "مُعالِج <code>POST</code> هو الصورة المعكوسة: <strong>فُكّ، تحقّق، خزّن، 201</strong>. والتحقّق غير اختياريّ — فـ <code>Decode</code> يقبل بسرور JSON جزئيًا أو غير متوقّع، فافحص النتيجة وأعِد <code>422</code> على مُدخل سيّئ. واضبط ترويسة <code>Location</code> تشير إلى المورد الجديد:"
+ },
+ {
+  "en": "A consistent error envelope",
+  "ar": "غلاف خطأ متّسق"
+ },
+ {
+  "en": "Pick one error shape and use it everywhere, so clients decode responses uniformly:",
+  "ar": "اختر شكل خطأ واحدًا واستعمله في كل مكان، كي يفكّ العملاء الاستجابات بانتظام:"
+ },
+ {
+  "en": "Return it with the matching status (writeErr(w, 404, \"todo not found\")), and never leak internal details — see web security.",
+  "ar": "أعِده بالحالة المطابِقة (<code>writeErr(w, 404, \"todo not found\")</code>)، ولا تُسرِّب التفاصيل الداخلية أبدًا — انظر <a href=\"/web/web-security/\">أمان الويب</a>."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Validate input, limit the body, version your API",
+  "ar": "<span>⚠️ تحقّق من المُدخل، وحُدّ الجسم، وأصدِر نسخًا لواجهتك</span>"
+ },
+ {
+  "en": "Decoding succeeds on partial or unexpected JSON, so always validate the decoded value before trusting it. Cap request bodies with http.MaxBytesReader so a giant payload can’t exhaust memory, and consider decoder.DisallowUnknownFields() for strict APIs. Put cross-cutting concerns (auth, logging, recovery) in middleware, keep handlers thin, and version your routes (/v1/...) from day one — it’s far easier than migrating clients later.",
+  "ar": "ينجح فكّ الترميز على JSON جزئيّ أو غير متوقّع، فـ <strong>تحقّق دائمًا</strong> من القيمة المُفكَّكة قبل الوثوق بها. حُدّ أجسام الطلبات بـ <code>http.MaxBytesReader</code> كي لا تستنزف حمولة ضخمة الذاكرة، وفكّر في <code>decoder.DisallowUnknownFields()</code> للواجهات الصارمة. ضع الاهتمامات الشاملة (المصادقة، التسجيل، التعافي) في <a href=\"/web/routing-and-middleware/\">الوسيطة</a>، وأبقِ المُعالِجات رفيعة، وأصدِر نسخًا لمساراتك (<code>/v1/...</code>) من اليوم الأول — فهو أسهل بكثير من ترحيل العملاء لاحقًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "HTTP server — handlers, the mux, httptest.",
+  "ar": "<a href=\"/web/http-server/\">خادم HTTP</a> — المُعالِجات، والـ mux، و<code>httptest</code>."
+ },
+ {
+  "en": "routing & middleware — auth, logging, recovery around handlers.",
+  "ar": "<a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة</a> — المصادقة والتسجيل والتعافي حول المُعالِجات."
+ },
+ {
+  "en": "web security — validation, body limits, safe errors.",
+  "ar": "<a href=\"/web/web-security/\">أمان الويب</a> — التحقّق، وحدود الجسم، والأخطاء الآمنة."
+ },
+ {
+  "en": "gRPC — a typed, high-performance alternative to JSON/HTTP.",
+  "ar": "<a href=\"/web/grpc/\">gRPC</a> — بديل ذو نوع وعالي الأداء لـ JSON/HTTP."
+ },
+ {
+  "en": "encoding/json — the marshaling underneath.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — التسلسل تحته."
+ },
+ {
+  "en": "Next: typed, high-performance APIs with gRPC.",
+  "ar": "التالي: واجهات ذات نوع وعالية الأداء بـ <a href=\"/web/grpc/\">gRPC</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Which status code should a successful resource creation (POST) return?",
+  "ar": " 1.\n<span>أي رمز حالة ينبغي أن يعيده إنشاء مورد ناجح (POST)؟</span> "
+ },
+ {
+  "en": "201 Created (often with a Location header)",
+  "ar": " <span>201 Created (غالبًا مع ترويسة Location)</span> "
+ },
+ {
+  "en": "200 OK always",
+  "ar": " <span>200 OK دائمًا</span> "
+ },
+ {
+  "en": "204 No Content",
+  "ar": " <span>204 No Content</span> "
+ },
+ {
+  "en": "302 Found",
+  "ar": " <span>302 Found</span> "
+ },
+ {
+  "en": "200 OK is fine for reads and updates; a successful POST that creates a resource should return 201 Created. 204 No Content suits a successful DELETE; 400/404/409/422 cover client errors; 500 is a server fault.",
+  "ar": "<span>200 OK مناسب للقراءات والتحديثات؛ و POST ناجح يُنشئ موردًا ينبغي أن يعيد 201 Created. و 204 No Content يناسب DELETE ناجحًا؛ و 400/404/409/422 تغطّي أخطاء العميل؛ و 500 خطأ خادم.</span>"
+ },
+ {
+  "en": "2.How do you decode a JSON request body into a struct in a handler?",
+  "ar": " 2.\n<span>كيف تفكّ ترميز جسم طلب JSON إلى struct في مُعالِج؟</span> "
+ },
+ {
+  "en": "json.NewDecoder(r.Body).Decode(&v) — and check the error",
+  "ar": " <span>json.NewDecoder(r.Body).Decode(&amp;v) — وافحص الخطأ</span> "
+ },
+ {
+  "en": "json.Marshal(r.Body)",
+  "ar": " <span>json.Marshal(r.Body)</span> "
+ },
+ {
+  "en": "r.Body is already the struct",
+  "ar": " <span>r.Body هو الـ struct بالفعل</span> "
+ },
+ {
+  "en": "fmt.Sscanf(r.Body)",
+  "ar": " <span>fmt.Sscanf(r.Body)</span> "
+ },
+ {
+  "en": "Stream the body straight into your struct with json.NewDecoder(r.Body).Decode(&v). Always check the error (malformed JSON, wrong types) and validate the result before using it.",
+  "ar": "<span>بثّ الجسم مباشرةً إلى struct بـ json.NewDecoder(r.Body).Decode(&amp;v). افحص الخطأ دائمًا (JSON مشوّه، أنواع خاطئة) وتحقّق من النتيجة قبل استعمالها.</span>"
+ },
+ {
+  "en": "3.Why return errors as JSON instead of plain text from a JSON API?",
+  "ar": " 3.\n<span>لماذا تعيد الأخطاء كـ JSON بدلًا من نصّ عاديّ من واجهة JSON؟</span> "
+ },
+ {
+  "en": "Clients parse one consistent shape; mixing text and JSON forces them to branch on content type",
+  "ar": " <span>يحلّل العملاء شكلًا واحدًا متّسقًا؛ وخلط النصّ و JSON يجبرهم على التفرّع حسب نوع المحتوى</span> "
+ },
+ {
+  "en": "Plain text isn't allowed over HTTP",
+  "ar": " <span>النصّ العاديّ غير مسموح فوق HTTP</span> "
+ },
+ {
+  "en": "JSON errors are faster",
+  "ar": " <span>أخطاء JSON أسرع</span> "
+ },
+ {
+  "en": "It changes the status code",
+  "ar": " <span>يغيّر رمز الحالة</span> "
+ },
+ {
+  "en": "A predictable error envelope like {\"error\":\"...\"} lets every client decode responses the same way. Set Content-Type: application/json and an accurate status code on errors too.",
+  "ar": "<span>غلاف خطأ متوقَّع مثل {\"error\":\"...\"} يتيح لكل عميل فكّ الاستجابات بالطريقة نفسها. اضبط Content-Type: application/json ورمز حالة دقيقًا على الأخطاء أيضًا.</span>"
+ },
+ {
+  "en": "4.What does it mean that PUT and DELETE are idempotent but POST is not?",
+  "ar": " 4.\n<span>ماذا يعني أن PUT و DELETE مُتَّسِقان (idempotent) بينما POST ليس كذلك؟</span> "
+ },
+ {
+  "en": "Repeating the same PUT/DELETE leaves the same end state; repeating a POST may create duplicates — so only auto-retry idempotent methods",
+  "ar": " <span>تكرار PUT/DELETE نفسه يترك الحالة النهائية نفسها؛ وتكرار POST قد يُنشئ نسخًا مكرّرة — فأعِد المحاولة تلقائيًا للطرق المُتَّسِقة فقط</span> "
+ },
+ {
+  "en": "Idempotent methods are faster",
+  "ar": " <span>الطرق المُتَّسِقة أسرع</span> "
+ },
+ {
+  "en": "POST can't be cached",
+  "ar": " <span>POST لا يمكن تخزينه مؤقتًا</span> "
+ },
+ {
+  "en": "Idempotent means the request body is empty",
+  "ar": " <span>المُتَّسِق يعني أن جسم الطلب فارغ</span> "
+ },
+ {
+  "en": "PUT /todos/42 (full replace) and DELETE /todos/42 reach the same state no matter how many times you send them. POST /todos creates a new resource each time, so a client/proxy must not blindly retry it. Idempotency is what makes safe retries possible.",
+  "ar": "<span>PUT /todos/42 (استبدال كامل) و DELETE /todos/42 يبلغان الحالة نفسها مهما أرسلتهما. أما POST /todos فيُنشئ موردًا جديدًا في كل مرّة، فيجب ألّا يعيده عميل/وسيط بلا تمحيص. والاتّساق هو ما يجعل إعادة المحاولة الآمنة ممكنة.</span>"
+ },
+ {
+  "en": "5.A request hits a known path with an unsupported method (e.g. PATCH on a GET-only route). What's the right response?",
+  "ar": " 5.\n<span>يصل طلب إلى مسار معروف بطريقة غير مدعومة (مثل PATCH على مسار GET فقط). ما الاستجابة الصحيحة؟</span> "
+ },
+ {
+  "en": "405 Method Not Allowed — and Go 1.22's ServeMux returns it automatically when only the method doesn't match",
+  "ar": " <span>405 Method Not Allowed — ويعيدها ServeMux في Go 1.22 تلقائيًا حين تكون الطريقة وحدها غير مطابِقة</span> "
+ },
+ {
+  "en": "404 Not Found",
+  "ar": " <span>404 Not Found</span> "
+ },
+ {
+  "en": "200 OK with an empty body",
+  "ar": " <span>200 OK بجسم فارغ</span> "
+ },
+ {
+  "en": "500 Internal Server Error",
+  "ar": " <span>500 Internal Server Error</span> "
+ },
+ {
+  "en": "404 means the resource path doesn't exist; 405 means the path exists but not for that method. Since Go 1.22 the standard mux distinguishes these and returns 405 (with an Allow header) when a path matches but the method doesn't.",
+  "ar": "<span>404 يعني أن مسار المورد غير موجود؛ و 405 يعني أن المسار موجود لكن ليس لتلك الطريقة. ومنذ Go 1.22 يميّز الـ mux القياسيّ بينهما ويعيد 405 (بترويسة Allow) حين يطابق مسار لا طريقته.</span>"
+ }
 ]

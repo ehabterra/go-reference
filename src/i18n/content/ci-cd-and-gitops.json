@@ -1,1 +1,226 @@
-["<span>🔁 تشبيه</span>","النشر القديم كقيادة سيّارةٍ بشدّ المقود والأمل — ادفع تغييرًا وامشِ. وGitOps هو مثبّت السرعة مع إبقاء المسار: تضبط الحالة <em>المرغوبة</em> («ابقَ عند 70 في هذا المسار»)، ومتحكّمٌ يصحّح نحوها باستمرار — إن انحرفت السيّارة، تُعيدها تلقائيًّا. ويصير عملك <em>إعلان النيّة في Git</em>، لا قيادة الخوادم يدويًّا؛ والنظام يُبقي الواقع مطابقًا للإعلان.","CI مقابل CD","انضباطان مترابطان يوصلان التزامًا (commit) إلى الإنتاج بأمان:","<strong>CI (التكامل المستمرّ)</strong> — ادمِج كثيرًا؛ وكل تغيير <strong>يُبنى ويُختبَر</strong> تلقائيًّا كي يظهر كسرُ التكامل فورًا. يجيب <em>«أيعمل؟»</em>","<strong>CD</strong> — <strong>التسليم المستمرّ</strong> يُبقي البناء قابلًا للإصدار دائمًا (يُنتج صنعةً قابلة للنشر، ببوّابةٍ يدوية للإنتاج)؛ و<strong>النشر المستمرّ</strong> يشحن كل بناءٍ ناجح إلى الإنتاج تلقائيًّا. يجيب <em>«أصدِره.»</em>","خطّ أنابيب CI لـ Go","الخطوات سريعةٌ لأن مجموعة أدوات Go سريعة (مثالٌ محصورٌ في الصندوق الرمليّ):","كل خطوةٍ <strong>بوّابةٌ</strong> للدمج: الفشل يوقف الخطّ. (انظر <a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> لمَ ينتمي <code>govulncheck</code> هنا.)","GitOps: ‏Git كمصدرٍ للحقيقة","في <strong>GitOps</strong>، <em>الحالة المرغوبة</em> للعنقود تعيش في مستودع Git (مخطوطات Kubernetes، وقيم Helm). ومتحكّمٌ داخل-العنقود — <strong>Argo CD</strong> أو <strong>Flux</strong> — يقارن باستمرار الحالة الحيّة بـ Git و<strong>يوفّق (reconciles)</strong> أيّ فرق. والنشر يصير التزاماتٍ/طلبات سحب: قابلةً للتدقيق والمراجعة والإلغاء بـ <code>git revert</code>.","شاهِده: حلقة التوفيق في قلب GitOps","<strong>هذه البيئة التفاعلية توضيحٌ قائمٌ بذاته</strong> — نموذجٌ من ~30 سطرًا لـ<em>خوارزمية</em> التوفيق كي تراها تعمل. وهي <strong>ليست</strong> مصدر Argo CD و<strong>ليست</strong> شيئًا تنشره؛ والمتحكّمات الحقيقية (<a href=\"https://argo-cd.readthedocs.io/\" target=\"_blank\" rel=\"noopener\">Argo CD</a>، <a href=\"https://fluxcd.io/\" target=\"_blank\" rel=\"noopener\">Flux</a>) تشغّل <em>الحلقة نفسها</em> باستمرار داخل العنقود مقابل واجهة Kubernetes الحيّة. الفكرة: قُد الحالة <em>الفعلية</em> نحو الحالة <em>المرغوبة</em> المُعلَنة في Git، مصحّحًا أيّ انحرافٍ كل نبضة. وهذا يعمل هنا:","الحلقة <strong>خاملة (idempotent)</strong> (لا-عملٌ حين تكون موفَّقة أصلًا) و<strong>تشفي نفسها</strong> (الانحراف يُلغى). خُذ تلك الفكرة بالضبط، وشغّلها باستمرار مقابل عنقودٍ حقيقيّ، وقارِن الحالة المرغوبة المُعلَنة في Git بالحالة الحيّة — تلك <em>هي</em> Argo CD وFlux. وكود إنتاجك يبقى خدمة Go عادية؛ والمتحكّم مكوّنٌ منفصل جاهزٌ تثبّته، لا شيءٌ تكتبه.","<span>🐹 خدمات Go ملائمةٌ طبيعيًّا لهذا الخطّ</span>","تجعل Go الـ CI/CD ممتعًا: <code>go build</code>/<code>go test -race</code> سريعان ومدمجان (بلا مشغّل اختباراتٍ خارجيّ)، والمُخرَج ثنائيٌّ ساكنٌ واحد، و<a href=\"/cloud/dockerizing-go/\">حاويةٌ ضئيلة</a> تسقط مباشرةً في سجلّ. اطبَع معلومات النسخة في البناء عبر <code>-ldflags “-X main.version=$GIT_SHA”</code> كي تستطيع الخدمة العاملة الإبلاغ عن أيّ التزامٍ هي بالضبط. ثم أشِر إلى تلك الصورة <strong>بالبصمة</strong> في مخطوطتك المتتبَّعة في Git — تتبّعٌ كامل، والتراجع سطرٌ واحد <code>git revert</code> يوفّقه متحكّم GitOps عائدًا إلى آخر صورةٍ معروفة الصلاح. وحلقة التوفيق نفسها التي رأيتها أعلاه هي أيضًا كيف يعمل Kubernetes ذاته.","<span>⚠️ الوسوم المتغيّرة والدفع-من-CI يقوّضان النموذج</span>","نمطان مضادّان يمحوان فوائد GitOps. نشرُ <code>:latest</code> (أو أيّ وسمٍ متغيّر) يعني أنك لا تستطيع معرفة ما يعمل فعلًا والتراجع غامض — ثبّت دائمًا بـ<strong>البصمة</strong> أو وسم التزامٍ فريد. وجعلُ CI <em>يدفع</em> بـ <code>kubectl apply</code> ببيانات اعتماد مدير-العنقود أقلّ أمنًا (نظامٌ خارجيّ يحمل المفاتيح) وغير شافٍ لنفسه (يطبّق مرّةً وينسى الانحراف). فضّل نموذج <em>السحب</em>: ينتهي عمل CI عند «ابنِ الصورة + التزِم البصمة الجديدة في مستودع الإعداد»، والمتحكّم داخل-العنقود يكمل من هناك.","انظر أيضًا","<a href=\"/cloud/deployment-strategies/\">استراتيجيّات النشر</a> — إصدارات متدحرجة، وأزرق-أخضر، وكناريّة يسلّمها هذا.","<a href=\"/cloud/dockerizing-go/\">حوسبة Go بالحاويات</a> — بناء الصورة التي يشحنها الخطّ.","<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — لمَ ينتمي govulncheck والتوقيع إلى CI.","<a href=\"https://argo-cd.readthedocs.io/\">Argo CD</a> و<a href=\"https://fluxcd.io/\">Flux</a> — متحكّما GitOps.","التالي: كيف تتدحرج تلك الصورة فعلًا دون إسقاط مرور — <a href=\"/cloud/deployment-strategies/\">استراتيجيّات النشر</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما الفرق بين التكامل المستمرّ (CI) والتسليم/النشر المستمرّ (CD)؟</span> "," <span>CI يبني ويختبر كل تغيير تلقائيًّا وهو يُدمَج؛ وCD يأخذ بناءً ناجحًا تلقائيًّا إلى صنعة إصدار (تسليم) أو إلى الإنتاج كاملًا (نشر)</span> "," <span>CI للكود، وCD لقواعد البيانات</span> "," <span>هما اسمان للخطّ نفسه</span> "," <span>CI يعمل في الإنتاج، وCD يعمل محلّيًّا</span> ","<span>CI (التكامل المستمرّ) انضباطُ الدمج المتكرّر وبناء + اختبار كل تغيير تلقائيًّا، كي تظهر مشكلات التكامل فورًا. ولـ CD معنيان: التسليم المستمرّ يُبقي البناء قابلًا للإصدار دائمًا (يُنتج صنعةً قابلة للنشر، ببوّابةٍ يدوية للدفع للإنتاج)؛ والنشر المستمرّ يمضي أبعد ويشحن كل بناءٍ ناجح إلى الإنتاج تلقائيًّا. CI يجيب «أيعمل؟»؛ وCD يجيب «أصدِره».</span>"," 2.\n<span>ماذا يشغّل خطّ CI نموذجيّ لخدمة Go؟</span> "," <span>go build، وgo test (بـ -race)، وgo vet، ومدقّقًا (linter)، وgovulncheck، ثم يبني ويدفع صورة حاوية — كلّها تبوّب الدمج/الإصدار</span> "," <span>go build فقط</span> "," <span>مجرّد نشرٍ إلى الإنتاج</span> "," <span>اختبارٌ يدويّ من ضمان الجودة فقط</span> ","<span>خطّ CI متين لـ Go يترجم (go build)، ويشغّل الاختبارات بما فيها كاشف السباق (go test -race)، ويفحص go vet ومدقّقًا (golangci-lint)، ويمسح الثغرات المعروفة (govulncheck)، وعند النجاح يبني صورة حاوية ويدفعها إلى سجلّ — موسومةً بالالتزام. وكل خطوةٍ بوّابة: الفشل يوقف الدمج أو الإصدار. وترجمة Go السريعة وأدوات الاختبار/السباق المدمجة تجعل هذه الخطوط سريعة.</span>"," 3.\n<span>ما المبدأ الجوهريّ لـ GitOps؟</span> "," <span>مستودع Git هو المصدر الوحيد للحقيقة للحالة المرغوبة للنظام، ومتحكّمٌ آليّ يوفّق العنقود الحيّ ليطابقها باستمرار</span> "," <span>المطوّرون يدخلون الخوادم بـ SSH للنشر يدويًّا</span> "," <span>يجب تخزين كل الكود في Git (ذلك مجرّد تحكّمٍ في النسخ)</span> "," <span>خطوط CI تدفع مباشرةً إلى الإنتاج بـ kubectl</span> ","<span>GitOps يعلن الحالة المرغوبة لبنيتك التحتية/تطبيقاتك (مخطوطات Kubernetes، وقيم Helm) في Git، ومتحكّمٌ داخل-العنقود (Argo CD، Flux) يقارن الحالة الحيّة بتلك المرغوبة باستمرار ويوفّق أيّ انحراف. والنشر يصير التزامات/طلبات سحب في Git — قابلةً للتدقيق والمراجعة والإلغاء بـ git revert. والعنقود يسحب إعداده بدل أن يدفعه خطّ، وهذا أأمن (لا بيانات اعتمادٍ خارجية إلى العنقود) وشافٍ لنفسه.</span>"," 4.\n<span>لماذا نموذج التوفيق/السحب في GitOps أمتن من خطٍّ يدفع kubectl apply؟</span> "," <span>المتحكّم يكتشف الانحراف ويصحّحه باستمرار (التغييرات اليدوية تُعاد إلى حالة Git)، والعنقود لا يحتاج بيانات اعتماد نشرٍ واردة — بل يسحب</span> "," <span>لأن الدفع أبطأ دائمًا</span> "," <span>لأن Git أسرع من kubectl</span> "," <span>لأنه يزيل الحاجة للاختبارات</span> ","<span>خطّ الدفع يطبّق مرّةً وينسى؛ وإن حرّر أحدٌ العنقود يدويًّا (انحراف)، لا شيء يلاحظ. ومتحكّم GitOps يشغّل حلقة توفيقٍ مستمرّة: يستمرّ يقارن الفعليّ بالمرغوب ويُعيد التطبيق حتى يتطابقا، فالتغييرات خارج النطاق تُلغى تلقائيًّا — والعنقود يشفي نفسه نحو Git. وهو أأمن أيضًا: بيانات الاعتماد تعيش داخل العنقود يسحب من Git، بدل نظام CI يحمل اعتمادات مدير العنقود ويدفع إليه.</span>"," 5.\n<span>لماذا تثبّت/تطبَع الصورة المنشورة ببصمةٍ غير متغيّرة (أو SHA الالتزام)، وتُبقي مخطوطة النشر في Git؟</span> "," <span>كي تشغّل كل بيئةٍ الصنعة بالضبط القابلة للتتبّع التي اختُبِرت، ويكون التراجع مجرّد إلغاء التزام Git الذي غيّر البصمة</span> "," <span>لجعل الصور أكبر</span> "," <span>لأن Kubernetes يرفض الوسوم</span> "," <span>لتجنّب تشغيل الاختبارات</span> ","<span>الإشارة إلى الصورة بالبصمة (أو وسم SHA-التزامٍ فريد) في مخطوطةٍ متتبَّعة في Git تعطيك تتبّعًا كاملًا — تعرف بالضبط أيّ بايتاتٍ تعمل — وتجعل التراجع تافهًا وآمنًا: git revert للالتزام الذي رفع البصمة فيوفّق المتحكّم عائدًا إلى الصورة السابقة المعروفة الصلاح. والوسوم المتغيّرة كـ :latest تكسر كلتا الخاصّيتَين (لا تستطيع معرفة ما يعمل، والتراجع غامض).</span>"]
+[
+ {
+  "en": "🔁 Analogy",
+  "ar": "<span>🔁 تشبيه</span>"
+ },
+ {
+  "en": "Old-school deploys are like steering a car by yanking the wheel and hoping — push a change, walk away. GitOps is cruise control with lane-keeping: you set the desired state (“stay at 70 in this lane”), and a controller continuously corrects toward it — if the car drifts, it nudges back automatically. Your job becomes declaring intent in Git, not hand-driving servers; the system keeps reality matching the declaration.",
+  "ar": "النشر القديم كقيادة سيّارةٍ بشدّ المقود والأمل — ادفع تغييرًا وامشِ. وGitOps هو مثبّت السرعة مع إبقاء المسار: تضبط الحالة <em>المرغوبة</em> («ابقَ عند 70 في هذا المسار»)، ومتحكّمٌ يصحّح نحوها باستمرار — إن انحرفت السيّارة، تُعيدها تلقائيًّا. ويصير عملك <em>إعلان النيّة في Git</em>، لا قيادة الخوادم يدويًّا؛ والنظام يُبقي الواقع مطابقًا للإعلان."
+ },
+ {
+  "en": "CI vs CD",
+  "ar": "CI مقابل CD"
+ },
+ {
+  "en": "Two linked disciplines that get a commit safely to production:",
+  "ar": "انضباطان مترابطان يوصلان التزامًا (commit) إلى الإنتاج بأمان:"
+ },
+ {
+  "en": "CI (Continuous Integration) — merge often; every change is automatically built and tested so integration breakage surfaces immediately. Answers “does it work?”",
+  "ar": "<strong>CI (التكامل المستمرّ)</strong> — ادمِج كثيرًا؛ وكل تغيير <strong>يُبنى ويُختبَر</strong> تلقائيًّا كي يظهر كسرُ التكامل فورًا. يجيب <em>«أيعمل؟»</em>"
+ },
+ {
+  "en": "CD — Continuous Delivery keeps the build always releasable (produces a deployable artifact, manual gate to prod); Continuous Deployment ships every passing build to prod automatically. Answers “get it released.”",
+  "ar": "<strong>CD</strong> — <strong>التسليم المستمرّ</strong> يُبقي البناء قابلًا للإصدار دائمًا (يُنتج صنعةً قابلة للنشر، ببوّابةٍ يدوية للإنتاج)؛ و<strong>النشر المستمرّ</strong> يشحن كل بناءٍ ناجح إلى الإنتاج تلقائيًّا. يجيب <em>«أصدِره.»</em>"
+ },
+ {
+  "en": "A Go CI pipeline",
+  "ar": "خطّ أنابيب CI لـ Go"
+ },
+ {
+  "en": "The steps are fast because Go’s toolchain is (sandbox-fenced example):",
+  "ar": "الخطوات سريعةٌ لأن مجموعة أدوات Go سريعة (مثالٌ محصورٌ في الصندوق الرمليّ):"
+ },
+ {
+  "en": "Each step gates the merge: a failure stops the line. (See supply-chain security for why govulncheck belongs here.)",
+  "ar": "كل خطوةٍ <strong>بوّابةٌ</strong> للدمج: الفشل يوقف الخطّ. (انظر <a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> لمَ ينتمي <code>govulncheck</code> هنا.)"
+ },
+ {
+  "en": "GitOps: Git as the source of truth",
+  "ar": "GitOps: ‏Git كمصدرٍ للحقيقة"
+ },
+ {
+  "en": "In GitOps, the desired state of the cluster lives in a Git repo (Kubernetes manifests, Helm values). An in-cluster controller — Argo CD or Flux — continuously compares live state to Git and reconciles any difference. Deploys become commits/PRs: auditable, reviewable, and revertable with git revert.",
+  "ar": "في <strong>GitOps</strong>، <em>الحالة المرغوبة</em> للعنقود تعيش في مستودع Git (مخطوطات Kubernetes، وقيم Helm). ومتحكّمٌ داخل-العنقود — <strong>Argo CD</strong> أو <strong>Flux</strong> — يقارن باستمرار الحالة الحيّة بـ Git و<strong>يوفّق (reconciles)</strong> أيّ فرق. والنشر يصير التزاماتٍ/طلبات سحب: قابلةً للتدقيق والمراجعة والإلغاء بـ <code>git revert</code>."
+ },
+ {
+  "en": "See it: the reconcile loop at the heart of GitOps",
+  "ar": "شاهِده: حلقة التوفيق في قلب GitOps"
+ },
+ {
+  "en": "This playground is a self-contained illustration — a ~30-line model of the reconcile algorithm so you can watch it work. It is not Argo CD’s source and it’s not something you deploy; the real controllers (Argo CD, Flux) run this same loop continuously inside the cluster against the live Kubernetes API. The idea: drive actual state toward the desired state declared in Git, correcting any drift on each tick. This runs here:",
+  "ar": "<strong>هذه البيئة التفاعلية توضيحٌ قائمٌ بذاته</strong> — نموذجٌ من ~30 سطرًا لـ<em>خوارزمية</em> التوفيق كي تراها تعمل. وهي <strong>ليست</strong> مصدر Argo CD و<strong>ليست</strong> شيئًا تنشره؛ والمتحكّمات الحقيقية (<a href=\"https://argo-cd.readthedocs.io/\" target=\"_blank\" rel=\"noopener\">Argo CD</a>، <a href=\"https://fluxcd.io/\" target=\"_blank\" rel=\"noopener\">Flux</a>) تشغّل <em>الحلقة نفسها</em> باستمرار داخل العنقود مقابل واجهة Kubernetes الحيّة. الفكرة: قُد الحالة <em>الفعلية</em> نحو الحالة <em>المرغوبة</em> المُعلَنة في Git، مصحّحًا أيّ انحرافٍ كل نبضة. وهذا يعمل هنا:"
+ },
+ {
+  "en": "The loop is idempotent (a no-op when already converged) and self-healing (drift gets reverted). Take that exact idea, run it continuously against a real cluster, and compare the Git-declared desired state to live state — that is what Argo CD and Flux are. Your production code stays a normal Go service; the controller is a separate, off-the-shelf component you install, not something you write.",
+  "ar": "الحلقة <strong>خاملة (idempotent)</strong> (لا-عملٌ حين تكون موفَّقة أصلًا) و<strong>تشفي نفسها</strong> (الانحراف يُلغى). خُذ تلك الفكرة بالضبط، وشغّلها باستمرار مقابل عنقودٍ حقيقيّ، وقارِن الحالة المرغوبة المُعلَنة في Git بالحالة الحيّة — تلك <em>هي</em> Argo CD وFlux. وكود إنتاجك يبقى خدمة Go عادية؛ والمتحكّم مكوّنٌ منفصل جاهزٌ تثبّته، لا شيءٌ تكتبه."
+ },
+ {
+  "en": "🐹 Go services are a natural fit for this pipeline",
+  "ar": "<span>🐹 خدمات Go ملائمةٌ طبيعيًّا لهذا الخطّ</span>"
+ },
+ {
+  "en": "Go makes CI/CD pleasant: go build/go test -race are fast and built-in (no external test runner), the output is a single static binary, and a tiny container drops straight into a registry. Stamp the build with version info via -ldflags “-X main.version=$GIT_SHA” so the running service can report exactly which commit it is. Then reference that image by digest in your Git-tracked manifest — full traceability, and rollback is a one-line git revert that the GitOps controller reconciles back to the previous known-good image. The same reconcile loop you saw above is also how Kubernetes itself works.",
+  "ar": "تجعل Go الـ CI/CD ممتعًا: <code>go build</code>/<code>go test -race</code> سريعان ومدمجان (بلا مشغّل اختباراتٍ خارجيّ)، والمُخرَج ثنائيٌّ ساكنٌ واحد، و<a href=\"/cloud/dockerizing-go/\">حاويةٌ ضئيلة</a> تسقط مباشرةً في سجلّ. اطبَع معلومات النسخة في البناء عبر <code>-ldflags “-X main.version=$GIT_SHA”</code> كي تستطيع الخدمة العاملة الإبلاغ عن أيّ التزامٍ هي بالضبط. ثم أشِر إلى تلك الصورة <strong>بالبصمة</strong> في مخطوطتك المتتبَّعة في Git — تتبّعٌ كامل، والتراجع سطرٌ واحد <code>git revert</code> يوفّقه متحكّم GitOps عائدًا إلى آخر صورةٍ معروفة الصلاح. وحلقة التوفيق نفسها التي رأيتها أعلاه هي أيضًا كيف يعمل Kubernetes ذاته."
+ },
+ {
+  "en": "⚠️ Mutable tags and push-from-CI undercut the model",
+  "ar": "<span>⚠️ الوسوم المتغيّرة والدفع-من-CI يقوّضان النموذج</span>"
+ },
+ {
+  "en": "Two anti-patterns erase GitOps’ benefits. Deploying :latest (or any mutable tag) means you can’t tell what’s actually running and rollback is ambiguous — always pin by digest or unique commit tag. And having CI push with kubectl apply using cluster-admin credentials is both less secure (an external system holds the keys) and not self-healing (it applies once and forgets drift). Prefer the pull model: CI’s job ends at “build image + commit the new digest to the config repo,” and the in-cluster controller takes it from there.",
+  "ar": "نمطان مضادّان يمحوان فوائد GitOps. نشرُ <code>:latest</code> (أو أيّ وسمٍ متغيّر) يعني أنك لا تستطيع معرفة ما يعمل فعلًا والتراجع غامض — ثبّت دائمًا بـ<strong>البصمة</strong> أو وسم التزامٍ فريد. وجعلُ CI <em>يدفع</em> بـ <code>kubectl apply</code> ببيانات اعتماد مدير-العنقود أقلّ أمنًا (نظامٌ خارجيّ يحمل المفاتيح) وغير شافٍ لنفسه (يطبّق مرّةً وينسى الانحراف). فضّل نموذج <em>السحب</em>: ينتهي عمل CI عند «ابنِ الصورة + التزِم البصمة الجديدة في مستودع الإعداد»، والمتحكّم داخل-العنقود يكمل من هناك."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Deployment strategies — rolling, blue-green, canary releases this delivers.",
+  "ar": "<a href=\"/cloud/deployment-strategies/\">استراتيجيّات النشر</a> — إصدارات متدحرجة، وأزرق-أخضر، وكناريّة يسلّمها هذا."
+ },
+ {
+  "en": "Dockerizing Go — building the image the pipeline ships.",
+  "ar": "<a href=\"/cloud/dockerizing-go/\">حوسبة Go بالحاويات</a> — بناء الصورة التي يشحنها الخطّ."
+ },
+ {
+  "en": "Supply-chain security — why govulncheck & signing belong in CI.",
+  "ar": "<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — لمَ ينتمي govulncheck والتوقيع إلى CI."
+ },
+ {
+  "en": "Argo CD & Flux — the GitOps controllers.",
+  "ar": "<a href=\"https://argo-cd.readthedocs.io/\">Argo CD</a> و<a href=\"https://fluxcd.io/\">Flux</a> — متحكّما GitOps."
+ },
+ {
+  "en": "Next: how that image actually rolls out without dropping traffic — deployment strategies.",
+  "ar": "التالي: كيف تتدحرج تلك الصورة فعلًا دون إسقاط مرور — <a href=\"/cloud/deployment-strategies/\">استراتيجيّات النشر</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between Continuous Integration (CI) and Continuous Delivery/Deployment (CD)?",
+  "ar": " 1.\n<span>ما الفرق بين التكامل المستمرّ (CI) والتسليم/النشر المستمرّ (CD)؟</span> "
+ },
+ {
+  "en": "CI automatically builds and tests every change as it merges; CD automatically takes a passing build through to a release artifact (delivery) or all the way to production (deployment)",
+  "ar": " <span>CI يبني ويختبر كل تغيير تلقائيًّا وهو يُدمَج؛ وCD يأخذ بناءً ناجحًا تلقائيًّا إلى صنعة إصدار (تسليم) أو إلى الإنتاج كاملًا (نشر)</span> "
+ },
+ {
+  "en": "CI is for code, CD is for databases",
+  "ar": " <span>CI للكود، وCD لقواعد البيانات</span> "
+ },
+ {
+  "en": "They are two names for the same pipeline",
+  "ar": " <span>هما اسمان للخطّ نفسه</span> "
+ },
+ {
+  "en": "CI runs in production, CD runs locally",
+  "ar": " <span>CI يعمل في الإنتاج، وCD يعمل محلّيًّا</span> "
+ },
+ {
+  "en": "CI (Continuous Integration) is the discipline of merging frequently and automatically building + testing every change, so integration problems surface immediately. CD has two senses: Continuous Delivery keeps the build always releasable (produces a deployable artifact, with a manual gate to push to prod); Continuous Deployment goes further and ships every passing build to production automatically. CI answers 'does it work?'; CD answers 'get it released.'",
+  "ar": "<span>CI (التكامل المستمرّ) انضباطُ الدمج المتكرّر وبناء + اختبار كل تغيير تلقائيًّا، كي تظهر مشكلات التكامل فورًا. ولـ CD معنيان: التسليم المستمرّ يُبقي البناء قابلًا للإصدار دائمًا (يُنتج صنعةً قابلة للنشر، ببوّابةٍ يدوية للدفع للإنتاج)؛ والنشر المستمرّ يمضي أبعد ويشحن كل بناءٍ ناجح إلى الإنتاج تلقائيًّا. CI يجيب «أيعمل؟»؛ وCD يجيب «أصدِره».</span>"
+ },
+ {
+  "en": "2.What does a typical CI pipeline for a Go service run?",
+  "ar": " 2.\n<span>ماذا يشغّل خطّ CI نموذجيّ لخدمة Go؟</span> "
+ },
+ {
+  "en": "go build, go test (with -race), go vet, a linter, govulncheck, then build and push a container image — all gating the merge/release",
+  "ar": " <span>go build، وgo test (بـ -race)، وgo vet، ومدقّقًا (linter)، وgovulncheck، ثم يبني ويدفع صورة حاوية — كلّها تبوّب الدمج/الإصدار</span> "
+ },
+ {
+  "en": "Only go build",
+  "ar": " <span>go build فقط</span> "
+ },
+ {
+  "en": "Just a deploy to production",
+  "ar": " <span>مجرّد نشرٍ إلى الإنتاج</span> "
+ },
+ {
+  "en": "Manual testing by QA only",
+  "ar": " <span>اختبارٌ يدويّ من ضمان الجودة فقط</span> "
+ },
+ {
+  "en": "A solid Go CI pipeline compiles (go build), runs tests including the race detector (go test -race), checks go vet and a linter (golangci-lint), scans for known vulnerabilities (govulncheck), and on success builds a container image and pushes it to a registry — tagged with the commit. Each step is a gate: a failure stops the merge or release. Go's fast compile and built-in test/race tooling make these pipelines quick.",
+  "ar": "<span>خطّ CI متين لـ Go يترجم (go build)، ويشغّل الاختبارات بما فيها كاشف السباق (go test -race)، ويفحص go vet ومدقّقًا (golangci-lint)، ويمسح الثغرات المعروفة (govulncheck)، وعند النجاح يبني صورة حاوية ويدفعها إلى سجلّ — موسومةً بالالتزام. وكل خطوةٍ بوّابة: الفشل يوقف الدمج أو الإصدار. وترجمة Go السريعة وأدوات الاختبار/السباق المدمجة تجعل هذه الخطوط سريعة.</span>"
+ },
+ {
+  "en": "3.What is the core principle of GitOps?",
+  "ar": " 3.\n<span>ما المبدأ الجوهريّ لـ GitOps؟</span> "
+ },
+ {
+  "en": "A Git repository is the single source of truth for the desired state of the system, and an automated controller continuously reconciles the live cluster to match it",
+  "ar": " <span>مستودع Git هو المصدر الوحيد للحقيقة للحالة المرغوبة للنظام، ومتحكّمٌ آليّ يوفّق العنقود الحيّ ليطابقها باستمرار</span> "
+ },
+ {
+  "en": "Developers SSH into servers to deploy manually",
+  "ar": " <span>المطوّرون يدخلون الخوادم بـ SSH للنشر يدويًّا</span> "
+ },
+ {
+  "en": "All code must be stored in Git (that's just version control)",
+  "ar": " <span>يجب تخزين كل الكود في Git (ذلك مجرّد تحكّمٍ في النسخ)</span> "
+ },
+ {
+  "en": "CI pipelines push directly to production with kubectl",
+  "ar": " <span>خطوط CI تدفع مباشرةً إلى الإنتاج بـ kubectl</span> "
+ },
+ {
+  "en": "GitOps declares the desired state of your infrastructure/apps (Kubernetes manifests, Helm values) in Git, and an in-cluster controller (Argo CD, Flux) continuously compares live state to that desired state and reconciles any drift. Deploys become Git commits/PRs — auditable, reviewable, and revertable with git revert. The cluster pulls its config rather than a pipeline pushing to it, which is more secure (no external creds into the cluster) and self-healing.",
+  "ar": "<span>GitOps يعلن الحالة المرغوبة لبنيتك التحتية/تطبيقاتك (مخطوطات Kubernetes، وقيم Helm) في Git، ومتحكّمٌ داخل-العنقود (Argo CD، Flux) يقارن الحالة الحيّة بتلك المرغوبة باستمرار ويوفّق أيّ انحراف. والنشر يصير التزامات/طلبات سحب في Git — قابلةً للتدقيق والمراجعة والإلغاء بـ git revert. والعنقود يسحب إعداده بدل أن يدفعه خطّ، وهذا أأمن (لا بيانات اعتمادٍ خارجية إلى العنقود) وشافٍ لنفسه.</span>"
+ },
+ {
+  "en": "4.Why is the reconciliation/pull model of GitOps more robust than a pipeline pushing kubectl apply?",
+  "ar": " 4.\n<span>لماذا نموذج التوفيق/السحب في GitOps أمتن من خطٍّ يدفع kubectl apply؟</span> "
+ },
+ {
+  "en": "The controller continuously detects and corrects drift (manual changes get reverted to the Git state), and the cluster needs no inbound deploy credentials — it pulls",
+  "ar": " <span>المتحكّم يكتشف الانحراف ويصحّحه باستمرار (التغييرات اليدوية تُعاد إلى حالة Git)، والعنقود لا يحتاج بيانات اعتماد نشرٍ واردة — بل يسحب</span> "
+ },
+ {
+  "en": "Because pushing is always slower",
+  "ar": " <span>لأن الدفع أبطأ دائمًا</span> "
+ },
+ {
+  "en": "Because Git is faster than kubectl",
+  "ar": " <span>لأن Git أسرع من kubectl</span> "
+ },
+ {
+  "en": "Because it removes the need for tests",
+  "ar": " <span>لأنه يزيل الحاجة للاختبارات</span> "
+ },
+ {
+  "en": "A push pipeline applies once and forgets; if someone hand-edits the cluster (drift), nothing notices. A GitOps controller runs a continuous reconcile loop: it keeps comparing actual to desired and re-applies until they match, so out-of-band changes are automatically reverted — the cluster self-heals toward Git. It's also more secure: credentials live inside the cluster pulling from Git, instead of a CI system holding cluster admin creds and pushing in.",
+  "ar": "<span>خطّ الدفع يطبّق مرّةً وينسى؛ وإن حرّر أحدٌ العنقود يدويًّا (انحراف)، لا شيء يلاحظ. ومتحكّم GitOps يشغّل حلقة توفيقٍ مستمرّة: يستمرّ يقارن الفعليّ بالمرغوب ويُعيد التطبيق حتى يتطابقا، فالتغييرات خارج النطاق تُلغى تلقائيًّا — والعنقود يشفي نفسه نحو Git. وهو أأمن أيضًا: بيانات الاعتماد تعيش داخل العنقود يسحب من Git، بدل نظام CI يحمل اعتمادات مدير العنقود ويدفع إليه.</span>"
+ },
+ {
+  "en": "5.Why pin/stamp the deployed image by immutable digest (or commit SHA), and keep the deploy manifest in Git?",
+  "ar": " 5.\n<span>لماذا تثبّت/تطبَع الصورة المنشورة ببصمةٍ غير متغيّرة (أو SHA الالتزام)، وتُبقي مخطوطة النشر في Git؟</span> "
+ },
+ {
+  "en": "So every environment runs the exact, traceable artifact that was tested, and a rollback is just reverting the Git commit that changed the digest",
+  "ar": " <span>كي تشغّل كل بيئةٍ الصنعة بالضبط القابلة للتتبّع التي اختُبِرت، ويكون التراجع مجرّد إلغاء التزام Git الذي غيّر البصمة</span> "
+ },
+ {
+  "en": "To make images larger",
+  "ar": " <span>لجعل الصور أكبر</span> "
+ },
+ {
+  "en": "Because Kubernetes rejects tags",
+  "ar": " <span>لأن Kubernetes يرفض الوسوم</span> "
+ },
+ {
+  "en": "To avoid running tests",
+  "ar": " <span>لتجنّب تشغيل الاختبارات</span> "
+ },
+ {
+  "en": "Referencing the image by digest (or a unique commit-SHA tag) in a Git-tracked manifest gives you full traceability — you know exactly which bytes are running — and makes rollback trivial and safe: git revert the commit that bumped the digest and the controller reconciles back to the previous known-good image. Mutable tags like :latest break both properties (you can't tell what's running, and rollback is ambiguous).",
+  "ar": "<span>الإشارة إلى الصورة بالبصمة (أو وسم SHA-التزامٍ فريد) في مخطوطةٍ متتبَّعة في Git تعطيك تتبّعًا كاملًا — تعرف بالضبط أيّ بايتاتٍ تعمل — وتجعل التراجع تافهًا وآمنًا: git revert للالتزام الذي رفع البصمة فيوفّق المتحكّم عائدًا إلى الصورة السابقة المعروفة الصلاح. والوسوم المتغيّرة كـ :latest تكسر كلتا الخاصّيتَين (لا تستطيع معرفة ما يعمل، والتراجع غامض).</span>"
+ }
+]

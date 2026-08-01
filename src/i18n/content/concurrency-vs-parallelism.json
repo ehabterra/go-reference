@@ -1,89 +1,350 @@
 [
-  " <span>☕ تشبيه</span> ",
-  "باريستا واحد يأخذ طلباً، ثم يبدأ الإسبريسو، ثم يبخّر الحليب، ثم يأخذ الطلب التالي هو <strong>متزامن</strong> — يوازن عدة مهام، يتنقّل بينها، شخص واحد. أضِف باريستا ثانياً يعمل جنباً إلى جنب فيكون لديك <strong>توازٍ</strong> — مهمتان تحدثان في اللحظة نفسها. التزامن هو كيف تنظّم العمل؛ والتوازي هو كم يداً تؤدّيه.",
-  "التمييز الجوهري",
-  "<strong>«التزامن خاصية للكود؛ والتوازي خاصية للبرنامج العامل.»</strong> — كاثرين كوكس-بَدِي، <em>Concurrency in Go</em> (O’Reilly، 2017)، ص 23",
-  "<strong>التزامن</strong> <em>بِنية</em>: تأليف برنامج من أنشطة مستقلة <em>قد</em> تعمل بأي ترتيب أو تتداخل. إنه طريقة <strong>كتابة</strong> الكود — تفكيك مشكلة إلى قطع لا تعتمد على تسلسل ثابت.",
-  "<strong>التوازي</strong> <em>تنفيذ</em>: تلك الأنشطة تعمل فعلاً في اللحظة نفسها على عدة أنوية. إنه خاصية <strong>الآلة التي يصادف أن يعمل عليها الكود</strong>.",
-  "أنظف طريقة للإحساس بالفرق: برنامج متزامن مكتوب جيداً يعمل <em>بشكل صحيح</em> على نواة واحدة (متشابك) و<em>أسرع</em> على أنوية كثيرة (متوازٍ) — <strong>دون تغيير سطر واحد</strong>. تصمّم للتزامن؛ وتحصل على التوازي مجاناً حين تسمح العتاد. ذلك الفصل هو الغرض كله. تفكّر في <em>البِنية</em> مرة، ويقرّر وقت التشغيل <em>كم يداً</em> تؤدّي العمل.",
-  "الكود المتزامن على نواة واحدة <strong>متشابك</strong>، لا متوازٍ — يتنقّل وقت التشغيل بسرعة بين المهام، مُعطياً كلاً شريحة وقت. أعطِه أنوية أكثر (عبر <code>GOMAXPROCS</code>) فيصير الكود المتزامن نفسه متوازياً، بلا إعادة كتابة.",
-  "نموذج ذهني: التأليف مقابل التزامنية",
-  "صياغة روب پايك (من محاضرته 2012 <em>Concurrency is not Parallelism</em>) هي التي تُبقيها في رأسك:",
-  "<strong>التزامن هو تأليف أشياء تنفّذ باستقلال.</strong> إنه شأن <em>تصميم</em> — كيف تُفكّك مشكلة كي لا تضطر أجزاؤها للانتظار بعضها على بعض.",
-  "<strong>التوازي هو التنفيذ المتزامن لحسابات (ربما مترابطة).</strong> إنه شأن <em>تطبيق/وقت تشغيل</em> — كم من تلك الأجزاء يتحرّك فعلاً دفعةً واحدة.",
-  "التزامن <em>يُمكّن</em> التوازي لكنه لا يتطلّبه. التصميم المتزامن بِنية أفضل حتى على نواة واحدة، لأنه يتيح للعمل المستقل التداخل (خاصةً حين يكون جزء محجوباً منتظراً I/O). والتوازي بلا تزامن ممكن أيضاً — تعليمة شعاعية تُجري ثماني ضربات دفعةً واحدة متوازية لكنها ليست «متزامنة» بالمعنى البِنيوي. مساهمة Go هي جعل <strong>البِنية المتزامنة</strong> رخيصة التعبير جداً (goroutines + channels) حتى تلجأ إليها لـ <em>نمذجة</em> المشكلة، وتدع وقت التشغيل يحوّلها إلى توازٍ حيث يستطيع.",
-  "تحت الغطاء: من يعمل بالتزامن فعلاً",
-  "الـ goroutine <strong>ليست</strong> خيط نظام تشغيل. يُضاعِف وقت تشغيل Go كثيراً من الـ goroutines (<strong>G</strong>) على مجموعة صغيرة من خيوط نظام التشغيل (<strong>M</strong>)، كل خيط مربوط بمعالِج منطقي (<strong>P</strong>). وعدد الـ <strong>P</strong> هو <code>GOMAXPROCS</code>، وذلك هو السقف الحقيقي لكم goroutine تنفّذ كود Go <em>في اللحظة نفسها</em>.",
-  "فهناك مؤشّران منفصلان:",
-  "<strong>كم goroutine موجودة</strong> — يضبطه كودك (<code>go ...</code>). قد يكون الملايين.",
-  "<strong>كم منها يعمل بالتوازي</strong> — يضبطه <code>GOMAXPROCS</code> (الافتراضي: عدد المعالِجات المنطقية منذ Go 1.5). عادةً حفنة.",
-  "تلك الفجوة هي بالضبط تمييز التزامن/التوازي مُجسَّداً: برنامج بمليون goroutine على آلة بـ 8 أنوية لديه مليون وحدة <em>تزامن</em> لكن على الأكثر <em>توازٍ</em> ثماني الاتجاهات. والمجدوِل يُشابك البقية. (آلية M:N الكاملة — سرقة العمل، الاستباق، تسليم استدعاء النظام — تعيش في <a href=\"/concurrency/scheduler/\">مجدوِل Go</a>.)",
-  "يمكنك قراءة المؤشّر بل وتجاوزه:",
-  " <span>🧪 الكود نفسه، سلوك بقيمة نواتين</span> ",
-  "اضبط متغير البيئة <code>GOMAXPROCS=1</code> ولا يزال برنامجك المتزامن يعمل <em>بشكل صحيح</em> — فقط ليس متوازياً أبداً. ثم اضبطه إلى عدد أنويتك فيتسارع بلا تغيير كود. وإن اعتمدت الصحّة على <code>GOMAXPROCS</code>، فلديك <a href=\"/concurrency/race-conditions/\">حالة سباق</a>، لا برنامج عامل: أخطاء التزامن أخطاء عند <code>GOMAXPROCS=1</code> أيضاً، حتى لو لم <em>تظهر</em> إلا تحت التوازي.",
-  "CSP — النموذج الذي اختارته Go",
-  "معظم اللغات توقف تجريد تزامنها عند <strong>خيوط نظام التشغيل</strong> والذاكرة المشتركة المحروسة بالأقفال. أما Go فتعود إلى ورقة توني هوار 1978 <strong>Communicating Sequential Processes</strong>: انمذِج برنامجك كعمليات تسلسلية مستقلة <strong>تتواصل عبر channels</strong> بدل مشاركة الذاكرة.",
-  "التحوّل دقيق لكنه مُحرِّر. في عالم الأقفال تفكّر في <em>أي goroutine قد تلمس أي بايت ومتى</em> — ثابت عالمي هشّ. وفي عالم CSP تفكّر في <em>الرسائل</em>: قيمة تملكها goroutine واحدة بالضبط في كل مرة، والملكية <strong>تُسلَّم</strong> بإرسالها على channel. والـ channel نفسه يوفّر التزامن، فلا حالة قابلة للتغيير مشتركة تحرسها.",
-  " <span>🐹 مَثَل Go</span> ",
-  "<strong>«لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.»</strong> تعطيك Go بِنيتين أوليّتين جديدتين تحت خيط نظام التشغيل — <strong>goroutines</strong> (دوال متزامنة رخيصة) و<strong>channels</strong> (تواصل مُنمَّط) — كي تنمذِج التزامن على مستوى <em>مشكلتك</em>، لا على مستوى إدارة الخيوط.",
-  "إليك المَثَل مُجسَّداً حرفياً. بدل عدّاد محمي بقفل، تملك goroutine واحدة <em>العدّاد</em>، ويُغيّره الجميع بـ <strong>إرسال طلبات</strong> — لا mutex في أي مكان، ومع ذلك لا سباق:",
-  "الحالة مشتركة (الجميع يؤثّر في <code>count</code>)، لكنها مشتركة <em>بالتواصل</em>، لا بالمدّ إلى الذاكرة نفسها. تلك هي الفكرة كلها.",
-  "channels أم mutexes؟",
-  "كلاهما ينسّق الـ goroutines؛ اختَر بـ <strong>النية</strong>، لا العادة. channels ليست «أفضل» من mutexes — بل تحلّ شكلاً مختلفاً من المشكلة. قاعدة عملية جيدة (من ويكي فريق Go): إن كنت <em>تحرّك بيانات</em> أو <em>تقرّر من يفعل ماذا</em>، استخدم channel؛ وإن كنت <em>تحرس الحالة الداخلية لشيء واحد</em>، استخدم <a href=\"/concurrency/sync-package/\">mutex</a>.",
-  "عند الشك، ابدأ بالذي يجعل الكود <em>أوضح</em>. فـ <code>sync.Mutex</code> حول ذاكرة تخبئة أوضح من «ممثّل (actor)» مبنيّ على channels؛ وpipeline من مراحل أوضح بكثير بـ channels من شرائح وأقفال مشتركة. انظر <a href=\"/concurrency/channels/\">channels</a> و<a href=\"/concurrency/sync-package/\">حزمة sync</a> لآلية كلٍّ.",
-  "شاهِد التزامن في العمل",
-  "ثلاث goroutines تعمل بالتزامن؛ ويُشابكها وقت التشغيل، فـ <strong>ترتيب الإكمال غير حتمي</strong>. نتزامن بـ <code>sync.WaitGroup</code> ونؤكّد حقائق ثابتة فقط. حرّر و<strong>شغّل</strong> (شغّله مرتين — التشابك قد يتغيّر):",
-  "التشابك على نواة واحدة مقابل التوازي على كثيرة",
-  "البرنامج المتزامن نفسه يتصرّف باختلاف حسب <code>GOMAXPROCS</code>، ومع ذلك يُنتج <em>النتيجة</em> نفسها. هنا نفرض تنفيذاً أحادي الخيط لنُثبت أن البِنية مستقلة عن التوازي:",
-  "ارفع ذلك <code>GOMAXPROCS(1)</code> إلى <code>GOMAXPROCS(4)</code> و<em>الجواب لا يتغير أبداً</em> — التوقيت فقط يتغير. الكود المتزامن الصحيح مَنيع لعدد الأنوية؛ تلك المناعة هي اختبار التصميم النظيف.",
-  "قانون أمدال — goroutines أكثر ≠ أسرع",
-  "مردود التوازي مُقيَّد بالجزء الذي <em>يجب</em> أن يبقى تسلسلياً من برنامجك. ينصّ <strong>قانون أمدال</strong> على أنه إذا أمكن توزيع كسر <code>P</code> من العمل، فإن أقصى تسارع بـ <code>N</code> نواة هو:",
-  "حين <code>N → ∞</code> يقترب هذا من <code>1 / (1 - P)</code>. فبرنامج 95% منه قابل للتوزيع يبلغ سقفه عند <strong>20×</strong> <em>مهما رميت عليه من أنوية</em> — الـ 5% التسلسلي يسيطر. والأسوأ، الـ goroutines الحقيقية تضيف <strong>عبء جدولة وتواصل وتزامن</strong>، فبعد نقطة ما يجعل كل goroutine إضافي الأمور <em>أبطأ</em>، لا أسرع.",
-  "الخلاصة: التزامن <em>أداة تصميم</em> لنمذجة عمل مستقل وتداخُل I/O — لا زرّ سحري «اجعله متوازياً، اجعله سريعاً». حلّل أولاً؛ فالعنق الزجاجي غالباً هو الكسر التسلسلي (I/O، قفل، طابور مشترك واحد)، وإضافة goroutines هناك تضيف عبئاً فقط.",
-  "متى تلجأ إلى التزامن",
-  "<strong>انمذِج أنشطة مستقلة فعلاً.</strong> خادم يعالج اتصالات كثيرة، pipeline من مراحل تحويل، توزيع مهام متطابقة — هذه <em>متزامنة طبيعياً</em> والكود أوضح بها.",
-  "<strong>تداخَل كُمون I/O.</strong> بينما تحجب goroutine على قراءة شبكة أو قرص، تتقدّم أخريات. هنا يفوز التزامن حتى على نواة واحدة — يأتي التسارع من إخفاء وقت الانتظار، لا من معالِجات إضافية.",
-  "<strong>لا توازِ لمجرد التوازي.</strong> إن كان العمل حلقة معالج ضيّقة بلا بِنية مستقلة، يضيف التزامن عبئاً وأخطاءً لمكسب ضئيل. قِس؛ واحترِم أمدال.",
-  "<strong>أبقِ الملكية واضحة.</strong> أسهل كود متزامن تُصيبه هو كود لكل قطعة بيانات فيه مالك واحد بالضبط في كل مرة — مفروضاً بالـ channels، أو بـ <a href=\"/concurrency/sync-package/\">mutex</a> حين تكون الحالة محلية.",
-  " <span>⚠️ goroutines أكثر ≠ أسرع (وقد يكون خللاً، لا تباطؤاً)</span> ",
-  "التزامن <em>أداة تصميم</em>، لا تسارعاً تلقائياً. <strong>قانون أمدال</strong> يحدّ أقصى تسارعك عند الجزء الذي يجب أن يبقى تسلسلياً، والـ goroutines تضيف عبء جدولة وتواصل — فبعد نقطة، تجعل goroutines الإضافية البرنامج <em>أبطأ</em>. والأسوأ، تصميم متزامن «يعمل» فقط لأن <code>GOMAXPROCS=1</code> يُسلسِله يُخفي <a href=\"/concurrency/race-conditions/\">سباق بيانات</a>: الخلل موجود عند نواة واحدة و<em>يظهر</em> فقط تحت التوازي. شغّل دائماً بـ <code>-race</code>، والجأ إلى التزامن لنمذجة عمل مستقل وتداخُل I/O — لا كردّ فعل لجعل كل شيء «متوازياً».",
-  "انظر أيضاً",
-  "<a href=\"/concurrency/goroutines/\">Goroutines</a> — الدوال المتزامنة الرخيصة التي تجعل هذه البِنية عملية.",
-  "<a href=\"/concurrency/channels/\">channels</a> — التواصل المُنمَّط، بِنية CSP الأولية.",
-  "<a href=\"/concurrency/scheduler/\">مجدوِل Go</a> — كيف تحوّل مُضاعَفة M:N التزامن إلى توازٍ.",
-  "<a href=\"/concurrency/race-conditions/\">حالات السباق</a> — النمط الفاشل الأول، ولماذا يهم <code>-race</code>.",
-  "<a href=\"/concurrency/memory-model/\">نموذج ذاكرة Go</a> — ماذا يضمن «الحدوث-قبل» فعلاً.",
-  "التالي: الأنماط الفاشلة التي تجعل التزامن صعباً — بدءاً بـ <a href=\"/concurrency/race-conditions/\">حالات السباق</a>.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>أي عبارة صحيحة؟</span> ",
-  " <span>التزامن خاصية للكود؛ والتوازي خاصية للبرنامج العامل</span> ",
-  " <span>التزامن والتوازي الشيء نفسه</span> ",
-  " <span>التوازي خاصية للكود؛ والتزامن عن العتاد</span> ",
-  " <span>التزامن يتطلّب عدة أنوية معالج</span> ",
-  " <span>التزامن هو كيف تبني الكود كي تستطيع أشياء مستقلة التقدّم؛ والتوازي هو تشغيلها فعلاً في اللحظة نفسها على عدة أنوية. الكود المتزامن على نواة واحدة متشابك، لا متوازٍ.</span> ",
-  " 2.\n<span>ماذا يساهم CSP (Communicating Sequential Processes) في Go؟</span> ",
-  " <span>channels — التواصل كبِنية أولية من الدرجة الأولى بين عمليات مستقلة</span> ",
-  " <span>جمع المهملات</span> ",
-  " <span>الأنواع العامة (Generics)</span> ",
-  " <span>الواجهات</span> ",
-  " <span>channels في Go سليلة مباشرة لـ CSP عند هوار، حيث الإرسال والاستقبال عمليتان من الدرجة الأولى — ومن ثَمّ «شارِك الذاكرة بالتواصل».</span> ",
-  " 3.\n<span>ما الذي يتحكم في كم goroutine يعمل بالتوازي فعلاً؟</span> ",
-  " <span>GOMAXPROCS (عدد خيوط نظام التشغيل التي تنفّذ كود Go بالتزامن)</span> ",
-  " <span>عدد الـ goroutines التي تبدؤها</span> ",
-  " <span>حجم عازِل كل channel</span> ",
-  " <span>مُدد time.Sleep</span> ",
-  " <span>GOMAXPROCS يحدّ كم goroutine تنفّذ بالتزامن. يمكن أن يكون لديك مليون goroutine (تزامن) لكن GOMAXPROCS منها فقط يعمل بالتوازي في أي لحظة.</span> ",
-  " 4.\n<span>برنامج 95% منه قابل للتوزيع. بقانون أمدال، ما أقصى ما يمكنك تسريعه، مهما أضفت من أنوية؟</span> ",
-  " <span>20× — الجزء التسلسلي 5% يحدّ التسارع الكلي عند 1 / 0.05</span> ",
-  " <span>غير محدود — أنوية أكثر تعني دائماً أسرع تناسبياً</span> ",
-  " <span>95× — التسارع يساوي الكسر المتوازي ضرب 100</span> ",
-  " <span>2× — التزامن لا يضاعف الإنتاجية أكثر من مرة أبداً</span> ",
-  " <span>قانون أمدال يحدّ التسارع عند 1/(1-P) حين الأنوية ← ∞. مع P=0.95 يحدّك الـ 5% التسلسلي عند 1/0.05 = 20×، فبعد نقطة ما تشتري goroutines وأنوية إضافية لا شيء تقريباً.</span> ",
-  " 5.\n<span>متى ينبغي أن تلجأ إلى channel بدل mutex؟</span> ",
-  " <span>حين تنقل ملكية بيانات أو تنسّق بين الـ goroutines</span> ",
-  " <span>دائماً — mutexes عتيقة في Go</span> ",
-  " <span>فقط داخل المكتبة القياسية</span> ",
-  " <span>كلما كان القسم الحرج ضئيلاً وساخناً</span> ",
-  " <span>channels تتألق في تحريك البيانات وتنسيق من-يفعل-ماذا؛ وmutex هو الأداة الأبسط والأسرع لحراسة الحالة الداخلية لـ struct في قسم حرج صغير ساخن. طابِق البِنية الأولية مع النية.</span> "
+ {
+  "en": "☕ Analogy",
+  "ar": " <span>☕ تشبيه</span> "
+ },
+ {
+  "en": "One barista taking an order, then starting the espresso, then steaming milk, then taking the next order is concurrent — juggling several tasks, switching between them, one person. Add a second barista working alongside and you have parallelism — two tasks happening at the same instant. Concurrency is how you organize the work; parallelism is how many hands do it.",
+  "ar": "باريستا واحد يأخذ طلباً، ثم يبدأ الإسبريسو، ثم يبخّر الحليب، ثم يأخذ الطلب التالي هو <strong>متزامن</strong> — يوازن عدة مهام، يتنقّل بينها، شخص واحد. أضِف باريستا ثانياً يعمل جنباً إلى جنب فيكون لديك <strong>توازٍ</strong> — مهمتان تحدثان في اللحظة نفسها. التزامن هو كيف تنظّم العمل؛ والتوازي هو كم يداً تؤدّيه."
+ },
+ {
+  "en": "The core distinction",
+  "ar": "التمييز الجوهري"
+ },
+ {
+  "en": "“Concurrency is a property of the code; parallelism is a property of the running program.” — Katherine Cox-Buday, Concurrency in Go (O’Reilly, 2017), p. 23",
+  "ar": "<strong>«التزامن خاصية للكود؛ والتوازي خاصية للبرنامج العامل.»</strong> — كاثرين كوكس-بَدِي، <em>Concurrency in Go</em> (O’Reilly، 2017)، ص 23"
+ },
+ {
+  "en": "Concurrency is structure: composing a program out of independent activities that could run in any order or overlap. It is a way of writing code — of breaking a problem into pieces that don’t depend on a fixed sequence.",
+  "ar": "<strong>التزامن</strong> <em>بِنية</em>: تأليف برنامج من أنشطة مستقلة <em>قد</em> تعمل بأي ترتيب أو تتداخل. إنه طريقة <strong>كتابة</strong> الكود — تفكيك مشكلة إلى قطع لا تعتمد على تسلسل ثابت."
+ },
+ {
+  "en": "Parallelism is execution: those activities actually running at the same instant on multiple cores. It is a property of the machine the code happens to run on.",
+  "ar": "<strong>التوازي</strong> <em>تنفيذ</em>: تلك الأنشطة تعمل فعلاً في اللحظة نفسها على عدة أنوية. إنه خاصية <strong>الآلة التي يصادف أن يعمل عليها الكود</strong>."
+ },
+ {
+  "en": "The cleanest way to feel the difference: a well-written concurrent program runs correctly on a single core (interleaved) and faster on many cores (parallel) — without changing a line. You design for concurrency; you get parallelism for free when the hardware allows it. That separation is the whole point. You reason about structure once, and the runtime decides how many hands do the work.",
+  "ar": "أنظف طريقة للإحساس بالفرق: برنامج متزامن مكتوب جيداً يعمل <em>بشكل صحيح</em> على نواة واحدة (متشابك) و<em>أسرع</em> على أنوية كثيرة (متوازٍ) — <strong>دون تغيير سطر واحد</strong>. تصمّم للتزامن؛ وتحصل على التوازي مجاناً حين تسمح العتاد. ذلك الفصل هو الغرض كله. تفكّر في <em>البِنية</em> مرة، ويقرّر وقت التشغيل <em>كم يداً</em> تؤدّي العمل."
+ },
+ {
+  "en": "Concurrent code on a single core is interleaved, not parallel — the runtime rapidly switches between tasks, giving each a slice of time. Give it more cores (via GOMAXPROCS) and the same concurrent code becomes parallel, with no rewrite.",
+  "ar": "الكود المتزامن على نواة واحدة <strong>متشابك</strong>، لا متوازٍ — يتنقّل وقت التشغيل بسرعة بين المهام، مُعطياً كلاً شريحة وقت. أعطِه أنوية أكثر (عبر <code>GOMAXPROCS</code>) فيصير الكود المتزامن نفسه متوازياً، بلا إعادة كتابة."
+ },
+ {
+  "en": "A mental model: composition vs simultaneity",
+  "ar": "نموذج ذهني: التأليف مقابل التزامنية"
+ },
+ {
+  "en": "Rob Pike’s framing (from his 2012 talk Concurrency is not Parallelism) is the one to keep in your head:",
+  "ar": "صياغة روب پايك (من محاضرته 2012 <em>Concurrency is not Parallelism</em>) هي التي تُبقيها في رأسك:"
+ },
+ {
+  "en": "Concurrency is the composition of independently executing things. It is a design concern — how you decompose a problem so its parts don’t have to wait on each other.",
+  "ar": "<strong>التزامن هو تأليف أشياء تنفّذ باستقلال.</strong> إنه شأن <em>تصميم</em> — كيف تُفكّك مشكلة كي لا تضطر أجزاؤها للانتظار بعضها على بعض."
+ },
+ {
+  "en": "Parallelism is the simultaneous execution of (possibly related) computations. It is an implementation/runtime concern — how many of those parts actually move at once.",
+  "ar": "<strong>التوازي هو التنفيذ المتزامن لحسابات (ربما مترابطة).</strong> إنه شأن <em>تطبيق/وقت تشغيل</em> — كم من تلك الأجزاء يتحرّك فعلاً دفعةً واحدة."
+ },
+ {
+  "en": "Concurrency enables parallelism but does not require it. A concurrent design is a better structure even on one core, because it lets independent work overlap (especially when one part is blocked waiting on I/O). Parallelism without concurrency is also possible — a vector instruction doing eight multiplies at once is parallel but not “concurrent” in the structural sense. Go’s contribution is making the concurrent structure so cheap to express (goroutines + channels) that you reach for it to model the problem, and let the runtime turn it into parallelism where it can.",
+  "ar": "التزامن <em>يُمكّن</em> التوازي لكنه لا يتطلّبه. التصميم المتزامن بِنية أفضل حتى على نواة واحدة، لأنه يتيح للعمل المستقل التداخل (خاصةً حين يكون جزء محجوباً منتظراً I/O). والتوازي بلا تزامن ممكن أيضاً — تعليمة شعاعية تُجري ثماني ضربات دفعةً واحدة متوازية لكنها ليست «متزامنة» بالمعنى البِنيوي. مساهمة Go هي جعل <strong>البِنية المتزامنة</strong> رخيصة التعبير جداً (goroutines + channels) حتى تلجأ إليها لـ <em>نمذجة</em> المشكلة، وتدع وقت التشغيل يحوّلها إلى توازٍ حيث يستطيع."
+ },
+ {
+  "en": "Under the hood: who actually runs concurrently",
+  "ar": "تحت الغطاء: من يعمل بالتزامن فعلاً"
+ },
+ {
+  "en": "A goroutine is not an OS thread. The Go runtime multiplexes many goroutines (G) onto a small set of OS threads (M), each thread bound to a logical processor (P). The number of Ps is GOMAXPROCS, and that is the real cap on how many goroutines execute Go code at the same instant.",
+  "ar": "الـ goroutine <strong>ليست</strong> خيط نظام تشغيل. يُضاعِف وقت تشغيل Go كثيراً من الـ goroutines (<strong>G</strong>) على مجموعة صغيرة من خيوط نظام التشغيل (<strong>M</strong>)، كل خيط مربوط بمعالِج منطقي (<strong>P</strong>). وعدد الـ <strong>P</strong> هو <code>GOMAXPROCS</code>، وذلك هو السقف الحقيقي لكم goroutine تنفّذ كود Go <em>في اللحظة نفسها</em>."
+ },
+ {
+  "en": "So there are two separate dials:",
+  "ar": "فهناك مؤشّران منفصلان:"
+ },
+ {
+  "en": "How many goroutines exist — set by your code (go ...). Can be millions.",
+  "ar": "<strong>كم goroutine موجودة</strong> — يضبطه كودك (<code>go ...</code>). قد يكون الملايين."
+ },
+ {
+  "en": "How many run in parallel — set by GOMAXPROCS (default: the number of logical CPUs since Go 1.5). Usually a handful.",
+  "ar": "<strong>كم منها يعمل بالتوازي</strong> — يضبطه <code>GOMAXPROCS</code> (الافتراضي: عدد المعالِجات المنطقية منذ Go 1.5). عادةً حفنة."
+ },
+ {
+  "en": "That gap is exactly the concurrency/parallelism distinction made concrete: a million-goroutine program on a 8-core machine has a million units of concurrency but at most 8-way parallelism. The scheduler interleaves the rest. (The full M:N machinery — work-stealing, preemption, syscall handoff — lives in the Go scheduler.)",
+  "ar": "تلك الفجوة هي بالضبط تمييز التزامن/التوازي مُجسَّداً: برنامج بمليون goroutine على آلة بـ 8 أنوية لديه مليون وحدة <em>تزامن</em> لكن على الأكثر <em>توازٍ</em> ثماني الاتجاهات. والمجدوِل يُشابك البقية. (آلية M:N الكاملة — سرقة العمل، الاستباق، تسليم استدعاء النظام — تعيش في <a href=\"/concurrency/scheduler/\">مجدوِل Go</a>.)"
+ },
+ {
+  "en": "You can read and even override the dial:",
+  "ar": "يمكنك قراءة المؤشّر بل وتجاوزه:"
+ },
+ {
+  "en": "🧪 Same code, two cores' worth of behavior",
+  "ar": " <span>🧪 الكود نفسه، سلوك بقيمة نواتين</span> "
+ },
+ {
+  "en": "Set the environment variable GOMAXPROCS=1 and your concurrent program still runs correctly — just never in parallel. Then set it to your core count and it speeds up with no code change. If correctness depends on GOMAXPROCS, you have a race condition, not a working program: concurrency bugs are bugs at GOMAXPROCS=1 too, even if they only show under parallelism.",
+  "ar": "اضبط متغير البيئة <code>GOMAXPROCS=1</code> ولا يزال برنامجك المتزامن يعمل <em>بشكل صحيح</em> — فقط ليس متوازياً أبداً. ثم اضبطه إلى عدد أنويتك فيتسارع بلا تغيير كود. وإن اعتمدت الصحّة على <code>GOMAXPROCS</code>، فلديك <a href=\"/concurrency/race-conditions/\">حالة سباق</a>، لا برنامج عامل: أخطاء التزامن أخطاء عند <code>GOMAXPROCS=1</code> أيضاً، حتى لو لم <em>تظهر</em> إلا تحت التوازي."
+ },
+ {
+  "en": "CSP — the model Go chose",
+  "ar": "CSP — النموذج الذي اختارته Go"
+ },
+ {
+  "en": "Most languages stop their concurrency abstraction at OS threads and shared memory guarded by locks. Go reaches back to Tony Hoare’s 1978 paper Communicating Sequential Processes: model your program as independent sequential processes that communicate over channels rather than share memory.",
+  "ar": "معظم اللغات توقف تجريد تزامنها عند <strong>خيوط نظام التشغيل</strong> والذاكرة المشتركة المحروسة بالأقفال. أما Go فتعود إلى ورقة توني هوار 1978 <strong>Communicating Sequential Processes</strong>: انمذِج برنامجك كعمليات تسلسلية مستقلة <strong>تتواصل عبر channels</strong> بدل مشاركة الذاكرة."
+ },
+ {
+  "en": "The shift is subtle but freeing. In the lock-based world you reason about which goroutine may touch which byte when — a global, fragile invariant. In the CSP world you reason about messages: a value is owned by exactly one goroutine at a time, and ownership is handed over by sending it on a channel. The channel itself provides the synchronization, so there is no shared mutable state to guard.",
+  "ar": "التحوّل دقيق لكنه مُحرِّر. في عالم الأقفال تفكّر في <em>أي goroutine قد تلمس أي بايت ومتى</em> — ثابت عالمي هشّ. وفي عالم CSP تفكّر في <em>الرسائل</em>: قيمة تملكها goroutine واحدة بالضبط في كل مرة، والملكية <strong>تُسلَّم</strong> بإرسالها على channel. والـ channel نفسه يوفّر التزامن، فلا حالة قابلة للتغيير مشتركة تحرسها."
+ },
+ {
+  "en": "🐹 The Go proverb",
+  "ar": " <span>🐹 مَثَل Go</span> "
+ },
+ {
+  "en": "“Don’t communicate by sharing memory; share memory by communicating.” Go gives you two new primitives below the OS thread — goroutines (cheap concurrent functions) and channels (typed communication) — so you can model concurrency at the level of your problem, not at the level of thread management.",
+  "ar": "<strong>«لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.»</strong> تعطيك Go بِنيتين أوليّتين جديدتين تحت خيط نظام التشغيل — <strong>goroutines</strong> (دوال متزامنة رخيصة) و<strong>channels</strong> (تواصل مُنمَّط) — كي تنمذِج التزامن على مستوى <em>مشكلتك</em>، لا على مستوى إدارة الخيوط."
+ },
+ {
+  "en": "Here is the proverb made literal. Instead of a counter protected by a lock, a single goroutine owns the counter, and everyone else mutates it by sending requests — no mutex anywhere, yet no race:",
+  "ar": "إليك المَثَل مُجسَّداً حرفياً. بدل عدّاد محمي بقفل، تملك goroutine واحدة <em>العدّاد</em>، ويُغيّره الجميع بـ <strong>إرسال طلبات</strong> — لا mutex في أي مكان، ومع ذلك لا سباق:"
+ },
+ {
+  "en": "The state is shared (everyone affects count), but it is shared by communicating, not by reaching into the same memory. That is the entire idea.",
+  "ar": "الحالة مشتركة (الجميع يؤثّر في <code>count</code>)، لكنها مشتركة <em>بالتواصل</em>، لا بالمدّ إلى الذاكرة نفسها. تلك هي الفكرة كلها."
+ },
+ {
+  "en": "Channels or mutexes?",
+  "ar": "channels أم mutexes؟"
+ },
+ {
+  "en": "Both coordinate goroutines; pick by intent, not habit. Channels are not “better” than mutexes — they solve a different shape of problem. A good rule of thumb (from the Go team’s wiki): if you are moving data or deciding who does what, use a channel; if you are guarding the internal state of one thing, use a mutex.",
+  "ar": "كلاهما ينسّق الـ goroutines؛ اختَر بـ <strong>النية</strong>، لا العادة. channels ليست «أفضل» من mutexes — بل تحلّ شكلاً مختلفاً من المشكلة. قاعدة عملية جيدة (من ويكي فريق Go): إن كنت <em>تحرّك بيانات</em> أو <em>تقرّر من يفعل ماذا</em>، استخدم channel؛ وإن كنت <em>تحرس الحالة الداخلية لشيء واحد</em>، استخدم <a href=\"/concurrency/sync-package/\">mutex</a>."
+ },
+ {
+  "en": "When unsure, start with the one that makes the code clearest. A sync.Mutex around a cache is more obvious than a channel-based “actor”; a pipeline of stages is far clearer with channels than with shared slices and locks. See channels and the sync package for the mechanics of each.",
+  "ar": "عند الشك، ابدأ بالذي يجعل الكود <em>أوضح</em>. فـ <code>sync.Mutex</code> حول ذاكرة تخبئة أوضح من «ممثّل (actor)» مبنيّ على channels؛ وpipeline من مراحل أوضح بكثير بـ channels من شرائح وأقفال مشتركة. انظر <a href=\"/concurrency/channels/\">channels</a> و<a href=\"/concurrency/sync-package/\">حزمة sync</a> لآلية كلٍّ."
+ },
+ {
+  "en": "See concurrency in action",
+  "ar": "شاهِد التزامن في العمل"
+ },
+ {
+  "en": "Three goroutines run concurrently; the runtime interleaves them, so the completion order is not deterministic. We synchronize with a sync.WaitGroup and assert only stable facts. Edit and Run (run it twice — the interleaving can change):",
+  "ar": "ثلاث goroutines تعمل بالتزامن؛ ويُشابكها وقت التشغيل، فـ <strong>ترتيب الإكمال غير حتمي</strong>. نتزامن بـ <code>sync.WaitGroup</code> ونؤكّد حقائق ثابتة فقط. حرّر و<strong>شغّل</strong> (شغّله مرتين — التشابك قد يتغيّر):"
+ },
+ {
+  "en": "Interleaving on one core vs parallel on many",
+  "ar": "التشابك على نواة واحدة مقابل التوازي على كثيرة"
+ },
+ {
+  "en": "The same concurrent program behaves differently depending on GOMAXPROCS, yet produces the same result. Here we force single-threaded execution to prove the structure is independent of the parallelism:",
+  "ar": "البرنامج المتزامن نفسه يتصرّف باختلاف حسب <code>GOMAXPROCS</code>، ومع ذلك يُنتج <em>النتيجة</em> نفسها. هنا نفرض تنفيذاً أحادي الخيط لنُثبت أن البِنية مستقلة عن التوازي:"
+ },
+ {
+  "en": "Bump that GOMAXPROCS(1) to GOMAXPROCS(4) and the answer never changes — only the timing does. Correct concurrent code is robust to the number of cores; that robustness is the test of a clean design.",
+  "ar": "ارفع ذلك <code>GOMAXPROCS(1)</code> إلى <code>GOMAXPROCS(4)</code> و<em>الجواب لا يتغير أبداً</em> — التوقيت فقط يتغير. الكود المتزامن الصحيح مَنيع لعدد الأنوية؛ تلك المناعة هي اختبار التصميم النظيف."
+ },
+ {
+  "en": "Amdahl’s law — more goroutines ≠ faster",
+  "ar": "قانون أمدال — goroutines أكثر ≠ أسرع"
+ },
+ {
+  "en": "Parallelism’s payoff is capped by the part of your program that must stay sequential. Amdahl’s law states that if a fraction P of the work can be parallelized, the maximum speedup with N cores is:",
+  "ar": "مردود التوازي مُقيَّد بالجزء الذي <em>يجب</em> أن يبقى تسلسلياً من برنامجك. ينصّ <strong>قانون أمدال</strong> على أنه إذا أمكن توزيع كسر <code>P</code> من العمل، فإن أقصى تسارع بـ <code>N</code> نواة هو:"
+ },
+ {
+  "en": "As N → ∞ this approaches 1 / (1 - P). So a program that is 95% parallelizable caps out at 20× no matter how many cores you throw at it — the serial 5% dominates. Worse, real goroutines add scheduling, communication, and synchronization overhead, so past a point each extra goroutine makes things slower, not faster.",
+  "ar": "حين <code>N → ∞</code> يقترب هذا من <code>1 / (1 - P)</code>. فبرنامج 95% منه قابل للتوزيع يبلغ سقفه عند <strong>20×</strong> <em>مهما رميت عليه من أنوية</em> — الـ 5% التسلسلي يسيطر. والأسوأ، الـ goroutines الحقيقية تضيف <strong>عبء جدولة وتواصل وتزامن</strong>، فبعد نقطة ما يجعل كل goroutine إضافي الأمور <em>أبطأ</em>، لا أسرع."
+ },
+ {
+  "en": "The takeaway: concurrency is a design tool for modeling independent work and overlapping I/O — not a magic “make it parallel, make it fast” button. Profile first; the bottleneck is often the serial fraction (I/O, a lock, a single shared queue), and adding goroutines there only adds overhead.",
+  "ar": "الخلاصة: التزامن <em>أداة تصميم</em> لنمذجة عمل مستقل وتداخُل I/O — لا زرّ سحري «اجعله متوازياً، اجعله سريعاً». حلّل أولاً؛ فالعنق الزجاجي غالباً هو الكسر التسلسلي (I/O، قفل، طابور مشترك واحد)، وإضافة goroutines هناك تضيف عبئاً فقط."
+ },
+ {
+  "en": "When to reach for concurrency",
+  "ar": "متى تلجأ إلى التزامن"
+ },
+ {
+  "en": "Model genuinely independent activities. A server handling many connections, a pipeline of transformation stages, a fan-out of identical jobs — these are naturally concurrent and the code is clearer for it.",
+  "ar": "<strong>انمذِج أنشطة مستقلة فعلاً.</strong> خادم يعالج اتصالات كثيرة، pipeline من مراحل تحويل، توزيع مهام متطابقة — هذه <em>متزامنة طبيعياً</em> والكود أوضح بها."
+ },
+ {
+  "en": "Overlap I/O latency. While one goroutine blocks on a network or disk read, others make progress. This is where concurrency wins even on a single core — the speedup comes from hiding wait time, not from extra CPUs.",
+  "ar": "<strong>تداخَل كُمون I/O.</strong> بينما تحجب goroutine على قراءة شبكة أو قرص، تتقدّم أخريات. هنا يفوز التزامن حتى على نواة واحدة — يأتي التسارع من إخفاء وقت الانتظار، لا من معالِجات إضافية."
+ },
+ {
+  "en": "Don’t parallelize for its own sake. If the work is a tight CPU loop with no independent structure, concurrency adds overhead and bugs for little gain. Measure; respect Amdahl.",
+  "ar": "<strong>لا توازِ لمجرد التوازي.</strong> إن كان العمل حلقة معالج ضيّقة بلا بِنية مستقلة، يضيف التزامن عبئاً وأخطاءً لمكسب ضئيل. قِس؛ واحترِم أمدال."
+ },
+ {
+  "en": "Keep ownership clear. The easiest concurrent code to get right is code where each piece of data has exactly one owner at a time — enforced by channels, or by a mutex when state is local.",
+  "ar": "<strong>أبقِ الملكية واضحة.</strong> أسهل كود متزامن تُصيبه هو كود لكل قطعة بيانات فيه مالك واحد بالضبط في كل مرة — مفروضاً بالـ channels، أو بـ <a href=\"/concurrency/sync-package/\">mutex</a> حين تكون الحالة محلية."
+ },
+ {
+  "en": "⚠️ More goroutines ≠ faster (and may be a bug, not a slowdown)",
+  "ar": " <span>⚠️ goroutines أكثر ≠ أسرع (وقد يكون خللاً، لا تباطؤاً)</span> "
+ },
+ {
+  "en": "Concurrency is a design tool, not automatically a speedup. Amdahl’s Law caps your maximum speedup at the part that must stay sequential, and goroutines add scheduling and communication overhead — so beyond a point, extra goroutines make a program slower. Worse, a concurrent design that “works” only because GOMAXPROCS=1 serializes it is hiding a data race: the bug is there at one core and merely surfaces under parallelism. Always run with -race, and reach for concurrency to model independent work and overlap I/O — not as a reflex to make everything “parallel.”",
+  "ar": "التزامن <em>أداة تصميم</em>، لا تسارعاً تلقائياً. <strong>قانون أمدال</strong> يحدّ أقصى تسارعك عند الجزء الذي يجب أن يبقى تسلسلياً، والـ goroutines تضيف عبء جدولة وتواصل — فبعد نقطة، تجعل goroutines الإضافية البرنامج <em>أبطأ</em>. والأسوأ، تصميم متزامن «يعمل» فقط لأن <code>GOMAXPROCS=1</code> يُسلسِله يُخفي <a href=\"/concurrency/race-conditions/\">سباق بيانات</a>: الخلل موجود عند نواة واحدة و<em>يظهر</em> فقط تحت التوازي. شغّل دائماً بـ <code>-race</code>، والجأ إلى التزامن لنمذجة عمل مستقل وتداخُل I/O — لا كردّ فعل لجعل كل شيء «متوازياً»."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضاً"
+ },
+ {
+  "en": "Goroutines — the cheap concurrent functions that make this structure practical.",
+  "ar": "<a href=\"/concurrency/goroutines/\">Goroutines</a> — الدوال المتزامنة الرخيصة التي تجعل هذه البِنية عملية."
+ },
+ {
+  "en": "Channels — typed communication, the CSP primitive.",
+  "ar": "<a href=\"/concurrency/channels/\">channels</a> — التواصل المُنمَّط، بِنية CSP الأولية."
+ },
+ {
+  "en": "The Go scheduler — how M:N multiplexing turns concurrency into parallelism.",
+  "ar": "<a href=\"/concurrency/scheduler/\">مجدوِل Go</a> — كيف تحوّل مُضاعَفة M:N التزامن إلى توازٍ."
+ },
+ {
+  "en": "Race conditions — the first failure mode, and why -race matters.",
+  "ar": "<a href=\"/concurrency/race-conditions/\">حالات السباق</a> — النمط الفاشل الأول، ولماذا يهم <code>-race</code>."
+ },
+ {
+  "en": "The Go memory model — what “happens before” actually guarantees.",
+  "ar": "<a href=\"/concurrency/memory-model/\">نموذج ذاكرة Go</a> — ماذا يضمن «الحدوث-قبل» فعلاً."
+ },
+ {
+  "en": "Next up: the failure modes that make concurrency hard — starting with race conditions.",
+  "ar": "التالي: الأنماط الفاشلة التي تجعل التزامن صعباً — بدءاً بـ <a href=\"/concurrency/race-conditions/\">حالات السباق</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.Which statement is correct?",
+  "ar": " 1.\n<span>أي عبارة صحيحة؟</span> "
+ },
+ {
+  "en": "Concurrency is a property of the code; parallelism is a property of the running program",
+  "ar": " <span>التزامن خاصية للكود؛ والتوازي خاصية للبرنامج العامل</span> "
+ },
+ {
+  "en": "Concurrency and parallelism are the same thing",
+  "ar": " <span>التزامن والتوازي الشيء نفسه</span> "
+ },
+ {
+  "en": "Parallelism is a property of the code; concurrency is about hardware",
+  "ar": " <span>التوازي خاصية للكود؛ والتزامن عن العتاد</span> "
+ },
+ {
+  "en": "Concurrency requires multiple CPU cores",
+  "ar": " <span>التزامن يتطلّب عدة أنوية معالج</span> "
+ },
+ {
+  "en": "Concurrency is how you structure code so independent things can make progress; parallelism is them actually running at the same instant on multiple cores. Concurrent code on one core is interleaved, not parallel.",
+  "ar": " <span>التزامن هو كيف تبني الكود كي تستطيع أشياء مستقلة التقدّم؛ والتوازي هو تشغيلها فعلاً في اللحظة نفسها على عدة أنوية. الكود المتزامن على نواة واحدة متشابك، لا متوازٍ.</span> "
+ },
+ {
+  "en": "2.What does CSP (Communicating Sequential Processes) contribute to Go?",
+  "ar": " 2.\n<span>ماذا يساهم CSP (Communicating Sequential Processes) في Go؟</span> "
+ },
+ {
+  "en": "Channels — communication as a first-class primitive between independent processes",
+  "ar": " <span>channels — التواصل كبِنية أولية من الدرجة الأولى بين عمليات مستقلة</span> "
+ },
+ {
+  "en": "Garbage collection",
+  "ar": " <span>جمع المهملات</span> "
+ },
+ {
+  "en": "Generics",
+  "ar": " <span>الأنواع العامة (Generics)</span> "
+ },
+ {
+  "en": "Interfaces",
+  "ar": " <span>الواجهات</span> "
+ },
+ {
+  "en": "Go's channels are the direct descendant of Hoare's CSP, where sending and receiving are first-class operations — hence 'share memory by communicating.'",
+  "ar": " <span>channels في Go سليلة مباشرة لـ CSP عند هوار، حيث الإرسال والاستقبال عمليتان من الدرجة الأولى — ومن ثَمّ «شارِك الذاكرة بالتواصل».</span> "
+ },
+ {
+  "en": "3.What controls how many goroutines run truly in parallel?",
+  "ar": " 3.\n<span>ما الذي يتحكم في كم goroutine يعمل بالتوازي فعلاً؟</span> "
+ },
+ {
+  "en": "GOMAXPROCS (the number of OS threads executing Go code simultaneously)",
+  "ar": " <span>GOMAXPROCS (عدد خيوط نظام التشغيل التي تنفّذ كود Go بالتزامن)</span> "
+ },
+ {
+  "en": "The number of goroutines you start",
+  "ar": " <span>عدد الـ goroutines التي تبدؤها</span> "
+ },
+ {
+  "en": "The size of each channel's buffer",
+  "ar": " <span>حجم عازِل كل channel</span> "
+ },
+ {
+  "en": "time.Sleep durations",
+  "ar": " <span>مُدد time.Sleep</span> "
+ },
+ {
+  "en": "GOMAXPROCS caps how many goroutines execute simultaneously. You can have a million goroutines (concurrency) but only GOMAXPROCS of them run in parallel at any instant.",
+  "ar": " <span>GOMAXPROCS يحدّ كم goroutine تنفّذ بالتزامن. يمكن أن يكون لديك مليون goroutine (تزامن) لكن GOMAXPROCS منها فقط يعمل بالتوازي في أي لحظة.</span> "
+ },
+ {
+  "en": "4.A program is 95% parallelizable. By Amdahl's law, what is the most you can speed it up, no matter how many cores you add?",
+  "ar": " 4.\n<span>برنامج 95% منه قابل للتوزيع. بقانون أمدال، ما أقصى ما يمكنك تسريعه، مهما أضفت من أنوية؟</span> "
+ },
+ {
+  "en": "20× — the 5% sequential part caps the total speedup at 1 / 0.05",
+  "ar": " <span>20× — الجزء التسلسلي 5% يحدّ التسارع الكلي عند 1 / 0.05</span> "
+ },
+ {
+  "en": "Unbounded — more cores always means proportionally faster",
+  "ar": " <span>غير محدود — أنوية أكثر تعني دائماً أسرع تناسبياً</span> "
+ },
+ {
+  "en": "95× — the speedup equals the parallel fraction times 100",
+  "ar": " <span>95× — التسارع يساوي الكسر المتوازي ضرب 100</span> "
+ },
+ {
+  "en": "2× — concurrency never more than doubles throughput",
+  "ar": " <span>2× — التزامن لا يضاعف الإنتاجية أكثر من مرة أبداً</span> "
+ },
+ {
+  "en": "Amdahl's law caps speedup at 1/(1-P) as cores → ∞. With P=0.95 the serial 5% limits you to 1/0.05 = 20×, so beyond a point extra goroutines and cores buy almost nothing.",
+  "ar": " <span>قانون أمدال يحدّ التسارع عند 1/(1-P) حين الأنوية ← ∞. مع P=0.95 يحدّك الـ 5% التسلسلي عند 1/0.05 = 20×، فبعد نقطة ما تشتري goroutines وأنوية إضافية لا شيء تقريباً.</span> "
+ },
+ {
+  "en": "5.When should you reach for a channel instead of a mutex?",
+  "ar": " 5.\n<span>متى ينبغي أن تلجأ إلى channel بدل mutex؟</span> "
+ },
+ {
+  "en": "When you are transferring ownership of data or coordinating between goroutines",
+  "ar": " <span>حين تنقل ملكية بيانات أو تنسّق بين الـ goroutines</span> "
+ },
+ {
+  "en": "Always — mutexes are deprecated in Go",
+  "ar": " <span>دائماً — mutexes عتيقة في Go</span> "
+ },
+ {
+  "en": "Only inside the standard library",
+  "ar": " <span>فقط داخل المكتبة القياسية</span> "
+ },
+ {
+  "en": "Whenever the critical section is tiny and hot",
+  "ar": " <span>كلما كان القسم الحرج ضئيلاً وساخناً</span> "
+ },
+ {
+  "en": "Channels shine for moving data and orchestrating who-does-what; a mutex is the simpler, faster tool for guarding a struct's internal state in a small hot critical section. Match the primitive to the intent.",
+  "ar": " <span>channels تتألق في تحريك البيانات وتنسيق من-يفعل-ماذا؛ وmutex هو الأداة الأبسط والأسرع لحراسة الحالة الداخلية لـ struct في قسم حرج صغير ساخن. طابِق البِنية الأولية مع النية.</span> "
+ }
 ]

@@ -1,54 +1,210 @@
 [
-  "<span>🧅 تشبيه تقريبي</span>",
-  "الوسيطة (middleware) بصلة حول مُعالِجك. يسافر الطلب إلى الداخل عبر كل طبقة — التسجيل، والمصادقة، وتحديد المعدّل — يبلغ المُعالِج الأساسيّ، ثم تسافر الاستجابة عائدةً إلى الخارج عبر الطبقات نفسها. وكل طبقة بالشكل نفسه (<code>Handler</code>)، فتضيفها أو تزيلها أو تعيد ترتيبها بحرّية.",
-  "التوجيه بالـ mux القياسيّ",
-  "منذ <strong>Go 1.22</strong>، يوجّه <code>http.ServeMux</code> بالطريقة (method) ويلتقط متغيّرات المسار — فنادرًا ما تحتاج مُوجِّه طرف ثالث:",
-  "قواعد المطابقة: يطابق الطلب النمط <strong>الأكثر تحديدًا</strong> (مسار ثابت يتفوّق على حرف بدل)؛ ونمط خاصّ بطريقة (<code>GET /x</code>) يتفوّق على آخر بلا طريقة (<code>/x</code>)؛ ونمط بشرطة لاحقة (<code>/static/</code>) يطابق الشجرة الفرعية كلها؛ و<code>{name...}</code> يلتقط بقيّة المسار. والطلب الذي يطابق مسارًا لا طريقته يحصل تلقائيًا على <strong>405 Method Not Allowed</strong>.",
-  "الوسيطة تغلّف مُعالِجًا",
-  "تأخذ الوسيطة <code>Handler</code> وتعيد <code>Handler</code> — فتتركّب بالتعشيش. شغّلها كلها داخل العملية بمُسجِّل:",
-  "تسلسل الوسيطة، والترتيب",
-  "التطبيقات الحقيقية تكدّس عدّة. ومُساعِد <code>chain</code> صغير يطوي شريحة بحيث <strong>الأول المذكور يعمل أولًا</strong> (الأبعد خارجًا). هذا الملعب يسجّل ترتيب الدخول/الخروج الفعليّ فترى البصلة تنفكّ:",
-  "وسيطة تعافٍ (recovery)",
-  "أهمّ وسيطة تكتبها أولًا: واحدة <strong>تتعافى من panic</strong> كي لا يُعطّل مُعالِج سيّئ واحد الخادم. تؤجِّل <code>recover()</code>، وتسجّل، وتعيد 500:",
-  "مرجع",
-  "<span>🐹 الوسيطة مجرّد تركيب — أبقِها مملّة</span>",
-  "النمط كله هو <code>func(http.Handler) http.Handler</code>. قاوم إطارًا حتى يعجز الـ mux القياسيّ فعلًا عن التعبير عن مساراتك. وسيطات شائعة: <a href=\"/fundamentals/panic-recover/\">التعافي</a> من panic (اكتب هذه أولًا)، وتسجيل الطلبات، والمصادقة، و CORS، و gzip، و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a>. ضع الاهتمامات الشاملة هنا وأبقِ المُعالِجات مركّزة على مهمّة واحدة. وانتبه للترتيب — ينبغي أن يكون التعافي الأبعد خارجًا ليلتقط panics من كل ما بداخله.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/http-server/\">خادم HTTP</a> — المُعالِجات، والـ mux، و<code>httptest</code>.",
-  "<a href=\"/web/rest-apis/\">REST APIs</a> — تطبيق هذه المُعالِجات على موارد JSON.",
-  "<a href=\"/web/web-security/\">أمان الويب</a> — وسيطة ترويسات الأمان وتحديد المعدّل.",
-  "<a href=\"/fundamentals/panic-recover/\">panic و recover</a> — الآلية وراء وسيطة التعافي.",
-  "التالي: تأمينه على السلك — <a href=\"/web/tls-and-https/\">TLS و HTTPS</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الوسيطة في net/http الخاص بـ Go؟</span> ",
-  " <span>دالة تأخذ Handler وتعيد Handler، مُغلِّفةً إياه لإضافة سلوك</span> ",
-  " <span>نوع إطار خاصّ</span> ",
-  " <span>goroutine يعمل قبل بدء الخادم</span> ",
-  " <span>حقل في http.Request</span> ",
-  "<span>الوسيطة مجرّد `func(next http.Handler) http.Handler`. تعيد مُعالِجًا يفعل شيئًا (يسجّل، يصادق، يضبط ترويسة)، ثم يستدعي next.ServeHTTP — قابلة للتركيب لأن المُدخل والمُخرَج الواجهة نفسها.</span>",
-  " 2.\n<span>في Go 1.22+، ماذا يمنحك النمط \"GET /users/{id}\"؟</span> ",
-  " <span>توجيهًا واعيًا بالطريقة إضافةً إلى متغيّر مسار يُقرأ بـ r.PathValue(\"id\")</span> ",
-  " <span>لا شيء؛ يتجاهل ServeMux الطريقة</span> ",
-  " <span>مطابقة بتعبير نمطيّ</span> ",
-  " <span>معامل استعلام</span> ",
-  "<span>منذ Go 1.22 يفهم ServeMux القياسيّ بادئات الطريقة وأحرف {name} البدلية. يطابق الطريقة ويلتقط المقطع، المتاح عبر r.PathValue(\"id\") — لا حاجة لمُوجِّه طرف ثالث لمعظم التطبيقات.</span>",
-  " 3.\n<span>بأي ترتيب تعمل الوسيطات المُغلِّفة لـ `log(auth(mux))`؟</span> ",
-  " <span>يعمل log أولًا (الأبعد خارجًا)، ثم auth، ثم الـ mux — وينفكّ بالعكس في طريق العودة</span> ",
-  " <span>يعمل الـ mux أولًا</span> ",
-  " <span>يعمل auth أولًا</span> ",
-  " <span>تعمل بتزامن</span> ",
-  "<span>المُغلِّف الأبعد خارجًا يرى الطلب أولًا. يعمل مُعالِج log، فيستدعي مُعالِج auth، فيستدعي الـ mux؛ وتنفكّ الاستجابات عائدةً عبر auth ثم log — كاستدعاءات دوال متعشّشة، لأن هذا بالضبط ما هي عليه.</span>",
-  " 4.\n<span>مُساعِد chain يطبّق الوسيطات يسارًا-إلى-يمين كـ chain(h, A, B, C). كي تكون A الطبقة الأبعد خارجًا، كيف يجب أن تُغلِّف؟</span> ",
-  " <span>طبّق بالعكس: h = C(h); h = B(h); h = A(h) — فتُغلِّف A أخيرًا وتعمل أولًا</span> ",
-  " <span>طبّق بالترتيب A,B,C فتُغلِّف A أولًا</span> ",
-  " <span>الترتيب لا يهمّ</span> ",
-  " <span>شغّلها في goroutines منفصلة</span> ",
-  "<span>كي تجعل الوسيطة الأولى المذكورة الأبعد خارجًا (تعمل أولًا)، اطوِ الشريحة من النهاية: for i := len(mw)-1; i&gt;=0; i-- { h = mw[i](h) }. فتُطبَّق A أخيرًا، منتهيةً كالمُغلِّف الأبعد خارجًا الذي يرى الطلب أولًا.</span>",
-  " 5.\n<span>لماذا تُعَدّ وسيطة التعافي مهمّة؟</span> ",
-  " <span>panic في goroutine مُعالِج واحد سيُعطّل الخادم كله لولاها؛ ويحوّله التعافي إلى 500 ويستمرّ في الخدمة</span> ",
-  " <span>تعيد محاولة استعلامات قاعدة بيانات فاشلة</span> ",
-  " <span>تضغط الاستجابات</span> ",
-  " <span>إنها مطلوبة كي يعمل التوجيه</span> ",
-  "<span>كل طلب يعمل في goroutine خاصّ به، و panic غير مُتعافًى منه هناك يُنهي العملية. ووسيطة التعافي تؤجِّل recover()، وتسجّل الـ panic، وتكتب http.StatusInternalServerError — فلا يستطيع طلب سيّئ واحد إسقاط الخادم. (خادم net/http نفسه يتعافى لكل طلب، لكن الوسيطة الصريحة تتيح لك التسجيل وتشكيل الاستجابة.)</span>"
+ {
+  "en": "🧅 Analogy",
+  "ar": "<span>🧅 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Middleware is an onion around your handler. A request travels inward through each layer — logging, authentication, rate-limiting — reaches the core handler, then the response travels back out through the same layers. Each layer is the same shape (Handler), so you can add, remove, or reorder them freely.",
+  "ar": "الوسيطة (middleware) بصلة حول مُعالِجك. يسافر الطلب إلى الداخل عبر كل طبقة — التسجيل، والمصادقة، وتحديد المعدّل — يبلغ المُعالِج الأساسيّ، ثم تسافر الاستجابة عائدةً إلى الخارج عبر الطبقات نفسها. وكل طبقة بالشكل نفسه (<code>Handler</code>)، فتضيفها أو تزيلها أو تعيد ترتيبها بحرّية."
+ },
+ {
+  "en": "Routing with the standard mux",
+  "ar": "التوجيه بالـ mux القياسيّ"
+ },
+ {
+  "en": "Since Go 1.22, http.ServeMux routes by method and captures path variables — so you rarely need a third-party router:",
+  "ar": "منذ <strong>Go 1.22</strong>، يوجّه <code>http.ServeMux</code> بالطريقة (method) ويلتقط متغيّرات المسار — فنادرًا ما تحتاج مُوجِّه طرف ثالث:"
+ },
+ {
+  "en": "The matching rules: a request matches the most specific pattern (a fixed path beats a wildcard); a method-specific pattern (GET /x) beats a method-less one (/x); a trailing-slash pattern (/static/) matches the whole subtree; and {name...} captures the rest of the path. A request that matches a path but not its method gets an automatic 405 Method Not Allowed.",
+  "ar": "قواعد المطابقة: يطابق الطلب النمط <strong>الأكثر تحديدًا</strong> (مسار ثابت يتفوّق على حرف بدل)؛ ونمط خاصّ بطريقة (<code>GET /x</code>) يتفوّق على آخر بلا طريقة (<code>/x</code>)؛ ونمط بشرطة لاحقة (<code>/static/</code>) يطابق الشجرة الفرعية كلها؛ و<code>{name...}</code> يلتقط بقيّة المسار. والطلب الذي يطابق مسارًا لا طريقته يحصل تلقائيًا على <strong>405 Method Not Allowed</strong>."
+ },
+ {
+  "en": "Middleware wraps a handler",
+  "ar": "الوسيطة تغلّف مُعالِجًا"
+ },
+ {
+  "en": "A middleware takes a Handler and returns a Handler — so they compose by nesting. Run it all in-process with a recorder:",
+  "ar": "تأخذ الوسيطة <code>Handler</code> وتعيد <code>Handler</code> — فتتركّب بالتعشيش. شغّلها كلها داخل العملية بمُسجِّل:"
+ },
+ {
+  "en": "Chaining middleware, and the order",
+  "ar": "تسلسل الوسيطة، والترتيب"
+ },
+ {
+  "en": "Real apps stack several. A tiny chain helper folds a slice so the first-listed runs first (outermost). This playground records the actual entry/exit order so you can see the onion unwind:",
+  "ar": "التطبيقات الحقيقية تكدّس عدّة. ومُساعِد <code>chain</code> صغير يطوي شريحة بحيث <strong>الأول المذكور يعمل أولًا</strong> (الأبعد خارجًا). هذا الملعب يسجّل ترتيب الدخول/الخروج الفعليّ فترى البصلة تنفكّ:"
+ },
+ {
+  "en": "A recovery middleware",
+  "ar": "وسيطة تعافٍ (recovery)"
+ },
+ {
+  "en": "The most important middleware to write first: one that recovers from a panic so a single bad handler can’t crash the server. It defers a recover(), logs, and returns a 500:",
+  "ar": "أهمّ وسيطة تكتبها أولًا: واحدة <strong>تتعافى من panic</strong> كي لا يُعطّل مُعالِج سيّئ واحد الخادم. تؤجِّل <code>recover()</code>، وتسجّل، وتعيد 500:"
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 Middleware is just composition — keep it boring",
+  "ar": "<span>🐹 الوسيطة مجرّد تركيب — أبقِها مملّة</span>"
+ },
+ {
+  "en": "The whole pattern is func(http.Handler) http.Handler. Resist a framework until the standard mux genuinely can’t express your routes. Common middlewares: panic recovery (write this first), request logging, auth, CORS, gzip, and rate limiting. Put cross-cutting concerns here and keep handlers focused on one job. Mind the order — recovery should be outermost so it catches panics from everything inside it.",
+  "ar": "النمط كله هو <code>func(http.Handler) http.Handler</code>. قاوم إطارًا حتى يعجز الـ mux القياسيّ فعلًا عن التعبير عن مساراتك. وسيطات شائعة: <a href=\"/fundamentals/panic-recover/\">التعافي</a> من panic (اكتب هذه أولًا)، وتسجيل الطلبات، والمصادقة، و CORS، و gzip، و<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a>. ضع الاهتمامات الشاملة هنا وأبقِ المُعالِجات مركّزة على مهمّة واحدة. وانتبه للترتيب — ينبغي أن يكون التعافي الأبعد خارجًا ليلتقط panics من كل ما بداخله."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "HTTP server — handlers, the mux, and httptest.",
+  "ar": "<a href=\"/web/http-server/\">خادم HTTP</a> — المُعالِجات، والـ mux، و<code>httptest</code>."
+ },
+ {
+  "en": "REST APIs — applying these handlers to JSON resources.",
+  "ar": "<a href=\"/web/rest-apis/\">REST APIs</a> — تطبيق هذه المُعالِجات على موارد JSON."
+ },
+ {
+  "en": "web security — security-header and rate-limit middleware.",
+  "ar": "<a href=\"/web/web-security/\">أمان الويب</a> — وسيطة ترويسات الأمان وتحديد المعدّل."
+ },
+ {
+  "en": "panic & recover — the mechanism behind recovery middleware.",
+  "ar": "<a href=\"/fundamentals/panic-recover/\">panic و recover</a> — الآلية وراء وسيطة التعافي."
+ },
+ {
+  "en": "Next: securing it over the wire — TLS & HTTPS.",
+  "ar": "التالي: تأمينه على السلك — <a href=\"/web/tls-and-https/\">TLS و HTTPS</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is middleware in Go's net/http?",
+  "ar": " 1.\n<span>ما الوسيطة في net/http الخاص بـ Go؟</span> "
+ },
+ {
+  "en": "A function that takes a Handler and returns a Handler, wrapping it to add behavior",
+  "ar": " <span>دالة تأخذ Handler وتعيد Handler، مُغلِّفةً إياه لإضافة سلوك</span> "
+ },
+ {
+  "en": "A special framework type",
+  "ar": " <span>نوع إطار خاصّ</span> "
+ },
+ {
+  "en": "A goroutine that runs before the server starts",
+  "ar": " <span>goroutine يعمل قبل بدء الخادم</span> "
+ },
+ {
+  "en": "A field on http.Request",
+  "ar": " <span>حقل في http.Request</span> "
+ },
+ {
+  "en": "Middleware is just `func(next http.Handler) http.Handler`. It returns a handler that does something (log, auth, set a header), then calls next.ServeHTTP — composable because the input and output are the same interface.",
+  "ar": "<span>الوسيطة مجرّد `func(next http.Handler) http.Handler`. تعيد مُعالِجًا يفعل شيئًا (يسجّل، يصادق، يضبط ترويسة)، ثم يستدعي next.ServeHTTP — قابلة للتركيب لأن المُدخل والمُخرَج الواجهة نفسها.</span>"
+ },
+ {
+  "en": "2.In Go 1.22+, what does the pattern \"GET /users/{id}\" give you?",
+  "ar": " 2.\n<span>في Go 1.22+، ماذا يمنحك النمط \"GET /users/{id}\"؟</span> "
+ },
+ {
+  "en": "Method-aware routing plus a path variable read with r.PathValue(\"id\")",
+  "ar": " <span>توجيهًا واعيًا بالطريقة إضافةً إلى متغيّر مسار يُقرأ بـ r.PathValue(\"id\")</span> "
+ },
+ {
+  "en": "Nothing; ServeMux ignores the method",
+  "ar": " <span>لا شيء؛ يتجاهل ServeMux الطريقة</span> "
+ },
+ {
+  "en": "A regex match",
+  "ar": " <span>مطابقة بتعبير نمطيّ</span> "
+ },
+ {
+  "en": "A query parameter",
+  "ar": " <span>معامل استعلام</span> "
+ },
+ {
+  "en": "Since Go 1.22 the standard ServeMux understands method prefixes and {name} wildcards. It matches the method and captures the segment, available via r.PathValue(\"id\") — no third-party router needed for most apps.",
+  "ar": "<span>منذ Go 1.22 يفهم ServeMux القياسيّ بادئات الطريقة وأحرف {name} البدلية. يطابق الطريقة ويلتقط المقطع، المتاح عبر r.PathValue(\"id\") — لا حاجة لمُوجِّه طرف ثالث لمعظم التطبيقات.</span>"
+ },
+ {
+  "en": "3.In what order do wrapped middlewares run for `log(auth(mux))`?",
+  "ar": " 3.\n<span>بأي ترتيب تعمل الوسيطات المُغلِّفة لـ `log(auth(mux))`؟</span> "
+ },
+ {
+  "en": "log runs first (outermost), then auth, then the mux — and unwinds in reverse on the way back",
+  "ar": " <span>يعمل log أولًا (الأبعد خارجًا)، ثم auth، ثم الـ mux — وينفكّ بالعكس في طريق العودة</span> "
+ },
+ {
+  "en": "The mux runs first",
+  "ar": " <span>يعمل الـ mux أولًا</span> "
+ },
+ {
+  "en": "auth runs first",
+  "ar": " <span>يعمل auth أولًا</span> "
+ },
+ {
+  "en": "They run concurrently",
+  "ar": " <span>تعمل بتزامن</span> "
+ },
+ {
+  "en": "The outermost wrapper sees the request first. log's handler runs, calls auth's handler, which calls the mux; responses unwind back out through auth then log — like nested function calls, because that's exactly what they are.",
+  "ar": "<span>المُغلِّف الأبعد خارجًا يرى الطلب أولًا. يعمل مُعالِج log، فيستدعي مُعالِج auth، فيستدعي الـ mux؛ وتنفكّ الاستجابات عائدةً عبر auth ثم log — كاستدعاءات دوال متعشّشة، لأن هذا بالضبط ما هي عليه.</span>"
+ },
+ {
+  "en": "4.A chain helper applies middlewares left-to-right as chain(h, A, B, C). For A to be the OUTERMOST layer, how must it wrap?",
+  "ar": " 4.\n<span>مُساعِد chain يطبّق الوسيطات يسارًا-إلى-يمين كـ chain(h, A, B, C). كي تكون A الطبقة الأبعد خارجًا، كيف يجب أن تُغلِّف؟</span> "
+ },
+ {
+  "en": "Apply in reverse: h = C(h); h = B(h); h = A(h) — so A wraps last and runs first",
+  "ar": " <span>طبّق بالعكس: h = C(h); h = B(h); h = A(h) — فتُغلِّف A أخيرًا وتعمل أولًا</span> "
+ },
+ {
+  "en": "Apply in order A,B,C so A wraps first",
+  "ar": " <span>طبّق بالترتيب A,B,C فتُغلِّف A أولًا</span> "
+ },
+ {
+  "en": "Order doesn't matter",
+  "ar": " <span>الترتيب لا يهمّ</span> "
+ },
+ {
+  "en": "Run them in separate goroutines",
+  "ar": " <span>شغّلها في goroutines منفصلة</span> "
+ },
+ {
+  "en": "To make the first-listed middleware outermost (run first), fold the slice from the end: for i := len(mw)-1; i>=0; i-- { h = mw[i](h) }. Then A is applied last, ending up as the outermost wrapper that sees the request first.",
+  "ar": "<span>كي تجعل الوسيطة الأولى المذكورة الأبعد خارجًا (تعمل أولًا)، اطوِ الشريحة من النهاية: for i := len(mw)-1; i&gt;=0; i-- { h = mw[i](h) }. فتُطبَّق A أخيرًا، منتهيةً كالمُغلِّف الأبعد خارجًا الذي يرى الطلب أولًا.</span>"
+ },
+ {
+  "en": "5.Why is a recovery middleware important?",
+  "ar": " 5.\n<span>لماذا تُعَدّ وسيطة التعافي مهمّة؟</span> "
+ },
+ {
+  "en": "A panic in one handler goroutine would otherwise crash the whole server; recovery turns it into a 500 and keeps serving",
+  "ar": " <span>panic في goroutine مُعالِج واحد سيُعطّل الخادم كله لولاها؛ ويحوّله التعافي إلى 500 ويستمرّ في الخدمة</span> "
+ },
+ {
+  "en": "It retries failed database queries",
+  "ar": " <span>تعيد محاولة استعلامات قاعدة بيانات فاشلة</span> "
+ },
+ {
+  "en": "It compresses responses",
+  "ar": " <span>تضغط الاستجابات</span> "
+ },
+ {
+  "en": "It's required for routing to work",
+  "ar": " <span>إنها مطلوبة كي يعمل التوجيه</span> "
+ },
+ {
+  "en": "Each request runs in its own goroutine, and an unrecovered panic there terminates the process. A recovery middleware defers a recover(), logs the panic, and writes http.StatusInternalServerError — so one bad request can't take the server down. (net/http's own server recovers per-request, but explicit middleware lets you log and shape the response.)",
+  "ar": "<span>كل طلب يعمل في goroutine خاصّ به، و panic غير مُتعافًى منه هناك يُنهي العملية. ووسيطة التعافي تؤجِّل recover()، وتسجّل الـ panic، وتكتب http.StatusInternalServerError — فلا يستطيع طلب سيّئ واحد إسقاط الخادم. (خادم net/http نفسه يتعافى لكل طلب، لكن الوسيطة الصريحة تتيح لك التسجيل وتشكيل الاستجابة.)</span>"
+ }
 ]
