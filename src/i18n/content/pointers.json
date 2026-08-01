@@ -1,82 +1,322 @@
 [
-  "<span>🏠 تشبيه</span>",
-  "القيمة بيت؛ والـ pointer هو <em>عنوان</em> البيت مكتوبًا على قصاصة ورق. أعطِ أحدهم نسخةً مصوّرة من البيت (قيمة) فلن تمسّ ترميماته بيتك. وأعطِه العنوان (pointer) فيستطيع أن يمشي إليه ويعيد طلاء البيت الحقيقي. وGo ينسخ القصاصة دائمًا — لكن العنوان المكتوب عليها يظل يقود إلى البيت.",
-  "النموذج الذهني: المتغيّرات، والعناوين، والنُّسخ",
-  "كل متغيّر يقطن في مكان ما في الذاكرة وله <strong>عنوان</strong>. والـ <strong>pointer</strong> قيمة محتواها <em>هو</em> عنوان — فـ <code>*int</code> يحمل «موقع int ما». والـ pointer نفسه قيمة عادية: يمكن نسخه، ومقارنته بـ <code>==</code>، وتخزينه في struct، وله قيمة صفرية (<code>nil</code>، وتعني «يشير إلى لا شيء»).",
-  "القاعدة الوحيدة التي تجعل pointers ضرورية: <strong>Go يمرّر دائمًا بالقيمة (pass-by-value).</strong> فاستدعاء function، أو إسناد متغيّر، أو التكرار عبر range فوق slice ينسخ القيمة. ونسخة الـ <code>int</code> int منفصل؛ وطفرها لا يمسّ الأصل. فكيف تتيح لـ function أن تغيّر متغيّرك؟ تعطيها الـ <em>عنوان</em>. والعنوان يُنسَخ كأي شيء آخر — لكن نسخة العنوان تظل تشير إلى الأصل نفسه. وإلغاء الإشارة (dereferencing) عنه يكتب مباشرةً إلى المصدر.",
-  "الـ &amp; يأخذ عنوانًا، والـ * يتبعه",
-  "<code>&amp;x</code> هو «عنوان x»؛ و<code>*p</code> هو «القيمة التي يشير إليها p» (dereferencing):",
-  "العامِلان متعاكسان: <code>&amp;</code> يذهب من قيمة إلى عنوانها، و<code>*</code> يذهب من عنوان عائدًا إلى القيمة. ويظهر <code>*</code> أيضًا في <em>الأنواع</em> — فـ <code>*int</code> يعني «pointer إلى int» — وهو استخدام مختلف للرمز نفسه عن dereferencing في <code>*p</code>.",
-  "الـ nil pointers والـ panic عند dereference",
-  "القيمة الصفرية للـ pointer هي <strong><code>nil</code></strong> — يشير إلى لا شيء. وإلغاء الإشارة (dereference) لـ nil pointer (<code>*p</code>، أو <code>p.Field</code> على pointer إلى struct من نوع nil) <strong>يصيب بـ panic</strong> وقت التشغيل برسالة <code>invalid memory address or nil pointer dereference</code>. وهذا انهيار آمن وحتمي، لا السلوك غير المعرَّف الموجود في C؛ ومع ذلك، عليك الاحتراس منه.",
-  "القاعدة المتعارف عليها هي أن تحرس بـ <strong>comma-guard</strong> الاستعلامَ الذي قد يُرجِع nil pointer وأن تلغي الإشارة فقط داخل فرع النجاح — ولا تمسّ أبدًا pointer لم تتأكّد من أنه غير nil. والـ nil pointer كثيرًا ما يكون <em>حالة ذات معنى</em> («غير موجود»، «لم يُضبَط بعد»)، متمايزة عن <code>T</code> بقيمته الصفرية.",
-  "لا حساب على pointer — وهذه ميزة",
-  "بخلاف C، لا يمكنك إجراء <code>p++</code> للتنقّل عبر الذاكرة؛ فـ pointers في Go لا تشير إلا <em>إلى</em> قيمة، ولا تشير أبدًا <em>بين</em> قيمتين، ولا يمكنك إضافة إزاحة إليها. وبجمع ذلك مع جمع المهملات (garbage collection) والـ <a href=\"/fundamentals/slices/\">slices</a> المتحقَّق من حدودها، فإن هذا الحذف هو معظم سبب كون Go آمنة في الذاكرة — إذ لا سبيل في الكود العادي لتلفيق pointer إلى ذاكرة لا تملكها أو للقراءة بعد نهاية array.",
-  "منفذ الهروب هو حزمة <code>unsafe</code> (<code>unsafe.Pointer</code> مع <code>uintptr</code>)، التي <em>تسمح</em> فعلًا بحساب العناوين. وهي موجودة للتشغيل البيني منخفض المستوى وللتسلسل (serialization)، وهي صراحةً خارج ضمانات التوافق والأمان في Go، وينبغي أن تعتبر اللجوء إليها علامة حمراء في كود التطبيقات.",
-  "التخصيص: new(T) مقابل &amp;T، وpointers إلى الحقول",
-  "تعبيران يعطيانك <code>*T</code> جديدًا:",
-  "<strong><code>new(T)</code></strong> يخصّص <code>T</code> بقيمته الصفرية ويُرجِع عنوانه. وهو الأفضل لـ pointer إلى عددية (scalar) — فـ <code>new(int)</code> هو <code>*int</code> يشير إلى <code>0</code>.",
-  "<strong><code>&amp;T{...}</code></strong> هو composite literal تأخذ عنوانه، فيتيح لك تهيئة الحقول في مكانها. وللـ structs هذه هي الصيغة المتعارف عليها.",
-  "يمكنك أيضًا أخذ عنوان متغيّر محلي موجود (<code>&amp;p</code>)، بل وحتى عنوان <strong>حقل struct</strong> مفرد (<code>&amp;b.X</code>)، مُنتِجًا <code>*int</code> يكتب مباشرةً في تخزين ذلك الحقل. وGo يلغي الإشارة تلقائيًا عند الوصول إلى الحقول والـ methods على pointers، فتكتب <code>a.X</code> بدلًا من <code>(*a).X</code>.",
-  "دلالات القيمة مقابل الـ pointer، والـ pointer receivers",
-  "قاعدة الطفر تمتدّ إلى الـ <strong>methods</strong>: فـ method ذات <em>pointer receiver</em> (<code>func (a *Account) deposit(...)</code>) يمكنها تغيير القيمة التي استُدعيت عليها؛ أما <em>value receiver</em> (<code>func (a Account) ...</code>) فيعمل على نسخة، فتتلاشى كتاباته. وGo يُدرِج الـ <code>&amp;</code> نيابةً عنك حين تستدعي method ذات pointer receiver على قيمة قابلة للعنونة (<code>acc.deposit(...)</code> يصير <code>(&amp;acc).deposit(...)</code>). واختيار نوع الـ receiver هو القرار نفسه كاختيار نوع الوسيط — يُغطّى بالكامل في <a href=\"/fundamentals/methods/\">methods</a>.",
-  "الـ slices والـ maps والـ channels مرجعية الطابع أصلًا",
-  "نادرًا ما تأخذ pointer <em>إلى</em> slice أو map أو channel. فكلٌّ منها <strong>ترويسة (header)</strong> صغيرة (أو مقبض) تشير داخليًا إلى تخزين داعم مشترَك؛ ونسخ الترويسة — وهو ما يفعله pass-by-value — ينسخ المقبض، لا البيانات. لذا فإن function تكتب إلى عنصر slice أو تُدرِج مفتاح map تؤثّر في المستدعي دون أي <code>&amp;</code>.",
-  "الفخّ الوحيد: قد يعيد <code>append</code> <strong>تخصيص</strong> الـ array الداعم ويُرجِع ترويسة <em>جديدة</em>. فإن أضافت function عبر append إلى وسيط slice الخاص بها، فهي تعيد إسناد نسختها المحلية من الترويسة — والمستدعي لا يرى النمو أبدًا. أرجِع الـ slice الجديدة (كما يفعل الـ <code>append</code> المدمج)، أو مرّر <code>*[]T</code> إن كان لا بدّ لك حقًا.",
-  "تحت الغطاء: escape analysis (الـ stack مقابل الـ heap)",
-  "من المغري الظنّ أن «أخذ <code>&amp;x</code> يفرض تخصيصًا على الـ heap». لكنه في Go لا يفعل. فالمترجم يجري <strong>escape analysis</strong>: يتتبّع ما إذا كان عنوان متغيّر <em>يهرب (escapes)</em> من الـ function — هل يُرجَع، أو يُخزَّن في متغيّر عامّ، أو تلتقطه closure تعمّر أطول من الاستدعاء؟ إن كان كذلك، يُخصَّص المتغيّر على الـ <strong>heap</strong> كي يبقى صالحًا؛ وإن لم يغادر الـ pointer أبدًا، يبقى المتغيّر على الـ <strong>stack</strong> ويُحرَّر مجانًا حين تعود الـ function، رغم أنك أخذت عنوانه.",
-  "أنت لا تتحكّم في هذا بكلمات مفتاحية، وغالبًا لا ينبغي أن تحاول. اكتب الكود الواضح؛ والمترجم يختار التموضع. (يمكنك فحص قراراته بـ <code>go build -gcflags=-m</code> إن كنت تجري تنميطًا.) الخلاصات العملية: متغيّر محلي صغير تأخذ <code>&amp;</code> له وتمرّره لأسفل يبقى غالبًا على الـ stack؛ وإرجاع <code>&amp;local</code> سليم وآمن — إذ ترقّيه Go إلى الـ heap بدلًا من إعادة pointer مدلّى (dangling)، بخلاف C.",
-  "متى تستخدم pointer مقابل قيمة",
-  "<span>✅ الجأ إلى pointer حين…</span>",
-  "<strong>يجب على function أو method أن تعدّل</strong> قيمة المستدعي (طفر عبر العنوان).",
-  "<strong>النسخ مكلِف</strong> — فتمرير <a href=\"/fundamentals/structs/\">struct</a> كبيرة عبر pointer أرخص من نسخها بالقيمة.",
-  "<strong>nil حالة ذات معنى</strong> — «غائب / لم يُضبَط بعد»، متمايزة عن القيمة الصفرية.",
-  "methods نوعٍ ما <strong>تمزج value وpointer receivers</strong> — اجعلها كلها pointer للاتساق وللبقاء في method set الصحيح.",
-  "<strong>فضّل قيمة عادية حين</strong> يكون النوع صغيرًا، ولا تحتاج إلى طفر الأصل، وتريد تجنّب مفاجآت الـ aliasing وفحوص nil. لا تلجأ إلى pointer انعكاسيًا — فالـ slices والـ maps والـ channels مرجعية الطابع أصلًا، والـ structs الصغيرة تُنسَخ بثمن زهيد. اجعل الافتراضي قيمًا؛ وأدخِل pointer حين ينطبق فعلًا أحد الأسباب أعلاه.",
-  "<span>⚠️ مزالق pointer شائعة</span>",
-  "<strong>إلغاء الإشارة لـ nil يصيب بـ panic.</strong> احرس pointer قد يكون nil (comma-ok، <code>if p != nil</code>) قبل <code>*p</code> أو <code>p.Field</code>.",
-  "<strong>الـ value receivers/parameters تطفر نسخة.</strong> الكتابات عبر value receiver تُهمَل بصمت — استخدم pointer receiver للطفر.",
-  "<strong><code>append</code> داخل function لا يُنمّي slice المستدعي.</strong> الترويسة تُنسَخ؛ وإعادة التخصيص تُنتِج ترويسة جديدة لا يراها المستدعي أبدًا. أرجِع النتيجة.",
-  "<strong>لا تأخذ pointers إلى قيم map</strong> — فـ <code>&amp;m[k]</code> خطأ ترجمة، لأن مدخلات الـ map قد تتحرّك أثناء إعادة الهيكلة (rehashing).",
-  "<strong>لا حساب على pointer.</strong> فـ <code>p++</code> لا يُترجَم؛ وإن ظننت أنك تحتاجه، فأنت على الأرجح تريد فهرس slice بدلًا منه.",
-  "<strong>pointer في <a href=\"/fundamentals/control-flow/\">حلقة range</a></strong> سليم على Go 1.22+، حيث يكون متغيّر الحلقة لكل تكرار؛ وعلى إصدارات Go الأقدم، كان <code>&amp;v</code> لمتغيّر range يشير (alias) إلى خانة واحدة مشترَكة.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/functions/\">Functions</a> — pass-by-value، والـ closures، ولماذا تحتاج function إلى pointer لتطفر بيانات مستدعيها.",
-  "<a href=\"/fundamentals/methods/\">Methods</a> — value مقابل pointer receivers والـ method sets، الجانب المتعلق بالـ receiver من هذه الصفحة.",
-  "<a href=\"/fundamentals/structs/\">Structs</a> — القيم التي تمرّرها عبر pointer أكثر ما تمرّر.",
-  "<a href=\"/fundamentals/slices/\">Slices</a> و<a href=\"/fundamentals/maps/\">maps</a> — الأنواع المرجعية الطابع التي نادرًا ما تشير <em>إليها</em>.",
-  "<a href=\"/fundamentals/interfaces/\">Interfaces: فخّ الـ nil interface</a> — لماذا لا يكون <code>*T</code> من نوع nil مخزَّنًا في interface هو interface من نوع nil.",
-  "التالي: تجميع الحقول في نوع واحد — <a href=\"/fundamentals/structs/\">structs</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>يمرّر Go كل الوسائط بالقيمة. فكيف يمكن لـ function أن تعدّل متغيّر المستدعي؟</span> ",
-  " <span>بأخذ pointer — يُنسَخ العنوان، لكنه يظل يشير إلى الأصل</span> ",
-  " <span>لا يمكنها، أبدًا</span> ",
-  " <span>بتصريح الوسيط على أنه ref</span> ",
-  " <span>للمتغيّرات العامّة فقط</span> ",
-  "<span>كل شيء يُنسَخ عند الاستدعاء، بما في ذلك الـ pointers. ونسخ *int يعطيك العنوان نفسه، فـ *p = 5 يكتب مباشرةً إلى الأصل. وهكذا تطفر قيمة المستدعي.</span>",
-  " 2.\n<span>ما القيمة الصفرية لـ pointer، وماذا يحدث إن ألغيت الإشارة عنه؟</span> ",
-  " <span>nil — إلغاء الإشارة عنه يصيب بـ panic بخطأ nil pointer dereference</span> ",
-  " <span>‎0‎ — إلغاء الإشارة يُرجِع ‎0‎</span> ",
-  " <span>struct فارغة</span> ",
-  " <span>يشير إلى ذاكرة عشوائية</span> ",
-  "<span>الـ pointer غير المُسنَد nil. والقراءة أو الكتابة عبره (*p) تصيب بـ panic وقت التشغيل. تأكّد دائمًا من أن الـ pointer غير nil قبل dereferencing.</span>",
-  " 3.\n<span>هل يمكنك إجراء حساب على pointer مثل p++ في Go؟</span> ",
-  " <span>لا — يحذف Go عمدًا الحساب على pointer من أجل أمان الذاكرة (وهو موجود في حزمة unsafe)</span> ",
-  " <span>نعم، تمامًا مثل C</span> ",
-  " <span>على الـ slices فقط</span> ",
-  " <span>مع الأعداد الصحيحة فقط</span> ",
-  "<span>لـ Go pointers لكن لا حساب على pointer في الكود العادي — لا يمكنك التنقّل بـ pointer متجاوزًا قيمته. وهذا يبقي الذاكرة آمنة؛ ومنفذ الهروب هو حزمة unsafe النادرة الحاجة.</span>",
-  " 4.\n<span>ما الفرق بين new(T) و&amp;T{}؟</span> ",
-  " <span>كلاهما يُرجِع *T؛ فـ new(T) يعطي T مُصفَّرًا، بينما &amp;T{...} يتيح لك ضبط الحقول في الـ literal</span> ",
-  " <span>new يخصّص على الـ stack، و&amp;T{} على الـ heap</span> ",
-  " <span>new(T) يُرجِع T، و&amp;T{} يُرجِع *T</span> ",
-  " <span>لا علاقة بينهما؛ new للـ slices فقط</span> ",
-  "<span>new(T) يخصّص T بقيمته الصفرية ويُرجِع عنوانه. و&amp;T{...} هو composite literal تأخذ عنوانه، فيمكنك تهيئة الحقول. وللـ structs، &amp;T{...} هو الخيار المتعارف عليه؛ وnew مفيد لـ pointer إلى عددية مثل new(int).</span>",
-  " 5.\n<span>هل أخذ عنوان متغيّر محلي بـ &amp;x يفرضه على الـ heap؟</span> ",
-  " <span>لا — escape analysis تقرّر؛ فإن لم يعمّر الـ pointer أطول من الـ function، يبقى x على الـ stack</span> ",
-  " <span>نعم، دائمًا — &amp;x يعني تخصيصًا على الـ heap</span> ",
-  " <span>فقط إن كان x من نوع struct</span> ",
-  " <span>لا، فـ Go ليس فيها heap</span> ",
-  "<span>يجري المترجم escape analysis: متغيّر يهرب عنوانه من الـ function (مثلًا يُرجَع أو يُخزَّن عامًّا) يُخصَّص على الـ heap؛ وإلا يبقى على الـ stack رغم أنك أخذت عنوانه. أنت لا تتحكّم في هذا يدويًا.</span>"
+ {
+  "en": "🏠 Analogy",
+  "ar": "<span>🏠 تشبيه</span>"
+ },
+ {
+  "en": "A value is a house; a pointer is the house’s address written on a slip of paper. Hand someone a photocopy of the house (a value) and their renovations don’t touch yours. Hand them the address (a pointer) and they can walk over and repaint the real thing. Go always copies the slip of paper — but the address on it still leads home.",
+  "ar": "القيمة بيت؛ والـ pointer هو <em>عنوان</em> البيت مكتوبًا على قصاصة ورق. أعطِ أحدهم نسخةً مصوّرة من البيت (قيمة) فلن تمسّ ترميماته بيتك. وأعطِه العنوان (pointer) فيستطيع أن يمشي إليه ويعيد طلاء البيت الحقيقي. وGo ينسخ القصاصة دائمًا — لكن العنوان المكتوب عليها يظل يقود إلى البيت."
+ },
+ {
+  "en": "The mental model: variables, addresses, and copies",
+  "ar": "النموذج الذهني: المتغيّرات، والعناوين، والنُّسخ"
+ },
+ {
+  "en": "Every variable lives somewhere in memory and has an address. A pointer is a value whose contents are an address — a *int holds “the location of some int.” The pointer is itself a normal value: it can be copied, compared with ==, stored in a struct, and has a zero value (nil, meaning “points at nothing”).",
+  "ar": "كل متغيّر يقطن في مكان ما في الذاكرة وله <strong>عنوان</strong>. والـ <strong>pointer</strong> قيمة محتواها <em>هو</em> عنوان — فـ <code>*int</code> يحمل «موقع int ما». والـ pointer نفسه قيمة عادية: يمكن نسخه، ومقارنته بـ <code>==</code>، وتخزينه في struct، وله قيمة صفرية (<code>nil</code>، وتعني «يشير إلى لا شيء»)."
+ },
+ {
+  "en": "The single rule that makes pointers necessary: Go is pass-by-value, always. Calling a function, assigning a variable, or ranging over a slice copies the value. A copy of an int is a separate int; mutating it leaves the original alone. So how do you let a function change your variable? You give it the address. The address gets copied like everything else — but a copy of an address still points at the same original. Dereferencing it writes through to the source.",
+  "ar": "القاعدة الوحيدة التي تجعل pointers ضرورية: <strong>Go يمرّر دائمًا بالقيمة (pass-by-value).</strong> فاستدعاء function، أو إسناد متغيّر، أو التكرار عبر range فوق slice ينسخ القيمة. ونسخة الـ <code>int</code> int منفصل؛ وطفرها لا يمسّ الأصل. فكيف تتيح لـ function أن تغيّر متغيّرك؟ تعطيها الـ <em>عنوان</em>. والعنوان يُنسَخ كأي شيء آخر — لكن نسخة العنوان تظل تشير إلى الأصل نفسه. وإلغاء الإشارة (dereferencing) عنه يكتب مباشرةً إلى المصدر."
+ },
+ {
+  "en": "& takes an address, * follows it",
+  "ar": "الـ &amp; يأخذ عنوانًا، والـ * يتبعه"
+ },
+ {
+  "en": "&x is “the address of x”; *p is “the value p points at” (dereferencing):",
+  "ar": "<code>&amp;x</code> هو «عنوان x»؛ و<code>*p</code> هو «القيمة التي يشير إليها p» (dereferencing):"
+ },
+ {
+  "en": "The two operators are inverses: & goes from a value to its address, * goes from an address back to the value. * also appears in types — *int means “pointer to int” — which is a different use of the same symbol than dereferencing *p.",
+  "ar": "العامِلان متعاكسان: <code>&amp;</code> يذهب من قيمة إلى عنوانها، و<code>*</code> يذهب من عنوان عائدًا إلى القيمة. ويظهر <code>*</code> أيضًا في <em>الأنواع</em> — فـ <code>*int</code> يعني «pointer إلى int» — وهو استخدام مختلف للرمز نفسه عن dereferencing في <code>*p</code>."
+ },
+ {
+  "en": "nil pointers and the panic on dereference",
+  "ar": "الـ nil pointers والـ panic عند dereference"
+ },
+ {
+  "en": "A pointer’s zero value is nil — it points at nothing. Dereferencing a nil pointer (*p, or p.Field on a nil struct pointer) panics at runtime with invalid memory address or nil pointer dereference. This is a safe, deterministic crash, not the undefined behavior of C; still, you must guard against it.",
+  "ar": "القيمة الصفرية للـ pointer هي <strong><code>nil</code></strong> — يشير إلى لا شيء. وإلغاء الإشارة (dereference) لـ nil pointer (<code>*p</code>، أو <code>p.Field</code> على pointer إلى struct من نوع nil) <strong>يصيب بـ panic</strong> وقت التشغيل برسالة <code>invalid memory address or nil pointer dereference</code>. وهذا انهيار آمن وحتمي، لا السلوك غير المعرَّف الموجود في C؛ ومع ذلك، عليك الاحتراس منه."
+ },
+ {
+  "en": "The idiom is to comma-guard the lookup that might return a nil pointer and only dereference inside the success branch — never touch a pointer you haven’t confirmed is non-nil. A nil pointer is often a meaningful state (“not found,” “not set yet”), distinct from a zero-valued T.",
+  "ar": "القاعدة المتعارف عليها هي أن تحرس بـ <strong>comma-guard</strong> الاستعلامَ الذي قد يُرجِع nil pointer وأن تلغي الإشارة فقط داخل فرع النجاح — ولا تمسّ أبدًا pointer لم تتأكّد من أنه غير nil. والـ nil pointer كثيرًا ما يكون <em>حالة ذات معنى</em> («غير موجود»، «لم يُضبَط بعد»)، متمايزة عن <code>T</code> بقيمته الصفرية."
+ },
+ {
+  "en": "No pointer arithmetic — and that’s a feature",
+  "ar": "لا حساب على pointer — وهذه ميزة"
+ },
+ {
+  "en": "Unlike C, you cannot do p++ to walk through memory; Go pointers only point at a value, never between values, and you can’t add an offset to one. Combined with garbage collection and bounds-checked slices, that omission is most of why Go is memory-safe — there is no way in ordinary code to fabricate a pointer to memory you don’t own or to read past the end of an array.",
+  "ar": "بخلاف C، لا يمكنك إجراء <code>p++</code> للتنقّل عبر الذاكرة؛ فـ pointers في Go لا تشير إلا <em>إلى</em> قيمة، ولا تشير أبدًا <em>بين</em> قيمتين، ولا يمكنك إضافة إزاحة إليها. وبجمع ذلك مع جمع المهملات (garbage collection) والـ <a href=\"/fundamentals/slices/\">slices</a> المتحقَّق من حدودها، فإن هذا الحذف هو معظم سبب كون Go آمنة في الذاكرة — إذ لا سبيل في الكود العادي لتلفيق pointer إلى ذاكرة لا تملكها أو للقراءة بعد نهاية array."
+ },
+ {
+  "en": "The escape hatch is the unsafe package (unsafe.Pointer plus uintptr), which does permit address math. It exists for low-level interop and serialization, is explicitly outside Go’s compatibility and safety guarantees, and you should treat reaching for it as a red flag in application code.",
+  "ar": "منفذ الهروب هو حزمة <code>unsafe</code> (<code>unsafe.Pointer</code> مع <code>uintptr</code>)، التي <em>تسمح</em> فعلًا بحساب العناوين. وهي موجودة للتشغيل البيني منخفض المستوى وللتسلسل (serialization)، وهي صراحةً خارج ضمانات التوافق والأمان في Go، وينبغي أن تعتبر اللجوء إليها علامة حمراء في كود التطبيقات."
+ },
+ {
+  "en": "Allocating: new(T) vs &T, and pointers to fields",
+  "ar": "التخصيص: new(T) مقابل &amp;T، وpointers إلى الحقول"
+ },
+ {
+  "en": "Two expressions give you a fresh *T:",
+  "ar": "تعبيران يعطيانك <code>*T</code> جديدًا:"
+ },
+ {
+  "en": "new(T) allocates a zero-valued T and returns its address. Best for a pointer to a scalar — new(int) is a *int to a 0.",
+  "ar": "<strong><code>new(T)</code></strong> يخصّص <code>T</code> بقيمته الصفرية ويُرجِع عنوانه. وهو الأفضل لـ pointer إلى عددية (scalar) — فـ <code>new(int)</code> هو <code>*int</code> يشير إلى <code>0</code>."
+ },
+ {
+  "en": "&T{...} is a composite literal whose address you take, letting you initialize fields in place. For structs this is the idiomatic form.",
+  "ar": "<strong><code>&amp;T{...}</code></strong> هو composite literal تأخذ عنوانه، فيتيح لك تهيئة الحقول في مكانها. وللـ structs هذه هي الصيغة المتعارف عليها."
+ },
+ {
+  "en": "You can also take the address of an existing local (&p), and even the address of a single struct field (&b.X), producing a *int that writes directly into that field’s storage. Go auto-dereferences field and method access on pointers, so you write a.X rather than (*a).X.",
+  "ar": "يمكنك أيضًا أخذ عنوان متغيّر محلي موجود (<code>&amp;p</code>)، بل وحتى عنوان <strong>حقل struct</strong> مفرد (<code>&amp;b.X</code>)، مُنتِجًا <code>*int</code> يكتب مباشرةً في تخزين ذلك الحقل. وGo يلغي الإشارة تلقائيًا عند الوصول إلى الحقول والـ methods على pointers، فتكتب <code>a.X</code> بدلًا من <code>(*a).X</code>."
+ },
+ {
+  "en": "Value vs pointer semantics, and pointer receivers",
+  "ar": "دلالات القيمة مقابل الـ pointer، والـ pointer receivers"
+ },
+ {
+  "en": "The mutation rule extends to methods: a method with a pointer receiver (func (a *Account) deposit(...)) can change the value it’s called on; a value receiver (func (a Account) ...) operates on a copy, so its writes vanish. Go inserts the & for you when you call a pointer-receiver method on an addressable value (acc.deposit(...) becomes (&acc).deposit(...)). Choosing the receiver kind is the same decision as choosing a parameter kind — covered fully in methods.",
+  "ar": "قاعدة الطفر تمتدّ إلى الـ <strong>methods</strong>: فـ method ذات <em>pointer receiver</em> (<code>func (a *Account) deposit(...)</code>) يمكنها تغيير القيمة التي استُدعيت عليها؛ أما <em>value receiver</em> (<code>func (a Account) ...</code>) فيعمل على نسخة، فتتلاشى كتاباته. وGo يُدرِج الـ <code>&amp;</code> نيابةً عنك حين تستدعي method ذات pointer receiver على قيمة قابلة للعنونة (<code>acc.deposit(...)</code> يصير <code>(&amp;acc).deposit(...)</code>). واختيار نوع الـ receiver هو القرار نفسه كاختيار نوع الوسيط — يُغطّى بالكامل في <a href=\"/fundamentals/methods/\">methods</a>."
+ },
+ {
+  "en": "Slices, maps, and channels are already reference-like",
+  "ar": "الـ slices والـ maps والـ channels مرجعية الطابع أصلًا"
+ },
+ {
+  "en": "You rarely take a pointer to a slice, map, or channel. Each is a small header (or handle) that internally points at shared backing storage; copying the header — which is what pass-by-value does — copies the handle, not the data. So a function that writes to a slice element or inserts a map key affects the caller without any &.",
+  "ar": "نادرًا ما تأخذ pointer <em>إلى</em> slice أو map أو channel. فكلٌّ منها <strong>ترويسة (header)</strong> صغيرة (أو مقبض) تشير داخليًا إلى تخزين داعم مشترَك؛ ونسخ الترويسة — وهو ما يفعله pass-by-value — ينسخ المقبض، لا البيانات. لذا فإن function تكتب إلى عنصر slice أو تُدرِج مفتاح map تؤثّر في المستدعي دون أي <code>&amp;</code>."
+ },
+ {
+  "en": "The one trap: append may reallocate the backing array and return a new header. If a function appends to its slice parameter, it’s reassigning its local copy of the header — the caller never sees the growth. Return the new slice (the way the builtin append does), or pass a *[]T if you truly must.",
+  "ar": "الفخّ الوحيد: قد يعيد <code>append</code> <strong>تخصيص</strong> الـ array الداعم ويُرجِع ترويسة <em>جديدة</em>. فإن أضافت function عبر append إلى وسيط slice الخاص بها، فهي تعيد إسناد نسختها المحلية من الترويسة — والمستدعي لا يرى النمو أبدًا. أرجِع الـ slice الجديدة (كما يفعل الـ <code>append</code> المدمج)، أو مرّر <code>*[]T</code> إن كان لا بدّ لك حقًا."
+ },
+ {
+  "en": "Under the hood: escape analysis (stack vs heap)",
+  "ar": "تحت الغطاء: escape analysis (الـ stack مقابل الـ heap)"
+ },
+ {
+  "en": "It’s tempting to think “taking &x forces a heap allocation.” In Go it doesn’t. The compiler runs escape analysis: it tracks whether a variable’s address escapes the function — is it returned, stored in a global, or captured by a closure that outlives the call? If yes, the variable is allocated on the heap so it stays valid; if the pointer never leaves, the variable stays on the stack and is freed for free when the function returns, even though you took its address.",
+  "ar": "من المغري الظنّ أن «أخذ <code>&amp;x</code> يفرض تخصيصًا على الـ heap». لكنه في Go لا يفعل. فالمترجم يجري <strong>escape analysis</strong>: يتتبّع ما إذا كان عنوان متغيّر <em>يهرب (escapes)</em> من الـ function — هل يُرجَع، أو يُخزَّن في متغيّر عامّ، أو تلتقطه closure تعمّر أطول من الاستدعاء؟ إن كان كذلك، يُخصَّص المتغيّر على الـ <strong>heap</strong> كي يبقى صالحًا؛ وإن لم يغادر الـ pointer أبدًا، يبقى المتغيّر على الـ <strong>stack</strong> ويُحرَّر مجانًا حين تعود الـ function، رغم أنك أخذت عنوانه."
+ },
+ {
+  "en": "You don’t control this with keywords, and you usually shouldn’t try to. Write the clear code; the compiler picks the placement. (You can inspect its decisions with go build -gcflags=-m if you’re profiling.) The practical takeaways: a small local you & and pass downward often stays on the stack; returning &local is fine and safe — Go promotes it to the heap rather than handing back a dangling pointer, unlike C.",
+  "ar": "أنت لا تتحكّم في هذا بكلمات مفتاحية، وغالبًا لا ينبغي أن تحاول. اكتب الكود الواضح؛ والمترجم يختار التموضع. (يمكنك فحص قراراته بـ <code>go build -gcflags=-m</code> إن كنت تجري تنميطًا.) الخلاصات العملية: متغيّر محلي صغير تأخذ <code>&amp;</code> له وتمرّره لأسفل يبقى غالبًا على الـ stack؛ وإرجاع <code>&amp;local</code> سليم وآمن — إذ ترقّيه Go إلى الـ heap بدلًا من إعادة pointer مدلّى (dangling)، بخلاف C."
+ },
+ {
+  "en": "When to use a pointer vs a value",
+  "ar": "متى تستخدم pointer مقابل قيمة"
+ },
+ {
+  "en": "✅ Reach for a pointer when…",
+  "ar": "<span>✅ الجأ إلى pointer حين…</span>"
+ },
+ {
+  "en": "A function or method must modify the caller’s value (mutation through the address).",
+  "ar": "<strong>يجب على function أو method أن تعدّل</strong> قيمة المستدعي (طفر عبر العنوان)."
+ },
+ {
+  "en": "Copying is expensive — a large struct is cheaper to pass by pointer than to copy by value.",
+  "ar": "<strong>النسخ مكلِف</strong> — فتمرير <a href=\"/fundamentals/structs/\">struct</a> كبيرة عبر pointer أرخص من نسخها بالقيمة."
+ },
+ {
+  "en": "nil is a meaningful state — “absent / not set yet,” distinct from the zero value.",
+  "ar": "<strong>nil حالة ذات معنى</strong> — «غائب / لم يُضبَط بعد»، متمايزة عن القيمة الصفرية."
+ },
+ {
+  "en": "A type’s methods mix value and pointer receivers — keep them all pointer for consistency and to stay in the right method set.",
+  "ar": "methods نوعٍ ما <strong>تمزج value وpointer receivers</strong> — اجعلها كلها pointer للاتساق وللبقاء في method set الصحيح."
+ },
+ {
+  "en": "Prefer a plain value when the type is small, you don’t need to mutate the original, and you want to avoid aliasing surprises and nil checks. Don’t reach for a pointer reflexively — slices, maps, and channels are already reference-like, and small structs copy cheaply. Default to values; introduce a pointer when one of the reasons above actually applies.",
+  "ar": "<strong>فضّل قيمة عادية حين</strong> يكون النوع صغيرًا، ولا تحتاج إلى طفر الأصل، وتريد تجنّب مفاجآت الـ aliasing وفحوص nil. لا تلجأ إلى pointer انعكاسيًا — فالـ slices والـ maps والـ channels مرجعية الطابع أصلًا، والـ structs الصغيرة تُنسَخ بثمن زهيد. اجعل الافتراضي قيمًا؛ وأدخِل pointer حين ينطبق فعلًا أحد الأسباب أعلاه."
+ },
+ {
+  "en": "⚠️ Common pointer pitfalls",
+  "ar": "<span>⚠️ مزالق pointer شائعة</span>"
+ },
+ {
+  "en": "Dereferencing nil panics. Guard a maybe-nil pointer (comma-ok, if p != nil) before *p or p.Field.",
+  "ar": "<strong>إلغاء الإشارة لـ nil يصيب بـ panic.</strong> احرس pointer قد يكون nil (comma-ok، <code>if p != nil</code>) قبل <code>*p</code> أو <code>p.Field</code>."
+ },
+ {
+  "en": "Value receivers/parameters mutate a copy. Writes through a value receiver are silently discarded — use a pointer receiver to mutate.",
+  "ar": "<strong>الـ value receivers/parameters تطفر نسخة.</strong> الكتابات عبر value receiver تُهمَل بصمت — استخدم pointer receiver للطفر."
+ },
+ {
+  "en": "append inside a function doesn’t grow the caller’s slice. The header is copied; reallocation produces a new one the caller never sees. Return the result.",
+  "ar": "<strong><code>append</code> داخل function لا يُنمّي slice المستدعي.</strong> الترويسة تُنسَخ؛ وإعادة التخصيص تُنتِج ترويسة جديدة لا يراها المستدعي أبدًا. أرجِع النتيجة."
+ },
+ {
+  "en": "Don’t take pointers to map values — &m[k] is a compile error, because map entries can move during rehashing.",
+  "ar": "<strong>لا تأخذ pointers إلى قيم map</strong> — فـ <code>&amp;m[k]</code> خطأ ترجمة، لأن مدخلات الـ map قد تتحرّك أثناء إعادة الهيكلة (rehashing)."
+ },
+ {
+  "en": "No pointer arithmetic. p++ doesn’t compile; if you think you need it, you almost certainly want a slice index instead.",
+  "ar": "<strong>لا حساب على pointer.</strong> فـ <code>p++</code> لا يُترجَم؛ وإن ظننت أنك تحتاجه، فأنت على الأرجح تريد فهرس slice بدلًا منه."
+ },
+ {
+  "en": "A pointer in a range loop is fine on Go 1.22+, where the loop variable is per-iteration; on older Go, &v of the range variable aliased one shared slot.",
+  "ar": "<strong>pointer في <a href=\"/fundamentals/control-flow/\">حلقة range</a></strong> سليم على Go 1.22+، حيث يكون متغيّر الحلقة لكل تكرار؛ وعلى إصدارات Go الأقدم، كان <code>&amp;v</code> لمتغيّر range يشير (alias) إلى خانة واحدة مشترَكة."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Functions — pass-by-value, closures, and why a function needs a pointer to mutate its caller.",
+  "ar": "<a href=\"/fundamentals/functions/\">Functions</a> — pass-by-value، والـ closures، ولماذا تحتاج function إلى pointer لتطفر بيانات مستدعيها."
+ },
+ {
+  "en": "Methods — value vs pointer receivers and method sets, the receiver side of this page.",
+  "ar": "<a href=\"/fundamentals/methods/\">Methods</a> — value مقابل pointer receivers والـ method sets، الجانب المتعلق بالـ receiver من هذه الصفحة."
+ },
+ {
+  "en": "Structs — the values you most often pass by pointer.",
+  "ar": "<a href=\"/fundamentals/structs/\">Structs</a> — القيم التي تمرّرها عبر pointer أكثر ما تمرّر."
+ },
+ {
+  "en": "Slices and maps — the reference-like types you rarely point to.",
+  "ar": "<a href=\"/fundamentals/slices/\">Slices</a> و<a href=\"/fundamentals/maps/\">maps</a> — الأنواع المرجعية الطابع التي نادرًا ما تشير <em>إليها</em>."
+ },
+ {
+  "en": "Interfaces: the nil-interface trap — why a nil *T stored in an interface is not a nil interface.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">Interfaces: فخّ الـ nil interface</a> — لماذا لا يكون <code>*T</code> من نوع nil مخزَّنًا في interface هو interface من نوع nil."
+ },
+ {
+  "en": "Next: grouping fields into one type — structs.",
+  "ar": "التالي: تجميع الحقول في نوع واحد — <a href=\"/fundamentals/structs/\">structs</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Go passes all arguments by value. So how can a function modify the caller's variable?",
+  "ar": " 1.\n<span>يمرّر Go كل الوسائط بالقيمة. فكيف يمكن لـ function أن تعدّل متغيّر المستدعي؟</span> "
+ },
+ {
+  "en": "By taking a pointer — the address is copied, but it still points at the original",
+  "ar": " <span>بأخذ pointer — يُنسَخ العنوان، لكنه يظل يشير إلى الأصل</span> "
+ },
+ {
+  "en": "It can't, ever",
+  "ar": " <span>لا يمكنها، أبدًا</span> "
+ },
+ {
+  "en": "By declaring the parameter ref",
+  "ar": " <span>بتصريح الوسيط على أنه ref</span> "
+ },
+ {
+  "en": "Only for global variables",
+  "ar": " <span>للمتغيّرات العامّة فقط</span> "
+ },
+ {
+  "en": "Everything is copied on a call, including pointers. Copying a *int still gives you the same address, so *p = 5 writes through to the original. That is how you mutate a caller's value.",
+  "ar": "<span>كل شيء يُنسَخ عند الاستدعاء، بما في ذلك الـ pointers. ونسخ *int يعطيك العنوان نفسه، فـ *p = 5 يكتب مباشرةً إلى الأصل. وهكذا تطفر قيمة المستدعي.</span>"
+ },
+ {
+  "en": "2.What is the zero value of a pointer, and what happens if you dereference it?",
+  "ar": " 2.\n<span>ما القيمة الصفرية لـ pointer، وماذا يحدث إن ألغيت الإشارة عنه؟</span> "
+ },
+ {
+  "en": "nil — dereferencing it panics with a nil pointer dereference",
+  "ar": " <span>nil — إلغاء الإشارة عنه يصيب بـ panic بخطأ nil pointer dereference</span> "
+ },
+ {
+  "en": "0 — dereferencing returns 0",
+  "ar": " <span>‎0‎ — إلغاء الإشارة يُرجِع ‎0‎</span> "
+ },
+ {
+  "en": "An empty struct",
+  "ar": " <span>struct فارغة</span> "
+ },
+ {
+  "en": "It points to random memory",
+  "ar": " <span>يشير إلى ذاكرة عشوائية</span> "
+ },
+ {
+  "en": "An unassigned pointer is nil. Reading or writing through it (*p) panics at runtime. Always ensure a pointer is non-nil before dereferencing.",
+  "ar": "<span>الـ pointer غير المُسنَد nil. والقراءة أو الكتابة عبره (*p) تصيب بـ panic وقت التشغيل. تأكّد دائمًا من أن الـ pointer غير nil قبل dereferencing.</span>"
+ },
+ {
+  "en": "3.Can you do pointer arithmetic like p++ in Go?",
+  "ar": " 3.\n<span>هل يمكنك إجراء حساب على pointer مثل p++ في Go؟</span> "
+ },
+ {
+  "en": "No — Go deliberately omits pointer arithmetic for memory safety (it lives in the unsafe package)",
+  "ar": " <span>لا — يحذف Go عمدًا الحساب على pointer من أجل أمان الذاكرة (وهو موجود في حزمة unsafe)</span> "
+ },
+ {
+  "en": "Yes, just like C",
+  "ar": " <span>نعم، تمامًا مثل C</span> "
+ },
+ {
+  "en": "Only on slices",
+  "ar": " <span>على الـ slices فقط</span> "
+ },
+ {
+  "en": "Only with integers",
+  "ar": " <span>مع الأعداد الصحيحة فقط</span> "
+ },
+ {
+  "en": "Go has pointers but no pointer arithmetic in normal code — you can't walk a pointer past its value. This keeps memory safe; the escape hatch is the rarely-needed unsafe package.",
+  "ar": "<span>لـ Go pointers لكن لا حساب على pointer في الكود العادي — لا يمكنك التنقّل بـ pointer متجاوزًا قيمته. وهذا يبقي الذاكرة آمنة؛ ومنفذ الهروب هو حزمة unsafe النادرة الحاجة.</span>"
+ },
+ {
+  "en": "4.What is the difference between new(T) and &T{}?",
+  "ar": " 4.\n<span>ما الفرق بين new(T) و&amp;T{}؟</span> "
+ },
+ {
+  "en": "Both return a *T; new(T) gives a zeroed T, while &T{...} lets you set fields in the literal",
+  "ar": " <span>كلاهما يُرجِع *T؛ فـ new(T) يعطي T مُصفَّرًا، بينما &amp;T{...} يتيح لك ضبط الحقول في الـ literal</span> "
+ },
+ {
+  "en": "new allocates on the stack, &T{} on the heap",
+  "ar": " <span>new يخصّص على الـ stack، و&amp;T{} على الـ heap</span> "
+ },
+ {
+  "en": "new(T) returns a T, &T{} returns a *T",
+  "ar": " <span>new(T) يُرجِع T، و&amp;T{} يُرجِع *T</span> "
+ },
+ {
+  "en": "They are unrelated; new is only for slices",
+  "ar": " <span>لا علاقة بينهما؛ new للـ slices فقط</span> "
+ },
+ {
+  "en": "new(T) allocates a zero-valued T and returns its address. &T{...} is a composite literal whose address you take, so you can initialize fields. For structs, &T{...} is the idiomatic choice; new is handy for a pointer to a scalar like new(int).",
+  "ar": "<span>new(T) يخصّص T بقيمته الصفرية ويُرجِع عنوانه. و&amp;T{...} هو composite literal تأخذ عنوانه، فيمكنك تهيئة الحقول. وللـ structs، &amp;T{...} هو الخيار المتعارف عليه؛ وnew مفيد لـ pointer إلى عددية مثل new(int).</span>"
+ },
+ {
+  "en": "5.Does taking the address of a local variable with &x force it onto the heap?",
+  "ar": " 5.\n<span>هل أخذ عنوان متغيّر محلي بـ &amp;x يفرضه على الـ heap؟</span> "
+ },
+ {
+  "en": "No — escape analysis decides; if the pointer doesn't outlive the function, x stays on the stack",
+  "ar": " <span>لا — escape analysis تقرّر؛ فإن لم يعمّر الـ pointer أطول من الـ function، يبقى x على الـ stack</span> "
+ },
+ {
+  "en": "Yes, always — &x means heap allocation",
+  "ar": " <span>نعم، دائمًا — &amp;x يعني تخصيصًا على الـ heap</span> "
+ },
+ {
+  "en": "Only if x is a struct",
+  "ar": " <span>فقط إن كان x من نوع struct</span> "
+ },
+ {
+  "en": "No, Go has no heap",
+  "ar": " <span>لا، فـ Go ليس فيها heap</span> "
+ },
+ {
+  "en": "The compiler runs escape analysis: a variable whose address escapes the function (e.g. is returned or stored globally) is heap-allocated; otherwise it stays on the stack even though you took its address. You don't control this manually.",
+  "ar": "<span>يجري المترجم escape analysis: متغيّر يهرب عنوانه من الـ function (مثلًا يُرجَع أو يُخزَّن عامًّا) يُخصَّص على الـ heap؛ وإلا يبقى على الـ stack رغم أنك أخذت عنوانه. أنت لا تتحكّم في هذا يدويًا.</span>"
+ }
 ]

@@ -1,1 +1,222 @@
-["<span>🕴️ تشبيه</span>","كلا الهجومَين هنا هو «النائب المخدوع (confused deputy)». تخيّل حارسًا يجلب أيّ ملفٍ تسمّيه من الأرشيف المقفل — لا تستطيع الدخول، لكنه يستطيع، فتطلب منه ببساطة الملفّات السرّية. <strong>SSRF</strong> هو ذلك: خادمك يملك وصولًا للشبكة الداخلية، فيطلب المهاجم منه <em>هو</em> أن يجلب الشيء الداخليّ. و<strong>CSRF</strong> هو الصورة المعكوسة — النائب هو <em>متصفّح</em> الضحية، الذي يحمل كعكة تسجيل دخوله، فتطلب صفحةٌ خبيثة من المتصفّح أن ينفّذ أفعالًا بصفة المستخدم. الحيلة نفسها، نائبٌ مختلف.","SSRF: جعل خادمك هو المهاجم","كثيرٌ من التطبيقات تأخذ <strong>رابطًا يزوّده المستخدم</strong> وتجلبه من جهة الخادم — الويب-هوكس، و«استورد من رابط»، وجالبات الصور الرمزية، ومعاينات الروابط، ومصيّرات PDF/لقطات الشاشة. و<strong>تزوير الطلبات من جهة الخادم</strong> يستغلّ ذلك: المهاجم يزوّد رابطًا يشير إلى مكانٍ لا يستطيع بلوغه بنفسه، وخادمك — الموثوق على الشبكة الداخلية — يجلبه له.","الهدف الكلاسيكيّ هو <strong>نقطة طرف بيانات السحابة الوصفية</strong> <code>169.254.169.254</code>، التي قد تسلّم بيانات اعتمادٍ مؤقّتة — محوِّلةً جالبَ روابط بريئًا إلى اختراق حساب السحابة. أهدافٌ أخرى: خدمات <code>localhost</code>/<code>127.0.0.1</code> الداخلية، ولوحات الإدارة الخاصّة <code>10.x</code>/<code>192.168.x</code>، ومخطّطات <code>file://</code>.","شاهِده: حارس SSRF بأسلوب القائمة البيضاء","الدفاع الموثوق هو <strong>التحقّق من الـ IP المحلول</strong> ورفض النطاقات الخاصّة/الحلقية/المحلّية-الرابط (وقائمةٌ بيضاء لـ<em>ما هو مسموح</em> أقوى أكثر). وهذا يعمل هنا:","لاحِظ أن الدالّة تصرّ على فحص <strong>الـ IP المحلول</strong>، لا السلسلة. ووضعُ كلمة <code>localhost</code> في قائمةٍ سوداء عديم الفائدة — <code>127.0.0.1</code>، و<code>0.0.0.0</code>، و<code>2130706433</code> (عشريّ)، و<code>::1</code>، وأسماء DNS التي تُحلّ داخليًّا، كلّها تتجاوزه.","<span>⚠️ إعادة ربط DNS والتحويلات تكسر الحرّاس السذّج</span>","التحقّق من اسم المضيف <em>ثم</em> إجراء طلبٍ منفصل يحلّه ثانيةً علّةُ TOCTOU: نطاق المهاجم قد يُعيد IP عامًّا أثناء فحصك و<code>127.0.0.1</code> وقت الاتّصال (<strong>إعادة ربط DNS</strong>). والدفاعات المتينة ضدّ SSRF تحلّ مرّةً وتتّصل بذلك الـ IP بالضبط — في Go، <code>net.Dialer</code> مخصّص بدالّة <code>Control</code> (أو <code>http.Transport.DialContext</code>) تُعيد فحص الـ IP لحظةَ الاتّصال — وتعطّل أيضًا أو تُعيد التحقّق من <strong>التحويلات</strong> (بضبط <code>http.Client.CheckRedirect</code>)، إذ إن تحويل 302 إلى <code><a href=\"http://169.254.169.254/\">http://169.254.169.254/</a></code> يلتفّ حول فحص الباب الأماميّ.","CSRF: جعل متصفّح المستخدم هو المهاجم","<strong>تزوير الطلبات عبر-المواقع</strong> هو الصورة المعكوسة. الضحية مسجّل دخولٍ في موقعك؛ وصفحةٌ خبيثة يزورها تُطلِق طلبًا إلى موقعك، والمتصفّح <strong>يُرفِق كعكة الجلسة تلقائيًّا</strong> — فيعمل الطلب <em>بصفة المستخدم</em> (تحويل أموال، تغيير بريد). والدفاعات:","<strong>رموز مضادّة لـ CSRF</strong> — رمزٌ غير متوقَّع لكل جلسةٍ مطلوبٌ على الطلبات المغيِّرة للحالة؛ وصفحةٌ عبر-موقعٍ لا تستطيع قراءته (سياسة المصدر-نفسه)، فلا تستطيع تزوير طلبٍ صالح.","<strong>كعكات <code>SameSite</code></strong> — <code>SameSite=Lax</code> (افتراضٌ جيّد) أو <code>Strict</code> يمنع المتصفّح من إرسال الكعكة على الطلبات عبر-المواقع، مبطلًا معظم CSRF.","عامِل <strong>GET كآمن/خامل (idempotent)</strong> — لا تغيّر الحالة على GET أبدًا.","<span>🐹 عُدّة Go: فحوص IP من المكتبة القياسية + وسيطة رموز</span>","لـ SSRF، تعطيك المكتبة القياسية كل شيء: <code>net.ParseIP</code> مع <code>IsPrivate</code>/<code>IsLoopback</code>/<code>IsLinkLocalUnicast</code>، و<code>http.Transport</code> مخصّص بدالّة <code>Control</code> للمتّصل لفرض الـ IP وقت الاتّصال. ولـ CSRF، اضبط كعكة جلستك <code>http.Cookie</code> بـ <code>SameSite: http.SameSiteLaxMode</code> زائد <code>HttpOnly</code> و<code>Secure</code>، وأضِف وسيطة رموز — <a href=\"https://github.com/gorilla/csrf\" target=\"_blank\" rel=\"noopener\">gorilla/csrf</a> هو الخيار العتيق. كلا الهجومَين مشكلتا «نائبٍ مخدوع»، فالإصلاح بالشكل نفسه: لا تثق بالمكان الذي يُؤمَر الطلب بالذهاب إليه، وأثبِت أن الطلب جاء فعلًا من واجهتك الأمامية.","انظر أيضًا","<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات والحقن</a> — صنف المدخل-غير-الموثوق الشقيق.","<a href=\"/security/owasp-top-10/\">قائمة OWASP العشر الأهمّ</a> — SSRF هو A10؛ وهذه صفحة تفصيله.","<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الجلسات والكعكات التي يستغلّها CSRF.","<a href=\"https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html\">ورقة OWASP المرجعية لـ SSRF</a> — دليل الدفاع المعتمَد.","التالي: إحكام ما تشحنه خدمتك وتعمل به — <a href=\"/security/container-image-security/\">أمن صور الحاويات</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما تزوير الطلبات من جهة الخادم (SSRF)؟</span> "," <span>يخدع المهاجمُ الخادمَ ليجري طلبات HTTP (أو غيرها) إلى وجهةٍ يختارها المهاجم — غالبًا خدماتٌ داخلية أو بياناتٌ سحابية وصفية لم يستطع المهاجم بلوغها مباشرةً</span> "," <span>يزوّر المهاجم شهادة TLS</span> "," <span>يُغرِق المهاجم الخادم بالطلبات</span> "," <span>يسرق المهاجم كعكة جلسةٍ عبر XSS</span> ","<span>في SSRF، يأخذ التطبيق رابطًا يزوّده المستخدم (ويب-هوك، أو «استورد من رابط»، أو جالب صور، أو مصيّر PDF) ويجري إليه طلبًا من جهة الخادم. ويزوّد المهاجم رابطًا يشير إلى شيءٍ لا ينبغي أن يبلغه — http://169.254.169.254/ (بيانات سحابية وصفية)، أو http://localhost:6379 (Redis داخليّ)، أو لوحة إدارة داخلية — فيجلبه الخادم له، وهو موثوقٌ على الشبكة الداخلية. ويصير الخادم «نائبًا مخدوعًا».</span>"," 2.\n<span>لماذا SSRF خطيرٌ بشكل خاصّ في بيئات السحابة؟</span> "," <span>نقطة طرف البيانات الوصفية للنسخة السحابية (مثلًا 169.254.169.254) قد تسلّم بيانات اعتمادٍ/رموز IAM مؤقّتة، فيمكن تصعيد SSRF إلى سرقة وصول السحابة</span> "," <span>خوادم السحابة شبكاتها أبطأ</span> "," <span>مزوّدو السحابة يعطّلون كل الجدران النارية</span> "," <span>يهمّ في المواقع الداخلية (on-premises) فقط</span> ","<span>منصّات السحابة تكشف خدمة بياناتٍ وصفية محلّية-الرابط (169.254.169.254 على AWS/GCP/Azure) تُعيد معلومات النسخة — وفي إعدادات IMDSv1 الأقدم، بيانات اعتماد IAM مؤقّتة — لأيّ شيءٍ يستطيع إجراء طلبٍ محلّيّ. وSSRF يبلغها قد يهرّب تلك البيانات ويتمحور إلى حساب السحابة. وهكذا بالضبط وقعت عدّة اختراقاتٍ بارزة. التخفيفات: افرِض IMDSv2، واحجب النطاقات المحلّية-الرابط/الخاصّة في قائمتك البيضاء الصادرة.</span>"," 3.\n<span>ما الدفاع الأكثر موثوقية ضدّ SSRF؟</span> "," <span>قائمةٌ بيضاء بالوجهات المسموحة (تحقّق من الـ IP المحلول مقابل المضيفين المسموحين واحجب النطاقات الخاصّة/الحلقية/المحلّية-الرابط)، لا قائمةٌ سوداء بالسيّئة</span> "," <span>حجب السلسلة 'localhost' في الرابط</span> "," <span>استعمال HTTPS للطلبات الصادرة</span> "," <span>تحديد معدّل نقطة الطرف</span> ","<span>ضَع في قائمةٍ بيضاء الوجهات التي تحتاج بلوغها فعلًا، وارفض كل ما عداها — بما في ذلك بحلّ اسم المضيف وفحص الـ IP الناتج مقابل النطاقات الخاصّة (RFC1918) والحلقية والمحلّية-الرابط. ووضعُ سلاسل كـ 'localhost' في قائمةٍ سوداء يُتجاوَز بسهولة (127.0.0.1، 0.0.0.0، 2130706433 عشريّ، ::1 لـ IPv6، أسماء DNS التي تُحلّ إلى IP داخليّة، التحويلات). يجب أن تتحقّق من الـ IP النهائيّ بعد حلّ DNS، وأن تحرس ضدّ التحويلات وإعادة ربط DNS.</span>"," 4.\n<span>ما تجاوز إعادة ربط DNS الذي تفوته مرشّحات SSRF الساذجة؟</span> "," <span>نطاق المهاجم يُحلّ إلى IP آمن حين تتحقّق منه، ثم يُعاد حلّه إلى IP داخليّ حين تتّصل فعلًا — فيجب أن يستهدف التحقّق والاستعمال العنوانَ المحلول نفسه</span> "," <span>تغيير مخطّط الرابط إلى FTP</span> "," <span>استعمال اسم نطاقٍ أطول</span> "," <span>تخبئة DNS إلى الأبد</span> ","<span>إن حللتَ اسم المضيف لتفحص أنه آمن، ثم أجريتَ نداء HTTP منفصلًا يحلّه ثانيةً، فقد يُعيد المهاجم IP عامًّا أثناء التحقّق وIP داخليًّا (127.0.0.1) وقت الاتّصال — سباقُ TOCTOU يُدعى إعادة ربط DNS. والدفاعات المتينة تحلّ مرّةً وتتّصل بذلك الـ IP بالضبط (مثلًا DialContext/دالّة تحكّمٍ مخصّصة تُعيد فحص الـ IP وقت الاتّصال)، وتحجب أيضًا التحويلات إلى المضيفين غير المسموحين.</span>"," 5.\n<span>بمَ يختلف CSRF (تزوير الطلبات عبر-المواقع) عن SSRF، وما الذي يوقفه؟</span> "," <span>CSRF يستغلّ متصفّح المستخدم لإرسال طلباتٍ موثَّقة إلى موقعك؛ ويوقفه رموزٌ مضادّة لـ CSRF وكعكات SameSite — بينما SSRF يستغلّ الخادم ويوقفه قوائمُ بيضاء للوجهات</span> "," <span>هما الهجوم نفسه باسمَين مختلفَين</span> "," <span>يوقف HTTPS وحده CSRF</span> "," <span>CSRF يستغلّ الخادم، وSSRF يستغلّ المتصفّح</span> ","<span>CSRF وSSRF هجوما «نائبٍ مخدوع» مختلفان. CSRF يخدع متصفّح مستخدمٍ مسجَّلِ الدخول ليرسل طلبًا مغيِّرًا للحالة إلى موقعك (المتصفّح يُرفِق كعكة الجلسة تلقائيًّا)، فتستطيع صفحةٌ خبيثة التصرّف بصفة المستخدم. الدفاعات: رموزٌ مضادّة لـ CSRF غير متوقَّعة مربوطة بالجلسة، وكعكات SameSite=Lax/Strict. وSSRF يخدع الخادم ليجري طلبات؛ ودفاعاته قوائمُ بيضاء صادرة وتحقّقٌ من الـ IP. لا تخلط بينهما — يتشاركان شكلًا لكنهما يحتاجان إصلاحَين مختلفَين.</span>"]
+[
+ {
+  "en": "🕴️ Analogy",
+  "ar": "<span>🕴️ تشبيه</span>"
+ },
+ {
+  "en": "Both attacks here are the “confused deputy.” Imagine a security guard who’ll fetch any file you name from the locked archive — you can’t get in, but he can, so you just ask him for the secret files. SSRF is that: your server has access to the internal network, so the attacker asks it to fetch the internal thing. CSRF is the mirror image — the deputy is the victim’s browser, which carries their login cookie, so a malicious page asks the browser to perform actions as the user. Same trick, different deputy.",
+  "ar": "كلا الهجومَين هنا هو «النائب المخدوع (confused deputy)». تخيّل حارسًا يجلب أيّ ملفٍ تسمّيه من الأرشيف المقفل — لا تستطيع الدخول، لكنه يستطيع، فتطلب منه ببساطة الملفّات السرّية. <strong>SSRF</strong> هو ذلك: خادمك يملك وصولًا للشبكة الداخلية، فيطلب المهاجم منه <em>هو</em> أن يجلب الشيء الداخليّ. و<strong>CSRF</strong> هو الصورة المعكوسة — النائب هو <em>متصفّح</em> الضحية، الذي يحمل كعكة تسجيل دخوله، فتطلب صفحةٌ خبيثة من المتصفّح أن ينفّذ أفعالًا بصفة المستخدم. الحيلة نفسها، نائبٌ مختلف."
+ },
+ {
+  "en": "SSRF: making your server the attacker",
+  "ar": "SSRF: جعل خادمك هو المهاجم"
+ },
+ {
+  "en": "Many apps take a user-supplied URL and fetch it server-side — webhooks, “import from URL,” avatar fetchers, link previews, PDF/screenshot renderers. Server-Side Request Forgery abuses that: the attacker supplies a URL pointing somewhere they couldn’t reach themselves, and your server — trusted on the internal network — fetches it for them.",
+  "ar": "كثيرٌ من التطبيقات تأخذ <strong>رابطًا يزوّده المستخدم</strong> وتجلبه من جهة الخادم — الويب-هوكس، و«استورد من رابط»، وجالبات الصور الرمزية، ومعاينات الروابط، ومصيّرات PDF/لقطات الشاشة. و<strong>تزوير الطلبات من جهة الخادم</strong> يستغلّ ذلك: المهاجم يزوّد رابطًا يشير إلى مكانٍ لا يستطيع بلوغه بنفسه، وخادمك — الموثوق على الشبكة الداخلية — يجلبه له."
+ },
+ {
+  "en": "The classic target is the cloud metadata endpoint 169.254.169.254, which can hand out temporary credentials — turning an innocent URL fetcher into cloud-account compromise. Other targets: localhost/127.0.0.1 internal services, private 10.x/192.168.x admin panels, and file:// schemes.",
+  "ar": "الهدف الكلاسيكيّ هو <strong>نقطة طرف بيانات السحابة الوصفية</strong> <code>169.254.169.254</code>، التي قد تسلّم بيانات اعتمادٍ مؤقّتة — محوِّلةً جالبَ روابط بريئًا إلى اختراق حساب السحابة. أهدافٌ أخرى: خدمات <code>localhost</code>/<code>127.0.0.1</code> الداخلية، ولوحات الإدارة الخاصّة <code>10.x</code>/<code>192.168.x</code>، ومخطّطات <code>file://</code>."
+ },
+ {
+  "en": "See it: an allowlist-style SSRF guard",
+  "ar": "شاهِده: حارس SSRF بأسلوب القائمة البيضاء"
+ },
+ {
+  "en": "The reliable defense is to validate the resolved IP and reject private/loopback/link-local ranges (an allowlist of what’s permitted is even stronger). This runs here:",
+  "ar": "الدفاع الموثوق هو <strong>التحقّق من الـ IP المحلول</strong> ورفض النطاقات الخاصّة/الحلقية/المحلّية-الرابط (وقائمةٌ بيضاء لـ<em>ما هو مسموح</em> أقوى أكثر). وهذا يعمل هنا:"
+ },
+ {
+  "en": "Notice the function insists on checking the resolved IP, not the string. Blacklisting the word localhost is useless — 127.0.0.1, 0.0.0.0, 2130706433 (decimal), ::1, and DNS names that resolve internally all bypass it.",
+  "ar": "لاحِظ أن الدالّة تصرّ على فحص <strong>الـ IP المحلول</strong>، لا السلسلة. ووضعُ كلمة <code>localhost</code> في قائمةٍ سوداء عديم الفائدة — <code>127.0.0.1</code>، و<code>0.0.0.0</code>، و<code>2130706433</code> (عشريّ)، و<code>::1</code>، وأسماء DNS التي تُحلّ داخليًّا، كلّها تتجاوزه."
+ },
+ {
+  "en": "⚠️ DNS rebinding and redirects break naive guards",
+  "ar": "<span>⚠️ إعادة ربط DNS والتحويلات تكسر الحرّاس السذّج</span>"
+ },
+ {
+  "en": "Validating the hostname and then making a separate request that resolves it again is a TOCTOU bug: an attacker’s domain can return a public IP during your check and 127.0.0.1 at connect time (DNS rebinding). Robust SSRF defenses resolve once and dial that exact IP — in Go, a custom net.Dialer with a Control func (or http.Transport.DialContext) that re-checks the IP at the moment of connection — and they also disable or re-validate redirects (set http.Client.CheckRedirect), since a 302 to http://169.254.169.254/ sidesteps the front-door check.",
+  "ar": "التحقّق من اسم المضيف <em>ثم</em> إجراء طلبٍ منفصل يحلّه ثانيةً علّةُ TOCTOU: نطاق المهاجم قد يُعيد IP عامًّا أثناء فحصك و<code>127.0.0.1</code> وقت الاتّصال (<strong>إعادة ربط DNS</strong>). والدفاعات المتينة ضدّ SSRF تحلّ مرّةً وتتّصل بذلك الـ IP بالضبط — في Go، <code>net.Dialer</code> مخصّص بدالّة <code>Control</code> (أو <code>http.Transport.DialContext</code>) تُعيد فحص الـ IP لحظةَ الاتّصال — وتعطّل أيضًا أو تُعيد التحقّق من <strong>التحويلات</strong> (بضبط <code>http.Client.CheckRedirect</code>)، إذ إن تحويل 302 إلى <code><a href=\"http://169.254.169.254/\">http://169.254.169.254/</a></code> يلتفّ حول فحص الباب الأماميّ."
+ },
+ {
+  "en": "CSRF: making the user’s browser the attacker",
+  "ar": "CSRF: جعل متصفّح المستخدم هو المهاجم"
+ },
+ {
+  "en": "Cross-Site Request Forgery is the mirror image. The victim is logged into your site; a malicious page they visit triggers a request to your site, and the browser automatically attaches the session cookie — so the request runs as the user (transfer funds, change email). The defenses:",
+  "ar": "<strong>تزوير الطلبات عبر-المواقع</strong> هو الصورة المعكوسة. الضحية مسجّل دخولٍ في موقعك؛ وصفحةٌ خبيثة يزورها تُطلِق طلبًا إلى موقعك، والمتصفّح <strong>يُرفِق كعكة الجلسة تلقائيًّا</strong> — فيعمل الطلب <em>بصفة المستخدم</em> (تحويل أموال، تغيير بريد). والدفاعات:"
+ },
+ {
+  "en": "Anti-CSRF tokens — an unpredictable, per-session token required on state-changing requests; a cross-site page can’t read it (same-origin policy), so it can’t forge a valid request.",
+  "ar": "<strong>رموز مضادّة لـ CSRF</strong> — رمزٌ غير متوقَّع لكل جلسةٍ مطلوبٌ على الطلبات المغيِّرة للحالة؛ وصفحةٌ عبر-موقعٍ لا تستطيع قراءته (سياسة المصدر-نفسه)، فلا تستطيع تزوير طلبٍ صالح."
+ },
+ {
+  "en": "SameSite cookies — SameSite=Lax (a good default) or Strict stops the browser from sending the cookie on cross-site requests, neutralizing most CSRF.",
+  "ar": "<strong>كعكات <code>SameSite</code></strong> — <code>SameSite=Lax</code> (افتراضٌ جيّد) أو <code>Strict</code> يمنع المتصفّح من إرسال الكعكة على الطلبات عبر-المواقع، مبطلًا معظم CSRF."
+ },
+ {
+  "en": "Treat GET as safe/idempotent — never change state on GET.",
+  "ar": "عامِل <strong>GET كآمن/خامل (idempotent)</strong> — لا تغيّر الحالة على GET أبدًا."
+ },
+ {
+  "en": "🐹 The Go toolbox: stdlib IP checks + a token middleware",
+  "ar": "<span>🐹 عُدّة Go: فحوص IP من المكتبة القياسية + وسيطة رموز</span>"
+ },
+ {
+  "en": "For SSRF, the standard library gives you everything: net.ParseIP with IsPrivate/IsLoopback/IsLinkLocalUnicast, and a custom http.Transport with a dialer Control func to enforce the IP at connect time. For CSRF, set your session http.Cookie with SameSite: http.SameSiteLaxMode plus HttpOnly and Secure, and add token middleware — gorilla/csrf is the well-worn choice. Both attacks are “confused deputy” problems, so the fix is the same shape: don’t trust where a request is told to go, and prove the request really came from your own front-end.",
+  "ar": "لـ SSRF، تعطيك المكتبة القياسية كل شيء: <code>net.ParseIP</code> مع <code>IsPrivate</code>/<code>IsLoopback</code>/<code>IsLinkLocalUnicast</code>، و<code>http.Transport</code> مخصّص بدالّة <code>Control</code> للمتّصل لفرض الـ IP وقت الاتّصال. ولـ CSRF، اضبط كعكة جلستك <code>http.Cookie</code> بـ <code>SameSite: http.SameSiteLaxMode</code> زائد <code>HttpOnly</code> و<code>Secure</code>، وأضِف وسيطة رموز — <a href=\"https://github.com/gorilla/csrf\" target=\"_blank\" rel=\"noopener\">gorilla/csrf</a> هو الخيار العتيق. كلا الهجومَين مشكلتا «نائبٍ مخدوع»، فالإصلاح بالشكل نفسه: لا تثق بالمكان الذي يُؤمَر الطلب بالذهاب إليه، وأثبِت أن الطلب جاء فعلًا من واجهتك الأمامية."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Input validation & injection — the sibling untrusted-input class.",
+  "ar": "<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات والحقن</a> — صنف المدخل-غير-الموثوق الشقيق."
+ },
+ {
+  "en": "The OWASP Top 10 — SSRF is A10; this is its detail page.",
+  "ar": "<a href=\"/security/owasp-top-10/\">قائمة OWASP العشر الأهمّ</a> — SSRF هو A10؛ وهذه صفحة تفصيله."
+ },
+ {
+  "en": "Authentication & authorization — sessions & cookies CSRF abuses.",
+  "ar": "<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الجلسات والكعكات التي يستغلّها CSRF."
+ },
+ {
+  "en": "OWASP SSRF cheat sheet — the authoritative defense guide.",
+  "ar": "<a href=\"https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html\">ورقة OWASP المرجعية لـ SSRF</a> — دليل الدفاع المعتمَد."
+ },
+ {
+  "en": "Next: locking down what your service ships and runs as — container image security.",
+  "ar": "التالي: إحكام ما تشحنه خدمتك وتعمل به — <a href=\"/security/container-image-security/\">أمن صور الحاويات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is Server-Side Request Forgery (SSRF)?",
+  "ar": " 1.\n<span>ما تزوير الطلبات من جهة الخادم (SSRF)؟</span> "
+ },
+ {
+  "en": "An attacker tricks the server into making HTTP (or other) requests to a destination the attacker chooses — often internal services or cloud metadata the attacker couldn't reach directly",
+  "ar": " <span>يخدع المهاجمُ الخادمَ ليجري طلبات HTTP (أو غيرها) إلى وجهةٍ يختارها المهاجم — غالبًا خدماتٌ داخلية أو بياناتٌ سحابية وصفية لم يستطع المهاجم بلوغها مباشرةً</span> "
+ },
+ {
+  "en": "An attacker forges a TLS certificate",
+  "ar": " <span>يزوّر المهاجم شهادة TLS</span> "
+ },
+ {
+  "en": "An attacker floods the server with requests",
+  "ar": " <span>يُغرِق المهاجم الخادم بالطلبات</span> "
+ },
+ {
+  "en": "An attacker steals a session cookie via XSS",
+  "ar": " <span>يسرق المهاجم كعكة جلسةٍ عبر XSS</span> "
+ },
+ {
+  "en": "In SSRF, the app takes a user-supplied URL (a webhook, an 'import from URL', an image fetcher, a PDF renderer) and makes a request to it server-side. The attacker supplies a URL pointing at something they shouldn't reach — http://169.254.169.254/ (cloud metadata), http://localhost:6379 (internal Redis), or an internal admin panel — and the server, trusted on the internal network, fetches it for them. The server becomes a 'confused deputy'.",
+  "ar": "<span>في SSRF، يأخذ التطبيق رابطًا يزوّده المستخدم (ويب-هوك، أو «استورد من رابط»، أو جالب صور، أو مصيّر PDF) ويجري إليه طلبًا من جهة الخادم. ويزوّد المهاجم رابطًا يشير إلى شيءٍ لا ينبغي أن يبلغه — http://169.254.169.254/ (بيانات سحابية وصفية)، أو http://localhost:6379 (Redis داخليّ)، أو لوحة إدارة داخلية — فيجلبه الخادم له، وهو موثوقٌ على الشبكة الداخلية. ويصير الخادم «نائبًا مخدوعًا».</span>"
+ },
+ {
+  "en": "2.Why is SSRF especially dangerous in cloud environments?",
+  "ar": " 2.\n<span>لماذا SSRF خطيرٌ بشكل خاصّ في بيئات السحابة؟</span> "
+ },
+ {
+  "en": "The cloud instance metadata endpoint (e.g. 169.254.169.254) can hand out temporary credentials/IAM tokens, so an SSRF can be escalated to stealing cloud access",
+  "ar": " <span>نقطة طرف البيانات الوصفية للنسخة السحابية (مثلًا 169.254.169.254) قد تسلّم بيانات اعتمادٍ/رموز IAM مؤقّتة، فيمكن تصعيد SSRF إلى سرقة وصول السحابة</span> "
+ },
+ {
+  "en": "Cloud servers have slower networks",
+  "ar": " <span>خوادم السحابة شبكاتها أبطأ</span> "
+ },
+ {
+  "en": "Cloud providers disable all firewalls",
+  "ar": " <span>مزوّدو السحابة يعطّلون كل الجدران النارية</span> "
+ },
+ {
+  "en": "It only matters on-premises",
+  "ar": " <span>يهمّ في المواقع الداخلية (on-premises) فقط</span> "
+ },
+ {
+  "en": "Cloud platforms expose a link-local metadata service (169.254.169.254 on AWS/GCP/Azure) that returns instance info — and on older/IMDSv1 setups, temporary IAM credentials — to anything that can make a local request. An SSRF that reaches it can exfiltrate those credentials and pivot into the cloud account. This is exactly how several high-profile breaches happened. Mitigations: enforce IMDSv2, and block link-local/private ranges in your outbound allowlist.",
+  "ar": "<span>منصّات السحابة تكشف خدمة بياناتٍ وصفية محلّية-الرابط (169.254.169.254 على AWS/GCP/Azure) تُعيد معلومات النسخة — وفي إعدادات IMDSv1 الأقدم، بيانات اعتماد IAM مؤقّتة — لأيّ شيءٍ يستطيع إجراء طلبٍ محلّيّ. وSSRF يبلغها قد يهرّب تلك البيانات ويتمحور إلى حساب السحابة. وهكذا بالضبط وقعت عدّة اختراقاتٍ بارزة. التخفيفات: افرِض IMDSv2، واحجب النطاقات المحلّية-الرابط/الخاصّة في قائمتك البيضاء الصادرة.</span>"
+ },
+ {
+  "en": "3.What is the most reliable defense against SSRF?",
+  "ar": " 3.\n<span>ما الدفاع الأكثر موثوقية ضدّ SSRF؟</span> "
+ },
+ {
+  "en": "An allowlist of permitted destinations (validate the resolved IP against allowed hosts and block private/loopback/link-local ranges), rather than a blacklist of bad ones",
+  "ar": " <span>قائمةٌ بيضاء بالوجهات المسموحة (تحقّق من الـ IP المحلول مقابل المضيفين المسموحين واحجب النطاقات الخاصّة/الحلقية/المحلّية-الرابط)، لا قائمةٌ سوداء بالسيّئة</span> "
+ },
+ {
+  "en": "Blocking the string 'localhost' in the URL",
+  "ar": " <span>حجب السلسلة 'localhost' في الرابط</span> "
+ },
+ {
+  "en": "Using HTTPS for outbound requests",
+  "ar": " <span>استعمال HTTPS للطلبات الصادرة</span> "
+ },
+ {
+  "en": "Rate-limiting the endpoint",
+  "ar": " <span>تحديد معدّل نقطة الطرف</span> "
+ },
+ {
+  "en": "Allowlist the destinations you actually need to reach, and reject everything else — including by resolving the hostname and checking the resulting IP against private (RFC1918), loopback, and link-local ranges. Blacklisting strings like 'localhost' is trivially bypassed (127.0.0.1, 0.0.0.0, 2130706433 decimal, IPv6 ::1, DNS names that resolve to internal IPs, redirects). You must validate the final IP after DNS resolution, and guard against redirects and DNS rebinding.",
+  "ar": "<span>ضَع في قائمةٍ بيضاء الوجهات التي تحتاج بلوغها فعلًا، وارفض كل ما عداها — بما في ذلك بحلّ اسم المضيف وفحص الـ IP الناتج مقابل النطاقات الخاصّة (RFC1918) والحلقية والمحلّية-الرابط. ووضعُ سلاسل كـ 'localhost' في قائمةٍ سوداء يُتجاوَز بسهولة (127.0.0.1، 0.0.0.0، 2130706433 عشريّ، ::1 لـ IPv6، أسماء DNS التي تُحلّ إلى IP داخليّة، التحويلات). يجب أن تتحقّق من الـ IP النهائيّ بعد حلّ DNS، وأن تحرس ضدّ التحويلات وإعادة ربط DNS.</span>"
+ },
+ {
+  "en": "4.What is the DNS rebinding bypass that naive SSRF filters miss?",
+  "ar": " 4.\n<span>ما تجاوز إعادة ربط DNS الذي تفوته مرشّحات SSRF الساذجة؟</span> "
+ },
+ {
+  "en": "An attacker's domain resolves to a safe IP when you validate it, then re-resolves to an internal IP when you actually connect — so validation and use must target the same resolved address",
+  "ar": " <span>نطاق المهاجم يُحلّ إلى IP آمن حين تتحقّق منه، ثم يُعاد حلّه إلى IP داخليّ حين تتّصل فعلًا — فيجب أن يستهدف التحقّق والاستعمال العنوانَ المحلول نفسه</span> "
+ },
+ {
+  "en": "Changing the URL scheme to FTP",
+  "ar": " <span>تغيير مخطّط الرابط إلى FTP</span> "
+ },
+ {
+  "en": "Using a longer domain name",
+  "ar": " <span>استعمال اسم نطاقٍ أطول</span> "
+ },
+ {
+  "en": "Caching DNS forever",
+  "ar": " <span>تخبئة DNS إلى الأبد</span> "
+ },
+ {
+  "en": "If you resolve the hostname to check it's safe, then make a separate HTTP call that resolves it again, an attacker can return a public IP during validation and an internal IP (127.0.0.1) at connect time — a TOCTOU race called DNS rebinding. Robust defenses resolve once and dial that exact IP (e.g. a custom DialContext / control function that re-checks the IP at connection time), and also block redirects to disallowed hosts.",
+  "ar": "<span>إن حللتَ اسم المضيف لتفحص أنه آمن، ثم أجريتَ نداء HTTP منفصلًا يحلّه ثانيةً، فقد يُعيد المهاجم IP عامًّا أثناء التحقّق وIP داخليًّا (127.0.0.1) وقت الاتّصال — سباقُ TOCTOU يُدعى إعادة ربط DNS. والدفاعات المتينة تحلّ مرّةً وتتّصل بذلك الـ IP بالضبط (مثلًا DialContext/دالّة تحكّمٍ مخصّصة تُعيد فحص الـ IP وقت الاتّصال)، وتحجب أيضًا التحويلات إلى المضيفين غير المسموحين.</span>"
+ },
+ {
+  "en": "5.How does CSRF (Cross-Site Request Forgery) differ from SSRF, and what stops it?",
+  "ar": " 5.\n<span>بمَ يختلف CSRF (تزوير الطلبات عبر-المواقع) عن SSRF، وما الذي يوقفه؟</span> "
+ },
+ {
+  "en": "CSRF abuses the USER's browser to send authenticated requests to your site; it's stopped by anti-CSRF tokens and SameSite cookies — whereas SSRF abuses the SERVER and is stopped by destination allowlists",
+  "ar": " <span>CSRF يستغلّ متصفّح المستخدم لإرسال طلباتٍ موثَّقة إلى موقعك؛ ويوقفه رموزٌ مضادّة لـ CSRF وكعكات SameSite — بينما SSRF يستغلّ الخادم ويوقفه قوائمُ بيضاء للوجهات</span> "
+ },
+ {
+  "en": "They are the same attack with different names",
+  "ar": " <span>هما الهجوم نفسه باسمَين مختلفَين</span> "
+ },
+ {
+  "en": "CSRF is stopped by HTTPS alone",
+  "ar": " <span>يوقف HTTPS وحده CSRF</span> "
+ },
+ {
+  "en": "CSRF abuses the server, SSRF abuses the browser",
+  "ar": " <span>CSRF يستغلّ الخادم، وSSRF يستغلّ المتصفّح</span> "
+ },
+ {
+  "en": "CSRF and SSRF are different 'confused deputy' attacks. CSRF tricks a logged-in user's browser into submitting a state-changing request to your site (the browser auto-attaches the session cookie), so a malicious page can act as the user. Defenses: unpredictable anti-CSRF tokens tied to the session, and SameSite=Lax/Strict cookies. SSRF tricks the server into making requests; defenses are outbound allowlists and IP validation. Don't confuse the two — they share a shape but need different fixes.",
+  "ar": "<span>CSRF وSSRF هجوما «نائبٍ مخدوع» مختلفان. CSRF يخدع متصفّح مستخدمٍ مسجَّلِ الدخول ليرسل طلبًا مغيِّرًا للحالة إلى موقعك (المتصفّح يُرفِق كعكة الجلسة تلقائيًّا)، فتستطيع صفحةٌ خبيثة التصرّف بصفة المستخدم. الدفاعات: رموزٌ مضادّة لـ CSRF غير متوقَّعة مربوطة بالجلسة، وكعكات SameSite=Lax/Strict. وSSRF يخدع الخادم ليجري طلبات؛ ودفاعاته قوائمُ بيضاء صادرة وتحقّقٌ من الـ IP. لا تخلط بينهما — يتشاركان شكلًا لكنهما يحتاجان إصلاحَين مختلفَين.</span>"
+ }
+]

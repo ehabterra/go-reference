@@ -1,70 +1,282 @@
 [
-  "<span>📖 تشبيه</span>",
-  "الـ map قاموس: تبحث عن شيء عبر <strong>المفتاح</strong> (الكلمة المدخلة) فتحصل فورًا على <strong>قيمته</strong> (التعريف) — دون تصفّح صفحةً صفحةً. المفاتيح غير مرتّبة، ويظهر كل واحد مرة واحدة، والعثور على واحد يستغرق الزمن نفسه تقريبًا سواء احتوى الكتاب عشرة مداخل أو عشرة ملايين. تلك الخاصية الأخيرة — بحث شبه ثابت الزمن بصرف النظر عن الحجم — هي كل سبب وجود الـ maps.",
-  "ما هي الـ map",
-  "الـ map هي <strong>جدول التجزئة (hash table)</strong> المدمج في Go: مجموعة غير مرتّبة من أزواج <code>key → value</code> حيث كل مفتاح فريد، والبحث والإدراج والحذف كلها <em>متوسّط</em> O(1). تُصرّح عنها بـ <code>map[K]V</code> — <code>K</code> هو نوع المفتاح، و<code>V</code> نوع القيمة. النموذج الذهني الذي يبقيك بعيدًا عن المتاعب: الـ map هي <strong>إشارة مرجعية إلى ترويسة مشتركة</strong>، لا البيانات نفسها. نسخ متغيّر map أو تمريره إلى دالة ينسخ تلك الترويسة وحدها، فكلتا النسختين تشيران إلى الـ buckets الأساسية <em>نفسها</em> — والكتابة عبر إحداهما مرئية عبر الأخرى. (وهذا يجعل الـ maps تبدو مثل <a href=\"/fundamentals/slices/\">slices</a> وعلى خلاف الـ arrays أو الـ structs، التي تُنسَخ بالكامل.)",
-  "قراءة مفتاح <strong>غير موجود</strong> لا تُسبّب panic أبدًا — بل تُعيد القيمة الصفرية لنوع القيمة (<code>0</code>، <code>\"\"</code>، <code>nil</code>، …). ولتمييز «غائب» عن «موجود لكنه يحمل القيمة الصفرية»، استخدم صيغة <strong>comma-ok</strong> ذات النتيجتين. أزِل المداخل بالأداة المدمجة <code>delete</code>، واطلب عدد المداخل بـ <code>len</code>:",
-  "تحت الغطاء: التجزئة (hashing) داخل الـ buckets",
-  "تخزّن الـ map مداخلها في <strong>buckets</strong>. وللعثور على مفتاح، يُجزّئه (hashes) زمن التشغيل، ويستخدم البتات الدنيا من الـ hash لاختيار bucket، ثم يمسح الخانات القليلة في ذلك الـ bucket مقارنًا المفاتيح. وحين يصبح الجدول ممتلئًا أكثر من اللازم (<em>عامل تحميل (load factor)</em> مرتفع) يخصّص مصفوفة buckets أكبر و<strong>ينمو</strong> تدريجيًا، مُعيدًا تجزئة المداخل كلما لمستها. ثلاث نتائج عملية:",
-  "<strong>الكلفة مُستهلَكة (amortized)، لا مضمونة.</strong> البحث هو O(1) <em>في المتوسط</em>؛ والعملية سيّئة الحظ التي تُطلق نموًا تكون أبطأ. للشيفرة الحسّاسة للكُمون (latency)، حدّد الحجم مسبقًا بـ <code>make(map[K]V, hint)</code> ليحدث النمو في البداية.",
-  "<strong>المؤشّرات إلى داخل الـ map ممنوعة.</strong> لأن النمو ينقل المداخل إلى ذاكرة جديدة، فإن خانة القيمة لا عنوان ثابت لها — وهذا بالضبط سبب أن <code>&amp;m[k]</code> خطأ في الترجمة (compile error) (انظر الفخّ أدناه).",
-  "<strong>ترتيب التكرار عشوائي بالتصميم.</strong> يبدأ زمن التشغيل كل <code>range</code> عند bucket عشوائي كي لا تعتمد على الترتيب بالخطأ أبدًا.",
-  "لمعرفة كيف تعمل التجزئة (hashing) والتقسيم إلى buckets والتصادمات (collisions) وإعادة التحجيم فعليًا — إضافةً إلى نموذج الكلفة الكامل — انظر <a href=\"/dsa/hash-tables/\">hash tables</a> في مسار DSA.",
-  "عدّ الكلمات: comma-ok وخَرْج حتمي",
-  "<code>range</code> فوق map يُنتج المفتاح والقيمة بترتيب <strong>عشوائي</strong> — يتغيّر بين تشغيلات البرنامج نفسه، عن قصد. لذا كلما وجب أن يكون الخَرْج مستقرًا (الاختبارات، الملفات الذهبية (golden files)، أي شيء يقرؤه إنسان)، اجمع المفاتيح ورتّبها وكرّر فوق الـ slice المرتّبة:",
-  "المجموعات (sets) وخرائط الـ slices",
-  "نمطان يغطّيان قدرًا هائلًا من الشيفرة الواقعية. الـ map التي قيمها <code>struct{}</code> صفرية الحجم هي الـ <strong>set</strong> الاصطلاحية — تُسجّل <em>الوجود</em> ولا شيء سواه، فتكلّف المفاتيح وحدها. أما <code>map[K][]V</code> فهي <strong>multimap</strong>: تجمع قيمًا كثيرة تحت مفتاح واحد، و<code>append</code> إلى مفتاح غير موجود يعمل ببساطة لأن المرور (ranging) على nil slice أو الإلحاق بها صالح:",
-  "أي أنواع المفاتيح مسموحة",
-  "يجب أن يكون مفتاح الـ map <strong>قابلًا للمقارنة (comparable)</strong> — قابلًا للاستخدام مع <code>==</code>. تلك القاعدة الواحدة تقرّر كل شيء:",
-  "إذن <em>array</em> من السلاسل مفتاح صالح بينما <em>slice</em> من السلاسل ليست كذلك. وإن احتجت حقًّا مفتاحًا شبيهًا بالـ slice، فحوّله إلى string (مثلًا <code>strings.Join</code>) أو إلى array أولًا. دقيقتان: مفتاح <code>float64</code> يعمل لكن <code>NaN != NaN</code>، فمفتاح <code>NaN</code> لا يمكن العثور عليه أو حذفه أبدًا؛ ومفتاح interface يُسبّب panic في <em>زمن التشغيل</em> إن تبيّن أن القيمة الديناميكية غير قابلة للمقارنة (مثل slice).",
-  "الـ nil map وـ panic الكتابة",
-  "القيمة الصفرية لنوع map هي <code>nil</code> — map بلا تخزين داعم. تستطيع <strong>قراءة</strong> nil map بحرّية (كل بحث يُعيد القيمة الصفرية، و<code>len</code> يساوي 0، والمرور لا يفعل شيئًا)، لكن أي <strong>كتابة تُسبّب panic</strong>. وهذا مصدر متكرّر لأخطاء «يعمل في الاختبارات، يُسبّب panic في الإنتاج»، فاجعل التمييز عادةً راسخة:",
-  "الدرس لتصميم الـ API: إن أعادت دالة map سيكتب فيها المُستدعِي، فأعِد map فارغة مُهيّأة، لا <code>nil</code>.",
-  "التزامن (concurrency): الـ map العادية ليست آمنة للمشاركة",
-  "الـ map المدمجة <strong>ليست</strong> آمنة للاستخدام المتزامن حين يكتب فيها goroutine واحد على الأقل. كتابات الـ map المتزامنة (أو قراءة تتسابق مع كتابة) يكتشفها زمن التشغيل و<strong>يُعطِّل البرنامج</strong> بـ <code>fatal error: concurrent map writes</code> — وهذا متعمَّد و<em>لا</em> يمكن التعافي منه. إصلاحان:",
-  "<strong>الـ mutex</strong> (<code>sync.Mutex</code> / <code>sync.RWMutex</code>) يحرس الـ map — الخيار الافتراضي. غلّف الـ map وقفلها في struct بحيث يمرّ كل وصول عبر دالة مقفولة. انظر <a href=\"/concurrency/sync-package/\">حزمة sync</a>.",
-  "<strong><code>sync.Map</code></strong> — map متزامنة متخصّصة لحملي عمل ضيّقين: مفاتيح تُكتب مرة وتُقرأ مرارًا، أو مجموعات مفاتيح منفصلة لكل goroutine. تُضحّي بأمان النوع في <code>map[K]V</code> (واجهتها من نوع <code>any</code>) مقابل قراءات بلا أقفال (lock-free). للمشاركة العامة قراءةً وكتابةً، تكون map عادية مع <code>RWMutex</code> أبسط وأسرع عادةً.",
-  "المشاركة للقراءة فقط بعد الإنشاء لا تحتاج تزامنًا (synchronization): متى توقّفت الكتابة في map، جاز لأي عدد من الـ goroutines قراءتها بالتوازي. المشكلة فقط في الكتابات <em>المتزامنة</em> — انظر <a href=\"/concurrency/race-conditions/\">race conditions</a>.",
-  "حزمة <code>maps</code> (Go 1.21+)",
-  "تضيف حزمة <code>maps</code> القياسية العمليات التي تتركها اللغة. لاحظ أنه في Go 1.23+ تُعيد <code>maps.Keys</code> و<code>maps.Values</code> <strong>مُكرِّرًا (iterator)</strong> (<code>iter.Seq</code>)، لا slice — اجمعه بـ <code>slices.Collect</code> ورتّبه بـ <code>slices.Sort</code> حين تحتاج الترتيب:",
-  "ومفيد أيضًا: <code>maps.Copy(dst, src)</code> يدمج المداخل، و<code>maps.DeleteFunc(m, pred)</code> يزيل المفاتيح المطابِقة. و<code>Clone</code> و<code>Copy</code> <strong>سطحيّان (shallow)</strong> — إن كان <code>V</code> slice أو مؤشّرًا، تتشارك الـ map‏تان البيانات المُشار إليها.",
-  "متى تلجأ إلى الـ map",
-  "<strong>استخدم map</strong> للبحث بالمفتاح، وإزالة التكرار (set)، والعدّ/التجميع، والـ caches، وأي وصول من نوع «اعثر بالمعرّف (id)» لا تهتم فيه بالترتيب.",
-  "<strong>استخدم <a href=\"/fundamentals/slices/\">slice</a> بدلًا منها</strong> حين يهمّ الترتيب، أو حين تكرّر أكثر بكثير مما تبحث، أو حين تكون المجموعة صغيرة جدًّا — فمسحٌ خطّي لبضعة عناصر يتفوّق على كلفة التجزئة (hashing) في الـ map ويستهلك ذاكرة أقل.",
-  "<strong>الجأ إلى <a href=\"/fundamentals/structs/\">struct</a></strong> حين تكون مجموعة الحقول ثابتة ومعروفة وقت الترجمة (compile time)؛ فالـ map بمفاتيح string لحقول ثابتة تُهدر فحص النوع (type checking).",
-  "<span>⚠️ لا يمكنك أخذ عنوان عنصر في map</span>",
-  "قيمة الـ map ليست قابلة للعنونة (addressable)، فـ <code>&amp;m[k]</code> خطأ في الترجمة (compile error)، و<code>m[k].Field = x</code> لن تُترجَم حين تكون القيمة struct — فالـ map تُعيد <em>نسخة</em>. ولتحديث struct داخل map، اقرأها وغيّر النسخة وأعِد كتابتها: <code>v := m[k]; v.Field = x; m[k] = v</code>. (أو خزّن مؤشّرات: <code>map[K]*T</code>، عندئذٍ تعمل <code>m[k].Field = x</code> لأنك تُعدّل عبر المؤشّر.) والسبب الجذري هو نفسه من قسم البنية الداخلية: النمو يُعيد توطين المداخل، فلا عنوان ثابت لعنصرٍ كي تشير إليه.",
-  "التالي: النصّ عن قُرب، البايتات (bytes) والـ runes وـ UTF-8 — <a href=\"/fundamentals/strings-and-runes/\">strings &amp; runes</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يعطيك `v, ok := m[key]` حين يكون المفتاح غائبًا؟</span> ",
-  " <span>v هي القيمة الصفرية لنوع القيمة وok تساوي false</span> ",
-  " <span>يُسبّب panic</span> ",
-  " <span>v تساوي nil وok تساوي true</span> ",
-  " <span>قيمة خطأ (error)</span> ",
-  "<span>قراءة مفتاح غير موجود لا تُسبّب panic أبدًا — بل تُعيد القيمة الصفرية لنوع القيمة. صيغة \"comma-ok\" ذات النتيجتين (`v, ok := m[k]`) تخبرك بما إذا كان المفتاح موجودًا فعلًا، وهو ما لا تستطيع معرفته من القيمة وحدها (فالقيمة المخزّنة قد تكون نفسها القيمة الصفرية).</span>",
-  " 2.\n<span>بأي ترتيب يزور `for k, v := range m` مداخل map؟</span> ",
-  " <span>عشوائي — الترتيب غير محدّد ويتغيّر عمدًا بين التشغيلات</span> ",
-  " <span>ترتيب الإدراج</span> ",
-  " <span>مرتّب بالمفتاح</span> ",
-  " <span>الترتيب الثابت نفسه دائمًا</span> ",
-  "<span>يُعشوِئ Go ترتيب تكرار الـ map عمدًا كي لا تعتمد عليه بالخطأ أبدًا. للحصول على خَرْج حتمي، اجمع المفاتيح في slice ورتّبها ثم كرّر فوق المفاتيح المرتّبة.</span>",
-  " 3.\n<span>لماذا يُعدّ `map[string]struct{}` اصطلاحًا شائعًا للـ set؟</span> ",
-  " <span>الـ struct الفارغة تستخدم تخزينًا صفريًا، فلا تدفع إلا ثمن المفاتيح — والعضوية هي `_, ok := set[x]`</span> ",
-  " <span>إنه النوع الوحيد المسموح كقيمة map</span> ",
-  " <span>struct{} يجعل البحث أسرع من أنواع القيم الأخرى</span> ",
-  " <span>يزيل التكرارات من الـ slices تلقائيًا</span> ",
-  "<span>الـ set يحتاج فقط إلى تسجيل الوجود، لا قيمة. و`struct{}` يشغل صفر بايت، فـ `map[T]struct{}` يخزّن المفاتيح بلا عبء قيمة لكل مدخل. تحقّق من العضوية بصيغة comma-ok. (واستخدام `map[T]bool` يعمل أيضًا، لكن ببايت مهدور لكل مدخل.)</span>",
-  " 4.\n<span>ماذا يحدث حين تكتب في nil map (`var m map[string]int; m[\"x\"] = 1`)؟</span> ",
-  " <span>يُسبّب panic في زمن التشغيل بـ \"assignment to entry in nil map\"</span> ",
-  " <span>لا يفعل شيئًا بصمت</span> ",
-  " <span>يُهيّئ الـ map تلقائيًا ويخزّن القيمة</span> ",
-  " <span>إنه خطأ في الترجمة (compile error)</span> ",
-  "<span>الـ nil map لا تخزين داعم لها. قراءتها سليمة (تحصل على قيم صفرية وok=false)، لكن أي كتابة تُسبّب panic. يجب أن تُنشئ الـ map بـ `make` — أو تستخدم literal — قبل التخزين فيها. لهذا ينبغي للدوال التي تُعيد maps أن تُعيد map فارغة مُهيّأة، لا nil، إن كان المُستدعِي سيكتب فيها.</span>",
-  " 5.\n<span>أيٌّ من هذه لا يمكن استخدامه كنوع مفتاح map؟</span> ",
-  " <span>[]string — الـ slices ليست قابلة للمقارنة، فلا يمكن أن تكون مفاتيح</span> ",
-  " <span>string</span> ",
-  " <span>struct من حقول قابلة للمقارنة</span> ",
-  " <span>int أو مؤشّر</span> ",
-  "<span>يجب أن يكون نوع مفتاح الـ map قابلًا للمقارنة بـ `==`. وهذا يستبعد الـ slices والـ maps والدوال (استخدام إحداها كمفتاح خطأ في الترجمة). أما السلاسل والأعداد والقيم المنطقية والمؤشّرات والقنوات والواجهات والـ arrays/structs المبنية فقط من أجزاء قابلة للمقارنة فكلها سليمة. array من السلاسل يعمل كمفتاح؛ slice من السلاسل لا يعمل.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه</span>"
+ },
+ {
+  "en": "A map is a dictionary: you look something up by its key (the headword) and instantly get its value (the definition) — no scanning page by page. The keys are unordered, each appears once, and finding one takes about the same time whether the book has ten entries or ten million. That last property — near-constant lookup regardless of size — is the whole reason maps exist.",
+  "ar": "الـ map قاموس: تبحث عن شيء عبر <strong>المفتاح</strong> (الكلمة المدخلة) فتحصل فورًا على <strong>قيمته</strong> (التعريف) — دون تصفّح صفحةً صفحةً. المفاتيح غير مرتّبة، ويظهر كل واحد مرة واحدة، والعثور على واحد يستغرق الزمن نفسه تقريبًا سواء احتوى الكتاب عشرة مداخل أو عشرة ملايين. تلك الخاصية الأخيرة — بحث شبه ثابت الزمن بصرف النظر عن الحجم — هي كل سبب وجود الـ maps."
+ },
+ {
+  "en": "What a map is",
+  "ar": "ما هي الـ map"
+ },
+ {
+  "en": "A map is Go’s built-in hash table: an unordered collection of key → value pairs where every key is unique and lookup, insert, and delete are all average O(1). You declare one as map[K]V — K is the key type, V the value type. The mental model that keeps you out of trouble: a map is a reference to a shared header, not the data itself. Copying a map variable or passing it to a function copies only that header, so both copies point at the same underlying buckets — a write through one is visible through the other. (That makes maps feel like slices and unlike arrays or structs, which copy wholesale.)",
+  "ar": "الـ map هي <strong>جدول التجزئة (hash table)</strong> المدمج في Go: مجموعة غير مرتّبة من أزواج <code>key → value</code> حيث كل مفتاح فريد، والبحث والإدراج والحذف كلها <em>متوسّط</em> O(1). تُصرّح عنها بـ <code>map[K]V</code> — <code>K</code> هو نوع المفتاح، و<code>V</code> نوع القيمة. النموذج الذهني الذي يبقيك بعيدًا عن المتاعب: الـ map هي <strong>إشارة مرجعية إلى ترويسة مشتركة</strong>، لا البيانات نفسها. نسخ متغيّر map أو تمريره إلى دالة ينسخ تلك الترويسة وحدها، فكلتا النسختين تشيران إلى الـ buckets الأساسية <em>نفسها</em> — والكتابة عبر إحداهما مرئية عبر الأخرى. (وهذا يجعل الـ maps تبدو مثل <a href=\"/fundamentals/slices/\">slices</a> وعلى خلاف الـ arrays أو الـ structs، التي تُنسَخ بالكامل.)"
+ },
+ {
+  "en": "Reading a missing key never panics — it returns the value type’s zero value (0, \"\", nil, …). To tell “absent” from “present but holding the zero value,” use the two-result comma-ok form. Remove entries with the built-in delete, and ask for the entry count with len:",
+  "ar": "قراءة مفتاح <strong>غير موجود</strong> لا تُسبّب panic أبدًا — بل تُعيد القيمة الصفرية لنوع القيمة (<code>0</code>، <code>\"\"</code>، <code>nil</code>، …). ولتمييز «غائب» عن «موجود لكنه يحمل القيمة الصفرية»، استخدم صيغة <strong>comma-ok</strong> ذات النتيجتين. أزِل المداخل بالأداة المدمجة <code>delete</code>، واطلب عدد المداخل بـ <code>len</code>:"
+ },
+ {
+  "en": "Under the hood: hashing into buckets",
+  "ar": "تحت الغطاء: التجزئة (hashing) داخل الـ buckets"
+ },
+ {
+  "en": "A map stores its entries in buckets. To find a key, the runtime hashes it, uses the low bits of the hash to pick a bucket, then scans that bucket’s handful of slots comparing keys. When the table gets too full (a rising load factor) it allocates a bigger bucket array and grows incrementally, rehashing entries as you touch them. Three practical consequences:",
+  "ar": "تخزّن الـ map مداخلها في <strong>buckets</strong>. وللعثور على مفتاح، يُجزّئه (hashes) زمن التشغيل، ويستخدم البتات الدنيا من الـ hash لاختيار bucket، ثم يمسح الخانات القليلة في ذلك الـ bucket مقارنًا المفاتيح. وحين يصبح الجدول ممتلئًا أكثر من اللازم (<em>عامل تحميل (load factor)</em> مرتفع) يخصّص مصفوفة buckets أكبر و<strong>ينمو</strong> تدريجيًا، مُعيدًا تجزئة المداخل كلما لمستها. ثلاث نتائج عملية:"
+ },
+ {
+  "en": "Cost is amortized, not guaranteed. Lookups are O(1) on average; an unlucky operation that triggers growth is slower. For latency-sensitive code, pre-size with make(map[K]V, hint) so growth happens up front.",
+  "ar": "<strong>الكلفة مُستهلَكة (amortized)، لا مضمونة.</strong> البحث هو O(1) <em>في المتوسط</em>؛ والعملية سيّئة الحظ التي تُطلق نموًا تكون أبطأ. للشيفرة الحسّاسة للكُمون (latency)، حدّد الحجم مسبقًا بـ <code>make(map[K]V, hint)</code> ليحدث النمو في البداية."
+ },
+ {
+  "en": "Pointers into a map are forbidden. Because growth moves entries to new memory, the value slot has no stable address — which is exactly why &m[k] is a compile error (see the gotcha below).",
+  "ar": "<strong>المؤشّرات إلى داخل الـ map ممنوعة.</strong> لأن النمو ينقل المداخل إلى ذاكرة جديدة، فإن خانة القيمة لا عنوان ثابت لها — وهذا بالضبط سبب أن <code>&amp;m[k]</code> خطأ في الترجمة (compile error) (انظر الفخّ أدناه)."
+ },
+ {
+  "en": "Iteration order is randomized by design. The runtime starts each range at a random bucket so you can never accidentally depend on order.",
+  "ar": "<strong>ترتيب التكرار عشوائي بالتصميم.</strong> يبدأ زمن التشغيل كل <code>range</code> عند bucket عشوائي كي لا تعتمد على الترتيب بالخطأ أبدًا."
+ },
+ {
+  "en": "For how hashing, bucketing, collisions, and resizing actually work — plus the full cost model — see the DSA track’s hash tables.",
+  "ar": "لمعرفة كيف تعمل التجزئة (hashing) والتقسيم إلى buckets والتصادمات (collisions) وإعادة التحجيم فعليًا — إضافةً إلى نموذج الكلفة الكامل — انظر <a href=\"/dsa/hash-tables/\">hash tables</a> في مسار DSA."
+ },
+ {
+  "en": "Word count: comma-ok and deterministic output",
+  "ar": "عدّ الكلمات: comma-ok وخَرْج حتمي"
+ },
+ {
+  "en": "range over a map yields key and value in randomized order — it changes between runs of the same program, on purpose. So whenever output must be stable (tests, golden files, anything a human reads), collect the keys, sort them, and iterate the sorted slice:",
+  "ar": "<code>range</code> فوق map يُنتج المفتاح والقيمة بترتيب <strong>عشوائي</strong> — يتغيّر بين تشغيلات البرنامج نفسه، عن قصد. لذا كلما وجب أن يكون الخَرْج مستقرًا (الاختبارات، الملفات الذهبية (golden files)، أي شيء يقرؤه إنسان)، اجمع المفاتيح ورتّبها وكرّر فوق الـ slice المرتّبة:"
+ },
+ {
+  "en": "Sets and maps of slices",
+  "ar": "المجموعات (sets) وخرائط الـ slices"
+ },
+ {
+  "en": "Two patterns cover an enormous amount of real code. A map whose values are zero-size struct{} is the idiomatic set — it records presence and nothing else, so it costs only the keys. A map[K][]V is a multimap: it groups many values under one key, and append to a missing key Just Works because ranging/appending a nil slice is valid:",
+  "ar": "نمطان يغطّيان قدرًا هائلًا من الشيفرة الواقعية. الـ map التي قيمها <code>struct{}</code> صفرية الحجم هي الـ <strong>set</strong> الاصطلاحية — تُسجّل <em>الوجود</em> ولا شيء سواه، فتكلّف المفاتيح وحدها. أما <code>map[K][]V</code> فهي <strong>multimap</strong>: تجمع قيمًا كثيرة تحت مفتاح واحد، و<code>append</code> إلى مفتاح غير موجود يعمل ببساطة لأن المرور (ranging) على nil slice أو الإلحاق بها صالح:"
+ },
+ {
+  "en": "Which key types are allowed",
+  "ar": "أي أنواع المفاتيح مسموحة"
+ },
+ {
+  "en": "A map key must be comparable — usable with ==. That single rule decides everything:",
+  "ar": "يجب أن يكون مفتاح الـ map <strong>قابلًا للمقارنة (comparable)</strong> — قابلًا للاستخدام مع <code>==</code>. تلك القاعدة الواحدة تقرّر كل شيء:"
+ },
+ {
+  "en": "So an array of strings is a valid key but a slice of strings is not. If you genuinely need a slice-like key, convert it to a string (e.g. strings.Join) or to an array first. Two subtleties: a float64 key works but NaN != NaN, so a NaN key can never be found or deleted; and an interface key panics at runtime if the dynamic value turns out to be non-comparable (like a slice).",
+  "ar": "إذن <em>array</em> من السلاسل مفتاح صالح بينما <em>slice</em> من السلاسل ليست كذلك. وإن احتجت حقًّا مفتاحًا شبيهًا بالـ slice، فحوّله إلى string (مثلًا <code>strings.Join</code>) أو إلى array أولًا. دقيقتان: مفتاح <code>float64</code> يعمل لكن <code>NaN != NaN</code>، فمفتاح <code>NaN</code> لا يمكن العثور عليه أو حذفه أبدًا؛ ومفتاح interface يُسبّب panic في <em>زمن التشغيل</em> إن تبيّن أن القيمة الديناميكية غير قابلة للمقارنة (مثل slice)."
+ },
+ {
+  "en": "The nil map and the write panic",
+  "ar": "الـ nil map وـ panic الكتابة"
+ },
+ {
+  "en": "The zero value of a map type is nil — a map with no backing storage. You can read a nil map freely (every lookup returns the zero value, len is 0, ranging does nothing), but any write panics. This is a frequent source of “works in tests, panics in prod” bugs, so make the distinction muscle memory:",
+  "ar": "القيمة الصفرية لنوع map هي <code>nil</code> — map بلا تخزين داعم. تستطيع <strong>قراءة</strong> nil map بحرّية (كل بحث يُعيد القيمة الصفرية، و<code>len</code> يساوي 0، والمرور لا يفعل شيئًا)، لكن أي <strong>كتابة تُسبّب panic</strong>. وهذا مصدر متكرّر لأخطاء «يعمل في الاختبارات، يُسبّب panic في الإنتاج»، فاجعل التمييز عادةً راسخة:"
+ },
+ {
+  "en": "The lesson for API design: if a function returns a map the caller will write into, return an initialized empty map, not nil.",
+  "ar": "الدرس لتصميم الـ API: إن أعادت دالة map سيكتب فيها المُستدعِي، فأعِد map فارغة مُهيّأة، لا <code>nil</code>."
+ },
+ {
+  "en": "Concurrency: a plain map is not safe to share",
+  "ar": "التزامن (concurrency): الـ map العادية ليست آمنة للمشاركة"
+ },
+ {
+  "en": "A built-in map is not safe for concurrent use when at least one goroutine writes. Concurrent map writes (or a read racing a write) are detected by the runtime and crash the program with fatal error: concurrent map writes — this is deliberate and cannot be recovered. Two fixes:",
+  "ar": "الـ map المدمجة <strong>ليست</strong> آمنة للاستخدام المتزامن حين يكتب فيها goroutine واحد على الأقل. كتابات الـ map المتزامنة (أو قراءة تتسابق مع كتابة) يكتشفها زمن التشغيل و<strong>يُعطِّل البرنامج</strong> بـ <code>fatal error: concurrent map writes</code> — وهذا متعمَّد و<em>لا</em> يمكن التعافي منه. إصلاحان:"
+ },
+ {
+  "en": "A mutex (sync.Mutex / sync.RWMutex) guarding the map — the default choice. Wrap the map and its lock in a struct so every access goes through a locked method. See the sync package.",
+  "ar": "<strong>الـ mutex</strong> (<code>sync.Mutex</code> / <code>sync.RWMutex</code>) يحرس الـ map — الخيار الافتراضي. غلّف الـ map وقفلها في struct بحيث يمرّ كل وصول عبر دالة مقفولة. انظر <a href=\"/concurrency/sync-package/\">حزمة sync</a>."
+ },
+ {
+  "en": "sync.Map — a specialized concurrent map for two narrow workloads: keys written once and read many times, or disjoint key sets per goroutine. It trades the type safety of map[K]V (its API is any-typed) for lock-free reads. For general read-write sharing, a plain map plus an RWMutex is usually simpler and faster.",
+  "ar": "<strong><code>sync.Map</code></strong> — map متزامنة متخصّصة لحملي عمل ضيّقين: مفاتيح تُكتب مرة وتُقرأ مرارًا، أو مجموعات مفاتيح منفصلة لكل goroutine. تُضحّي بأمان النوع في <code>map[K]V</code> (واجهتها من نوع <code>any</code>) مقابل قراءات بلا أقفال (lock-free). للمشاركة العامة قراءةً وكتابةً، تكون map عادية مع <code>RWMutex</code> أبسط وأسرع عادةً."
+ },
+ {
+  "en": "Read-only sharing after construction needs no synchronization: once a map stops being written, any number of goroutines may read it concurrently. The trouble is only concurrent writes — see race conditions.",
+  "ar": "المشاركة للقراءة فقط بعد الإنشاء لا تحتاج تزامنًا (synchronization): متى توقّفت الكتابة في map، جاز لأي عدد من الـ goroutines قراءتها بالتوازي. المشكلة فقط في الكتابات <em>المتزامنة</em> — انظر <a href=\"/concurrency/race-conditions/\">race conditions</a>."
+ },
+ {
+  "en": "The maps package (Go 1.21+)",
+  "ar": "حزمة <code>maps</code> (Go 1.21+)"
+ },
+ {
+  "en": "The standard maps package adds the operations the language leaves out. Note that in Go 1.23+ maps.Keys and maps.Values return an iterator (iter.Seq), not a slice — collect with slices.Collect and slices.Sort it when you need order:",
+  "ar": "تضيف حزمة <code>maps</code> القياسية العمليات التي تتركها اللغة. لاحظ أنه في Go 1.23+ تُعيد <code>maps.Keys</code> و<code>maps.Values</code> <strong>مُكرِّرًا (iterator)</strong> (<code>iter.Seq</code>)، لا slice — اجمعه بـ <code>slices.Collect</code> ورتّبه بـ <code>slices.Sort</code> حين تحتاج الترتيب:"
+ },
+ {
+  "en": "Also handy: maps.Copy(dst, src) merges entries, and maps.DeleteFunc(m, pred) removes matching keys. Clone and Copy are shallow — if V is a slice or pointer, both maps share the pointed-to data.",
+  "ar": "ومفيد أيضًا: <code>maps.Copy(dst, src)</code> يدمج المداخل، و<code>maps.DeleteFunc(m, pred)</code> يزيل المفاتيح المطابِقة. و<code>Clone</code> و<code>Copy</code> <strong>سطحيّان (shallow)</strong> — إن كان <code>V</code> slice أو مؤشّرًا، تتشارك كلتا الـ maps البيانات المُشار إليها."
+ },
+ {
+  "en": "When to reach for a map",
+  "ar": "متى تلجأ إلى الـ map"
+ },
+ {
+  "en": "Use a map for keyed lookup, deduplication (a set), counting/grouping, caches, and any “find by id” access where you don’t care about order.",
+  "ar": "<strong>استخدم map</strong> للبحث بالمفتاح، وإزالة التكرار (set)، والعدّ/التجميع، والـ caches، وأي وصول من نوع «اعثر بالمعرّف (id)» لا تهتم فيه بالترتيب."
+ },
+ {
+  "en": "Use a slice instead when order matters, when you’ll iterate far more than you look up, or when the collection is tiny — a linear scan of a few elements beats a map’s hashing overhead and uses less memory.",
+  "ar": "<strong>استخدم <a href=\"/fundamentals/slices/\">slice</a> بدلًا منها</strong> حين يهمّ الترتيب، أو حين تكرّر أكثر بكثير مما تبحث، أو حين تكون المجموعة صغيرة جدًّا — فمسحٌ خطّي لبضعة عناصر يتفوّق على كلفة التجزئة (hashing) في الـ map ويستهلك ذاكرة أقل."
+ },
+ {
+  "en": "Reach for a struct when the set of fields is fixed and known at compile time; a map with string keys for fixed fields throws away type checking.",
+  "ar": "<strong>الجأ إلى <a href=\"/fundamentals/structs/\">struct</a></strong> حين تكون مجموعة الحقول ثابتة ومعروفة وقت الترجمة (compile time)؛ فالـ map بمفاتيح string لحقول ثابتة تُهدر فحص النوع (type checking)."
+ },
+ {
+  "en": "⚠️ You can't take the address of a map element",
+  "ar": "<span>⚠️ لا يمكنك أخذ عنوان عنصر في map</span>"
+ },
+ {
+  "en": "A map value isn’t addressable, so &m[k] is a compile error and m[k].Field = x won’t compile when the value is a struct — the map hands back a copy. To update a struct in a map, read it out, change the copy, and write it back: v := m[k]; v.Field = x; m[k] = v. (Or store pointers: map[K]*T, then m[k].Field = x works because you’re mutating through the pointer.) The root cause is the same one from the internals section: growth relocates entries, so an element has no stable address to point at.",
+  "ar": "قيمة الـ map ليست قابلة للعنونة (addressable)، فـ <code>&amp;m[k]</code> خطأ في الترجمة (compile error)، و<code>m[k].Field = x</code> لن تُترجَم حين تكون القيمة struct — فالـ map تُعيد <em>نسخة</em>. ولتحديث struct داخل map، اقرأها وغيّر النسخة وأعِد كتابتها: <code>v := m[k]; v.Field = x; m[k] = v</code>. (أو خزّن مؤشّرات: <code>map[K]*T</code>، عندئذٍ تعمل <code>m[k].Field = x</code> لأنك تُعدّل عبر المؤشّر.) والسبب الجذري هو نفسه من قسم البنية الداخلية: النمو يُعيد توطين المداخل، فلا عنوان ثابت لعنصرٍ كي تشير إليه."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "Reading from a nil map is safe — writing to one is not. This program compiles fine and then dies at runtime. Edit it until Run & check matches the expected output.",
+  "ar": "القراءة من map من نوع nil آمنة — أما الكتابة فيها فليست كذلك. هذا البرنامج يُترجَم دون شكوى ثم يموت وقت التشغيل. عدِّله حتى يطابق <strong>Run &amp; check</strong> المخرَج المتوقَّع."
+ },
+ {
+  "en": "Next: text up close, bytes and runes and UTF-8 — strings & runes.",
+  "ar": "التالي: النصّ عن قُرب، البايتات (bytes) والـ runes وـ UTF-8 — <a href=\"/fundamentals/strings-and-runes/\">strings &amp; runes</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does `v, ok := m[key]` give you when the key is absent?",
+  "ar": " 1.\n<span>ماذا يعطيك `v, ok := m[key]` حين يكون المفتاح غائبًا؟</span> "
+ },
+ {
+  "en": "v is the value type's zero value and ok is false",
+  "ar": " <span>v هي القيمة الصفرية لنوع القيمة وok تساوي false</span> "
+ },
+ {
+  "en": "It panics",
+  "ar": " <span>يُسبّب panic</span> "
+ },
+ {
+  "en": "v is nil and ok is true",
+  "ar": " <span>v تساوي nil وok تساوي true</span> "
+ },
+ {
+  "en": "An error value",
+  "ar": " <span>قيمة خطأ (error)</span> "
+ },
+ {
+  "en": "Reading a missing key never panics — it returns the value type's zero value. The two-result \"comma-ok\" form (`v, ok := m[k]`) tells you whether the key was actually present, which you can't tell from the value alone (the stored value might itself be the zero value).",
+  "ar": "<span>قراءة مفتاح غير موجود لا تُسبّب panic أبدًا — بل تُعيد القيمة الصفرية لنوع القيمة. صيغة \"comma-ok\" ذات النتيجتين (`v, ok := m[k]`) تخبرك بما إذا كان المفتاح موجودًا فعلًا، وهو ما لا تستطيع معرفته من القيمة وحدها (فالقيمة المخزّنة قد تكون نفسها القيمة الصفرية).</span>"
+ },
+ {
+  "en": "2.What order does `for k, v := range m` visit a map's entries in?",
+  "ar": " 2.\n<span>بأي ترتيب يزور `for k, v := range m` مداخل map؟</span> "
+ },
+ {
+  "en": "Randomized — the order is unspecified and intentionally varies between runs",
+  "ar": " <span>عشوائي — الترتيب غير محدّد ويتغيّر عمدًا بين التشغيلات</span> "
+ },
+ {
+  "en": "Insertion order",
+  "ar": " <span>ترتيب الإدراج</span> "
+ },
+ {
+  "en": "Sorted by key",
+  "ar": " <span>مرتّب بالمفتاح</span> "
+ },
+ {
+  "en": "Always the same fixed order",
+  "ar": " <span>الترتيب الثابت نفسه دائمًا</span> "
+ },
+ {
+  "en": "Go deliberately randomizes map iteration order so you never accidentally depend on it. For deterministic output, collect the keys into a slice, sort it, then iterate the sorted keys.",
+  "ar": "<span>يُعشوِئ Go ترتيب تكرار الـ map عمدًا كي لا تعتمد عليه بالخطأ أبدًا. للحصول على خَرْج حتمي، اجمع المفاتيح في slice ورتّبها ثم كرّر فوق المفاتيح المرتّبة.</span>"
+ },
+ {
+  "en": "3.Why is `map[string]struct{}` a common idiom for a set?",
+  "ar": " 3.\n<span>لماذا يُعدّ `map[string]struct{}` اصطلاحًا شائعًا للـ set؟</span> "
+ },
+ {
+  "en": "The empty struct uses zero storage, so you pay only for keys — membership is `_, ok := set[x]`",
+  "ar": " <span>الـ struct الفارغة تستخدم تخزينًا صفريًا، فلا تدفع إلا ثمن المفاتيح — والعضوية هي `_, ok := set[x]`</span> "
+ },
+ {
+  "en": "It's the only type allowed as a map value",
+  "ar": " <span>إنه النوع الوحيد المسموح كقيمة map</span> "
+ },
+ {
+  "en": "struct{} makes lookups faster than other value types",
+  "ar": " <span>struct{} يجعل البحث أسرع من أنواع القيم الأخرى</span> "
+ },
+ {
+  "en": "It automatically removes duplicates from slices",
+  "ar": " <span>يزيل التكرارات من الـ slices تلقائيًا</span> "
+ },
+ {
+  "en": "A set only needs to record presence, not a value. `struct{}` occupies zero bytes, so `map[T]struct{}` stores keys with no per-entry value overhead. Check membership with the comma-ok form. (Using `map[T]bool` works too, just with a wasted byte per entry.)",
+  "ar": "<span>الـ set يحتاج فقط إلى تسجيل الوجود، لا قيمة. و`struct{}` يشغل صفر بايت، فـ `map[T]struct{}` يخزّن المفاتيح بلا عبء قيمة لكل مدخل. تحقّق من العضوية بصيغة comma-ok. (واستخدام `map[T]bool` يعمل أيضًا، لكن ببايت مهدور لكل مدخل.)</span>"
+ },
+ {
+  "en": "4.What happens when you WRITE to a nil map (`var m map[string]int; m[\"x\"] = 1`)?",
+  "ar": " 4.\n<span>ماذا يحدث حين تكتب في nil map (`var m map[string]int; m[\"x\"] = 1`)؟</span> "
+ },
+ {
+  "en": "It panics at runtime with \"assignment to entry in nil map\"",
+  "ar": " <span>يُسبّب panic في زمن التشغيل بـ \"assignment to entry in nil map\"</span> "
+ },
+ {
+  "en": "It silently does nothing",
+  "ar": " <span>لا يفعل شيئًا بصمت</span> "
+ },
+ {
+  "en": "It auto-initializes the map and stores the value",
+  "ar": " <span>يُهيّئ الـ map تلقائيًا ويخزّن القيمة</span> "
+ },
+ {
+  "en": "It's a compile error",
+  "ar": " <span>إنه خطأ في الترجمة (compile error)</span> "
+ },
+ {
+  "en": "A nil map has no backing storage. Reading it is fine (you get zero values and ok=false), but any write panics. You must `make` the map — or use a literal — before storing into it. This is why functions that return maps should return an initialized empty map, not nil, if the caller will write to it.",
+  "ar": "<span>الـ nil map لا تخزين داعم لها. قراءتها سليمة (تحصل على قيم صفرية وok=false)، لكن أي كتابة تُسبّب panic. يجب أن تُنشئ الـ map بـ `make` — أو تستخدم literal — قبل التخزين فيها. لهذا ينبغي للدوال التي تُعيد maps أن تُعيد map فارغة مُهيّأة، لا nil، إن كان المُستدعِي سيكتب فيها.</span>"
+ },
+ {
+  "en": "5.Which of these can NOT be used as a map key type?",
+  "ar": " 5.\n<span>أيٌّ من هذه لا يمكن استخدامه كنوع مفتاح map؟</span> "
+ },
+ {
+  "en": "[]string — slices are not comparable, so they can't be keys",
+  "ar": " <span>[]string — الـ slices ليست قابلة للمقارنة، فلا يمكن أن تكون مفاتيح</span> "
+ },
+ {
+  "en": "string",
+  "ar": " <span>string</span> "
+ },
+ {
+  "en": "A struct of comparable fields",
+  "ar": " <span>struct من حقول قابلة للمقارنة</span> "
+ },
+ {
+  "en": "int or a pointer",
+  "ar": " <span>int أو مؤشّر</span> "
+ },
+ {
+  "en": "A map key type must be comparable with `==`. That rules out slices, maps, and functions (using one as a key is a compile error). Strings, numbers, booleans, pointers, channels, interfaces, and arrays/structs built only from comparable parts are all fine. An array of strings works as a key; a slice of strings does not.",
+  "ar": "<span>يجب أن يكون نوع مفتاح الـ map قابلًا للمقارنة بـ `==`. وهذا يستبعد الـ slices والـ maps والدوال (استخدام إحداها كمفتاح خطأ في الترجمة). أما السلاسل والأعداد والقيم المنطقية والمؤشّرات والقنوات والواجهات والـ arrays/structs المبنية فقط من أجزاء قابلة للمقارنة فكلها سليمة. array من السلاسل يعمل كمفتاح؛ slice من السلاسل لا يعمل.</span>"
+ }
 ]

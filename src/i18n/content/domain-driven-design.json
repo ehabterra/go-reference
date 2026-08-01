@@ -1,1 +1,226 @@
-["<span>🗺️ تشبيه</span>","معظم العلل أخطاء ترجمة. يقول خبير العمل «حين تنقضي وثيقة تأمين، أوقِف فوترتها»؛ وبعد ثلاث مناولات يصير في الكود <code>if status == 2</code> مدفونٌ في خدمة، ولا أحد يذكر أن <code>2</code> تعني «منقضية». التصميم المُوجَّه بالمجال يسدّ تلك الفجوة: الكود يتكلّم <em>اللغة نفسها</em> التي يتكلّمها العمل — فهناك <code>Policy</code> بمنهج <code>Lapse()</code> — بحيث يصير النموذج في ذهنك، والحديث في الاجتماع، والأنواع في المستودع شيئًا واحدًا.","التصميم المُوجَّه بالمجال في فكرة واحدة","<strong>التصميم المُوجَّه بالمجال</strong> (Eric Evans، 2003) هو نمذجة البرمجيّات حول <strong>مجال العمل</strong> لا حول قاعدة البيانات أو إطار العمل. وأثمن ممارساته هي <strong>اللغة الجامعة (ubiquitous language)</strong>: مفرداتٌ مشتركةٌ واحدةٌ يستعملها خبراء المجال <em>وكذلك</em> الكود، فلا تُفقَد ترجمةٌ بينهما. اقرأ تفصيلًا في <a href=\"https://martinfowler.com/tags/domain%20driven%20design.html\" target=\"_blank\" rel=\"noopener\">كتابات Martin Fowler عن DDD</a> وكتاب Evans؛ وهذه الصفحة توجيهٌ بنكهة Go.","اللبِنات الأساسية","<strong>الكيان (Entity)</strong> — له هويّة مميّزة تبقى عبر التغيير (يبقى <code>User</code> المستخدم نفسه مع تغيُّر بريده). يُساوى بالمعرّف.","<strong>كائن القيمة (Value Object)</strong> — يُعرَّف <em>فقط</em> بصفاته، قابلٌ للتبادل ويُفضَّل أن يكون <strong>غير قابل للتغيير</strong> (<code>Money</code>، <code>Email</code>، <code>DateRange</code>). يُساوى بالقيمة.","<strong>السياق المحدود (Bounded Context)</strong> — حدٌّ يبقى داخله النموذج و<a href=\"/glossary/\">اللغة الجامعة</a> متّسقَين؛ والكلمة نفسها قد تعني أشياء مختلفة في سياقات مختلفة.","<strong><a href=\"/architecture/aggregates-and-repositories/\">التجميعة (Aggregate)</a></strong> — عنقودٌ من الكائنات له <strong>جذرٌ</strong> واحد يحرس ثوابت العنقود. (له صفحته.)","شاهِده: كائن قيمة بثوابت","نمذجة <code>Money</code> كنوع — لا كـ <code>int</code>/<code>float64</code> عاريَين — تضع القواعد في مكان واحد: غير قابل للتغيير، يُتحقَّق منه عند الإنشاء، ويرفض خلط العملات. وهذا يعمل هنا:","<code>float64</code> عارٍ لا عملة له، ولا قواعد تقريب، ويتيح جمع دولار إلى يورو. نوع <code>Money</code> يجعل الحالات غير المشروعة غير قابلة للتمثيل — فالمترجِم والمُنشئ يفرضان قواعد المجال. تلك أرخص عادات DDD وأعلاها قيمة.","السياقات المحدودة تُبقي النماذج صادقة","الكلمة نفسها تعني أشياء مختلفة لأجزاء العمل المختلفة. «العميل» في <strong>المبيعات</strong> عميلٌ محتمَل بمرحلةٍ في خطّ الأنابيب؛ وفي <strong>الفوترة</strong> حسابٌ بفواتير ووسيلة دفع. وفرضُ بنية <code>Customer</code> مشتركة واحدة على النظام كلّه يُنتج نموذجًا منتفخًا متناقضًا. السياق المحدود يقول: <em>داخل هذا الحدّ</em>، <code>Customer</code> يعني هذا. في Go، تنعكس السياقات عادةً على <strong>الحِزَم</strong> (في <a href=\"/architecture/modular-monolith-vs-microservices/\">وحدة متراصّة معيارية</a>) أو على <strong>الخدمات</strong>.","<span>🐹 اقطف المكاسب الرخيصة في كل مكان، والأنماط الثقيلة بانتقاء</span>","عادتان من DDD لا تكلّفان شيئًا تقريبًا وتثمران في <em>أيّ</em> قاعدة كود Go: تكلّم <strong>اللغة الجامعة</strong> (سمِّ الأنواع والمناهج والحِزَم بأسماء مفاهيم المجال، لا <code>Manager</code>/<code>Helper</code>/<code>Data</code>)، ونمذِج <strong>كائنات القيمة</strong> كأنواع حقيقية (<code>Email</code>، <code>Money</code>، <code>UserID</code>) كي تعيش الثوابت في مكان واحد ويلتقط المترجِم سوء الاستعمال. نظام أنواع Go وبنياته الصغيرة تجعل كائنات القيمة شبه مجّانية. واحتفِظ بالأنماط التكتيكية الأثقل — <a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a> — لأجزاء المجال المعقّدة حقًّا.","<span>⚠️ DDD للمجالات المعقّدة، لا لكل تطبيق</span>","عُدّة DDD الكاملة — التجميعات، والمستودعات، وأحداث المجال، وخرائط السياقات المحدودة — عبءٌ، ولا تستحقّ إلا حيث يكون <em>منطق العمل</em> هو الجزء الصعب (التأمين، اللوجستيّات، التداول). أمّا تطبيق CRUD بسيط، أو أداة إدارة، أو سباكة بنية تحتية، فتلك المراسم تدفن الكود البسيط تحت طبقات وتوجيهٍ غير مباشر بلا فائدة تُذكر. تنبيه نمط مضادّ: «نموذج مجال هزيل» — كياناتٌ مجرّد أكياس getters/setters وكل المنطق في أصناف خدمة منتفخة — يأخذ بنية DDD بلا قيمتها. ضَع السلوك <em>على النموذج</em>، أو لا تتكبّد DDD أصلًا.","انظر أيضًا","<a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a> — فرض الثوابت والإبقاء.","<a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a> — إبقاء المجال خاليًا من الإدخال/الإخراج.","<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة (سحابة)</a> — السياقات المحدودة كحدود خدمات.","<a href=\"/glossary/\">المسرد: DDD والسياق المحدود</a> — تعريفات سريعة وروابط خارجية.","التالي: عنقدة الكيانات وحماية ثوابتها — <a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما هي «اللغة الجامعة (ubiquitous language)» في DDD؟</span> "," <span>مفرداتٌ مشتركةٌ واحدة — يستعملها خبراء المجال وكذلك الكود — فيستعمل النموذجُ والمحادثاتُ والأنواعُ المصطلحاتِ نفسها</span> "," <span>لغة برمجة يجب أن يستعملها الجميع في الفريق</span> "," <span>الإنجليزية كلغة افتراضية لكل الكود</span> "," <span>لغةٌ خاصّة بالمجال (DSL) تخترعها للإعداد</span> ","<span>اللغة الجامعة هي مفردات المجال المشتركة للفريق، تُستعمَل باتّساق من خبراء العمل وفي الكود نفسه (أنواع ومناهج وحِزَم تُسمّى بأسماء مفاهيم المجال). حين يقول محلّلٌ «تنقضي وثيقة»، يوجد نوع Policy بمنهج Lapse(). سدّ الفجوة بين كيف يتكلّم العمل وكيف يُكتَب الكود هو قلب DDD — فهو يقتل أخطاء الترجمة التي تُفرِخ العلل.</span>"," 2.\n<span>ما الفرق بين الكيان (Entity) وكائن القيمة (Value Object)؟</span> "," <span>الكيان له هويّة مميّزة تبقى عبر التغييرات (مستخدمٌ بمعرّف)؛ وكائن القيمة يُعرَّف فقط بصفاته وقابلٌ للتبادل/غير قابل للتغيير (Money، مدًى زمنيّ)</span> "," <span>الكيانات بنياتٌ (structs)؛ وكائنات القيمة واجهاتٌ (interfaces)</span> "," <span>الكيانات تُخزَّن في قاعدة بيانات؛ وكائنات القيمة لا تُخزَّن أبدًا</span> "," <span>هما الشيء نفسه</span> ","<span>الكيان يُتعقَّب بالهويّة: مستخدمان بالاسم نفسه يبقيان مستخدمَين مختلفَين، ويبقى المستخدم الكيان نفسه مع تغيُّر حقوله. وكائن القيمة لا هويّة له — يُعرَّف كليًّا بقيمه، فـ Money{5,USD} اثنان متساويان وقابلان للتبادل، ويُفضَّل جعله غير قابل للتغيير. ونمذجة كائنات القيمة (Money، Email، DateRange) كأنواعها الخاصّة — لا كسلاسل/أعداد عارية — من أكبر مكاسب DDD العملية.</span>"," 3.\n<span>ماذا يحدّ السياق المحدود؟</span> "," <span>حدٌّ يبقى داخله نموذج المجال ولغته الجامعة متّسقَين — والكلمة نفسها قد تعني أشياء مختلفة في سياقات مختلفة</span> "," <span>الحجم الأقصى لحزمة Go</span> "," <span>نطاق معاملة قاعدة بيانات</span> "," <span>الحدّ الشبكيّ لخدمة مصغّرة</span> ","<span>السياق المحدود حيث يصمد نموذجٌ واحد ولغته باتّساق. «العميل» في سياق المبيعات (عميل محتمل بمرحلة في خطّ الأنابيب) نموذجٌ مختلف عن «العميل» في الفوترة (حساب بفواتير). وفرضُ نموذج عملاق مشترك واحد على العمل كلّه يُنتج فوضى متشابكة؛ والسياقات المحدودة الصريحة تتيح لكل جزء أن ينمذج مفهومه. وكثيرًا ما تنعكس السياقات على حِزَم أو وحدات أو خدمات.</span>"," 4.\n<span>لماذا تنمذِج Money كنوع كائن-قيمة خاصّ به بدل float64 أو int؟</span> "," <span>يفرض الثوابت والوحدات في مكان واحد (العملة، منع السالب حيث يُمنع، التقريب)، ويمنع خلط العملات، ويعطي المفهوم اسمًا — فالأعداد العارية لا تحمل قواعد</span> "," <span>يجعل الحساب أسرع</span> "," <span>لأن float64 لا يستطيع تمثيل المال إطلاقًا</span> "," <span>لأن Go تتطلّب نوعًا لكل قيمة</span> ","<span>مبلغ float64 لا عملة له، ولا قواعد تقريب، ويتيح أن تجمع — بالغلط — دولارًا إلى يورو أو تخزّن سعرًا سالبًا. كائن القيمة Money يحمل المبلغ+العملة، ويتحقّق عند الإنشاء، ويكشف عمليّات آمنة (Add يُعيد خطأً عند عدم تطابق العملة)، وهو غير قابل للتغيير — فتعيش القواعد في مكان واحد ويوقف المترجِم سوء الاستعمال. (وأيضًا: استعمل وحداتٍ صغرى صحيحة أو نوعًا عشريًّا، لا float أبدًا، للمال الحقيقيّ.)</span>"," 5.\n<span>متى لا تستحقّ مراسم DDD الكاملة؟</span> "," <span>لبرمجيّات CRUD البسيطة أو ذات التركيز التقنيّ قليلة تعقيد العمل — يفوق عبءُ النمذجة الفائدة</span> "," <span>كلما كان الفريق كبيرًا</span> "," <span>كلما استعملت قاعدة بيانات</span> "," <span>DDD يستحقّ دائمًا في كل مكان</span> ","<span>يثمر DDD حيث يكون منطق العمل معقّدًا ومركزيًّا (التأمين، اللوجستيّات، التمويل) — فانضباط النمذجة يروّض ذلك التعقيد. أمّا تطبيق CRUD، أو غلافٌ رقيق فوق قاعدة بيانات، أو كود بنية تحتية، فآليّة التجميعات/المستودعات/السياقات تضيف مراسم بلا عائد يُذكر. اقطف المكاسب الرخيصة في كل مكان (اللغة الجامعة، كائنات القيمة)، واحتفِظ بالأنماط التكتيكية الثقيلة للمجالات المعقّدة حقًّا.</span>"]
+[
+ {
+  "en": "🗺️ Analogy",
+  "ar": "<span>🗺️ تشبيه</span>"
+ },
+ {
+  "en": "Most bugs are translation errors. A business expert says “when a policy lapses, stop billing it”; three handoffs later the code has an if status == 2 buried in a service, and nobody remembers that 2 means lapsed. Domain-Driven Design closes that gap: the code speaks the same language as the business — there’s a Policy with a Lapse() method — so the model in your head, the conversation in the meeting, and the types in the repo are one and the same.",
+  "ar": "معظم العلل أخطاء ترجمة. يقول خبير العمل «حين تنقضي وثيقة تأمين، أوقِف فوترتها»؛ وبعد ثلاث مناولات يصير في الكود <code>if status == 2</code> مدفونٌ في خدمة، ولا أحد يذكر أن <code>2</code> تعني «منقضية». التصميم المُوجَّه بالمجال يسدّ تلك الفجوة: الكود يتكلّم <em>اللغة نفسها</em> التي يتكلّمها العمل — فهناك <code>Policy</code> بمنهج <code>Lapse()</code> — بحيث يصير النموذج في ذهنك، والحديث في الاجتماع، والأنواع في المستودع شيئًا واحدًا."
+ },
+ {
+  "en": "DDD in one idea",
+  "ar": "التصميم المُوجَّه بالمجال في فكرة واحدة"
+ },
+ {
+  "en": "Domain-Driven Design (Eric Evans, 2003) is about modeling software around the business domain rather than around the database or the framework. Its single most valuable practice is the ubiquitous language: one shared vocabulary used by domain experts and in the code, so there’s no lossy translation between them. Read it deeper at Martin Fowler’s DDD writing and Evans’s book; this page is the Go-flavored orientation.",
+  "ar": "<strong>التصميم المُوجَّه بالمجال</strong> (Eric Evans، 2003) هو نمذجة البرمجيّات حول <strong>مجال العمل</strong> لا حول قاعدة البيانات أو إطار العمل. وأثمن ممارساته هي <strong>اللغة الجامعة (ubiquitous language)</strong>: مفرداتٌ مشتركةٌ واحدةٌ يستعملها خبراء المجال <em>وكذلك</em> الكود، فلا تُفقَد ترجمةٌ بينهما. اقرأ تفصيلًا في <a href=\"https://martinfowler.com/tags/domain%20driven%20design.html\" target=\"_blank\" rel=\"noopener\">كتابات Martin Fowler عن DDD</a> وكتاب Evans؛ وهذه الصفحة توجيهٌ بنكهة Go."
+ },
+ {
+  "en": "The building blocks",
+  "ar": "اللبِنات الأساسية"
+ },
+ {
+  "en": "Entity — has a distinct identity that persists through change (a User is the same user as its email changes). Equal by ID.",
+  "ar": "<strong>الكيان (Entity)</strong> — له هويّة مميّزة تبقى عبر التغيير (يبقى <code>User</code> المستخدم نفسه مع تغيُّر بريده). يُساوى بالمعرّف."
+ },
+ {
+  "en": "Value Object — defined only by its attributes, interchangeable and best made immutable (Money, Email, DateRange). Equal by value.",
+  "ar": "<strong>كائن القيمة (Value Object)</strong> — يُعرَّف <em>فقط</em> بصفاته، قابلٌ للتبادل ويُفضَّل أن يكون <strong>غير قابل للتغيير</strong> (<code>Money</code>، <code>Email</code>، <code>DateRange</code>). يُساوى بالقيمة."
+ },
+ {
+  "en": "Bounded Context — a boundary within which the model and ubiquitous language are consistent; the same word can mean different things in different contexts.",
+  "ar": "<strong>السياق المحدود (Bounded Context)</strong> — حدٌّ يبقى داخله النموذج و<a href=\"/glossary/\">اللغة الجامعة</a> متّسقَين؛ والكلمة نفسها قد تعني أشياء مختلفة في سياقات مختلفة."
+ },
+ {
+  "en": "Aggregate — a cluster of objects with one root that guards the cluster’s invariants. (Its own page.)",
+  "ar": "<strong><a href=\"/architecture/aggregates-and-repositories/\">التجميعة (Aggregate)</a></strong> — عنقودٌ من الكائنات له <strong>جذرٌ</strong> واحد يحرس ثوابت العنقود. (له صفحته.)"
+ },
+ {
+  "en": "See it: a Value Object with invariants",
+  "ar": "شاهِده: كائن قيمة بثوابت"
+ },
+ {
+  "en": "Modeling Money as a type — not a bare int/float64 — puts the rules in one place: it’s immutable, validated on construction, and refuses to mix currencies. This runs here:",
+  "ar": "نمذجة <code>Money</code> كنوع — لا كـ <code>int</code>/<code>float64</code> عاريَين — تضع القواعد في مكان واحد: غير قابل للتغيير، يُتحقَّق منه عند الإنشاء، ويرفض خلط العملات. وهذا يعمل هنا:"
+ },
+ {
+  "en": "A bare float64 has no currency, no rounding rules, and lets you add USD to EUR. The Money type makes the illegal states unrepresentable — the compiler and constructor enforce the domain rules. That’s DDD’s cheapest, highest-value habit.",
+  "ar": "<code>float64</code> عارٍ لا عملة له، ولا قواعد تقريب، ويتيح جمع دولار إلى يورو. نوع <code>Money</code> يجعل الحالات غير المشروعة غير قابلة للتمثيل — فالمترجِم والمُنشئ يفرضان قواعد المجال. تلك أرخص عادات DDD وأعلاها قيمة."
+ },
+ {
+  "en": "Bounded contexts keep models honest",
+  "ar": "السياقات المحدودة تُبقي النماذج صادقة"
+ },
+ {
+  "en": "The same word means different things to different parts of the business. “Customer” in Sales is a lead with a pipeline stage; in Billing it’s an account with invoices and a payment method. Forcing one shared Customer struct across the whole system produces a bloated, contradictory model. A bounded context says: within this boundary, Customer means this. In Go, contexts usually map to packages (in a modular monolith) or to services.",
+  "ar": "الكلمة نفسها تعني أشياء مختلفة لأجزاء العمل المختلفة. «العميل» في <strong>المبيعات</strong> عميلٌ محتمَل بمرحلةٍ في خطّ الأنابيب؛ وفي <strong>الفوترة</strong> حسابٌ بفواتير ووسيلة دفع. وفرضُ بنية <code>Customer</code> مشتركة واحدة على النظام كلّه يُنتج نموذجًا منتفخًا متناقضًا. السياق المحدود يقول: <em>داخل هذا الحدّ</em>، <code>Customer</code> يعني هذا. في Go، تنعكس السياقات عادةً على <strong>الحِزَم</strong> (في <a href=\"/architecture/modular-monolith-vs-microservices/\">وحدة متراصّة معيارية</a>) أو على <strong>الخدمات</strong>."
+ },
+ {
+  "en": "🐹 Take the cheap wins everywhere, the heavy patterns selectively",
+  "ar": "<span>🐹 اقطف المكاسب الرخيصة في كل مكان، والأنماط الثقيلة بانتقاء</span>"
+ },
+ {
+  "en": "Two DDD habits cost almost nothing and pay off in any Go codebase: speak the ubiquitous language (name types/methods/packages for domain concepts, not Manager/Helper/Data), and model value objects as real types (Email, Money, UserID) so invariants live in one place and the compiler catches misuse. Go’s type system and tiny structs make value objects almost free. Reserve the heavier tactical patterns — aggregates and repositories — for the parts of the domain that are genuinely complex.",
+  "ar": "عادتان من DDD لا تكلّفان شيئًا تقريبًا وتثمران في <em>أيّ</em> قاعدة كود Go: تكلّم <strong>اللغة الجامعة</strong> (سمِّ الأنواع والمناهج والحِزَم بأسماء مفاهيم المجال، لا <code>Manager</code>/<code>Helper</code>/<code>Data</code>)، ونمذِج <strong>كائنات القيمة</strong> كأنواع حقيقية (<code>Email</code>، <code>Money</code>، <code>UserID</code>) كي تعيش الثوابت في مكان واحد ويلتقط المترجِم سوء الاستعمال. نظام أنواع Go وبنياته الصغيرة تجعل كائنات القيمة شبه مجّانية. واحتفِظ بالأنماط التكتيكية الأثقل — <a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a> — لأجزاء المجال المعقّدة حقًّا."
+ },
+ {
+  "en": "⚠️ DDD is for complex domains, not every app",
+  "ar": "<span>⚠️ DDD للمجالات المعقّدة، لا لكل تطبيق</span>"
+ },
+ {
+  "en": "The full DDD toolkit — aggregates, repositories, domain events, bounded-context mapping — is overhead, and it’s only worth it where the business logic is the hard part (insurance, logistics, trading). For a CRUD app, an admin tool, or infrastructure plumbing, that ceremony buries simple code under layers and indirection for little benefit. Anti-pattern alert: an “anemic domain model” — entities that are just bags of getters/setters with all the logic in fat service classes — gets the structure of DDD with none of the value. Put the behavior on the model, or don’t bother with DDD at all.",
+  "ar": "عُدّة DDD الكاملة — التجميعات، والمستودعات، وأحداث المجال، وخرائط السياقات المحدودة — عبءٌ، ولا تستحقّ إلا حيث يكون <em>منطق العمل</em> هو الجزء الصعب (التأمين، اللوجستيّات، التداول). أمّا تطبيق CRUD بسيط، أو أداة إدارة، أو سباكة بنية تحتية، فتلك المراسم تدفن الكود البسيط تحت طبقات وتوجيهٍ غير مباشر بلا فائدة تُذكر. تنبيه نمط مضادّ: «نموذج مجال هزيل» — كياناتٌ مجرّد أكياس getters/setters وكل المنطق في أصناف خدمة منتفخة — يأخذ بنية DDD بلا قيمتها. ضَع السلوك <em>على النموذج</em>، أو لا تتكبّد DDD أصلًا."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Aggregates & repositories — enforcing invariants and persistence.",
+  "ar": "<a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a> — فرض الثوابت والإبقاء."
+ },
+ {
+  "en": "Hexagonal & clean architecture — keeping the domain free of I/O.",
+  "ar": "<a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a> — إبقاء المجال خاليًا من الإدخال/الإخراج."
+ },
+ {
+  "en": "Microservices basics (cloud) — bounded contexts as service boundaries.",
+  "ar": "<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة (سحابة)</a> — السياقات المحدودة كحدود خدمات."
+ },
+ {
+  "en": "Glossary: DDD & bounded context — quick definitions and external links.",
+  "ar": "<a href=\"/glossary/\">المسرد: DDD والسياق المحدود</a> — تعريفات سريعة وروابط خارجية."
+ },
+ {
+  "en": "Next: clustering entities and protecting their invariants — aggregates & repositories.",
+  "ar": "التالي: عنقدة الكيانات وحماية ثوابتها — <a href=\"/architecture/aggregates-and-repositories/\">التجميعات والمستودعات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the 'ubiquitous language' in DDD?",
+  "ar": " 1.\n<span>ما هي «اللغة الجامعة (ubiquitous language)» في DDD؟</span> "
+ },
+ {
+  "en": "A single shared vocabulary — used by domain experts AND in the code — so the model, conversations, and types all use the same terms",
+  "ar": " <span>مفرداتٌ مشتركةٌ واحدة — يستعملها خبراء المجال وكذلك الكود — فيستعمل النموذجُ والمحادثاتُ والأنواعُ المصطلحاتِ نفسها</span> "
+ },
+ {
+  "en": "A programming language everyone on the team must use",
+  "ar": " <span>لغة برمجة يجب أن يستعملها الجميع في الفريق</span> "
+ },
+ {
+  "en": "English as the default for all code",
+  "ar": " <span>الإنجليزية كلغة افتراضية لكل الكود</span> "
+ },
+ {
+  "en": "A DSL you invent for configuration",
+  "ar": " <span>لغةٌ خاصّة بالمجال (DSL) تخترعها للإعداد</span> "
+ },
+ {
+  "en": "The ubiquitous language is the team's shared domain vocabulary, used consistently by business experts and in the code itself (types, methods, packages named for domain concepts). When an analyst says 'a Policy lapses', there's a Policy type with a Lapse() method. Closing the gap between how the business talks and how the code is written is the heart of DDD — it kills the translation errors that breed bugs.",
+  "ar": "<span>اللغة الجامعة هي مفردات المجال المشتركة للفريق، تُستعمَل باتّساق من خبراء العمل وفي الكود نفسه (أنواع ومناهج وحِزَم تُسمّى بأسماء مفاهيم المجال). حين يقول محلّلٌ «تنقضي وثيقة»، يوجد نوع Policy بمنهج Lapse(). سدّ الفجوة بين كيف يتكلّم العمل وكيف يُكتَب الكود هو قلب DDD — فهو يقتل أخطاء الترجمة التي تُفرِخ العلل.</span>"
+ },
+ {
+  "en": "2.What's the difference between an Entity and a Value Object?",
+  "ar": " 2.\n<span>ما الفرق بين الكيان (Entity) وكائن القيمة (Value Object)؟</span> "
+ },
+ {
+  "en": "An Entity has a distinct identity that persists through changes (a User with an ID); a Value Object is defined only by its attributes and is interchangeable/immutable (Money, a Date range)",
+  "ar": " <span>الكيان له هويّة مميّزة تبقى عبر التغييرات (مستخدمٌ بمعرّف)؛ وكائن القيمة يُعرَّف فقط بصفاته وقابلٌ للتبادل/غير قابل للتغيير (Money، مدًى زمنيّ)</span> "
+ },
+ {
+  "en": "Entities are structs; value objects are interfaces",
+  "ar": " <span>الكيانات بنياتٌ (structs)؛ وكائنات القيمة واجهاتٌ (interfaces)</span> "
+ },
+ {
+  "en": "Entities are stored in a database; value objects never are",
+  "ar": " <span>الكيانات تُخزَّن في قاعدة بيانات؛ وكائنات القيمة لا تُخزَّن أبدًا</span> "
+ },
+ {
+  "en": "They are the same thing",
+  "ar": " <span>هما الشيء نفسه</span> "
+ },
+ {
+  "en": "An Entity is tracked by identity: two Users with the same name are still different users, and a User stays the same entity as its fields change. A Value Object has no identity — it's defined wholly by its values, so two Money{5,USD} are equal and interchangeable, and it's best made immutable. Modeling value objects (Money, Email, DateRange) as their own types — not bare strings/ints — is one of DDD's biggest practical wins.",
+  "ar": "<span>الكيان يُتعقَّب بالهويّة: مستخدمان بالاسم نفسه يبقيان مستخدمَين مختلفَين، ويبقى المستخدم الكيان نفسه مع تغيُّر حقوله. وكائن القيمة لا هويّة له — يُعرَّف كليًّا بقيمه، فـ Money{5,USD} اثنان متساويان وقابلان للتبادل، ويُفضَّل جعله غير قابل للتغيير. ونمذجة كائنات القيمة (Money، Email، DateRange) كأنواعها الخاصّة — لا كسلاسل/أعداد عارية — من أكبر مكاسب DDD العملية.</span>"
+ },
+ {
+  "en": "3.What does a bounded context delimit?",
+  "ar": " 3.\n<span>ماذا يحدّ السياق المحدود؟</span> "
+ },
+ {
+  "en": "A boundary within which a domain model and its ubiquitous language are consistent — the same word can mean different things in different contexts",
+  "ar": " <span>حدٌّ يبقى داخله نموذج المجال ولغته الجامعة متّسقَين — والكلمة نفسها قد تعني أشياء مختلفة في سياقات مختلفة</span> "
+ },
+ {
+  "en": "The maximum size of a Go package",
+  "ar": " <span>الحجم الأقصى لحزمة Go</span> "
+ },
+ {
+  "en": "A database transaction's scope",
+  "ar": " <span>نطاق معاملة قاعدة بيانات</span> "
+ },
+ {
+  "en": "The network boundary of a microservice",
+  "ar": " <span>الحدّ الشبكيّ لخدمة مصغّرة</span> "
+ },
+ {
+  "en": "A bounded context is where one model and its language hold consistently. 'Customer' in the Sales context (a lead with a pipeline stage) is a different model from 'Customer' in Billing (an account with invoices). Forcing one giant shared model across the whole business produces a tangled mess; explicit bounded contexts let each part model its own concept. Contexts often map to packages, modules, or services.",
+  "ar": "<span>السياق المحدود حيث يصمد نموذجٌ واحد ولغته باتّساق. «العميل» في سياق المبيعات (عميل محتمل بمرحلة في خطّ الأنابيب) نموذجٌ مختلف عن «العميل» في الفوترة (حساب بفواتير). وفرضُ نموذج عملاق مشترك واحد على العمل كلّه يُنتج فوضى متشابكة؛ والسياقات المحدودة الصريحة تتيح لكل جزء أن ينمذج مفهومه. وكثيرًا ما تنعكس السياقات على حِزَم أو وحدات أو خدمات.</span>"
+ },
+ {
+  "en": "4.Why model Money as its own value-object type instead of a float64 or int?",
+  "ar": " 4.\n<span>لماذا تنمذِج Money كنوع كائن-قيمة خاصّ به بدل float64 أو int؟</span> "
+ },
+ {
+  "en": "It enforces invariants and units in one place (currency, no negative where illegal, rounding), prevents mixing currencies, and gives the concept a name — bare numbers carry no rules",
+  "ar": " <span>يفرض الثوابت والوحدات في مكان واحد (العملة، منع السالب حيث يُمنع، التقريب)، ويمنع خلط العملات، ويعطي المفهوم اسمًا — فالأعداد العارية لا تحمل قواعد</span> "
+ },
+ {
+  "en": "It makes arithmetic faster",
+  "ar": " <span>يجعل الحساب أسرع</span> "
+ },
+ {
+  "en": "float64 cannot represent money at all",
+  "ar": " <span>لأن float64 لا يستطيع تمثيل المال إطلاقًا</span> "
+ },
+ {
+  "en": "Go requires a type for every value",
+  "ar": " <span>لأن Go تتطلّب نوعًا لكل قيمة</span> "
+ },
+ {
+  "en": "A float64 amount has no currency, no rounding rules, and lets you accidentally add USD to EUR or store a negative price. A Money value object holds amount+currency, validates on construction, exposes safe operations (Add returns an error on currency mismatch), and is immutable — so the rules live in one place and the compiler stops misuse. (Also: use integer minor units or a decimal type, never float, for real money.)",
+  "ar": "<span>مبلغ float64 لا عملة له، ولا قواعد تقريب، ويتيح أن تجمع — بالغلط — دولارًا إلى يورو أو تخزّن سعرًا سالبًا. كائن القيمة Money يحمل المبلغ+العملة، ويتحقّق عند الإنشاء، ويكشف عمليّات آمنة (Add يُعيد خطأً عند عدم تطابق العملة)، وهو غير قابل للتغيير — فتعيش القواعد في مكان واحد ويوقف المترجِم سوء الاستعمال. (وأيضًا: استعمل وحداتٍ صغرى صحيحة أو نوعًا عشريًّا، لا float أبدًا، للمال الحقيقيّ.)</span>"
+ },
+ {
+  "en": "5.When is DDD's full ceremony NOT worth it?",
+  "ar": " 5.\n<span>متى لا تستحقّ مراسم DDD الكاملة؟</span> "
+ },
+ {
+  "en": "For simple CRUD or technically-focused software with little business complexity — the modeling overhead outweighs the benefit",
+  "ar": " <span>لبرمجيّات CRUD البسيطة أو ذات التركيز التقنيّ قليلة تعقيد العمل — يفوق عبءُ النمذجة الفائدة</span> "
+ },
+ {
+  "en": "Whenever the team is large",
+  "ar": " <span>كلما كان الفريق كبيرًا</span> "
+ },
+ {
+  "en": "Whenever you use a database",
+  "ar": " <span>كلما استعملت قاعدة بيانات</span> "
+ },
+ {
+  "en": "DDD is always worth it everywhere",
+  "ar": " <span>DDD يستحقّ دائمًا في كل مكان</span> "
+ },
+ {
+  "en": "DDD pays off where the *business logic* is complex and central (insurance, logistics, finance) — the modeling discipline tames that complexity. For a CRUD app, a thin wrapper over a DB, or infrastructure code, the aggregates/repositories/contexts machinery adds ceremony without much payoff. Borrow the cheap wins everywhere (ubiquitous language, value objects), and reserve the heavy tactical patterns for genuinely complex domains.",
+  "ar": "<span>يثمر DDD حيث يكون منطق العمل معقّدًا ومركزيًّا (التأمين، اللوجستيّات، التمويل) — فانضباط النمذجة يروّض ذلك التعقيد. أمّا تطبيق CRUD، أو غلافٌ رقيق فوق قاعدة بيانات، أو كود بنية تحتية، فآليّة التجميعات/المستودعات/السياقات تضيف مراسم بلا عائد يُذكر. اقطف المكاسب الرخيصة في كل مكان (اللغة الجامعة، كائنات القيمة)، واحتفِظ بالأنماط التكتيكية الثقيلة للمجالات المعقّدة حقًّا.</span>"
+ }
+]

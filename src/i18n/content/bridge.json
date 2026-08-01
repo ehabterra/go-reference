@@ -1,61 +1,238 @@
 [
-  " <span>📺 تشبيه</span> ",
-  "يتطور جهاز التحكم عن بُعد للتلفاز (التجريد) والتلفاز نفسه (التنفيذ) كلٌّ على حِدة. فجهاز التحكم الشامل الفاخر يعمل مع Sony أو Samsung؛ وجهاز التحكم البسيط يعمل مع كليهما أيضًا. أنت لا تبني SonyFancyRemote وSamsungBasicRemote لكل اقتران — بل يتحدث جهاز التحكم إلى أي تلفاز عبر واجهة مشتركة.",
-  "المشكلة",
-  "يتغيّر شيئان في آنٍ واحد: <em>ما</em> الذي ترسمه (دائرة، مربع) و<em>كيف</em> يُعرَض (vector، ASCII). فإن نمذجتهما بالوراثة احتجت إلى نوع لكل تركيبة — <code>CircleVector</code> و<code>CircleASCII</code> و<code>SquareVector</code>… انفجار من نوع N×M. يفصل Bridge التسلسلين الهرميين: إذ <strong>يحمل</strong> التجريد <strong>مرجعًا</strong> إلى واجهة تنفيذ، فينمو كل جانب وحده.",
-  "البنية",
-  "أسلوب Go المثالي",
-  "في Go، ليس Bridge سوى تركيب: إذ يحمل التجريد التنفيذ على هيئة <strong>حقل واجهة</strong>. وتقترن أي shape بأي renderer — دون أنواع توافقية. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 يكاد Bridge يكون خفيًّا في Go</span> ",
-  "لأن Go تدفعك نحو \"التركيب بدل الوراثة\"، كثيرًا ما يظهر Bridge دون أن يسمّيه أحد — فأنت تحمل حقل واجهة فحسب. والـ <em>مهارة</em> هي إدراك البُعدين المستقلين مبكرًا ورفض السماح لهما بالتكاثر. وهو يشبه <a href=\"/patterns/strategy/\">Strategy</a> (حقن السلوك)، لكن Strategy يبدّل خوارزمية، بينما يفصل Bridge تسلسلًا هرميًا كاملًا للتجريد عن تسلسل هرمي للتنفيذ.",
-  "Bridge أم Strategy أم Abstract Factory؟",
-  "الثلاثة جميعًا تتّكئ على 'البرمجة لواجهة'، فتتشابه — افصل بينها بحسب <em>ما الذي يتغيّر</em>:",
-  "Bridge وحده من الثلاثة مهمّته إيقاف <strong>انفجار أنواع N×M</strong> — وهو الدليل القاطع على أن لديك محورين لا واحدًا. إنه التجسيد البنيويّ لـ <em>فضّل التركيب على الوراثة</em>.",
-  "في المكتبة القياسية",
-  "<strong><code>io.Writer</code></strong> يجسر بين الكُتّاب (<code>fmt.Fprintf</code> والمسجّلات) والمصابّ الـ concrete (ملف، buffer، socket).",
-  "<strong><code>database/sql</code></strong> يجسر بين واجهة SQL والمشغّلات القابلة للتركيب.",
-  "<strong><code>log/slog</code></strong> يجسر بين واجهة التسجيل الأمامية وخلفياتها من نوع <code>Handler</code>.",
-  "المزالق",
-  " <span>⚠️ لا تجسر بُعدًا واحدًا</span> ",
-  "إن كان محورٌ واحد فقط هو ما يتغيّر، فإن Bridge إفراط في التصميم — وواجهة بسيطة (أو Strategy) تقوله على نحو أفضل. ولا يستحق النمط تعقيده إلا حين يتغيّر <em>كلا</em> الجانبين بصورة مستقلة فعلًا. أدخِله حين يظهر البُعد الثاني فعليًا، لا قبل ذلك.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "يتغيّر بُعدان (أو أكثر) بصورة مستقلة — مثل shape × renderer، أو message × transport.",
-  "ستحصل لولا ذلك على انفجار في الأصناف (CircleSVG وCircleCanvas وSquareSVG و…).",
-  "تريد تبديل التنفيذ في وقت التشغيل.",
-  "⛔ فكّر مرتين حين",
-  "بُعد واحد فقط هو الذي يتغيّر فعلًا — فواجهة واحدة (أو Strategy) تكفي.",
-  "لا يتغيّر التجريد والتنفيذ بصورة مستقلة أبدًا.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يفصل Bridge؟</span> ",
-  " <span>تجريدًا (ما هو الشيء) عن تنفيذه (كيف يُنفَّذ)، فيتغيّر كلٌّ منهما بصورة مستقلة</span> ",
-  " <span>برنامجين لا علاقة بينهما</span> ",
-  " <span>struct عن طرقه</span> ",
-  " <span>المنتِجين عن المستهلكين</span> ",
-  " <span>يقسم Bridge التصميم على محورين ويربطهما بواجهة، فيمكنك دمج أي تجريد مع أي تنفيذ دون اشتقاق صنف لكل اقتران.</span> ",
-  " 2.\n<span>أي انفجار يمنعه Bridge؟</span> ",
-  " <span>انفجار الأصناف الفرعية من نوع N×M الناتج عن دمج بُعدين متغيّرين</span> ",
-  " <span>Stack overflow</span> ",
-  " <span>تسرّبات Goroutine</span> ",
-  " <span>دورات الاستيراد</span> ",
-  " <span>بدون Bridge، فإن M من الأشكال × N من العارضات يعني M×N من الأنواع الـ concrete. ومع Bridge يصبح العدد M + N — إذ ينمو كل جانب بصورة مستقلة.</span> ",
-  " 3.\n<span>كيف يختلف Bridge عن Adapter؟</span> ",
-  " <span>يُصمَّم Bridge مسبقًا لفصل تسلسلين هرميين؛ بينما يضيف Adapter توافقًا لاحقًا على واجهة قائمة غير متوافقة</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>يحوّل Bridge الواجهات؛ ويقسم Adapter الأبعاد</span> ",
-  " <span>Adapter نمط إنشائي</span> ",
-  " <span>Adapter تفاعلي — اجعل X يلائم الواجهة Y بعد وقوع الأمر. أما Bridge فتصميم استباقي — أبقِ التجريد والتنفيذ متباعدين كي يتطور كلاهما.</span> ",
-  " 4.\n<span>بـ M من الأشكال وN من المُصيّرات (renderers)، كم نوعًا يحتاج Bridge مقابل الوراثة؟</span> ",
-  " <span>M + N (ينمو كل جانب وحده) بدل M × N (نوع لكل اقتران)</span> ",
-  " <span>M × N في الحالتين</span> ",
-  " <span>اثنان بالضبط، دائمًا</span> ",
-  " <span>M + N + 1 لأجل factory</span> ",
-  " <span>الوراثة تفرض نوعًا concrete لكل تركيبة — CircleVector وCircleASCII وSquareVector… = M×N. وBridge يُبقي الهرمين منفصلين ويربطهما بحقل واجهة، فإضافة مُصيّر +1 وإضافة شكل +1: المجموع M+N.</span> ",
-  " 5.\n<span>Bridge مقابل Strategy — كلاهما يحقن واجهة. ما الفرق في النطاق؟</span> ",
-  " <span>Strategy يبدّل خوارزمية/سلوكًا واحدًا؛ وBridge يفصل هرم تجريد كاملًا عن هرم تطبيق كامل</span> ",
-  " <span>إنهما متطابقان في Go</span> ",
-  " <span>Strategy بنيويّ، وBridge سلوكيّ</span> ",
-  " <span>Bridge لا يمكن أن يتغيّر وقت التشغيل</span> ",
-  " <span>آليًّا كلاهما يحمل حقل واجهة. لكن المقصد يختلف: Strategy عمليّة واحدة قابلة للتركيب ('كيف' طريقة واحدة)؛ وBridge يفصل بُعدين متطوّرين (هرم تجريد مُنقّح على جانب، وهرم تطبيق على الآخر). Strategy نقطة؛ وBridge محوران.</span> "
+ {
+  "en": "📺 Analogy",
+  "ar": " <span>📺 تشبيه</span> "
+ },
+ {
+  "en": "A TV remote (the abstraction) and the TV itself (the implementation) evolve separately. A fancy universal remote works with a Sony or a Samsung; a basic remote works with both too. You don’t build a SonyFancyRemote and a SamsungBasicRemote for every pairing — the remote talks to any TV through a shared interface.",
+  "ar": "يتطور جهاز التحكم عن بُعد للتلفاز (التجريد) والتلفاز نفسه (التنفيذ) كلٌّ على حِدة. فجهاز التحكم الشامل الفاخر يعمل مع Sony أو Samsung؛ وجهاز التحكم البسيط يعمل مع كليهما أيضًا. أنت لا تبني SonyFancyRemote وSamsungBasicRemote لكل اقتران — بل يتحدث جهاز التحكم إلى أي تلفاز عبر واجهة مشتركة."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "Two things vary at once: what you’re drawing (circle, square) and how it’s rendered (vector, ASCII). Model them with inheritance and you need a type for every combination — CircleVector, CircleASCII, SquareVector… an N×M explosion. Bridge separates the two hierarchies: the abstraction holds a reference to an implementation interface, so each side grows on its own.",
+  "ar": "يتغيّر شيئان في آنٍ واحد: <em>ما</em> الذي ترسمه (دائرة، مربع) و<em>كيف</em> يُعرَض (vector، ASCII). فإن نمذجتهما بالوراثة احتجت إلى نوع لكل تركيبة — <code>CircleVector</code> و<code>CircleASCII</code> و<code>SquareVector</code>… انفجار من نوع N×M. يفصل Bridge التسلسلين الهرميين: إذ <strong>يحمل</strong> التجريد <strong>مرجعًا</strong> إلى واجهة تنفيذ، فينمو كل جانب وحده."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go المثالي"
+ },
+ {
+  "en": "In Go, Bridge is just composition: the abstraction holds the implementation as an interface field. Any shape pairs with any renderer — no combinatorial types. Edit and Run:",
+  "ar": "في Go، ليس Bridge سوى تركيب: إذ يحمل التجريد التنفيذ على هيئة <strong>حقل واجهة</strong>. وتقترن أي shape بأي renderer — دون أنواع توافقية. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 Bridge is almost invisible in Go",
+  "ar": " <span>🐹 يكاد Bridge يكون خفيًّا في Go</span> "
+ },
+ {
+  "en": "Because Go pushes you toward “composition over inheritance,” Bridge often appears without anyone naming it — you just hold an interface field. The skill is recognizing the two independent dimensions early and refusing to let them multiply. It resembles Strategy (inject behavior) but Strategy swaps an algorithm, while Bridge separates a whole abstraction hierarchy from an implementation hierarchy.",
+  "ar": "لأن Go تدفعك نحو \"التركيب بدل الوراثة\"، كثيرًا ما يظهر Bridge دون أن يسمّيه أحد — فأنت تحمل حقل واجهة فحسب. والـ <em>مهارة</em> هي إدراك البُعدين المستقلين مبكرًا ورفض السماح لهما بالتكاثر. وهو يشبه <a href=\"/patterns/strategy/\">Strategy</a> (حقن السلوك)، لكن Strategy يبدّل خوارزمية، بينما يفصل Bridge تسلسلًا هرميًا كاملًا للتجريد عن تسلسل هرمي للتنفيذ."
+ },
+ {
+  "en": "Bridge, Strategy, or Abstract Factory?",
+  "ar": "Bridge أم Strategy أم Abstract Factory؟"
+ },
+ {
+  "en": "All three lean on “program to an interface,” so they blur — separate them by what varies:",
+  "ar": "الثلاثة جميعًا تتّكئ على 'البرمجة لواجهة'، فتتشابه — افصل بينها بحسب <em>ما الذي يتغيّر</em>:"
+ },
+ {
+  "en": "Bridge is the only one of the three whose job is to stop an N×M type explosion — the dead giveaway that you’ve got two axes, not one. It’s the structural embodiment of favor composition over inheritance.",
+  "ar": "Bridge وحده من الثلاثة مهمّته إيقاف <strong>انفجار أنواع N×M</strong> — وهو الدليل القاطع على أن لديك محورين لا واحدًا. إنه التجسيد البنيويّ لـ <em>فضّل التركيب على الوراثة</em>."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "io.Writer bridges writers (fmt.Fprintf, loggers) from concrete sinks (file, buffer, socket).",
+  "ar": "<strong><code>io.Writer</code></strong> يجسر بين الكُتّاب (<code>fmt.Fprintf</code> والمسجّلات) والمصابّ الـ concrete (ملف، buffer، socket)."
+ },
+ {
+  "en": "database/sql bridges the SQL API from pluggable drivers.",
+  "ar": "<strong><code>database/sql</code></strong> يجسر بين واجهة SQL والمشغّلات القابلة للتركيب."
+ },
+ {
+  "en": "log/slog bridges the logging front-end from its Handler back-ends.",
+  "ar": "<strong><code>log/slog</code></strong> يجسر بين واجهة التسجيل الأمامية وخلفياتها من نوع <code>Handler</code>."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Don't bridge a single dimension",
+  "ar": " <span>⚠️ لا تجسر بُعدًا واحدًا</span> "
+ },
+ {
+  "en": "If only one axis ever varies, a Bridge is over-design — a plain interface (or Strategy) says it better. The pattern earns its complexity only when both sides genuinely change independently. Introduce it when the second dimension actually appears, not before.",
+  "ar": "إن كان محورٌ واحد فقط هو ما يتغيّر، فإن Bridge إفراط في التصميم — وواجهة بسيطة (أو Strategy) تقوله على نحو أفضل. ولا يستحق النمط تعقيده إلا حين يتغيّر <em>كلا</em> الجانبين بصورة مستقلة فعلًا. أدخِله حين يظهر البُعد الثاني فعليًا، لا قبل ذلك."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "Two (or more) dimensions vary independently — e.g. shape × renderer, message × transport.",
+  "ar": "يتغيّر بُعدان (أو أكثر) بصورة مستقلة — مثل shape × renderer، أو message × transport."
+ },
+ {
+  "en": "You'd otherwise get a class explosion (CircleSVG, CircleCanvas, SquareSVG, …).",
+  "ar": "ستحصل لولا ذلك على انفجار في الأصناف (CircleSVG وCircleCanvas وSquareSVG و…)."
+ },
+ {
+  "en": "You want to swap the implementation at runtime.",
+  "ar": "تريد تبديل التنفيذ في وقت التشغيل."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "Only one dimension actually varies — a single interface (or Strategy) is enough.",
+  "ar": "بُعد واحد فقط هو الذي يتغيّر فعلًا — فواجهة واحدة (أو Strategy) تكفي."
+ },
+ {
+  "en": "The abstraction and implementation never change independently.",
+  "ar": "لا يتغيّر التجريد والتنفيذ بصورة مستقلة أبدًا."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does Bridge decouple?",
+  "ar": " 1.\n<span>ماذا يفصل Bridge؟</span> "
+ },
+ {
+  "en": "An abstraction (what it is) from its implementation (how it's carried out), so each varies independently",
+  "ar": " <span>تجريدًا (ما هو الشيء) عن تنفيذه (كيف يُنفَّذ)، فيتغيّر كلٌّ منهما بصورة مستقلة</span> "
+ },
+ {
+  "en": "Two unrelated programs",
+  "ar": " <span>برنامجين لا علاقة بينهما</span> "
+ },
+ {
+  "en": "A struct from its methods",
+  "ar": " <span>struct عن طرقه</span> "
+ },
+ {
+  "en": "Producers from consumers",
+  "ar": " <span>المنتِجين عن المستهلكين</span> "
+ },
+ {
+  "en": "Bridge splits a design along two axes and connects them with an interface, so you can combine any abstraction with any implementation without subclassing every pairing.",
+  "ar": " <span>يقسم Bridge التصميم على محورين ويربطهما بواجهة، فيمكنك دمج أي تجريد مع أي تنفيذ دون اشتقاق صنف لكل اقتران.</span> "
+ },
+ {
+  "en": "2.What explosion does Bridge prevent?",
+  "ar": " 2.\n<span>أي انفجار يمنعه Bridge؟</span> "
+ },
+ {
+  "en": "The N×M subclass explosion of combining two varying dimensions",
+  "ar": " <span>انفجار الأصناف الفرعية من نوع N×M الناتج عن دمج بُعدين متغيّرين</span> "
+ },
+ {
+  "en": "Stack overflow",
+  "ar": " <span>Stack overflow</span> "
+ },
+ {
+  "en": "Goroutine leaks",
+  "ar": " <span>تسرّبات Goroutine</span> "
+ },
+ {
+  "en": "Import cycles",
+  "ar": " <span>دورات الاستيراد</span> "
+ },
+ {
+  "en": "Without Bridge, M shapes × N renderers means M×N concrete types. With Bridge it's M + N — each side grows independently.",
+  "ar": " <span>بدون Bridge، فإن M من الأشكال × N من العارضات يعني M×N من الأنواع الـ concrete. ومع Bridge يصبح العدد M + N — إذ ينمو كل جانب بصورة مستقلة.</span> "
+ },
+ {
+  "en": "3.How does Bridge differ from Adapter?",
+  "ar": " 3.\n<span>كيف يختلف Bridge عن Adapter؟</span> "
+ },
+ {
+  "en": "Bridge is designed up front to separate two hierarchies; Adapter retrofits compatibility onto an existing incompatible interface",
+  "ar": " <span>يُصمَّم Bridge مسبقًا لفصل تسلسلين هرميين؛ بينما يضيف Adapter توافقًا لاحقًا على واجهة قائمة غير متوافقة</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Bridge converts interfaces; Adapter splits dimensions",
+  "ar": " <span>يحوّل Bridge الواجهات؛ ويقسم Adapter الأبعاد</span> "
+ },
+ {
+  "en": "Adapter is creational",
+  "ar": " <span>Adapter نمط إنشائي</span> "
+ },
+ {
+  "en": "Adapter is reactive — make X fit interface Y after the fact. Bridge is proactive design — keep the abstraction and implementation apart so both can evolve.",
+  "ar": " <span>Adapter تفاعلي — اجعل X يلائم الواجهة Y بعد وقوع الأمر. أما Bridge فتصميم استباقي — أبقِ التجريد والتنفيذ متباعدين كي يتطور كلاهما.</span> "
+ },
+ {
+  "en": "4.With M shapes and N renderers, how many types does Bridge need vs inheritance?",
+  "ar": " 4.\n<span>بـ M من الأشكال وN من المُصيّرات (renderers)، كم نوعًا يحتاج Bridge مقابل الوراثة؟</span> "
+ },
+ {
+  "en": "M + N (each side grows on its own) instead of M × N (a class per pairing)",
+  "ar": " <span>M + N (ينمو كل جانب وحده) بدل M × N (نوع لكل اقتران)</span> "
+ },
+ {
+  "en": "M × N either way",
+  "ar": " <span>M × N في الحالتين</span> "
+ },
+ {
+  "en": "Exactly 2, always",
+  "ar": " <span>اثنان بالضبط، دائمًا</span> "
+ },
+ {
+  "en": "M + N + 1 for a factory",
+  "ar": " <span>M + N + 1 لأجل factory</span> "
+ },
+ {
+  "en": "Inheritance forces a concrete type for every combination — CircleVector, CircleASCII, SquareVector… = M×N. Bridge keeps the two hierarchies separate and connects them with an interface field, so adding a renderer is +1, adding a shape is +1: M+N total.",
+  "ar": " <span>الوراثة تفرض نوعًا concrete لكل تركيبة — CircleVector وCircleASCII وSquareVector… = M×N. وBridge يُبقي الهرمين منفصلين ويربطهما بحقل واجهة، فإضافة مُصيّر +1 وإضافة شكل +1: المجموع M+N.</span> "
+ },
+ {
+  "en": "5.Bridge vs Strategy — both inject an interface. What's the difference in scope?",
+  "ar": " 5.\n<span>Bridge مقابل Strategy — كلاهما يحقن واجهة. ما الفرق في النطاق؟</span> "
+ },
+ {
+  "en": "Strategy swaps a single algorithm/behavior; Bridge separates a whole abstraction hierarchy from a whole implementation hierarchy",
+  "ar": " <span>Strategy يبدّل خوارزمية/سلوكًا واحدًا؛ وBridge يفصل هرم تجريد كاملًا عن هرم تطبيق كامل</span> "
+ },
+ {
+  "en": "They are identical in Go",
+  "ar": " <span>إنهما متطابقان في Go</span> "
+ },
+ {
+  "en": "Strategy is structural, Bridge is behavioral",
+  "ar": " <span>Strategy بنيويّ، وBridge سلوكيّ</span> "
+ },
+ {
+  "en": "Bridge can't change at runtime",
+  "ar": " <span>Bridge لا يمكن أن يتغيّر وقت التشغيل</span> "
+ },
+ {
+  "en": "Mechanically both hold an interface field. Intent differs: Strategy is one pluggable operation (the 'how' of one method); Bridge decouples two evolving dimensions (a refined-abstraction hierarchy on one side, an implementor hierarchy on the other). Strategy is a point; Bridge is two axes.",
+  "ar": " <span>آليًّا كلاهما يحمل حقل واجهة. لكن المقصد يختلف: Strategy عمليّة واحدة قابلة للتركيب ('كيف' طريقة واحدة)؛ وBridge يفصل بُعدين متطوّرين (هرم تجريد مُنقّح على جانب، وهرم تطبيق على الآخر). Strategy نقطة؛ وBridge محوران.</span> "
+ }
 ]

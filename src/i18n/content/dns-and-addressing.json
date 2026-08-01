@@ -1,55 +1,214 @@
 [
-  "<span>📇 تشبيه تقريبي</span>",
-  "DNS دفتر هاتف الإنترنت. تعرف اسمًا — <code>example.com</code> — لكن الشبكة لا توجّه إلا إلى أرقام — <code>93.184.216.34</code>. ويبحث <strong>المُحلِّل (resolver)</strong> عن الاسم ويعيد الرقم. أما تحليل العناوين وتقسيمها فمجرّد قراءة مدخلة دفتر الهاتف التي بحوزتك أصلًا — بلا اتصال.",
-  "العناوين: التحليل مقابل الحلّ",
-  "يُخلَط أمران مختلفان تمامًا تحت اسم «العنونة». <strong>تحليل (parsing)</strong> IP أو سلسلة <code>host:port</code> أمرٌ نقيّ ومحليّ وفوريّ. أما <strong>حلّ (resolving)</strong> اسم مضيف فيعني رحلة إلى خادم DNS عبر الشبكة — بطيء، قابل للفشل، ويستحقّ مهلة.",
-  "لـ Go الحديثة نوعا IP. الكلاسيكيّ <code>net.IP</code> شريحة <code>[]byte</code> — يخصّص ولا يصلح مفتاح خريطة. والأحدث <strong><code>net/netip</code></strong> يمنحك <code>netip.Addr</code> و<code>netip.AddrPort</code>: أنواع قيمة صغيرة قابلة للمقارنة تستعملها بـ <code>==</code> وكمفاتيح خرائط. فضّل <code>net/netip</code> للكود الجديد.",
-  "فحص العناوين داخل العملية",
-  "كل هذا تحليل سلاسل بحت — بلا DNS، بلا مقبس — فيعمل في أي مكان وهو حتميّ تمامًا:",
-  "أمور تلاحظها: <code>SplitHostPort</code> ينزع أقواس IPv6، و<code>JoinHostPort</code> يعيدها، والمنافذ دائمًا <strong>سلاسل</strong> في هذه الواجهات (<code>\"443\"</code>)، لأن حرفيّ <code>host:port</code> نصّ — حوّل بـ <code>strconv.Atoi</code> فقط حين تحتاج الرقم.",
-  "الشبكات الفرعية وبادئات CIDR",
-  "<strong>بادئة CIDR</strong> مثل <code>10.0.0.0/8</code> تصف مدى من العناوين — أساسية لقوائم السماح وقواعد الجدار الناريّ وتصنيف الحركة. ويُمثّلها <code>net/netip</code> كـ <code>netip.Prefix</code>، مع <code>Contains</code> للعضوية و<code>Masked</code> للتسوية إلى عنوان الشبكة. تحليل بحت، فيعمل في أي مكان:",
-  "حلّ الأسماء بـ DNS",
-  "حين تحتاج فعلًا إلى تحويل اسم إلى IPs، تطرق الشبكة. وتصل هذه الاستدعاءات إلى خادم DNS، فقد تبطؤ أو تفشل — مرّر <code>context.Context</code> بمهلة. (مَعروضة كأمثلة مُحاطة لأنها تمسّ الشبكة ولن تعمل في بيئة معزولة.)",
-  "في معظم الأحيان لا تستدعيها مباشرةً — فـ <code>net.Dial(\"tcp\", \"example.com:443\")</code> وعميل HTTP يحلّان الاسم نيابةً عنك تحت الغطاء، مجرّبين كل عنوان مُعاد بدوره.",
-  "مرجع",
-  "<span>⚠️ التحليل محليّ؛ والحلّ نداء شبكة</span>",
-  "<strong>الملاعب تحليل بحت</strong> (بلا DNS، بلا مقبس) فهي آمنة وحتمية في أي مكان. والمزلق نسيان أن دوال <code>LookupHost</code>/<code>Resolver</code> <strong>نداءات شبكة</strong>: قد تُحجَب أو تنتهي مهلتها أو تعيد عناوين متعدّدة (IPv4 <em>و</em> IPv6). مرّر دائمًا <code>context</code> بمهلة، وتوقّع أكثر من IP، ولا تخزّن النتائج بعد انتهاء TTL — فسجلّات DNS تتغيّر. وللكود الجديد، فضّل أنواع <code>net/netip</code> لتبقى العناوين قابلة للمقارنة وبلا تخصيص.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/tcp-sockets/\">مقابس TCP</a> و<a href=\"/web/udp-sockets/\">مقابس UDP</a> — ما تفعله بعنوان محلول.",
-  "<a href=\"/web/http-client/\">عميل HTTP</a> — يحلّ الأسماء نيابةً عنك؛ ويعيد استعمال الاتصالات لكل مضيف.",
-  "<a href=\"/stdlib/time/\">time</a> — <code>context.WithTimeout</code> لتحديد بحث.",
-  "التالي: تحويل تدفّق بايتات إلى رسائل — <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تفضّل Addr من net/netip على net.IP الأقدم للكود الجديد؟</span> ",
-  " <span>netip.Addr قيمة صغيرة قابلة للمقارنة وبلا تخصيص (تصلح مفتاح خريطة ومع ==)، بينما net.IP شريحة []byte</span> ",
-  " <span>net.IP لا يستطيع تحليل IPv6</span> ",
-  " <span>netip.Addr يستطيع إجراء عمليات DNS بنفسه</span> ",
-  " <span>net.IP مهجور ومحذوف في Go 1.25</span> ",
-  "<span>net/netip.Addr نوع قيمة مدمج: قابل للمقارنة بـ ==، يصلح مفتاح خريطة، وبلا تخصيص. أما net.IP فشريحة []byte، فيخصّص ولا يُقارَن بـ == ولا يصلح مفتاحًا. و net.IP ما زال يعمل في كل مكان، لكن netip هو الافتراضيّ الحديث.</span>",
-  " 2.\n<span>ماذا تعيد net.SplitHostPort(\"[2001:db8::1]:443\")؟</span> ",
-  " <span>المضيف \"2001:db8::1\" والمنفذ \"443\" — ينزع أقواس IPv6 نيابةً عنك</span> ",
-  " <span>المضيف \"[2001:db8::1]\" والمنفذ \"443\"</span> ",
-  " <span>خطأً، لأن IPv6 غير مدعوم</span> ",
-  " <span>المضيف \"2001\" والمنفذ \"db8::1]:443\"</span> ",
-  "<span>يفهم SplitHostPort حرفيّات IPv6 ويزيل الأقواس المحيطة، مُعيدًا المضيف المجرّد والمنفذ كسلاسل. ونقيضه JoinHostPort يعيد الأقواس حول حرفيّ IPv6.</span>",
-  " 3.\n<span>ماذا يفعل بحث DNS مثل net.LookupHost(\"example.com\") فعلًا؟</span> ",
-  " <span>يتّصل بمُحلِّل DNS عبر الشبكة ليترجم الاسم إلى عنوان IP واحد أو أكثر</span> ",
-  " <span>يحلّل السلسلة محليًا بلا أي وصول شبكيّ</span> ",
-  " <span>يفتح اتصال TCP بـ example.com</span> ",
-  " <span>يعيد عنوان MAC للمضيف</span> ",
-  "<span>ترسل LookupHost (ودوال net.Resolver) استعلامًا إلى خادم DNS وتعيد الـ IPs المحلولة. تطرق الشبكة وقد تبطؤ أو تفشل — بخلاف net.ParseIP/SplitHostPort، وهي تحليل سلاسل محليّ بحت.</span>",
-  " 4.\n<span>كيف تختبر ما إذا كان IP يقع داخل شبكة فرعية مثل 10.0.0.0/8؟</span> ",
-  " <span>حلّل البادئة بـ netip.ParsePrefix واستدعِ prefix.Contains(addr)</span> ",
-  " <span>قارن السلسلتين بـ ==</span> ",
-  " <span>لا سبيل دون بحث DNS</span> ",
-  " <span>الشبكات الفرعية غير قابلة للتمثيل في Go</span> ",
-  "<span>netip.ParsePrefix(\"10.0.0.0/8\") يعطي netip.Prefix؛ و Contains(addr) يُبلِغ بالعضوية. (و net.ParseCIDR + IPNet.Contains الأقدم يفعلان الشيء نفسه بأنواع []byte.) مفيد لقوائم السماح وتصنيف العناوين الخاصة مقابل العامة.</span>",
-  " 5.\n<span>يُحلّ اسم إلى عدّة IPs (IPv4 و IPv6). بماذا ينبغي أن يفترض كودك؟</span> ",
-  " <span>العناوين المتعدّدة طبيعية — يجرّب Dial كلًّا بالترتيب؛ لا تفترض واحدًا بالضبط، ومرّر مهلة context</span> ",
-  " <span>يُعاد دائمًا عنوان IPv4 واحد بالضبط</span> ",
-  " <span>أول عنوان مضمون الوصول</span> ",
-  " <span>لا يُعاد IPv6 أبدًا</span> ",
-  "<span>للمضيفين عادةً سجلّات A (IPv4) و AAAA (IPv6)، أحيانًا عدّة من كلٍّ. ويمشي net.Dial في القائمة حتى ينجح اتصال (Happy Eyeballs). عامِل الحلّ كأنه يعيد مجموعة، وامنحه مهلة، ولا تخزّن بعد انتهاء TTL.</span>"
+ {
+  "en": "📇 Analogy",
+  "ar": "<span>📇 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "DNS is the phone book of the internet. You know a name — example.com — but the network only routes to numbers — 93.184.216.34. A resolver looks the name up and hands back the number. Parsing and splitting addresses, by contrast, is just reading the phone book entry you already have — no call required.",
+  "ar": "DNS دفتر هاتف الإنترنت. تعرف اسمًا — <code>example.com</code> — لكن الشبكة لا توجّه إلا إلى أرقام — <code>93.184.216.34</code>. ويبحث <strong>المُحلِّل (resolver)</strong> عن الاسم ويعيد الرقم. أما تحليل العناوين وتقسيمها فمجرّد قراءة مدخلة دفتر الهاتف التي بحوزتك أصلًا — بلا اتصال."
+ },
+ {
+  "en": "Addresses: parsing vs. resolving",
+  "ar": "العناوين: التحليل مقابل الحلّ"
+ },
+ {
+  "en": "Two very different things get lumped together as “addressing.” Parsing an IP or a host:port string is pure, local, and instant. Resolving a hostname means a trip to a DNS server over the network — slow, fallible, and worth a timeout.",
+  "ar": "يُخلَط أمران مختلفان تمامًا تحت اسم «العنونة». <strong>تحليل (parsing)</strong> IP أو سلسلة <code>host:port</code> أمرٌ نقيّ ومحليّ وفوريّ. أما <strong>حلّ (resolving)</strong> اسم مضيف فيعني رحلة إلى خادم DNS عبر الشبكة — بطيء، قابل للفشل، ويستحقّ مهلة."
+ },
+ {
+  "en": "Modern Go has two IP types. The classic net.IP is a []byte slice — it allocates and can’t be a map key. The newer net/netip gives you netip.Addr and netip.AddrPort: small, comparable value types you can use with == and as map keys. Prefer net/netip for new code.",
+  "ar": "لـ Go الحديثة نوعا IP. الكلاسيكيّ <code>net.IP</code> شريحة <code>[]byte</code> — يخصّص ولا يصلح مفتاح خريطة. والأحدث <strong><code>net/netip</code></strong> يمنحك <code>netip.Addr</code> و<code>netip.AddrPort</code>: أنواع قيمة صغيرة قابلة للمقارنة تستعملها بـ <code>==</code> وكمفاتيح خرائط. فضّل <code>net/netip</code> للكود الجديد."
+ },
+ {
+  "en": "Inspecting addresses, in-process",
+  "ar": "فحص العناوين داخل العملية"
+ },
+ {
+  "en": "All of this is pure string parsing — no DNS, no socket — so it runs anywhere and is fully deterministic:",
+  "ar": "كل هذا تحليل سلاسل بحت — بلا DNS، بلا مقبس — فيعمل في أي مكان وهو حتميّ تمامًا:"
+ },
+ {
+  "en": "A few things to notice: SplitHostPort strips the IPv6 brackets, JoinHostPort puts them back, and ports are always strings in these APIs (\"443\"), because a host:port literal is text — convert with strconv.Atoi only when you need the number.",
+  "ar": "أمور تلاحظها: <code>SplitHostPort</code> ينزع أقواس IPv6، و<code>JoinHostPort</code> يعيدها، والمنافذ دائمًا <strong>سلاسل</strong> في هذه الواجهات (<code>\"443\"</code>)، لأن حرفيّ <code>host:port</code> نصّ — حوّل بـ <code>strconv.Atoi</code> فقط حين تحتاج الرقم."
+ },
+ {
+  "en": "Subnets and CIDR prefixes",
+  "ar": "الشبكات الفرعية وبادئات CIDR"
+ },
+ {
+  "en": "A CIDR prefix like 10.0.0.0/8 describes a range of addresses — essential for allow-lists, firewall rules, and classifying traffic. net/netip models it as a netip.Prefix, with Contains for membership and Masked to normalize to the network address. Pure parsing, so it runs anywhere:",
+  "ar": "<strong>بادئة CIDR</strong> مثل <code>10.0.0.0/8</code> تصف مدى من العناوين — أساسية لقوائم السماح وقواعد الجدار الناريّ وتصنيف الحركة. ويُمثّلها <code>net/netip</code> كـ <code>netip.Prefix</code>، مع <code>Contains</code> للعضوية و<code>Masked</code> للتسوية إلى عنوان الشبكة. تحليل بحت، فيعمل في أي مكان:"
+ },
+ {
+  "en": "Resolving names with DNS",
+  "ar": "حلّ الأسماء بـ DNS"
+ },
+ {
+  "en": "When you actually need to turn a name into IPs, you hit the network. These calls reach a DNS server, so they can be slow or fail — pass a context.Context with a deadline. (Shown as fenced examples because they touch the network and won’t run in a sandbox.)",
+  "ar": "حين تحتاج فعلًا إلى تحويل اسم إلى IPs، تطرق الشبكة. وتصل هذه الاستدعاءات إلى خادم DNS، فقد تبطؤ أو تفشل — مرّر <code>context.Context</code> بمهلة. (مَعروضة كأمثلة مُحاطة لأنها تمسّ الشبكة ولن تعمل في بيئة معزولة.)"
+ },
+ {
+  "en": "Most of the time you never call these directly — net.Dial(\"tcp\", \"example.com:443\") and the HTTP client resolve the name for you under the hood, trying each returned address in turn.",
+  "ar": "في معظم الأحيان لا تستدعيها مباشرةً — فـ <code>net.Dial(\"tcp\", \"example.com:443\")</code> وعميل HTTP يحلّان الاسم نيابةً عنك تحت الغطاء، مجرّبين كل عنوان مُعاد بدوره."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Parsing is local; resolving is a network call",
+  "ar": "<span>⚠️ التحليل محليّ؛ والحلّ نداء شبكة</span>"
+ },
+ {
+  "en": "The playgrounds are pure parsing (no DNS, no socket) so they’re safe and deterministic anywhere. The trap is forgetting that LookupHost/Resolver methods are network calls: they can block, time out, or return multiple addresses (IPv4 and IPv6). Always pass a context with a timeout, expect more than one IP back, and don’t cache results past their TTL — DNS records change. For new code, prefer net/netip types so addresses stay comparable and allocation-free.",
+  "ar": "<strong>الملاعب تحليل بحت</strong> (بلا DNS، بلا مقبس) فهي آمنة وحتمية في أي مكان. والمزلق نسيان أن دوال <code>LookupHost</code>/<code>Resolver</code> <strong>نداءات شبكة</strong>: قد تُحجَب أو تنتهي مهلتها أو تعيد عناوين متعدّدة (IPv4 <em>و</em> IPv6). مرّر دائمًا <code>context</code> بمهلة، وتوقّع أكثر من IP، ولا تخزّن النتائج بعد انتهاء TTL — فسجلّات DNS تتغيّر. وللكود الجديد، فضّل أنواع <code>net/netip</code> لتبقى العناوين قابلة للمقارنة وبلا تخصيص."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "TCP sockets and UDP sockets — what you do with a resolved address.",
+  "ar": "<a href=\"/web/tcp-sockets/\">مقابس TCP</a> و<a href=\"/web/udp-sockets/\">مقابس UDP</a> — ما تفعله بعنوان محلول."
+ },
+ {
+  "en": "HTTP client — resolves names for you; reuses connections per host.",
+  "ar": "<a href=\"/web/http-client/\">عميل HTTP</a> — يحلّ الأسماء نيابةً عنك؛ ويعيد استعمال الاتصالات لكل مضيف."
+ },
+ {
+  "en": "time — context.WithTimeout for bounding a lookup.",
+  "ar": "<a href=\"/stdlib/time/\">time</a> — <code>context.WithTimeout</code> لتحديد بحث."
+ },
+ {
+  "en": "Next: turning a byte stream into messages — framing & custom protocols.",
+  "ar": "التالي: تحويل تدفّق بايتات إلى رسائل — <a href=\"/web/framing-and-protocols/\">التأطير والبروتوكولات المخصّصة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why prefer net/netip's Addr over the older net.IP for new code?",
+  "ar": " 1.\n<span>لماذا تفضّل Addr من net/netip على net.IP الأقدم للكود الجديد؟</span> "
+ },
+ {
+  "en": "netip.Addr is a small, comparable, allocation-free value (usable as a map key and with ==), whereas net.IP is a []byte slice",
+  "ar": " <span>netip.Addr قيمة صغيرة قابلة للمقارنة وبلا تخصيص (تصلح مفتاح خريطة ومع ==)، بينما net.IP شريحة []byte</span> "
+ },
+ {
+  "en": "net.IP can't parse IPv6",
+  "ar": " <span>net.IP لا يستطيع تحليل IPv6</span> "
+ },
+ {
+  "en": "netip.Addr can do DNS lookups by itself",
+  "ar": " <span>netip.Addr يستطيع إجراء عمليات DNS بنفسه</span> "
+ },
+ {
+  "en": "net.IP is deprecated and removed in Go 1.25",
+  "ar": " <span>net.IP مهجور ومحذوف في Go 1.25</span> "
+ },
+ {
+  "en": "net/netip.Addr is a compact value type: comparable with ==, usable as a map key, and allocation-free. net.IP is a []byte slice, so it allocates and can't be compared with == or used as a key. net.IP still works everywhere, but netip is the modern default.",
+  "ar": "<span>net/netip.Addr نوع قيمة مدمج: قابل للمقارنة بـ ==، يصلح مفتاح خريطة، وبلا تخصيص. أما net.IP فشريحة []byte، فيخصّص ولا يُقارَن بـ == ولا يصلح مفتاحًا. و net.IP ما زال يعمل في كل مكان، لكن netip هو الافتراضيّ الحديث.</span>"
+ },
+ {
+  "en": "2.What does net.SplitHostPort(\"[2001:db8::1]:443\") return?",
+  "ar": " 2.\n<span>ماذا تعيد net.SplitHostPort(\"[2001:db8::1]:443\")؟</span> "
+ },
+ {
+  "en": "host \"2001:db8::1\" and port \"443\" — it strips the IPv6 brackets for you",
+  "ar": " <span>المضيف \"2001:db8::1\" والمنفذ \"443\" — ينزع أقواس IPv6 نيابةً عنك</span> "
+ },
+ {
+  "en": "host \"[2001:db8::1]\" and port \"443\"",
+  "ar": " <span>المضيف \"[2001:db8::1]\" والمنفذ \"443\"</span> "
+ },
+ {
+  "en": "an error, because IPv6 isn't supported",
+  "ar": " <span>خطأً، لأن IPv6 غير مدعوم</span> "
+ },
+ {
+  "en": "host \"2001\" and port \"db8::1]:443\"",
+  "ar": " <span>المضيف \"2001\" والمنفذ \"db8::1]:443\"</span> "
+ },
+ {
+  "en": "SplitHostPort understands IPv6 literals and removes the surrounding brackets, returning the bare host and the port as strings. Its inverse, JoinHostPort, adds the brackets back around an IPv6 literal.",
+  "ar": "<span>يفهم SplitHostPort حرفيّات IPv6 ويزيل الأقواس المحيطة، مُعيدًا المضيف المجرّد والمنفذ كسلاسل. ونقيضه JoinHostPort يعيد الأقواس حول حرفيّ IPv6.</span>"
+ },
+ {
+  "en": "3.What does a DNS lookup like net.LookupHost(\"example.com\") actually do?",
+  "ar": " 3.\n<span>ماذا يفعل بحث DNS مثل net.LookupHost(\"example.com\") فعلًا؟</span> "
+ },
+ {
+  "en": "Contacts a DNS resolver over the network to translate the name into one or more IP addresses",
+  "ar": " <span>يتّصل بمُحلِّل DNS عبر الشبكة ليترجم الاسم إلى عنوان IP واحد أو أكثر</span> "
+ },
+ {
+  "en": "Parses the string locally without any network access",
+  "ar": " <span>يحلّل السلسلة محليًا بلا أي وصول شبكيّ</span> "
+ },
+ {
+  "en": "Opens a TCP connection to example.com",
+  "ar": " <span>يفتح اتصال TCP بـ example.com</span> "
+ },
+ {
+  "en": "Returns the MAC address of the host",
+  "ar": " <span>يعيد عنوان MAC للمضيف</span> "
+ },
+ {
+  "en": "LookupHost (and the methods on net.Resolver) send a query to a DNS server and return the resolved IPs. It hits the network and can be slow or fail — unlike net.ParseIP/SplitHostPort, which are pure local string parsing.",
+  "ar": "<span>ترسل LookupHost (ودوال net.Resolver) استعلامًا إلى خادم DNS وتعيد الـ IPs المحلولة. تطرق الشبكة وقد تبطؤ أو تفشل — بخلاف net.ParseIP/SplitHostPort، وهي تحليل سلاسل محليّ بحت.</span>"
+ },
+ {
+  "en": "4.How do you test whether an IP falls inside a subnet like 10.0.0.0/8?",
+  "ar": " 4.\n<span>كيف تختبر ما إذا كان IP يقع داخل شبكة فرعية مثل 10.0.0.0/8؟</span> "
+ },
+ {
+  "en": "Parse the prefix with netip.ParsePrefix and call prefix.Contains(addr)",
+  "ar": " <span>حلّل البادئة بـ netip.ParsePrefix واستدعِ prefix.Contains(addr)</span> "
+ },
+ {
+  "en": "Compare the two strings with ==",
+  "ar": " <span>قارن السلسلتين بـ ==</span> "
+ },
+ {
+  "en": "There's no way without a DNS lookup",
+  "ar": " <span>لا سبيل دون بحث DNS</span> "
+ },
+ {
+  "en": "Subnets aren't representable in Go",
+  "ar": " <span>الشبكات الفرعية غير قابلة للتمثيل في Go</span> "
+ },
+ {
+  "en": "netip.ParsePrefix(\"10.0.0.0/8\") yields a netip.Prefix; Contains(addr) reports membership. (The older net.ParseCIDR + IPNet.Contains does the same with []byte types.) Useful for allow-lists and classifying private vs public addresses.",
+  "ar": "<span>netip.ParsePrefix(\"10.0.0.0/8\") يعطي netip.Prefix؛ و Contains(addr) يُبلِغ بالعضوية. (و net.ParseCIDR + IPNet.Contains الأقدم يفعلان الشيء نفسه بأنواع []byte.) مفيد لقوائم السماح وتصنيف العناوين الخاصة مقابل العامة.</span>"
+ },
+ {
+  "en": "5.A name resolves to several IPs (IPv4 and IPv6). What should your code assume?",
+  "ar": " 5.\n<span>يُحلّ اسم إلى عدّة IPs (IPv4 و IPv6). بماذا ينبغي أن يفترض كودك؟</span> "
+ },
+ {
+  "en": "Multiple addresses are normal — Dial tries them in order; don't assume exactly one, and pass a context deadline",
+  "ar": " <span>العناوين المتعدّدة طبيعية — يجرّب Dial كلًّا بالترتيب؛ لا تفترض واحدًا بالضبط، ومرّر مهلة context</span> "
+ },
+ {
+  "en": "Exactly one IPv4 address is always returned",
+  "ar": " <span>يُعاد دائمًا عنوان IPv4 واحد بالضبط</span> "
+ },
+ {
+  "en": "The first address is guaranteed reachable",
+  "ar": " <span>أول عنوان مضمون الوصول</span> "
+ },
+ {
+  "en": "IPv6 is never returned",
+  "ar": " <span>لا يُعاد IPv6 أبدًا</span> "
+ },
+ {
+  "en": "Hosts commonly have both A (IPv4) and AAAA (IPv6) records, sometimes several each. net.Dial walks the list until one connects (Happy Eyeballs). Treat resolution as returning a set, give it a timeout, and don't cache past the TTL.",
+  "ar": "<span>للمضيفين عادةً سجلّات A (IPv4) و AAAA (IPv6)، أحيانًا عدّة من كلٍّ. ويمشي net.Dial في القائمة حتى ينجح اتصال (Happy Eyeballs). عامِل الحلّ كأنه يعيد مجموعة، وامنحه مهلة، ولا تخزّن بعد انتهاء TTL.</span>"
+ }
 ]

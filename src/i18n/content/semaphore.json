@@ -1,58 +1,226 @@
 [
-  " <span>🅿️ تشبيه</span> ",
-  "لموقف السيارات عدد ثابت من الأماكن وبوابة. تصل السيارات بحرية، لكن البوابة لا تُفتح إلا حين يتوفر مكان؛ وحين تغادر سيارة، تدخل السيارة المنتظِرة التالية. سعة الموقف هي semaphore — تحدّ من عدد ما يكون بالداخل في آنٍ واحد، مهما بلغ عدد الواصلين.",
-  "المشكلة",
-  "تطلق كثيرًا من الـ goroutines، لكن لا يُسمح إلا لقلّة منها أن تفعل الأمر الثقيل أو النادر في آنٍ واحد — فتح اتصالات قاعدة بيانات، أو الإمساك بواصفات ملفات، أو استدعاء واجهة برمجية محدودة المعدّل. يتيح <strong>الـ semaphore العدّاد</strong> وجود جميع الـ goroutines مع السماح لـ N منها فقط بدخول المقطع الحرج في كل مرة.",
-  "البنية",
-  "أسلوب Go الاصطلاحي",
-  "channel مخزَّن هو الآلية كلّها: أرسِل لتكتسب مكانًا، واستقبِل لتحرّره. هنا تعمل ست goroutines، لكن ذروة التزامن الملاحَظة لا تتجاوز الحدّ أبدًا. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 channel بسيط مقابل x/sync/semaphore</span> ",
-  "لـ«N على الأكثر في آنٍ واحد» البسيطة، يكون <code>chan struct{}</code> بسعة N أنظف شيء في اللغة — دون استيرادات. وحين تحتاج إلى اكتساب <strong>موزون</strong> (مهمّة تكلّف 3 أماكن) أو إلى حجب يحترم مهلة <code>context</code>، استعِن بـ <code>Weighted</code> من <a href=\"https://pkg.go.dev/golang.org/x/sync/semaphore\"><code>golang.org/x/sync/semaphore</code></a> مع <code>Acquire(ctx, n)</code>.",
-  "في المكتبة القياسية والنظام البيئي",
-  "<code>chan struct{}</code> مخزَّن — الـ semaphore العدّاد الاصطلاحي.",
-  "<strong><code>golang.org/x/sync/semaphore</code></strong> — موزون، ومدرك للـ context.",
-  "<strong><code>golang.org/x/sync/errgroup</code></strong> مع <code>SetLimit</code> — semaphore مدمج في توزيع عمل مدرك للأخطاء.",
-  "المزالق",
-  " <span>⚠️ حرِّر دائمًا — حتى عند الـ panic أو العودة المبكرة</span> ",
-  "إذا اكتسب goroutine مكانًا ثم عاد (أو انهار بـ panic) دون تحرير، فإن ذلك المكان يضيع إلى الأبد ويتضوّر الـ semaphore جوعًا ببطء. اقرِن كل اكتساب بتحرير عبر <code>defer</code>، تمامًا كما أعلاه، كي يعود المكان مهما خرج الـ goroutine.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "تطلق كثيرًا من الـ goroutines لكن لا يُسمح إلا لـ N منها بلمس مورد محدود في آنٍ واحد (اتصالات، مقابض ملفات، حدّ معدّل واجهة برمجية).",
-  "تريد تحديد التزامن لمقطع واحد دون إعادة هيكلته إلى worker pool.",
-  "تحتاج حدًّا موزونًا (كل مهمّة تكلّف أكثر من مكان واحد) — استخدم x/sync/semaphore.",
-  "⛔ تردّد حين",
-  "لديك طابور ثابت من المهام — الـ worker pool ينمذج ذلك على نحو أكثر مباشرة.",
-  "لا قيد حقيقي على المورد — الحدّ يضيف زمن انتظار فحسب.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما أبسط semaphore عدّاد في Go؟</span> ",
-  " <span>channel مخزَّن بسعة N — أرسِل لتكتسب، واستقبِل لتحرّر</span> ",
-  " <span>راية منطقية (bool)</span> ",
-  " <span>time.Timer</span> ",
-  " <span>channel غير مخزَّن</span> ",
-  " <span>`chan struct{}` بمخزن سعته N يحمل حتى N رموز. الإرسال يُحجب بمجرد وجود N قيد التنفيذ (اكتساب)؛ والاستقبال يحرّر مكانًا (تحرير).</span> ",
-  " 2.\n<span>كيف يختلف الـ semaphore عن الـ worker pool؟</span> ",
-  " <span>يحدّ الـ semaphore مقطعًا بينما لا تزال تطلق goroutine لكل مهمّة؛ أما الـ pool فيعيد استخدام مجموعة ثابتة من العمّال يسحبون من طابور</span> ",
-  " <span>هما متطابقان</span> ",
-  " <span>لا يستطيع الـ semaphore تحديد التزامن</span> ",
-  " <span>الـ pool لا حدّ لتزامنه</span> ",
-  " <span>كلاهما يحدّ التزامن، لكن الـ semaphore يبوّب الوصول (goroutine لكل مهمّة، N مسموح بهم بالداخل) بينما يوجّه الـ pool المهام إلى N عامل دائمين.</span> ",
-  " 3.\n<span>متى تستخدم golang.org/x/sync/semaphore بدلًا من channel؟</span> ",
-  " <span>حين تحتاج إلى اكتساب موزون أو حجب مدرك للـ context</span> ",
-  " <span>حين يكون لديك goroutine واحد فقط</span> ",
-  " <span>حين لا تريد الحجب أبدًا</span> ",
-  " <span>أبدًا — channels لا تصلح للـ semaphores</span> ",
-  " <span>يتيح x/sync/semaphore.Weighted لمهمّة اكتساب N وحدات دفعةً واحدة، ويدعم Acquire(ctx, n) الذي يحترم الإلغاء — بما يتجاوز ما يقدّمه channel مخزَّن بسيط.</span> ",
-  " 4.\n<span>ما الذي يضمن إطلاق الرمز دائمًا، حتى لو انهار العمل؟</span> ",
-  " <span>أطلِقه بـ defer مباشرةً بعد اكتساب ناجح: sem <- struct{}{}; defer func(){ <-sem }()</span> ",
-  " <span>أطلِقه في نهاية الدالة فقط</span> ",
-  " <span>الرموز تُطلِق نفسها</span> ",
-  " <span>استدعِ runtime.GC()</span> ",
-  " <span>إن اكتسبت goroutine فتحةً ثم انهارت أو عادت مبكرًا دون إطلاق، فتلك الفتحة تضيع للأبد — ويتقلّص التزامن بصمت حتى يُجمِّد. اقرن كل اكتساب بإطلاق مؤجّل (defer) كي يعمل على كل مسار خروج.</span> ",
-  " 5.\n<span>لتحديد عدد الـ goroutines (لا العمل داخلها فقط)، أين تكتسب؟</span> ",
-  " <span>اكتسب قبل `go` — احجب في الحلقة حتى تتحرّر فتحة، فلا تُطلق الـ goroutine التالية حتى تنتهي واحدة</span> ",
-  " <span>اكتسب كأول سطر داخل الـ goroutine</span> ",
-  " <span>اكتسب بعد العمل</span> ",
-  " <span>لا يهمّ</span> ",
-  " <span>إن كتبت `go func(){ sem<-tok; ...; <-sem }()` فقد أطلقت كل goroutine أصلًا — فتحدّ العمل الجاري لا عدد الـ goroutines. والاكتساب في الحلقة <em>قبل</em> الـ go يحجب المُطلِق، محدّدًا كم goroutine موجودة في آن (مفيد حين تكون كلٌّ ثقيلة بذاتها).</span> "
+ {
+  "en": "🅿️ Analogy",
+  "ar": " <span>🅿️ تشبيه</span> "
+ },
+ {
+  "en": "A parking lot has a fixed number of spaces and a gate. Cars arrive freely, but the gate only opens when a space is available; when a car leaves, the next waiting car gets in. The lot’s capacity is a semaphore — it caps how many are inside at once, no matter how many show up.",
+  "ar": "لموقف السيارات عدد ثابت من الأماكن وبوابة. تصل السيارات بحرية، لكن البوابة لا تُفتح إلا حين يتوفر مكان؛ وحين تغادر سيارة، تدخل السيارة المنتظِرة التالية. سعة الموقف هي semaphore — تحدّ من عدد ما يكون بالداخل في آنٍ واحد، مهما بلغ عدد الواصلين."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You launch many goroutines, but only a handful may do the heavy or scarce thing simultaneously — open database connections, hold file descriptors, or call a rate-limited API. A counting semaphore lets all the goroutines exist while admitting only N into the critical section at a time.",
+  "ar": "تطلق كثيرًا من الـ goroutines، لكن لا يُسمح إلا لقلّة منها أن تفعل الأمر الثقيل أو النادر في آنٍ واحد — فتح اتصالات قاعدة بيانات، أو الإمساك بواصفات ملفات، أو استدعاء واجهة برمجية محدودة المعدّل. يتيح <strong>الـ semaphore العدّاد</strong> وجود جميع الـ goroutines مع السماح لـ N منها فقط بدخول المقطع الحرج في كل مرة."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "A buffered channel is the whole mechanism: send to acquire a slot, receive to release. Here six goroutines run, but the observed peak concurrency never exceeds the limit. Edit and Run:",
+  "ar": "channel مخزَّن هو الآلية كلّها: أرسِل لتكتسب مكانًا، واستقبِل لتحرّره. هنا تعمل ست goroutines، لكن ذروة التزامن الملاحَظة لا تتجاوز الحدّ أبدًا. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 Plain channel vs x/sync/semaphore",
+  "ar": " <span>🐹 channel بسيط مقابل x/sync/semaphore</span> "
+ },
+ {
+  "en": "For a simple “at most N at once,” a chan struct{} of capacity N is the cleanest thing in the language — no imports. When you need weighted acquisition (a task that costs 3 slots) or blocking that respects a context deadline, reach for golang.org/x/sync/semaphore’s Weighted with Acquire(ctx, n).",
+  "ar": "لـ«N على الأكثر في آنٍ واحد» البسيطة، يكون <code>chan struct{}</code> بسعة N أنظف شيء في اللغة — دون استيرادات. وحين تحتاج إلى اكتساب <strong>موزون</strong> (مهمّة تكلّف 3 أماكن) أو إلى حجب يحترم مهلة <code>context</code>، استعِن بـ <code>Weighted</code> من <a href=\"https://pkg.go.dev/golang.org/x/sync/semaphore\"><code>golang.org/x/sync/semaphore</code></a> مع <code>Acquire(ctx, n)</code>."
+ },
+ {
+  "en": "In the standard library & ecosystem",
+  "ar": "في المكتبة القياسية والنظام البيئي"
+ },
+ {
+  "en": "A buffered chan struct{} — the idiomatic counting semaphore.",
+  "ar": "<code>chan struct{}</code> مخزَّن — الـ semaphore العدّاد الاصطلاحي."
+ },
+ {
+  "en": "golang.org/x/sync/semaphore — weighted, context-aware.",
+  "ar": "<strong><code>golang.org/x/sync/semaphore</code></strong> — موزون، ومدرك للـ context."
+ },
+ {
+  "en": "golang.org/x/sync/errgroup with SetLimit — a semaphore baked into error-aware fan-out.",
+  "ar": "<strong><code>golang.org/x/sync/errgroup</code></strong> مع <code>SetLimit</code> — semaphore مدمج في توزيع عمل مدرك للأخطاء."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Always release — even on panic or early return",
+  "ar": " <span>⚠️ حرِّر دائمًا — حتى عند الـ panic أو العودة المبكرة</span> "
+ },
+ {
+  "en": "If a goroutine acquires a slot and then returns (or panics) without releasing, that slot is gone forever and the semaphore slowly starves. Pair every acquire with a defer release, exactly as above, so the slot comes back no matter how the goroutine exits.",
+  "ar": "إذا اكتسب goroutine مكانًا ثم عاد (أو انهار بـ panic) دون تحرير، فإن ذلك المكان يضيع إلى الأبد ويتضوّر الـ semaphore جوعًا ببطء. اقرِن كل اكتساب بتحرير عبر <code>defer</code>، تمامًا كما أعلاه، كي يعود المكان مهما خرج الـ goroutine."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "You spawn many goroutines but only N may touch a limited resource at once (connections, file handles, an API rate limit).",
+  "ar": "تطلق كثيرًا من الـ goroutines لكن لا يُسمح إلا لـ N منها بلمس مورد محدود في آنٍ واحد (اتصالات، مقابض ملفات، حدّ معدّل واجهة برمجية)."
+ },
+ {
+  "en": "You want to cap concurrency for one section without restructuring into a worker pool.",
+  "ar": "تريد تحديد التزامن لمقطع واحد دون إعادة هيكلته إلى worker pool."
+ },
+ {
+  "en": "You need a weighted limit (each task costs more than one slot) — use x/sync/semaphore.",
+  "ar": "تحتاج حدًّا موزونًا (كل مهمّة تكلّف أكثر من مكان واحد) — استخدم x/sync/semaphore."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ تردّد حين"
+ },
+ {
+  "en": "You have a fixed queue of jobs — a worker pool models that more directly.",
+  "ar": "لديك طابور ثابت من المهام — الـ worker pool ينمذج ذلك على نحو أكثر مباشرة."
+ },
+ {
+  "en": "No real resource constraint exists — the limit just adds latency.",
+  "ar": "لا قيد حقيقي على المورد — الحدّ يضيف زمن انتظار فحسب."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is the simplest counting semaphore in Go?",
+  "ar": " 1.\n<span>ما أبسط semaphore عدّاد في Go؟</span> "
+ },
+ {
+  "en": "A buffered channel of capacity N — send to acquire, receive to release",
+  "ar": " <span>channel مخزَّن بسعة N — أرسِل لتكتسب، واستقبِل لتحرّر</span> "
+ },
+ {
+  "en": "A boolean flag",
+  "ar": " <span>راية منطقية (bool)</span> "
+ },
+ {
+  "en": "A time.Timer",
+  "ar": " <span>time.Timer</span> "
+ },
+ {
+  "en": "An unbuffered channel",
+  "ar": " <span>channel غير مخزَّن</span> "
+ },
+ {
+  "en": "A `chan struct{}` with buffer N holds up to N tokens. Sending blocks once N are in flight (acquire); receiving frees a slot (release).",
+  "ar": " <span>`chan struct{}` بمخزن سعته N يحمل حتى N رموز. الإرسال يُحجب بمجرد وجود N قيد التنفيذ (اكتساب)؛ والاستقبال يحرّر مكانًا (تحرير).</span> "
+ },
+ {
+  "en": "2.How does a semaphore differ from a worker pool?",
+  "ar": " 2.\n<span>كيف يختلف الـ semaphore عن الـ worker pool؟</span> "
+ },
+ {
+  "en": "A semaphore caps a section while you still spawn a goroutine per task; a pool reuses a fixed set of workers pulling a queue",
+  "ar": " <span>يحدّ الـ semaphore مقطعًا بينما لا تزال تطلق goroutine لكل مهمّة؛ أما الـ pool فيعيد استخدام مجموعة ثابتة من العمّال يسحبون من طابور</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>هما متطابقان</span> "
+ },
+ {
+  "en": "A semaphore can't bound concurrency",
+  "ar": " <span>لا يستطيع الـ semaphore تحديد التزامن</span> "
+ },
+ {
+  "en": "A pool has no concurrency limit",
+  "ar": " <span>الـ pool لا حدّ لتزامنه</span> "
+ },
+ {
+  "en": "Both bound concurrency, but a semaphore gates access (one goroutine per task, N allowed inside) while a pool routes tasks to N persistent workers.",
+  "ar": " <span>كلاهما يحدّ التزامن، لكن الـ semaphore يبوّب الوصول (goroutine لكل مهمّة، N مسموح بهم بالداخل) بينما يوجّه الـ pool المهام إلى N عامل دائمين.</span> "
+ },
+ {
+  "en": "3.When would you use golang.org/x/sync/semaphore over a channel?",
+  "ar": " 3.\n<span>متى تستخدم golang.org/x/sync/semaphore بدلًا من channel؟</span> "
+ },
+ {
+  "en": "When you need weighted acquisition or context-aware blocking",
+  "ar": " <span>حين تحتاج إلى اكتساب موزون أو حجب مدرك للـ context</span> "
+ },
+ {
+  "en": "When you have exactly one goroutine",
+  "ar": " <span>حين يكون لديك goroutine واحد فقط</span> "
+ },
+ {
+  "en": "When you never want to block",
+  "ar": " <span>حين لا تريد الحجب أبدًا</span> "
+ },
+ {
+  "en": "Never — channels can't do semaphores",
+  "ar": " <span>أبدًا — channels لا تصلح للـ semaphores</span> "
+ },
+ {
+  "en": "x/sync/semaphore.Weighted lets a task acquire N units at once and supports Acquire(ctx, n) that respects cancellation — beyond what a plain buffered channel offers.",
+  "ar": " <span>يتيح x/sync/semaphore.Weighted لمهمّة اكتساب N وحدات دفعةً واحدة، ويدعم Acquire(ctx, n) الذي يحترم الإلغاء — بما يتجاوز ما يقدّمه channel مخزَّن بسيط.</span> "
+ },
+ {
+  "en": "4.What guarantees a token is always released, even if the work panics?",
+  "ar": " 4.\n<span>ما الذي يضمن إطلاق الرمز دائمًا، حتى لو انهار العمل؟</span> "
+ },
+ {
+  "en": "Release with defer right after a successful acquire: sem <- struct{}{}; defer func(){ <-sem }()",
+  "ar": " <span>أطلِقه بـ defer مباشرةً بعد اكتساب ناجح: sem <- struct{}{}; defer func(){ <-sem }()</span> "
+ },
+ {
+  "en": "Release at the end of the function only",
+  "ar": " <span>أطلِقه في نهاية الدالة فقط</span> "
+ },
+ {
+  "en": "Tokens release themselves",
+  "ar": " <span>الرموز تُطلِق نفسها</span> "
+ },
+ {
+  "en": "Call runtime.GC()",
+  "ar": " <span>استدعِ runtime.GC()</span> "
+ },
+ {
+  "en": "If a goroutine acquires a slot and then panics or returns early without releasing, that slot is gone forever — concurrency silently shrinks until it deadlocks. Pair every acquire with a deferred release so it runs on every exit path.",
+  "ar": " <span>إن اكتسبت goroutine فتحةً ثم انهارت أو عادت مبكرًا دون إطلاق، فتلك الفتحة تضيع للأبد — ويتقلّص التزامن بصمت حتى يُجمِّد. اقرن كل اكتساب بإطلاق مؤجّل (defer) كي يعمل على كل مسار خروج.</span> "
+ },
+ {
+  "en": "5.To bound the number of goroutines (not just the work inside them), where do you acquire?",
+  "ar": " 5.\n<span>لتحديد عدد الـ goroutines (لا العمل داخلها فقط)، أين تكتسب؟</span> "
+ },
+ {
+  "en": "Acquire before `go` — block in the loop until a slot frees, so you don't spawn the next goroutine until one finishes",
+  "ar": " <span>اكتسب قبل `go` — احجب في الحلقة حتى تتحرّر فتحة، فلا تُطلق الـ goroutine التالية حتى تنتهي واحدة</span> "
+ },
+ {
+  "en": "Acquire as the first line inside the goroutine",
+  "ar": " <span>اكتسب كأول سطر داخل الـ goroutine</span> "
+ },
+ {
+  "en": "Acquire after the work",
+  "ar": " <span>اكتسب بعد العمل</span> "
+ },
+ {
+  "en": "It doesn't matter",
+  "ar": " <span>لا يهمّ</span> "
+ },
+ {
+  "en": "If you `go func(){ sem<-tok; ...; <-sem }()` you've already launched every goroutine — you bound work-in-flight but not goroutine count. Acquiring in the loop *before* the `go` blocks the launcher, capping how many goroutines exist at once (useful when each one is itself heavy).",
+  "ar": " <span>إن كتبت `go func(){ sem<-tok; ...; <-sem }()` فقد أطلقت كل goroutine أصلًا — فتحدّ العمل الجاري لا عدد الـ goroutines. والاكتساب في الحلقة <em>قبل</em> الـ go يحجب المُطلِق، محدّدًا كم goroutine موجودة في آن (مفيد حين تكون كلٌّ ثقيلة بذاتها).</span> "
+ }
 ]

@@ -1,61 +1,238 @@
 [
-  " <span>☎️ تشبيه</span> ",
-  "يملك مركز اتصال عددًا ثابتًا من الموظفين وطابورًا واحدًا من المتصلين المنتظرين. ومهما طال الطابور، لا يُعالَج في آنٍ واحد إلا من المكالمات بقدر ما يوجد من موظفين. وكلما أضفت متصلين انتظروا؛ أما الكادر — أي مستوى التزامن لديك — فيبقى مقيّدًا وقابلًا للتنبؤ.",
-  "المشكلة",
-  "الخطوة السهلة — <code>go process(job)</code> لكل مهمة — غير مقيّدة. فمع سيل من المهام تُطلق سيلًا من الـ goroutines، وقد يفتح كل واحد منها اتصال DB أو يستدعي API، حتى ينهار شيء ما. ويثبّت worker pool العدد: <strong>N من العمال، طابور واحد</strong>.",
-  "البنية",
-  "أسلوب Go المثالي",
-  "تستخدم مجموعة ثابتة من العمال <code>range</code> على قناة المهام؛ ويغلق <code>WaitGroup</code> قناة <code>results</code> بمجرد أن ينتهوا جميعًا. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 الشكل الذي يجب حفظه</span> ",
-  "<strong>أغلِق <code>jobs</code></strong> لإخبار العمال بأن العمل قد انتهى. <strong>WaitGroup ثم أغلِق <code>results</code></strong> كي تنتهي حلقة range لدى المستهلك. وهذا الهيكل نفسه — عمال مقيّدون على قناة — هو كيف تحوّل <a href=\"/patterns/fan-in-fan-out/\">Fan-out</a> غير المقيّد إلى شيء آمن للإنتاج. ولأجل تقييد بسطر واحد، يمنحك <code>errgroup.Group.SetLimit(n)</code> مجمّعًا بنشر أخطاء مدمج.",
-  "التزامن المحدود: ثلاث أدوات",
-  "تمنحك Go عدّة طرق لتحديد كم شيءٍ يعمل في آن — اختر بحسب شكل المهمّة وما إذا كانت الإخفاقات تهمّ:",
-  "الثلاث تحدّ التزامن عند N؛ ويختلفن في دورة الحياة ومعالجة الأخطاء. ويغطّي <a href=\"/concurrency/\">مسار التزامن</a> آليّة الـ goroutines/channels تحتها بتعمّق.",
-  "في الممارسة",
-  "مجمّع ثابت يعالج طابور طلبات HTTP أو دفعة من الملفات.",
-  "تحديد سقف للاستدعاءات الصادرة المتزامنة كي لا تُرهق خدمة تابعة في الأسفل.",
-  "<a href=\"/patterns/errgroup/\"><code>golang.org/x/sync/errgroup</code></a> مع <code>SetLimit</code> حين يمكن أن تفشل المهام.",
-  "المزالق",
-  " <span>⚠️ جمود بسبب الإغلاق في المكان الخطأ</span> ",
-  "إن أغلقت <code>results</code> مباشرةً بعد إرسال آخر مهمة (بدلًا من بعد انتهاء العمال)، فإن عاملًا لا يزال يكتب سيُحدِث panic على قناة مغلقة — أو يدور المستهلك على range على قناة لا تُغلق أبدًا فيتجمّد البرنامج. والترتيب هو الحيلة كلها: أغلِق <code>jobs</code> من المنتِج؛ وأغلِق <code>results</code> فقط بعد <code>wg.Wait()</code>.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "لديك دفق/طابور من المهام وتريد تحديد سقف لعدد ما يعمل منها في آنٍ واحد.",
-  "سيؤدي 'goroutine واحد لكل مهمة' غير المقيّد إلى استنزاف الذاكرة أو الاتصالات أو إلى تجاوز حد معدّل.",
-  "يمكن إعادة استخدام العمال عبر مهام كثيرة.",
-  "⛔ فكّر مرتين حين",
-  "العمل تافه والتزامن غير المقيّد لا بأس به — فأطلق الـ goroutines فحسب.",
-  "تحتاج إلى معالجة أخطاء وإلغاء لكل مهمة — فالجأ إلى errgroup.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يقيّد worker pool؟</span> ",
-  " <span>عدد الـ goroutines التي تؤدي العمل بشكل متزامن</span> ",
-  " <span>العدد الإجمالي للمهام</span> ",
-  " <span>حجم كل مهمة</span> ",
-  " <span>الذاكرة لكل goroutine</span> ",
-  " <span>تسحب مجموعة ثابتة من N عاملًا من قناة jobs مشتركة، فلا يعمل في آنٍ واحد أكثر من N مهمة مهما بلغ عدد المنتظرين في الطابور — استهلاك موارد قابل للتنبؤ.</span> ",
-  " 2.\n<span>كيف يعرف العمال أنه لم تعد هناك مهام؟</span> ",
-  " <span>يغلق المنتِج قناة jobs؛ فتنتهي حلقة range لكل عامل</span> ",
-  " <span>يستطلعون قيمة منطقية</span> ",
-  " <span>تنتهي مهلتهم</span> ",
-  " <span>تستدعي main دالة os.Exit</span> ",
-  " <span>إغلاق قناة jobs يجعل حلقة `for j := range jobs` لكل عامل تنتهي طبيعيًا — وهي الإشارة المثالية لـ 'لا مزيد من العمل'.</span> ",
-  " 3.\n<span>متى يكون من الآمن إغلاق قناة results؟</span> ",
-  " <span>بعد انتهاء جميع العمال — يحرس WaitGroup الإغلاق</span> ",
-  " <span>فور إرسال آخر مهمة مباشرةً</span> ",
-  " <span>أبدًا</span> ",
-  " <span>من داخل عامل</span> ",
-  " <span>ترسل عدة عمال إلى results، لذا يجب إغلاقها مرة واحدة بالضبط، بعد انتهائهم جميعًا — وهذا ما تفعله goroutine تنفّذ `wg.Wait()` ثم `close`.</span> ",
-  " 4.\n<span>Worker pool مقابل semaphore — ما الفرق في المقاربة؟</span> ",
-  " <span>المجمّع يُبقي N عامِلًا طويل العمر يسحبون من طابور؛ والـ semaphore يُطلق goroutine لكل مهمّة لكنه يحجب حتى يتحرّر رمز (واحد من N)</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>الـ semaphore لا يستطيع حدّ التزامن</span> ",
-  " <span>المجمّع بلا حدّ تزامن</span> ",
-  " <span>كلاهما يحدّ التزامن عند N. المجمّع يعيد استعمال مجموعة عمّال ثابتة (ممتاز للتدفّقات المطّردة، يُستهلَك إعداد الـ goroutine). والـ <a href=\"/patterns/semaphore/\">semaphore</a> لكل مهمّة — خذ رمزًا، اعمل، أطلِقه — أبسط حين تكون المهامّ متفرّقة ولا تريد مجمّعًا قائمًا.</span> ",
-  " 5.\n<span>كيف ينبغي أن يتوقّف العمّال مبكرًا حين يُلغي المُستدعِي؟</span> ",
-  " <span>مرّر context.Context وانتظر على ctx.Done() جنبًا إلى جنب مع قناة الوظائف بـ select</span> ",
-  " <span>استدعِ os.Exit من عامِل</span> ",
-  " <span>أغلق قناة النتائج من عامِل</span> ",
-  " <span>أطلق panic وتعافَ</span> ",
-  " <span>مرّر context عبر العمّال؛ ويُجري كلٌّ select { case j := <-jobs: ...; case <-ctx.Done(): return }. وعند الإلغاء يصرّف العمّال ويخرجون بدل إنهاء الطابور كله — راجع <a href=\"/patterns/context-cancellation/\">إلغاء context</a>.</span> "
+ {
+  "en": "☎️ Analogy",
+  "ar": " <span>☎️ تشبيه</span> "
+ },
+ {
+  "en": "A call center has a fixed number of agents and one queue of waiting callers. No matter how long the queue gets, only as many calls are handled at once as there are agents. Add callers and they wait; the staffing — your concurrency — stays bounded and predictable.",
+  "ar": "يملك مركز اتصال عددًا ثابتًا من الموظفين وطابورًا واحدًا من المتصلين المنتظرين. ومهما طال الطابور، لا يُعالَج في آنٍ واحد إلا من المكالمات بقدر ما يوجد من موظفين. وكلما أضفت متصلين انتظروا؛ أما الكادر — أي مستوى التزامن لديك — فيبقى مقيّدًا وقابلًا للتنبؤ."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "The easy move — go process(job) for every job — is unbounded. With a flood of jobs you spawn a flood of goroutines, each maybe opening a DB connection or hitting an API, until something falls over. A worker pool fixes the count: N workers, one queue.",
+  "ar": "الخطوة السهلة — <code>go process(job)</code> لكل مهمة — غير مقيّدة. فمع سيل من المهام تُطلق سيلًا من الـ goroutines، وقد يفتح كل واحد منها اتصال DB أو يستدعي API، حتى ينهار شيء ما. ويثبّت worker pool العدد: <strong>N من العمال، طابور واحد</strong>."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go المثالي"
+ },
+ {
+  "en": "A fixed set of workers range the jobs channel; a WaitGroup closes results once they’ve all finished. Edit and Run:",
+  "ar": "تستخدم مجموعة ثابتة من العمال <code>range</code> على قناة المهام؛ ويغلق <code>WaitGroup</code> قناة <code>results</code> بمجرد أن ينتهوا جميعًا. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 The shape to memorize",
+  "ar": " <span>🐹 الشكل الذي يجب حفظه</span> "
+ },
+ {
+  "en": "Close jobs to tell workers the work is done. WaitGroup-then-close results so the consumer’s range terminates. This same skeleton — bounded workers over a channel — is how you turn the unbounded Fan-out into something safe for production. For a one-liner bound, errgroup.Group.SetLimit(n) gives you a pool with built-in error propagation.",
+  "ar": "<strong>أغلِق <code>jobs</code></strong> لإخبار العمال بأن العمل قد انتهى. <strong>WaitGroup ثم أغلِق <code>results</code></strong> كي تنتهي حلقة range لدى المستهلك. وهذا الهيكل نفسه — عمال مقيّدون على قناة — هو كيف تحوّل <a href=\"/patterns/fan-in-fan-out/\">Fan-out</a> غير المقيّد إلى شيء آمن للإنتاج. ولأجل تقييد بسطر واحد، يمنحك <code>errgroup.Group.SetLimit(n)</code> مجمّعًا بنشر أخطاء مدمج."
+ },
+ {
+  "en": "Bounded concurrency: three tools",
+  "ar": "التزامن المحدود: ثلاث أدوات"
+ },
+ {
+  "en": "Go gives you several ways to cap how many things run at once — pick by job shape and whether failures matter:",
+  "ar": "تمنحك Go عدّة طرق لتحديد كم شيءٍ يعمل في آن — اختر بحسب شكل المهمّة وما إذا كانت الإخفاقات تهمّ:"
+ },
+ {
+  "en": "All three bound concurrency at N; they differ in lifecycle and error handling. The concurrency track covers the goroutine/channel machinery underneath them in depth.",
+  "ar": "الثلاث تحدّ التزامن عند N؛ ويختلفن في دورة الحياة ومعالجة الأخطاء. ويغطّي <a href=\"/concurrency/\">مسار التزامن</a> آليّة الـ goroutines/channels تحتها بتعمّق."
+ },
+ {
+  "en": "In practice",
+  "ar": "في الممارسة"
+ },
+ {
+  "en": "A fixed pool processing an HTTP request queue or a batch of files.",
+  "ar": "مجمّع ثابت يعالج طابور طلبات HTTP أو دفعة من الملفات."
+ },
+ {
+  "en": "Capping concurrent outbound calls so you don’t overwhelm a downstream service.",
+  "ar": "تحديد سقف للاستدعاءات الصادرة المتزامنة كي لا تُرهق خدمة تابعة في الأسفل."
+ },
+ {
+  "en": "golang.org/x/sync/errgroup with SetLimit when jobs can fail.",
+  "ar": "<a href=\"/patterns/errgroup/\"><code>golang.org/x/sync/errgroup</code></a> مع <code>SetLimit</code> حين يمكن أن تفشل المهام."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Deadlock from closing in the wrong place",
+  "ar": " <span>⚠️ جمود بسبب الإغلاق في المكان الخطأ</span> "
+ },
+ {
+  "en": "If you close results right after sending the last job (instead of after the workers finish), a worker still writing will panic on a closed channel — or the consumer ranges a channel that never closes and the program hangs. The ordering is the whole trick: close jobs from the producer; close results only after wg.Wait().",
+  "ar": "إن أغلقت <code>results</code> مباشرةً بعد إرسال آخر مهمة (بدلًا من بعد انتهاء العمال)، فإن عاملًا لا يزال يكتب سيُحدِث panic على قناة مغلقة — أو يدور المستهلك على range على قناة لا تُغلق أبدًا فيتجمّد البرنامج. والترتيب هو الحيلة كلها: أغلِق <code>jobs</code> من المنتِج؛ وأغلِق <code>results</code> فقط بعد <code>wg.Wait()</code>."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "You have a stream/queue of jobs and want to cap how many run at once.",
+  "ar": "لديك دفق/طابور من المهام وتريد تحديد سقف لعدد ما يعمل منها في آنٍ واحد."
+ },
+ {
+  "en": "Unbounded 'one goroutine per job' would exhaust memory, connections, or a rate limit.",
+  "ar": "سيؤدي 'goroutine واحد لكل مهمة' غير المقيّد إلى استنزاف الذاكرة أو الاتصالات أو إلى تجاوز حد معدّل."
+ },
+ {
+  "en": "Workers can be reused across many jobs.",
+  "ar": "يمكن إعادة استخدام العمال عبر مهام كثيرة."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "Work is trivial and unbounded concurrency is fine — just launch goroutines.",
+  "ar": "العمل تافه والتزامن غير المقيّد لا بأس به — فأطلق الـ goroutines فحسب."
+ },
+ {
+  "en": "You need per-job error handling and cancellation — reach for errgroup.",
+  "ar": "تحتاج إلى معالجة أخطاء وإلغاء لكل مهمة — فالجأ إلى errgroup."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does a worker pool bound?",
+  "ar": " 1.\n<span>ماذا يقيّد worker pool؟</span> "
+ },
+ {
+  "en": "The number of goroutines doing work concurrently",
+  "ar": " <span>عدد الـ goroutines التي تؤدي العمل بشكل متزامن</span> "
+ },
+ {
+  "en": "The total number of jobs",
+  "ar": " <span>العدد الإجمالي للمهام</span> "
+ },
+ {
+  "en": "The size of each job",
+  "ar": " <span>حجم كل مهمة</span> "
+ },
+ {
+  "en": "Memory per goroutine",
+  "ar": " <span>الذاكرة لكل goroutine</span> "
+ },
+ {
+  "en": "A fixed set of N workers pull from a shared jobs channel, so at most N jobs run at once regardless of how many are queued — predictable resource use.",
+  "ar": " <span>تسحب مجموعة ثابتة من N عاملًا من قناة jobs مشتركة، فلا يعمل في آنٍ واحد أكثر من N مهمة مهما بلغ عدد المنتظرين في الطابور — استهلاك موارد قابل للتنبؤ.</span> "
+ },
+ {
+  "en": "2.How do workers know there are no more jobs?",
+  "ar": " 2.\n<span>كيف يعرف العمال أنه لم تعد هناك مهام؟</span> "
+ },
+ {
+  "en": "The producer closes the jobs channel; each worker's range ends",
+  "ar": " <span>يغلق المنتِج قناة jobs؛ فتنتهي حلقة range لكل عامل</span> "
+ },
+ {
+  "en": "They poll a boolean",
+  "ar": " <span>يستطلعون قيمة منطقية</span> "
+ },
+ {
+  "en": "They time out",
+  "ar": " <span>تنتهي مهلتهم</span> "
+ },
+ {
+  "en": "main calls os.Exit",
+  "ar": " <span>تستدعي main دالة os.Exit</span> "
+ },
+ {
+  "en": "Closing the jobs channel makes every worker's `for j := range jobs` loop finish naturally — the idiomatic 'no more work' signal.",
+  "ar": " <span>إغلاق قناة jobs يجعل حلقة `for j := range jobs` لكل عامل تنتهي طبيعيًا — وهي الإشارة المثالية لـ 'لا مزيد من العمل'.</span> "
+ },
+ {
+  "en": "3.When is the results channel safe to close?",
+  "ar": " 3.\n<span>متى يكون من الآمن إغلاق قناة results؟</span> "
+ },
+ {
+  "en": "After all workers finish — a WaitGroup gates the close",
+  "ar": " <span>بعد انتهاء جميع العمال — يحرس WaitGroup الإغلاق</span> "
+ },
+ {
+  "en": "Immediately after sending the last job",
+  "ar": " <span>فور إرسال آخر مهمة مباشرةً</span> "
+ },
+ {
+  "en": "Never",
+  "ar": " <span>أبدًا</span> "
+ },
+ {
+  "en": "From inside a worker",
+  "ar": " <span>من داخل عامل</span> "
+ },
+ {
+  "en": "Multiple workers send to results, so it must be closed exactly once, after all of them are done — a `wg.Wait()`-then-`close` goroutine does that.",
+  "ar": " <span>ترسل عدة عمال إلى results، لذا يجب إغلاقها مرة واحدة بالضبط، بعد انتهائهم جميعًا — وهذا ما تفعله goroutine تنفّذ `wg.Wait()` ثم `close`.</span> "
+ },
+ {
+  "en": "4.Worker pool vs semaphore — what's the difference in approach?",
+  "ar": " 4.\n<span>Worker pool مقابل semaphore — ما الفرق في المقاربة؟</span> "
+ },
+ {
+  "en": "A pool keeps N long-lived workers pulling from a queue; a semaphore spawns a goroutine per job but blocks until a token (one of N) is free",
+  "ar": " <span>المجمّع يُبقي N عامِلًا طويل العمر يسحبون من طابور؛ والـ semaphore يُطلق goroutine لكل مهمّة لكنه يحجب حتى يتحرّر رمز (واحد من N)</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "A semaphore can't bound concurrency",
+  "ar": " <span>الـ semaphore لا يستطيع حدّ التزامن</span> "
+ },
+ {
+  "en": "A pool has no concurrency limit",
+  "ar": " <span>المجمّع بلا حدّ تزامن</span> "
+ },
+ {
+  "en": "Both cap concurrency at N. A pool reuses a fixed set of workers (great for steady streams, amortizes goroutine setup). A [semaphore](/patterns/semaphore/) is per-job — acquire a token, go, release — simpler when jobs are occasional and you don't want a standing pool.",
+  "ar": " <span>كلاهما يحدّ التزامن عند N. المجمّع يعيد استعمال مجموعة عمّال ثابتة (ممتاز للتدفّقات المطّردة، يُستهلَك إعداد الـ goroutine). والـ <a href=\"/patterns/semaphore/\">semaphore</a> لكل مهمّة — خذ رمزًا، اعمل، أطلِقه — أبسط حين تكون المهامّ متفرّقة ولا تريد مجمّعًا قائمًا.</span> "
+ },
+ {
+  "en": "5.How should workers stop early when the caller cancels?",
+  "ar": " 5.\n<span>كيف ينبغي أن يتوقّف العمّال مبكرًا حين يُلغي المُستدعِي؟</span> "
+ },
+ {
+  "en": "Pass a context.Context and select on ctx.Done() alongside the jobs channel",
+  "ar": " <span>مرّر context.Context وانتظر على ctx.Done() جنبًا إلى جنب مع قناة الوظائف بـ select</span> "
+ },
+ {
+  "en": "Call os.Exit from a worker",
+  "ar": " <span>استدعِ os.Exit من عامِل</span> "
+ },
+ {
+  "en": "Close the results channel from a worker",
+  "ar": " <span>أغلق قناة النتائج من عامِل</span> "
+ },
+ {
+  "en": "Panic and recover",
+  "ar": " <span>أطلق panic وتعافَ</span> "
+ },
+ {
+  "en": "Thread a context through the workers; each does `select { case j := <-jobs: ...; case <-ctx.Done(): return }`. On cancellation workers drain and exit instead of finishing the whole queue — see [context cancellation](/patterns/context-cancellation/).",
+  "ar": " <span>مرّر context عبر العمّال؛ ويُجري كلٌّ select { case j := <-jobs: ...; case <-ctx.Done(): return }. وعند الإلغاء يصرّف العمّال ويخرجون بدل إنهاء الطابور كله — راجع <a href=\"/patterns/context-cancellation/\">إلغاء context</a>.</span> "
+ }
 ]

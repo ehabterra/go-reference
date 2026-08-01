@@ -1,84 +1,330 @@
 [
-  "<span>📐 تشبيه تقريبي</span>",
-  "الـ generic function قالبُ بسكويتٍ ذو <em>فراغ</em> للعجين. اكتب الخوارزمية مرّةً واحدةً بنوعٍ نائبٍ هو <code>T</code>، فيختم المُترجِم نسخةً حقيقيةً لكل نوعٍ عيانيٍّ تستعمله معه — <code>[]int</code> و<code>[]string</code> و<code>[]Celsius</code>. وصفةٌ واحدةٌ، وبسكويتٌ كثير، دون نسخٍ ولصق، ودون فقدانٍ لأمان الأنواع. والـ constraint على <code>T</code> هو القاعدة المكتوبة على العبوة: «يعمل مع أيّ عجينٍ يمكن <em>تشريحه</em>» — فهو يخبرك أيّ المكوّنات يلائم قبل أن تبدأ الخَبز.",
-  "ما المشكلة التي تحلّها الـ generics",
-  "قبل Go 1.18 كان لديك طريقتان اثنتان بالضبط لكتابة شفرةٍ تعمل عبر أنواعٍ كثيرة، وكلتاهما مؤلمة. كان بوسعك أن <strong>تنسخ وتلصق</strong> function مرّةً لكل نوع (<code>SumInts</code> و<code>SumFloats</code> و<code>SumDurations</code>) — سريعٌ لكنه غير قابلٍ للصيانة. أو أن توجّه كل شيءٍ عبر <strong><code>any</code></strong> وتستعمل <a href=\"/fundamentals/type-assertions/\">type assertions</a> — مرنٌ لكنه يرمي النوع عند الباب، فلا يعود المُترجِم قادرًا على مساعدتك، وتحتاج كل قراءةٍ إلى cast.",
-  "تمنحك <strong>الـ generics</strong> مسارًا ثالثًا: اكتب الخوارزمية مرّةً واحدةً، و<em>احتفظ</em> بالنوع. الـ type parameter نائبٌ يملؤه المُترجِم عند كل استدعاء، فالـ generic <code>Max</code> يُرجع الـ <code>T</code> نفسه الذي تلقّاه — يبقى الـ <code>int</code> هو <code>int</code>، ويبقى الـ <code>string</code> هو <code>string</code>، دون أيّ casts ومع فحصٍ كاملٍ في وقت الترجمة. والنقلة الذهنية هي: الـ interface يجرّد فوق <strong>السلوك</strong> (ما يمكن لقيمةٍ أن <em>تفعله</em>)؛ أما الـ type parameter فيجرّد فوق <strong>الأنواع</strong> (ما <em>هي</em> القيمة)، والأهم أنه يستطيع أن <em>يربط</em> عدّة مواضع لذلك النوع — الـ <code>T</code> ذاته في الـ parameter وفي قيمة الإرجاع.",
-  "الـ type parameters والـ constraints",
-  "منذ Go 1.18 يمكن لـ function أن تأخذ <strong>type parameters</strong> بين قوسين مربّعين <em>قبل</em> value parameters الخاصة بها. ولكل parameter <strong>constraint</strong> — وهو interface يحدّد أيّ الأنواع مسموحٌ بها، وبالتبعية أيّ العمليات يجوز للجسم استعمالها عليها:",
-  "الـ constraint ليس إلا interface يُقرأ على أنه <strong>type set</strong> — مجموعة الأنواع التي يقبلها. وهذا أهمّ نموذجٍ ذهنيٍّ مفردٍ للـ generics على الإطلاق: <em>كل constraint يدلّ على مجموعةٍ من الأنواع، ولا يجوز لجسم function الخاصة بك أن يستعمل إلا العمليات الصالحة لـ<strong>كل</strong> نوعٍ في تلك المجموعة.</em>",
-  "تشحن المكتبة القياسية constraints جاهزةً فنادرًا ما تكتب واحدةً بنفسك:",
-  "أما الحساب فتكتب له <strong>union</strong> من الأنواع الأساسية بالعلامة <code>~</code> (التلدة). تعني التلدة «أيّ نوعٍ يكون نوعه <em>الأساسي</em> هذا»، فتُقبل أيضًا الأنواع المسمّاة المبنيّة على <code>int</code>/<code>float64</code>:",
-  "تكوّن الـ <code>|</code> الـ union (الـ type set هو اتحاد الأعضاء)؛ وتوسّع الـ <code>~</code> كلّ عضوٍ من «هذا النوع بالضبط» إلى «أيّ شيءٍ يحمل هذا النوع الأساسي». فلولا التلدة لرفض <code>int | float64</code> نوعًا مثل <code>type Celsius float64</code> — وهي مفاجأةٌ متكرّرةٌ للمبتدئين.",
-  "الـ generic functions في الميدان",
-  "<strong>نادرًا</strong> ما تكتب الـ type arguments — فالـ <strong>type inference</strong> يملؤها من القيم التي تمرّرها. التوقيع يحمل الـ constraints؛ ويبقى موضع الاستدعاء نظيفًا:",
-  "يُبقي <code>Map</code> نوعين مستقلّين قيد العمل — فيستطيع أن يحوّل <code>[]int</code> إلى <code>[]string</code> — في حين أن <code>Max</code> <em>يربط</em> دَخْله وخَرْجه (<code>[]T</code> داخلًا، و<code>T</code> خارجًا). وذلك الربط بين الأنواع هو بالضبط ما لا يستطيع interface أن يعبّر عنه.",
-  "الـ union constraints والتلدة",
-  "حين يحتاج الجسم إلى <em>عامِل</em> لا إلى <em>method</em>، تحتاج إلى constraint يضمن type set الخاص به ذلك العامِل. يحتاج الحساب إلى union؛ وتُتيح الـ <code>~</code> له أن يطال أنواعك المسمّاة الخاصّة:",
-  "أسقِط التلدة فيتوقّف <code>Sum(temps)</code> عن الترجمة: فـ <code>Celsius</code> ليس حرفيًّا <code>float64</code>. التلدة هي الجسر بين الخوارزميات الـ generic والأنواع المسمّاة التي تعجّ بها برامج Go.",
-  "الـ generic types والـ methods",
-  "تعمل الـ type parameters على <strong>الأنواع</strong>، لا على functions وحدها — وهكذا تبني حاوياتٍ قابلةً لإعادة الاستعمال دون <code>any</code> ودون casts. يُسمّى نوع العنصر مرّةً واحدةً ويُمرَّر عبر كل method:",
-  "قاعدتان للـ generic types جديرتان بالحفظ: <strong>لا يمكن للـ methods أن تضيف type parameters جديدةً</strong> خاصّةً بها (بل تلك القادمة من النوع فقط)، وعادةً يجب أن تكتب الـ type arguments عند الـ <strong>instantiation</strong> (<code>Stack[string]</code>) لأنه لا توجد value arguments ليستنتجها المُترجِم منها — والـ composite literals مثل <code>Pair[string, int]{...}</code> هي الاستثناء حين تثبّت قيمُ الحقول الأنواعَ.",
-  "الـ instantiation والـ inference، بدقّة",
-  "الـ <strong>instantiation</strong> هي اللحظة التي يتحوّل فيها الـ generic إلى كيانٍ عيانيٍّ باستبدال أنواعٍ حقيقيةٍ بـ type parameters الخاصة به — <code>Max[int]</code> و<code>Stack[string]</code>. أما الـ <strong>inference</strong> فهي قيام المُترجِم بذلك الاستبدال عنك انطلاقًا من أنواع الـ arguments. ويغطّي الـ inference الحالات الشائعة لا كلّها:",
-  "ينجح حين يظهر type parameter في <em>value</em> parameter: <code>Max(nums)</code> يستنتج <code>T=int</code>.",
-  "ويفشل حين يظهر type parameter <strong>في نوع الإرجاع فقط</strong> أو حين لا توجد قيمةٌ يُقرأ منها — فحينئذٍ يجب أن تكتبه صراحةً: <code>make</code> لنوعٍ generic، أو <code>Zero[int]()</code> لـ <code>func Zero[T any]() T</code> افتراضيٍّ.",
-  "قد يقود الـ constraint الـ inference أحيانًا أيضًا (تحسّن inference في Go عبر إصدار 1.21)، لكن القاعدة البسيطة «إن وُجد argument من ذلك النوع فبوسعك حذف القوس» تكفيك معظم الطريق.",
-  "تحت الغطاء: الـ monomorphization مقابل القواميس",
-  "الشفرة الـ generic <em>ليست</em> مُعلّبةً عبر <code>any</code> في وقت التشغيل. يستعمل مُترجِم Go أسلوب <strong>GC shape stenciling</strong>: إذ يولّد نسخةً متخصّصةً واحدةً من الـ generic function لكل <em>شكل ذاكرةٍ</em> مميّزٍ لـ type arguments الخاصة بها (تقريبًا، نسخةٌ لكل نوعٍ بشكل مؤشّرٍ ونسخةٌ لكل تخطيط قيمةٍ مميّز)، ويمرّر <strong>قاموسًا</strong> خفيًّا لتفاصيل كل نوعٍ ما زالت النسخة المشتركة تحتاجها. والخلاصات العملية:",
-  "<strong>لا تعليبَ interface ولا إرسالًا ديناميكيًّا</strong> للـ type parameter نفسه — فالـ generic <code>Max[int]</code> يُترجَم إلى شفرةٍ عددٍ صحيحٍ مُحكَمة، تضاهي نسخةً مكتوبةً يدويًّا.",
-  "<strong>بعض كلفة حجم الشفرة وكلفة قاموسٍ صغيرة</strong> مقابل الختم الكامل لكل نوع (الـ monomorphization الحقيقي كما تفعل قوالب C++). إنه أرضٌ وسطى متعمَّدة بين تضخّم الشفرة والسرعة.",
-  "<strong>لا تلجأ إلى الـ generics بوصفها تحسينًا دقيقًا للأداء.</strong> فقيمتها هي أمان الأنواع وإزالة التكرار؛ والأداء «بجودة نسخةٍ مكتوبةٍ يدويًّا للخوارزمية نفسها»، لا أسرع سحريًّا.",
-  "generics، أم interface، أم مجرّد تكرار؟",
-  "<span>✅ اختَر الأداة الصحيحة</span>",
-  "<strong>الجأ إلى الـ generics</strong> حين يجب أن <em>تحفظ وتربط</em> الأنواع — حاويةٌ تحمل نوع عنصرٍ واحد، أو function تُرجع الـ <code>T</code> نفسه الذي تلقّته (<code>Map</code> و<code>Filter</code> و<code>Max</code> و<code>Stack[T]</code>). فالـ <a href=\"/fundamentals/interfaces/\">interface</a> سيمحو النوع العياني ويفرض casts عند الخروج.",
-  "<strong>فضّل interface بسيطًا</strong> حين لا تحتاج إلا إلى <em>سلوكٍ</em> مشترك — تستدعي methods ولا تبالي بالنوع المضبوط (<code>io.Writer</code> و<code>fmt.Stringer</code>). فهو أبسط، ويُبقي الـ APIs صغيرة، ويدعم قيمًا من أنواعٍ <em>مختلفة</em> في slice واحد (<code>[]Shape</code> من دوائر ومستطيلات)، وهو ما لا يستطيعه type parameter مفرد.",
-  "<strong>كرّر فحسب</strong> حين لا توجد إلا حالتان أو ثلاث، نادرًا ما تتغيّر، وحين يحتاج النسخة الـ generic إلى constraint متكلّفٍ ليعبّر عنها. فقد تكون functionان قصيرتان أوضحَ من واحدةٍ ذكيّة.",
-  "سطرٌ مفيد: الـ generics تجرّد فوق <strong>الأنواع</strong>؛ والـ interfaces تجرّد فوق <strong>السلوك</strong>. فإن قالت شفرتك «يدخل النوع نفسه ويخرج النوع نفسه» فتلك generics. وإن قالت «أيّ شيءٍ يستطيع <code>Read</code>» فذلك interface.",
-  "مَزلقٌ: يجب أن يُجيز الـ constraint العملية",
-  "لا يجوز لجسم الـ generic function أن يستعمل <em>إلا</em> العمليات الصالحة لـ<strong>كل</strong> نوعٍ في مجموعة constraint الخاص به. اختَر <code>comparable</code> فتنال <code>==</code> لا <code>&lt;</code>؛ واختَر <code>cmp.Ordered</code> فتنال <code>&lt;</code> لا <code>+</code>. وكل function أدناه لا تستعمل إلا ما يضمنه constraint الخاص بها — ويُظهر التعليق السطرَ الذي <em>لن</em> يُترجَم:",
-  "حالاتٌ حدّيةٌ جديرةٌ بالمعرفة",
-  "<strong>لا تخصيص حسب النوع.</strong> لا يمكنك أن تكتب «<code>if T is int do X</code>» داخل جسمٍ generic؛ فالجسم يجب أن يجتاز فحص الأنواع لـ<em>كل</em> نوعٍ في مجموعة constraint. وللتفرّع حسب النوع العياني، خُذ <code>any</code> واستعمل <a href=\"/fundamentals/type-assertions/\">type switch</a> بدلًا من ذلك — وذلك هو الخط الفاصل بين الميزتين.",
-  "<strong>القيمة الصفرية هي <code>var zero T</code>.</strong> لا يوجد <code>nil</code> أو <code>0</code> يمكنك كتابته مباشرةً لـ <code>T</code> اعتباطيٍّ؛ صرّح بـ <code>var zero T</code> وأرجِعه.",
-  "<strong>الـ constraints ليست أنواعًا.</strong> لا يمكنك أن تصرّح بـ <code>var x Number</code>؛ فـ <code>Number</code> constraint (type set)، صالحٌ فقط كحدٍّ لـ type parameter، لا كنوع متغيّرٍ عاديّ. (الـ constraint الذي يصادف أن يكون interface عاديًّا بـ methods فقط <em>يمكن</em> أن يُستعمل أيضًا كنوع قيمة، أما الـ unions وذوات <code>~</code>/<code>comparable</code> فلا.)",
-  "<strong>الـ <code>comparable</code> ومفاتيح الـ interface.</strong> يستبعد <code>comparable</code> الأنواع التي <em>قد</em> تكون قابلةً للمقارنة في وقت التشغيل فحسب؛ فمفتاح map من نوع <code>any</code> قد يُحدِث panic عند قيمةٍ غير قابلةٍ للمقارنة، أما type parameter من نوع <code>comparable</code> فيُفحص في وقت الترجمة.",
-  "<span>🐹 التلدة والعامِل المفقود</span>",
-  "عقبتان تُمسكان بالمبتدئين. أولًا، <code>int</code> في constraint يطابق <em>فقط</em> الـ <code>int</code> المُعلَن مسبقًا بالضبط — ولقبول <code>type ID int</code> أيضًا يجب أن تكتب <strong><code>~int</code></strong>؛ وهذا خطأ «لماذا لا يلائم نوعي المسمّى؟» رقم 1. ثانيًا، الـ constraint لا يُتيح إلا العمليات التي يضمنها <em>كامل</em> type set الخاص به: فـ <code>cmp.Ordered</code> يعطيك <code>&lt;</code> <strong>لا</strong> <code>+</code>، و<code>comparable</code> يعطي <code>==</code> لا ترتيبًا ولا حسابًا — لذا تفشل <code>func F[T comparable](a, b T) T { return a + b }</code> برسالة «operator + not defined on T». اختَر الـ constraint الذي يمنح بالضبط العوامل التي تستعملها شفرتك، لا أكثر.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — التجريد القائم على السلوك الذي تكمّله الـ generics؛ والـ constraints <em>هي</em> interfaces تُقرأ على أنها type sets.",
-  "<a href=\"/fundamentals/type-assertions/\">الـ Type assertions والـ switches</a> — كيفية التفرّع حسب نوعٍ عيانيٍّ، وهو الأمر الذي يعجز عنه جسمٌ generic عمدًا.",
-  "<a href=\"/fundamentals/functions/\">الـ Functions</a> والـ <a href=\"/fundamentals/slices/\">slices</a> — حيث تعيش غالبًا المساعِدات الـ generic بأسلوب <code>Map</code>/<code>Filter</code>/<code>Reduce</code>.",
-  "التالي: سحب نوعٍ عيانيٍّ من داخل interface — <a href=\"/fundamentals/type-assertions/\">الـ type assertions والـ switches</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو الـ constraint في generic function مثل `func Sum[T Number](xs []T) T`؟</span> ",
-  " <span>interface يُستعمل كـ type set يحدّ أيّ الأنواع يمكن أن يكون T وأيّ العمليات يدعمها T</span> ",
-  " <span>عددٌ أقصى من الـ type parameters</span> ",
-  " <span>فحصٌ في وقت التشغيل يُحدِث panic عند الأنواع السيّئة</span> ",
-  " <span>علَمُ مُترجِم</span> ",
-  "<span>الـ constraint interface يُقرأ على أنه type set. يسمح `any` بكل شيء؛ ويسمح `comparable` بـ ==؛ ويسمح `cmp.Ordered` بـ &lt; &gt;؛ ويسمح union مثل `~int | ~float64` بالحساب على تلك الأنواع الأساسية. ويُفرَض كلّه في وقت الترجمة تمامًا — فلا يوجد فحص نوعٍ في وقت التشغيل.</span>",
-  " 2.\n<span>ماذا تعني الـ `~` في constraint مثل `~int`؟</span> ",
-  " <span>أيّ نوعٍ يكون نوعه الأساسي int — بما في ذلك الأنواع المسمّاة مثل `type Celsius int`</span> ",
-  " <span>تقريبًا int (مُقرَّب)</span> ",
-  " <span>مؤشّر إلى int</span> ",
-  " <span>int بالضبط ولا شيء سواه</span> ",
-  "<span>`~int` هي مجموعة كل الأنواع التي نوعها الأساسي int. فلولا التلدة لطابق `int` النوعَ المُعلَن مسبقًا بالضبط فقط واستبعد الأنواع المسمّاة المبنيّة عليه. التلدة هي ما يتيح لـ constraint أن يقبل أنواعك المعرَّفة الخاصة.</span>",
-  " 3.\n<span>متى يكون interface بسيطٌ خيارًا أفضل من الـ generics؟</span> ",
-  " <span>حين لا تحتاج إلا إلى سلوكٍ مشترك (method set) ولا تحتاج إلى حفظ النوع العياني</span> ",
-  " <span>أبدًا — فالـ generics تفوز دائمًا</span> ",
-  " <span>فقط حين لا يهمّ الأداء</span> ",
-  " <span>حين لا تأخذ الـ function أيّ arguments</span> ",
-  "<span>استعمل interface حين تستدعي methods ولا تبالي بالنوع المضبوط (io.Writer). والجأ إلى الـ generics حين يجب أن تحفظ وتربط الأنواع — أن تُرجع الـ T نفسه الذي أخذته، أو أن تكتب شفرة حاويةٍ/خوارزميةٍ فوق نوع عنصرٍ اعتباطيّ. الـ generics تجرّد فوق الأنواع؛ والـ interfaces تجرّد فوق السلوك.</span>",
-  " 4.\n<span>لماذا تفشل `func Sum[T comparable](a, b T) T { return a + b }` في الترجمة؟</span> ",
-  " <span>الـ comparable يضمن == و!= لا الحساب، فـ + غير معرَّف على T</span> ",
-  " <span>لا يمكن استعمال comparable كـ constraint</span> ",
-  " <span>لا يمكن أن يكون لديك معاملان من الـ type parameter نفسه</span> ",
-  " <span>Sum اسمٌ محجوز</span> ",
-  "<span>الـ constraint لا يُتيح إلا العمليات التي يضمنها كامل type set الخاص به. وتتضمّن مجموعة comparable أنواعًا يكون فيها + غير معرَّف (عدا strings، مثل bools وstructs)، فيرفض المُترجِم +. استعمل union مثل ~int | ~float64، أو cmp.Ordered إن احتجت ترتيبًا لا حسابًا.</span>",
-  " 5.\n<span>في `Map(nums, func(n int) string { ... })` مع `func Map[T, U any](...)`، لماذا لا تكتب `Map[int, string]`؟</span> ",
-  " <span>يستنتج الـ type inference أنّ T=int وU=string من أنواع الـ arguments، فالـ type arguments الصريحة اختيارية</span> ",
-  " <span>القوسان المربّعان غير مسموحين عند مواضع الاستدعاء</span> ",
-  " <span>Map ليس له type parameters في وقت التشغيل</span> ",
-  " <span>يجعل المُترجِم كل الـ type parameters تتخلّف إلى any</span> ",
-  "<span>تستنتج Go الـ type arguments من أنواع الـ value arguments (وأحيانًا من نوع هدف الإسناد). فحين ينجح الـ inference يمكنك حذف القوسين؛ ولا تورِدهما إلا حين يعجز الـ inference عن تحديد parameter، مثل type parameter يظهر في نوع الإرجاع وحده.</span>"
+ {
+  "en": "📐 Analogy",
+  "ar": "<span>📐 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A generic function is a cookie cutter with a blank for the dough. Write the algorithm once with a placeholder type T, and the compiler stamps out a real version for every concrete type you use it with — []int, []string, []Celsius. One recipe, many cookies, no copy-paste and no loss of type safety. The constraint on T is the rule on the packaging: “works with any dough that can be sliced” — it tells you which ingredients fit before you start baking.",
+  "ar": "الـ generic function قالبُ بسكويتٍ ذو <em>فراغ</em> للعجين. اكتب الخوارزمية مرّةً واحدةً بنوعٍ نائبٍ هو <code>T</code>، فيختم المُترجِم نسخةً حقيقيةً لكل نوعٍ عيانيٍّ تستعمله معه — <code>[]int</code> و<code>[]string</code> و<code>[]Celsius</code>. وصفةٌ واحدةٌ، وبسكويتٌ كثير، دون نسخٍ ولصق، ودون فقدانٍ لأمان الأنواع. والـ constraint على <code>T</code> هو القاعدة المكتوبة على العبوة: «يعمل مع أيّ عجينٍ يمكن <em>تشريحه</em>» — فهو يخبرك أيّ المكوّنات يلائم قبل أن تبدأ الخَبز."
+ },
+ {
+  "en": "What problem generics solve",
+  "ar": "ما المشكلة التي تحلّها الـ generics"
+ },
+ {
+  "en": "Before Go 1.18 you had exactly two ways to write code that worked across many types, and both hurt. You could copy-paste a function once per type (SumInts, SumFloats, SumDurations) — fast but unmaintainable. Or you could route everything through any and use type assertions — flexible but it throws away the type at the door, so the compiler can no longer help you and every read needs a cast.",
+  "ar": "قبل Go 1.18 كان لديك طريقتان اثنتان بالضبط لكتابة شفرةٍ تعمل عبر أنواعٍ كثيرة، وكلتاهما مؤلمة. كان بوسعك أن <strong>تنسخ وتلصق</strong> function مرّةً لكل نوع (<code>SumInts</code> و<code>SumFloats</code> و<code>SumDurations</code>) — سريعٌ لكنه غير قابلٍ للصيانة. أو أن توجّه كل شيءٍ عبر <strong><code>any</code></strong> وتستعمل <a href=\"/fundamentals/type-assertions/\">type assertions</a> — مرنٌ لكنه يرمي النوع عند الباب، فلا يعود المُترجِم قادرًا على مساعدتك، وتحتاج كل قراءةٍ إلى cast."
+ },
+ {
+  "en": "Generics give you a third path: write the algorithm once, keep the type. A type parameter is a placeholder the compiler fills in at each call, so a generic Max returns the same T it received — an int stays an int, a string stays a string, with zero casts and full compile-time checking. The mental shift is: an interface abstracts over behavior (what a value can do); a type parameter abstracts over types (what a value is), and crucially it can relate several occurrences of that type — same T in the parameter and the return.",
+  "ar": "تمنحك <strong>الـ generics</strong> مسارًا ثالثًا: اكتب الخوارزمية مرّةً واحدةً، و<em>احتفظ</em> بالنوع. الـ type parameter نائبٌ يملؤه المُترجِم عند كل استدعاء، فالـ generic <code>Max</code> يُرجع الـ <code>T</code> نفسه الذي تلقّاه — يبقى الـ <code>int</code> هو <code>int</code>، ويبقى الـ <code>string</code> هو <code>string</code>، دون أيّ casts ومع فحصٍ كاملٍ في وقت الترجمة. والنقلة الذهنية هي: الـ interface يجرّد فوق <strong>السلوك</strong> (ما يمكن لقيمةٍ أن <em>تفعله</em>)؛ أما الـ type parameter فيجرّد فوق <strong>الأنواع</strong> (ما <em>هي</em> القيمة)، والأهم أنه يستطيع أن <em>يربط</em> عدّة مواضع لذلك النوع — الـ <code>T</code> ذاته في الـ parameter وفي قيمة الإرجاع."
+ },
+ {
+  "en": "Type parameters and constraints",
+  "ar": "الـ type parameters والـ constraints"
+ },
+ {
+  "en": "Since Go 1.18 a function can take type parameters in square brackets before its value parameters. Each parameter has a constraint — an interface that says which types are allowed and, by extension, which operations the body may use on them:",
+  "ar": "منذ Go 1.18 يمكن لـ function أن تأخذ <strong>type parameters</strong> بين قوسين مربّعين <em>قبل</em> value parameters الخاصة بها. ولكل parameter <strong>constraint</strong> — وهو interface يحدّد أيّ الأنواع مسموحٌ بها، وبالتبعية أيّ العمليات يجوز للجسم استعمالها عليها:"
+ },
+ {
+  "en": "A constraint is just an interface read as a type set — the set of types it admits. This is the single most important mental model for generics: every constraint denotes a set of types, and your function body may only use operations valid for every type in that set.",
+  "ar": "الـ constraint ليس إلا interface يُقرأ على أنه <strong>type set</strong> — مجموعة الأنواع التي يقبلها. وهذا أهمّ نموذجٍ ذهنيٍّ مفردٍ للـ generics على الإطلاق: <em>كل constraint يدلّ على مجموعةٍ من الأنواع، ولا يجوز لجسم function الخاصة بك أن يستعمل إلا العمليات الصالحة لـ<strong>كل</strong> نوعٍ في تلك المجموعة.</em>"
+ },
+ {
+  "en": "The standard library ships ready-made constraints so you rarely write your own:",
+  "ar": "تشحن المكتبة القياسية constraints جاهزةً فنادرًا ما تكتب واحدةً بنفسك:"
+ },
+ {
+  "en": "For arithmetic you write a union of underlying types with the ~ tilde. The tilde means “any type whose underlying type is this”, so named types built on int/float64 are admitted too:",
+  "ar": "أما الحساب فتكتب له <strong>union</strong> من الأنواع الأساسية بالعلامة <code>~</code> (التلدة). تعني التلدة «أيّ نوعٍ يكون نوعه <em>الأساسي</em> هذا»، فتُقبل أيضًا الأنواع المسمّاة المبنيّة على <code>int</code>/<code>float64</code>:"
+ },
+ {
+  "en": "The | forms the union (the type set is the union of the members); the ~ widens each member from “exactly this type” to “anything with this underlying type”. Without the tilde, int | float64 would reject a type Celsius float64 — a frequent newcomer surprise.",
+  "ar": "تكوّن الـ <code>|</code> الـ union (الـ type set هو اتحاد الأعضاء)؛ وتوسّع الـ <code>~</code> كلّ عضوٍ من «هذا النوع بالضبط» إلى «أيّ شيءٍ يحمل هذا النوع الأساسي». فلولا التلدة لرفض <code>int | float64</code> نوعًا مثل <code>type Celsius float64</code> — وهي مفاجأةٌ متكرّرةٌ للمبتدئين."
+ },
+ {
+  "en": "Generic functions in action",
+  "ar": "الـ generic functions في الميدان"
+ },
+ {
+  "en": "You rarely write the type arguments — type inference fills them in from the values you pass. The signature carries the constraints; the call site stays clean:",
+  "ar": "<strong>نادرًا</strong> ما تكتب الـ type arguments — فالـ <strong>type inference</strong> يملؤها من القيم التي تمرّرها. التوقيع يحمل الـ constraints؛ ويبقى موضع الاستدعاء نظيفًا:"
+ },
+ {
+  "en": "Map keeps two independent types in play — it can turn []int into []string — while Max relates its input and output ([]T in, T out). That relating-of-types is precisely what an interface cannot express.",
+  "ar": "يُبقي <code>Map</code> نوعين مستقلّين قيد العمل — فيستطيع أن يحوّل <code>[]int</code> إلى <code>[]string</code> — في حين أن <code>Max</code> <em>يربط</em> دَخْله وخَرْجه (<code>[]T</code> داخلًا، و<code>T</code> خارجًا). وذلك الربط بين الأنواع هو بالضبط ما لا يستطيع interface أن يعبّر عنه."
+ },
+ {
+  "en": "Union constraints and the tilde",
+  "ar": "الـ union constraints والتلدة"
+ },
+ {
+  "en": "When the body needs an operator rather than a method, you need a constraint whose type set guarantees that operator. Arithmetic needs a union; the ~ lets it reach your own named types:",
+  "ar": "حين يحتاج الجسم إلى <em>عامِل</em> لا إلى <em>method</em>، تحتاج إلى constraint يضمن type set الخاص به ذلك العامِل. يحتاج الحساب إلى union؛ وتُتيح الـ <code>~</code> له أن يطال أنواعك المسمّاة الخاصّة:"
+ },
+ {
+  "en": "Drop the tilde and Sum(temps) stops compiling: Celsius is not literally float64. The tilde is the bridge between generic algorithms and the named types Go programs are full of.",
+  "ar": "أسقِط التلدة فيتوقّف <code>Sum(temps)</code> عن الترجمة: فـ <code>Celsius</code> ليس حرفيًّا <code>float64</code>. التلدة هي الجسر بين الخوارزميات الـ generic والأنواع المسمّاة التي تعجّ بها برامج Go."
+ },
+ {
+  "en": "Generic types and methods",
+  "ar": "الـ generic types والـ methods"
+ },
+ {
+  "en": "Type parameters work on types, not just functions — this is how you build reusable containers without any and without casts. The element type is named once and threaded through every method:",
+  "ar": "تعمل الـ type parameters على <strong>الأنواع</strong>، لا على functions وحدها — وهكذا تبني حاوياتٍ قابلةً لإعادة الاستعمال دون <code>any</code> ودون casts. يُسمّى نوع العنصر مرّةً واحدةً ويُمرَّر عبر كل method:"
+ },
+ {
+  "en": "Two rules for generic types worth memorizing: methods cannot add new type parameters of their own (only the ones from the type), and you usually must write the type arguments at instantiation (Stack[string]) because there are no value arguments for the compiler to infer them from — composite literals like Pair[string, int]{...} are the exception when the field values pin the types down.",
+  "ar": "قاعدتان للـ generic types جديرتان بالحفظ: <strong>لا يمكن للـ methods أن تضيف type parameters جديدةً</strong> خاصّةً بها (بل تلك القادمة من النوع فقط)، وعادةً يجب أن تكتب الـ type arguments عند الـ <strong>instantiation</strong> (<code>Stack[string]</code>) لأنه لا توجد value arguments ليستنتجها المُترجِم منها — والـ composite literals مثل <code>Pair[string, int]{...}</code> هي الاستثناء حين تثبّت قيمُ الحقول الأنواعَ."
+ },
+ {
+  "en": "Instantiation and inference, precisely",
+  "ar": "الـ instantiation والـ inference، بدقّة"
+ },
+ {
+  "en": "Instantiation is the moment a generic is turned into a concrete entity by substituting real types for its type parameters — Max[int], Stack[string]. Inference is the compiler doing that substitution for you from the argument types. Inference covers the common cases but not all of them:",
+  "ar": "الـ <strong>instantiation</strong> هي اللحظة التي يتحوّل فيها الـ generic إلى كيانٍ عيانيٍّ باستبدال أنواعٍ حقيقيةٍ بـ type parameters الخاصة به — <code>Max[int]</code> و<code>Stack[string]</code>. أما الـ <strong>inference</strong> فهي قيام المُترجِم بذلك الاستبدال عنك انطلاقًا من أنواع الـ arguments. ويغطّي الـ inference الحالات الشائعة لا كلّها:"
+ },
+ {
+  "en": "It works when a type parameter appears in a value parameter: Max(nums) infers T=int.",
+  "ar": "ينجح حين يظهر type parameter في <em>value</em> parameter: <code>Max(nums)</code> يستنتج <code>T=int</code>."
+ },
+ {
+  "en": "It fails when a type parameter appears only in the return type or has no value to read from — then you must write it explicitly: make of a generic type, or Zero[int]() for a hypothetical func Zero[T any]() T.",
+  "ar": "ويفشل حين يظهر type parameter <strong>في نوع الإرجاع فقط</strong> أو حين لا توجد قيمةٌ يُقرأ منها — فحينئذٍ يجب أن تكتبه صراحةً: <code>make</code> لنوعٍ generic، أو <code>Zero[int]()</code> لـ <code>func Zero[T any]() T</code> افتراضيٍّ."
+ },
+ {
+  "en": "A constraint can sometimes drive inference too (Go’s inference improved through 1.21), but the simple rule “if there’s an argument of that type, you can omit the bracket” carries you most of the way.",
+  "ar": "قد يقود الـ constraint الـ inference أحيانًا أيضًا (تحسّن inference في Go عبر إصدار 1.21)، لكن القاعدة البسيطة «إن وُجد argument من ذلك النوع فبوسعك حذف القوس» تكفيك معظم الطريق."
+ },
+ {
+  "en": "Under the hood: monomorphization vs dictionaries",
+  "ar": "تحت الغطاء: الـ monomorphization مقابل القواميس"
+ },
+ {
+  "en": "Generic code is not boxed through any at run time. The Go compiler uses GC shape stenciling: it generates one specialized copy of a generic function per distinct memory shape of its type arguments (roughly, one for each pointer-shaped type and one per distinct value layout), and passes a hidden dictionary for the per-type details the shared copy still needs. The practical upshots:",
+  "ar": "الشفرة الـ generic <em>ليست</em> مُعلّبةً عبر <code>any</code> في وقت التشغيل. يستعمل مُترجِم Go أسلوب <strong>GC shape stenciling</strong>: إذ يولّد نسخةً متخصّصةً واحدةً من الـ generic function لكل <em>شكل ذاكرةٍ</em> مميّزٍ لـ type arguments الخاصة بها (تقريبًا، نسخةٌ لكل نوعٍ بشكل مؤشّرٍ ونسخةٌ لكل تخطيط قيمةٍ مميّز)، ويمرّر <strong>قاموسًا</strong> خفيًّا لتفاصيل كل نوعٍ ما زالت النسخة المشتركة تحتاجها. والخلاصات العملية:"
+ },
+ {
+  "en": "No interface boxing or dynamic dispatch for the type parameter itself — a generic Max[int] compiles to tight integer code, comparable to a hand-written version.",
+  "ar": "<strong>لا تعليبَ interface ولا إرسالًا ديناميكيًّا</strong> للـ type parameter نفسه — فالـ generic <code>Max[int]</code> يُترجَم إلى شفرةٍ عددٍ صحيحٍ مُحكَمة، تضاهي نسخةً مكتوبةً يدويًّا."
+ },
+ {
+  "en": "Some code-size and a small dictionary cost versus full per-type stamping (true monomorphization, as C++ templates do). It is a deliberate middle ground between code bloat and speed.",
+  "ar": "<strong>بعض كلفة حجم الشفرة وكلفة قاموسٍ صغيرة</strong> مقابل الختم الكامل لكل نوع (الـ monomorphization الحقيقي كما تفعل قوالب C++). إنه أرضٌ وسطى متعمَّدة بين تضخّم الشفرة والسرعة."
+ },
+ {
+  "en": "Don’t reach for generics as a micro-optimization. Their value is type safety and removing duplication; the performance is “as good as a hand-written version of the same algorithm”, not magically faster.",
+  "ar": "<strong>لا تلجأ إلى الـ generics بوصفها تحسينًا دقيقًا للأداء.</strong> فقيمتها هي أمان الأنواع وإزالة التكرار؛ والأداء «بجودة نسخةٍ مكتوبةٍ يدويًّا للخوارزمية نفسها»، لا أسرع سحريًّا."
+ },
+ {
+  "en": "Generics, an interface, or just duplication?",
+  "ar": "generics، أم interface، أم مجرّد تكرار؟"
+ },
+ {
+  "en": "✅ Pick the right tool",
+  "ar": "<span>✅ اختَر الأداة الصحيحة</span>"
+ },
+ {
+  "en": "Reach for generics when you must preserve and relate types — a container that holds one element type, or a function that returns the same T it received (Map, Filter, Max, Stack[T]). An interface would erase the concrete type and force casts on the way out.",
+  "ar": "<strong>الجأ إلى الـ generics</strong> حين يجب أن <em>تحفظ وتربط</em> الأنواع — حاويةٌ تحمل نوع عنصرٍ واحد، أو function تُرجع الـ <code>T</code> نفسه الذي تلقّته (<code>Map</code> و<code>Filter</code> و<code>Max</code> و<code>Stack[T]</code>). فالـ <a href=\"/fundamentals/interfaces/\">interface</a> سيمحو النوع العياني ويفرض casts عند الخروج."
+ },
+ {
+  "en": "Prefer a plain interface when you only need shared behavior — you call methods and don’t care about the exact type (io.Writer, fmt.Stringer). It’s simpler, keeps APIs small, and supports values of different types in one slice (a []Shape of circles and rectangles), which a single type parameter cannot.",
+  "ar": "<strong>فضّل interface بسيطًا</strong> حين لا تحتاج إلا إلى <em>سلوكٍ</em> مشترك — تستدعي methods ولا تبالي بالنوع المضبوط (<code>io.Writer</code> و<code>fmt.Stringer</code>). فهو أبسط، ويُبقي الـ APIs صغيرة، ويدعم قيمًا من أنواعٍ <em>مختلفة</em> في slice واحد (<code>[]Shape</code> من دوائر ومستطيلات)، وهو ما لا يستطيعه type parameter مفرد."
+ },
+ {
+  "en": "Just duplicate when there are only two or three cases, they rarely change, and a generic version would need a baroque constraint to express. Two short functions can be clearer than one clever one.",
+  "ar": "<strong>كرّر فحسب</strong> حين لا توجد إلا حالتان أو ثلاث، نادرًا ما تتغيّر، وحين يحتاج النسخة الـ generic إلى constraint متكلّفٍ ليعبّر عنها. فقد تكون دالّتان قصيرتان أوضحَ من واحدةٍ ذكيّة."
+ },
+ {
+  "en": "A handy line: generics abstract over types; interfaces abstract over behavior. If your code says “the same type goes in and comes out”, that’s generics. If it says “anything that can Read”, that’s an interface.",
+  "ar": "سطرٌ مفيد: الـ generics تجرّد فوق <strong>الأنواع</strong>؛ والـ interfaces تجرّد فوق <strong>السلوك</strong>. فإن قالت شفرتك «يدخل النوع نفسه ويخرج النوع نفسه» فتلك generics. وإن قالت «أيّ شيءٍ يستطيع <code>Read</code>» فذلك interface."
+ },
+ {
+  "en": "A pitfall: the constraint must permit the operation",
+  "ar": "مَزلقٌ: يجب أن يُجيز الـ constraint العملية"
+ },
+ {
+  "en": "The body of a generic function may use only operations valid for every type in its constraint’s set. Pick comparable and you get == but not <; pick cmp.Ordered and you get < but not +. Each function below uses only what its constraint guarantees — and the comment shows the line that would not compile:",
+  "ar": "لا يجوز لجسم الـ generic function أن يستعمل <em>إلا</em> العمليات الصالحة لـ<strong>كل</strong> نوعٍ في مجموعة constraint الخاص به. اختَر <code>comparable</code> فتنال <code>==</code> لا <code>&lt;</code>؛ واختَر <code>cmp.Ordered</code> فتنال <code>&lt;</code> لا <code>+</code>. وكل function أدناه لا تستعمل إلا ما يضمنه constraint الخاص بها — ويُظهر التعليق السطرَ الذي <em>لن</em> يُترجَم:"
+ },
+ {
+  "en": "Edge cases worth knowing",
+  "ar": "حالاتٌ حدّيةٌ جديرةٌ بالمعرفة"
+ },
+ {
+  "en": "No specialization by type. You cannot write “if T is int do X” inside a generic body; the body must type-check for every type in the constraint’s set. To branch on the concrete type, take an any and use a type switch instead — that’s the dividing line between the two features.",
+  "ar": "<strong>لا تخصيص حسب النوع.</strong> لا يمكنك أن تكتب «<code>if T is int do X</code>» داخل جسمٍ generic؛ فالجسم يجب أن يجتاز فحص الأنواع لـ<em>كل</em> نوعٍ في مجموعة constraint. وللتفرّع حسب النوع العياني، خُذ <code>any</code> واستعمل <a href=\"/fundamentals/type-assertions/\">type switch</a> بدلًا من ذلك — وذلك هو الخط الفاصل بين الميزتين."
+ },
+ {
+  "en": "The zero value is var zero T. There is no nil or 0 you can write directly for an arbitrary T; declare var zero T and return that.",
+  "ar": "<strong>القيمة الصفرية هي <code>var zero T</code>.</strong> لا يوجد <code>nil</code> أو <code>0</code> يمكنك كتابته مباشرةً لـ <code>T</code> اعتباطيٍّ؛ صرّح بـ <code>var zero T</code> وأرجِعه."
+ },
+ {
+  "en": "Constraints are not types. You can’t declare var x Number; Number is a constraint (a type set), usable only as a type-parameter bound, not as an ordinary variable type. (A constraint that happens to be a normal method-only interface can double as a value type, but unions and ~/comparable ones cannot.)",
+  "ar": "<strong>الـ constraints ليست أنواعًا.</strong> لا يمكنك أن تصرّح بـ <code>var x Number</code>؛ فـ <code>Number</code> constraint (type set)، صالحٌ فقط كحدٍّ لـ type parameter، لا كنوع متغيّرٍ عاديّ. (الـ constraint الذي يصادف أن يكون interface عاديًّا بـ methods فقط <em>يمكن</em> أن يُستعمل أيضًا كنوع قيمة، أما الـ unions وذوات <code>~</code>/<code>comparable</code> فلا.)"
+ },
+ {
+  "en": "comparable and interface keys. comparable excludes types that only might be comparable at run time; an any-typed map key can panic on a non-comparable value, but a comparable type parameter is checked at compile time.",
+  "ar": "<strong>الـ <code>comparable</code> ومفاتيح الـ interface.</strong> يستبعد <code>comparable</code> الأنواع التي <em>قد</em> تكون قابلةً للمقارنة في وقت التشغيل فحسب؛ فمفتاح map من نوع <code>any</code> قد يُحدِث panic عند قيمةٍ غير قابلةٍ للمقارنة، أما type parameter من نوع <code>comparable</code> فيُفحص في وقت الترجمة."
+ },
+ {
+  "en": "🐹 The tilde and the missing operator",
+  "ar": "<span>🐹 التلدة والعامِل المفقود</span>"
+ },
+ {
+  "en": "Two snags catch newcomers. First, int in a constraint matches only the exact predeclared int — to also accept type ID int you must write ~int; this is the #1 “why won’t my named type fit?” mistake. Second, a constraint only enables the operations its entire type set guarantees: cmp.Ordered gives you < but not +, and comparable gives == but neither ordering nor arithmetic — so func F[T comparable](a, b T) T { return a + b } fails with “operator + not defined on T”. Choose the constraint that grants exactly the operators your code uses, and no more.",
+  "ar": "عقبتان تُمسكان بالمبتدئين. أولًا، <code>int</code> في constraint يطابق <em>فقط</em> الـ <code>int</code> المُعلَن مسبقًا بالضبط — ولقبول <code>type ID int</code> أيضًا يجب أن تكتب <strong><code>~int</code></strong>؛ وهذا خطأ «لماذا لا يلائم نوعي المسمّى؟» رقم 1. ثانيًا، الـ constraint لا يُتيح إلا العمليات التي يضمنها <em>كامل</em> type set الخاص به: فـ <code>cmp.Ordered</code> يعطيك <code>&lt;</code> <strong>لا</strong> <code>+</code>، و<code>comparable</code> يعطي <code>==</code> لا ترتيبًا ولا حسابًا — لذا تفشل <code>func F[T comparable](a, b T) T { return a + b }</code> برسالة «operator + not defined on T». اختَر الـ constraint الذي يمنح بالضبط العوامل التي تستعملها شفرتك، لا أكثر."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Interfaces — the behavior-based abstraction generics complement; constraints are interfaces read as type sets.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — التجريد القائم على السلوك الذي تكمّله الـ generics؛ والـ constraints <em>هي</em> interfaces تُقرأ على أنها type sets."
+ },
+ {
+  "en": "Type assertions & switches — how to branch on a concrete type, the thing a generic body deliberately cannot do.",
+  "ar": "<a href=\"/fundamentals/type-assertions/\">الـ Type assertions والـ switches</a> — كيفية التفرّع حسب نوعٍ عيانيٍّ، وهو الأمر الذي يعجز عنه جسمٌ generic عمدًا."
+ },
+ {
+  "en": "Functions and slices — where Map/Filter/Reduce-style generic helpers most often live.",
+  "ar": "<a href=\"/fundamentals/functions/\">الـ Functions</a> والـ <a href=\"/fundamentals/slices/\">slices</a> — حيث تعيش غالبًا المساعِدات الـ generic بأسلوب <code>Map</code>/<code>Filter</code>/<code>Reduce</code>."
+ },
+ {
+  "en": "Next: pulling a concrete type back out of an interface — type assertions & switches.",
+  "ar": "التالي: سحب نوعٍ عيانيٍّ من داخل interface — <a href=\"/fundamentals/type-assertions/\">الـ type assertions والـ switches</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is a constraint in a generic function like `func Sum[T Number](xs []T) T`?",
+  "ar": " 1.\n<span>ما هو الـ constraint في generic function مثل `func Sum[T Number](xs []T) T`؟</span> "
+ },
+ {
+  "en": "An interface used as a type set that limits which types T may be and what operations T supports",
+  "ar": " <span>interface يُستعمل كـ type set يحدّ أيّ الأنواع يمكن أن يكون T وأيّ العمليات يدعمها T</span> "
+ },
+ {
+  "en": "A maximum number of type parameters",
+  "ar": " <span>عددٌ أقصى من الـ type parameters</span> "
+ },
+ {
+  "en": "A runtime check that panics on bad types",
+  "ar": " <span>فحصٌ في وقت التشغيل يُحدِث panic عند الأنواع السيّئة</span> "
+ },
+ {
+  "en": "A compiler flag",
+  "ar": " <span>علَمُ مُترجِم</span> "
+ },
+ {
+  "en": "A constraint is an interface read as a type set. `any` allows everything; `comparable` allows ==; `cmp.Ordered` allows < >; a union like `~int | ~float64` allows arithmetic on those underlying types. It is enforced entirely at compile time — there is no runtime type check.",
+  "ar": "<span>الـ constraint interface يُقرأ على أنه type set. يسمح `any` بكل شيء؛ ويسمح `comparable` بـ ==؛ ويسمح `cmp.Ordered` بـ &lt; &gt;؛ ويسمح union مثل `~int | ~float64` بالحساب على تلك الأنواع الأساسية. ويُفرَض كلّه في وقت الترجمة تمامًا — فلا يوجد فحص نوعٍ في وقت التشغيل.</span>"
+ },
+ {
+  "en": "2.What does the `~` in a constraint like `~int` mean?",
+  "ar": " 2.\n<span>ماذا تعني الـ `~` في constraint مثل `~int`؟</span> "
+ },
+ {
+  "en": "Any type whose underlying type is int — including named types such as `type Celsius int`",
+  "ar": " <span>أيّ نوعٍ يكون نوعه الأساسي int — بما في ذلك الأنواع المسمّاة مثل `type Celsius int`</span> "
+ },
+ {
+  "en": "Approximately int (rounded)",
+  "ar": " <span>تقريبًا int (مُقرَّب)</span> "
+ },
+ {
+  "en": "A pointer to int",
+  "ar": " <span>مؤشّر إلى int</span> "
+ },
+ {
+  "en": "Exactly int and nothing else",
+  "ar": " <span>int بالضبط ولا شيء سواه</span> "
+ },
+ {
+  "en": "`~int` is the set of all types with underlying type int. Without the tilde, `int` matches only the exact predeclared type int and excludes named types built on it. The tilde is what lets a constraint accept your own defined types.",
+  "ar": "<span>`~int` هي مجموعة كل الأنواع التي نوعها الأساسي int. فلولا التلدة لطابق `int` النوعَ المُعلَن مسبقًا بالضبط فقط واستبعد الأنواع المسمّاة المبنيّة عليه. التلدة هي ما يتيح لـ constraint أن يقبل أنواعك المعرَّفة الخاصة.</span>"
+ },
+ {
+  "en": "3.When is a plain interface a better choice than generics?",
+  "ar": " 3.\n<span>متى يكون interface بسيطٌ خيارًا أفضل من الـ generics؟</span> "
+ },
+ {
+  "en": "When you only need shared behavior (a method set) and don't need to preserve the concrete type",
+  "ar": " <span>حين لا تحتاج إلا إلى سلوكٍ مشترك (method set) ولا تحتاج إلى حفظ النوع العياني</span> "
+ },
+ {
+  "en": "Never — generics always win",
+  "ar": " <span>أبدًا — فالـ generics تفوز دائمًا</span> "
+ },
+ {
+  "en": "Only when performance doesn't matter",
+  "ar": " <span>فقط حين لا يهمّ الأداء</span> "
+ },
+ {
+  "en": "When the function takes no arguments",
+  "ar": " <span>حين لا تأخذ الـ function أيّ arguments</span> "
+ },
+ {
+  "en": "Use an interface when you call methods and don't care about the exact type (io.Writer). Reach for generics when you must preserve and relate types — return the same T you took in, or write container/algorithm code over an arbitrary element type. Generics abstract over types; interfaces abstract over behavior.",
+  "ar": "<span>استعمل interface حين تستدعي methods ولا تبالي بالنوع المضبوط (io.Writer). والجأ إلى الـ generics حين يجب أن تحفظ وتربط الأنواع — أن تُرجع الـ T نفسه الذي أخذته، أو أن تكتب شفرة حاويةٍ/خوارزميةٍ فوق نوع عنصرٍ اعتباطيّ. الـ generics تجرّد فوق الأنواع؛ والـ interfaces تجرّد فوق السلوك.</span>"
+ },
+ {
+  "en": "4.Why does `func Sum[T comparable](a, b T) T { return a + b }` fail to compile?",
+  "ar": " 4.\n<span>لماذا تفشل `func Sum[T comparable](a, b T) T { return a + b }` في الترجمة؟</span> "
+ },
+ {
+  "en": "comparable guarantees == and != but not arithmetic, so + is not defined on T",
+  "ar": " <span>الـ comparable يضمن == و!= لا الحساب، فـ + غير معرَّف على T</span> "
+ },
+ {
+  "en": "comparable cannot be used as a constraint",
+  "ar": " <span>لا يمكن استعمال comparable كـ constraint</span> "
+ },
+ {
+  "en": "You cannot have two parameters of the same type parameter",
+  "ar": " <span>لا يمكن أن يكون لديك معاملان من الـ type parameter نفسه</span> "
+ },
+ {
+  "en": "Sum is a reserved name",
+  "ar": " <span>Sum اسمٌ محجوز</span> "
+ },
+ {
+  "en": "A constraint only enables the operations its whole type set guarantees. comparable's type set includes types where + is undefined (strings aside, e.g. bools, structs), so the compiler rejects +. Use a union like ~int | ~float64, or cmp.Ordered if you need ordering rather than arithmetic.",
+  "ar": "<span>الـ constraint لا يُتيح إلا العمليات التي يضمنها كامل type set الخاص به. وتتضمّن مجموعة comparable أنواعًا يكون فيها + غير معرَّف (عدا strings، مثل bools وstructs)، فيرفض المُترجِم +. استعمل union مثل ~int | ~float64، أو cmp.Ordered إن احتجت ترتيبًا لا حسابًا.</span>"
+ },
+ {
+  "en": "5.In `Map(nums, func(n int) string { ... })` with `func Map[T, U any](...)`, why don't you write `Map[int, string]`?",
+  "ar": " 5.\n<span>في `Map(nums, func(n int) string { ... })` مع `func Map[T, U any](...)`، لماذا لا تكتب `Map[int, string]`؟</span> "
+ },
+ {
+  "en": "Type inference deduces T=int and U=string from the argument types, so the explicit type arguments are optional",
+  "ar": " <span>يستنتج الـ type inference أنّ T=int وU=string من أنواع الـ arguments، فالـ type arguments الصريحة اختيارية</span> "
+ },
+ {
+  "en": "Square brackets are not allowed at call sites",
+  "ar": " <span>القوسان المربّعان غير مسموحين عند مواضع الاستدعاء</span> "
+ },
+ {
+  "en": "Map has no type parameters at run time",
+  "ar": " <span>Map ليس له type parameters في وقت التشغيل</span> "
+ },
+ {
+  "en": "The compiler defaults all type parameters to any",
+  "ar": " <span>يجعل المُترجِم كل الـ type parameters تتخلّف إلى any</span> "
+ },
+ {
+  "en": "Go infers type arguments from the types of the value arguments (and sometimes from an assignment's target type). When inference succeeds you may omit the brackets; you supply them only when inference can't determine a parameter, such as a type parameter that appears solely in the return type.",
+  "ar": "<span>تستنتج Go الـ type arguments من أنواع الـ value arguments (وأحيانًا من نوع هدف الإسناد). فحين ينجح الـ inference يمكنك حذف القوسين؛ ولا تورِدهما إلا حين يعجز الـ inference عن تحديد parameter، مثل type parameter يظهر في نوع الإرجاع وحده.</span>"
+ }
 ]

@@ -1,61 +1,246 @@
 [
-  "<span>📦 تشبيه تقريبي</span>",
-  "JSON حاوية شحن للبيانات: يحزم <code>Marshal</code> قيمة Go في الصندوق القياسي لتسافر عبر شبكة أو إلى ملف، ويفكّ <code>Unmarshal</code> الصندوق عائدًا إلى قيمة Go. وأمّا struct tags فهي قسيمة التغليف — تقول أي حقل Go يقابل أي لافتة على الصندوق، وأي عناصر تُترَك.",
-  "Marshal و Unmarshal",
-  "يحوّل <code>json.Marshal</code> قيمة Go إلى <code>[]byte</code> من JSON؛ ويملأ <code>json.Unmarshal</code> قيمة Go من بايتات JSON. والربط بين حقول Go ومفاتيح JSON تقوده <strong>struct tags</strong> — بيانات وصفية بعلامات backtick بعد كل حقل. والحقول <strong>المُصدَّرة</strong> (التي تبدأ بحرف كبير) فقط مرئية للانعكاس الذي يستعمله <code>json</code>، فتُتجاهَل الحقول غير المُصدَّرة بصمت:",
-  "شغّل دورة كاملة ذهابًا وإيابًا. (يكتب الملعب الوسوم كسلاسل بعلامات اقتباس مزدوجة عادية، وتتصرّف بشكل مطابق لوسوم backtick وقت التشغيل.)",
-  "الهيئة معروفة؟ استعمل struct. مجهولة؟ استعمل map",
-  "حين تعرف البنية، فُكّ الترميز إلى struct ذي نوع — فهو آمن، وموثِّق لنفسه، ويعطيك أنواع Go حقيقية. وحين تكون الهيئة ديناميكية، فُكّ الترميز إلى <code>map[string]any</code> فتحصل على شجرة عامة: كل كائن يصبح <code>map[string]any</code>، وكل مصفوفة <code>[]any</code>، و<strong>كل رقم <code>float64</code></strong> (فليس في JSON نوع عدد صحيح):",
-  "البثّ بـ Encoder و Decoder",
-  "تعمل <code>Marshal</code>/<code>Unmarshal</code> على <code>[]byte</code> مُحتفَظ به كاملًا في الذاكرة. ولأجل <code>io.Reader</code> أو <code>io.Writer</code> — جسم HTTP، أو ملف، أو مقبس — استعمل <code>json.NewDecoder(r)</code> و<code>json.NewEncoder(w)</code> للبثّ دون تخزين المستند كلّه:",
-  "في مُعالِج HTTP هذا هو النمط الاصطلاحي: <code>json.NewDecoder(r.Body).Decode(&amp;req)</code> للقراءة، و<code>json.NewEncoder(w).Encode(resp)</code> للكتابة.",
-  "ترميز مخصّص: Marshaler و RawMessage",
-  "حين لا يكون الربط الافتراضي حقلًا بحقل هو ما تحتاجه الصيغة السلكية، يمكن لنوع أن يحقّق <strong><code>json.Marshaler</code></strong> (<code>MarshalJSON() ([]byte, error)</code>) و<strong><code>json.Unmarshaler</code></strong> (<code>UnmarshalJSON([]byte) error</code>) ليتحكّم في تمثيله — تاريخ كحقبة Unix، أو enum كسلسلة، أو قيمة مالية كقروش. ويتيح لك <code>json.RawMessage</code> <strong>تأجيل</strong> فكّ ترميز جزء من المستند: احتفظ بالبايتات الخام الآن، وفُكّها بمجرّد أن تعرف نوعها الملموس.",
-  "حالات حدّية شائعة",
-  "<strong>تُفكّ الأرقام إلى <code>float64</code></strong> داخل <code>any</code>، فقد تفقد معرّفات <code>int64</code> الكبيرة دقّتها. فُكّ الترميز إلى حقل <code>int64</code> ذي نوع، أو استدعِ <code>dec.UseNumber()</code> للحصول على <code>json.Number</code> (سلسلة تحلّلها بدقّة).",
-  "<strong>المفقود مقابل الصفر.</strong> لا يستطيع حقل <code>int</code> عاديّ التمييز بين «مفتاح غائب» و<code>\"x\":0</code>. استعمل مؤشرًا (<code>*int</code>) — وقيمة nil تعني الغياب.",
-  "<strong>تُتجاهَل المفاتيح المجهولة</strong> افتراضيًا. استدعِ <code>dec.DisallowUnknownFields()</code> لجعل المفاتيح الزائدة خطأً (جيّد لتحليل الإعدادات الصارم).",
-  "<strong><code>time.Time</code></strong> يُرمَّز ويُفكّ بصيغة RFC 3339 تلقائيًا (فهو يحقّق الواجهتين).",
-  "<strong>هروب HTML.</strong> يُهرّب <code>Marshal</code> الرموز <code>&lt;</code> و<code>&gt;</code> و<code>&amp;</code> إلى <code>&lt;</code> ونحوها للتضمين الآمن في HTML؛ عطّله بـ <code>enc.SetEscapeHTML(false)</code>.",
-  "<strong>الخرائط تُرتِّب المفاتيح.</strong> يُنتج ترميز map المفاتيح بترتيب مفروز، فيكون المُخرَج حتميًا.",
-  "<span>⚠️ يحتاج Unmarshal إلى مؤشر، وهو متساهل بالتصميم</span>",
-  "مرّر <strong>مؤشرًا</strong> إلى <code>Unmarshal</code> (<code>&amp;u</code>) — فعليه الكتابة في قيمتك؛ وتمرير غير مؤشر لا يفعل شيئًا مفيدًا بصمت. وفكّ الترميز متسامح عمدًا: مفاتيح JSON بلا حقل مطابق تُسقَط، والحقول الغائبة عن JSON تبقى بقيمتها الصفرية، وعدم تطابق الأنواع يعيد خطأً في منتصف الفكّ (تاركًا الحقول السابقة مملوءة). لذا <strong>افحص الخطأ <code>error</code> المُعاد دائمًا ثم تحقّق</strong> من النتيجة — فنجاح تحليل JSON لا يعني أن البيانات كاملة أو سليمة.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — يُبنى <code>Encoder</code>/<code>Decoder</code> على <code>io.Writer</code>/<code>io.Reader</code>.",
-  "<a href=\"/fundamentals/structs/\">structs</a> — struct tags، والحقول المُصدَّرة، والتضمين (الذي يُسطِّح إلى JSON).",
-  "<a href=\"/fundamentals/reflection/\">reflection</a> — الآلية التي يستعملها <code>encoding/json</code> لقراءة الوسوم والحقول وقت التشغيل.",
-  "<a href=\"/web/rest-apis/\">REST APIs</a> — فكّ أجسام الطلبات وترميز الاستجابات في المُعالِجات.",
-  "التالي: توليد النصوص و HTML الآمن من البيانات — <a href=\"/stdlib/templates/\">templates</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا يجب أن يكون حقل الـ struct مُصدَّرًا (بحرف كبير) لكي يُرمَّز إلى JSON؟</span> ",
-  " <span>يستعمل encoding/json الانعكاس، الذي لا يرى إلا الحقول المُصدَّرة</span> ",
-  " <span>يجب أن تكون مفاتيح JSON بأحرف كبيرة</span> ",
-  " <span>إنها قاعدة أسلوب، لا شرط</span> ",
-  " <span>تصبح الحقول غير المُصدَّرة null</span> ",
-  "<span>ينعكس json.Marshal على القيمة، والانعكاس لا يقرأ الحقول غير المُصدَّرة (بأحرف صغيرة). فتُتجاهَل بصمت. استعمل وسم json:\"name\" للتحكّم في حالة أحرف المفتاح.</span>",
-  " 2.\n<span>ماذا يفعل خيار `omitempty` في وسم struct الخاص بـ json؟</span> ",
-  " <span>يُسقِط الحقل من المُخرَج حين يحمل قيمته الصفرية</span> ",
-  " <span>يجعل الحقل إلزاميًا</span> ",
-  " <span>يشفّر الحقل</span> ",
-  " <span>يعيد تسميته عند فكّ الترميز فقط</span> ",
-  "<span>يعيد الجزء الأول من الوسم تسمية مفتاح JSON؛ ويُسقِط omitempty الحقل من المُخرَج حين يكون قيمةً صفرية (سلسلة فارغة، 0، nil، …). استعمل json:\"-\" لتخطّي حقل كليًّا.</span>",
-  " 3.\n<span>تفكّ ترميز JSON اعتباطي لا تعرف هيئته. إلى أي نوع تفكّ الترميز؟</span> ",
-  " <span>map[string]any (مع []any و float64 للقيم المتداخلة)</span> ",
-  " <span>string</span> ",
-  " <span>struct بلا حقول</span> ",
-  " <span>[]byte</span> ",
-  "<span>فكّ الترميز إلى any/map[string]any يعطي شجرة عامة: تصبح الكائنات map[string]any، والمصفوفات []any، والأرقام float64. فضّل struct ذا نوع حين تعرف الهيئة.</span>",
-  " 4.\n<span>بعد json.Unmarshal، كيف تميّز حقلًا كان غائبًا عن حقل ضُبط صراحةً على قيمته الصفرية (مثلًا 0)؟</span> ",
-  " <span>استعمل حقل مؤشر (*int): الغائب يبقى nil، والموجود-لكن-صفر مؤشر غير nil إلى 0</span> ",
-  " <span>لا يمكنك — كلاهما يبدو متطابقًا</span> ",
-  " <span>افحص الخطأ المُعاد</span> ",
-  " <span>omitempty يُظهِر الفرق</span> ",
-  "<span>لا يستطيع int عاديّ التمييز بين المفقود و0 — كلاهما ينتهي 0. أما *int فيبقى nil حين يغيب المفتاح ويشير إلى 0 حين يقول JSON \"x\":0. المؤشرات (أو json.RawMessage / مُفكِّك مخصّص) هي طريقة كشف الوجود.</span>",
-  " 5.\n<span>لماذا قد تحقّق json.Marshaler على نوع؟</span> ",
-  " <span>للتحكّم في هيئته في JSON — مثلًا ترميز وقت كحقبة Unix، أو enum باسمه</span> ",
-  " <span>لجعل الترميز أسرع تلقائيًا</span> ",
-  " <span>إنه مطلوب لكل struct</span> ",
-  " <span>لإظهار الحقول غير المُصدَّرة</span> ",
-  "<span>تحقيق MarshalJSON() ([]byte, error) يتيح لنوع تعريف كيفية تسلسله بالضبط — صيغة تاريخ مخصّصة، أو enum-كسلسلة، أو قيمة مُغلَّفة. وتقوم UnmarshalJSON المقابِلة بالعكس عند فكّ الترميز.</span>"
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "JSON is a shipping container for data: Marshal packs a Go value into the standard box so it can travel over a network or into a file, and Unmarshal unpacks a box back into a Go value. Struct tags are the packing slip — they say which Go field maps to which label on the box, and which items to leave out.",
+  "ar": "JSON حاوية شحن للبيانات: يحزم <code>Marshal</code> قيمة Go في الصندوق القياسي لتسافر عبر شبكة أو إلى ملف، ويفكّ <code>Unmarshal</code> الصندوق عائدًا إلى قيمة Go. وأمّا struct tags فهي قسيمة التغليف — تقول أي حقل Go يقابل أي لافتة على الصندوق، وأي عناصر تُترَك."
+ },
+ {
+  "en": "Marshal and Unmarshal",
+  "ar": "Marshal و Unmarshal"
+ },
+ {
+  "en": "json.Marshal turns a Go value into []byte of JSON; json.Unmarshal fills a Go value from JSON bytes. The mapping between Go fields and JSON keys is driven by struct tags — backtick-quoted metadata after each field. Only exported (capitalized) fields are visible to the reflection that json uses, so unexported fields are silently skipped:",
+  "ar": "يحوّل <code>json.Marshal</code> قيمة Go إلى <code>[]byte</code> من JSON؛ ويملأ <code>json.Unmarshal</code> قيمة Go من بايتات JSON. والربط بين حقول Go ومفاتيح JSON تقوده <strong>struct tags</strong> — بيانات وصفية بعلامات backtick بعد كل حقل. والحقول <strong>المُصدَّرة</strong> (التي تبدأ بحرف كبير) فقط مرئية للانعكاس الذي يستعمله <code>json</code>، فتُتجاهَل الحقول غير المُصدَّرة بصمت:"
+ },
+ {
+  "en": "Run a full round-trip. (The playground writes the tags as plain double-quoted strings, which behave identically to backtick tags at runtime.)",
+  "ar": "شغّل دورة كاملة ذهابًا وإيابًا. (يكتب الملعب الوسوم كسلاسل بعلامات اقتباس مزدوجة عادية، وتتصرّف بشكل مطابق لوسوم backtick وقت التشغيل.)"
+ },
+ {
+  "en": "Known shape? Use a struct. Unknown? Use a map",
+  "ar": "الهيئة معروفة؟ استعمل struct. مجهولة؟ استعمل map"
+ },
+ {
+  "en": "When you know the structure, decode into a typed struct — it’s safe, self-documenting, and gives you real Go types. When the shape is dynamic, decode into map[string]any and you get a generic tree: every object becomes a map[string]any, every array a []any, and every number a float64 (JSON has no integer type):",
+  "ar": "حين تعرف البنية، فُكّ الترميز إلى struct ذي نوع — فهو آمن، وموثِّق لنفسه، ويعطيك أنواع Go حقيقية. وحين تكون الهيئة ديناميكية، فُكّ الترميز إلى <code>map[string]any</code> فتحصل على شجرة عامة: كل كائن يصبح <code>map[string]any</code>، وكل مصفوفة <code>[]any</code>، و<strong>كل رقم <code>float64</code></strong> (فليس في JSON نوع عدد صحيح):"
+ },
+ {
+  "en": "Streaming with Encoder and Decoder",
+  "ar": "البثّ بـ Encoder و Decoder"
+ },
+ {
+  "en": "Marshal/Unmarshal work on a []byte held entirely in memory. For an io.Reader or io.Writer — an HTTP body, a file, a socket — use json.NewDecoder(r) and json.NewEncoder(w) to stream without buffering the whole document:",
+  "ar": "تعمل <code>Marshal</code>/<code>Unmarshal</code> على <code>[]byte</code> مُحتفَظ به كاملًا في الذاكرة. ولأجل <code>io.Reader</code> أو <code>io.Writer</code> — جسم HTTP، أو ملف، أو مقبس — استعمل <code>json.NewDecoder(r)</code> و<code>json.NewEncoder(w)</code> للبثّ دون تخزين المستند كلّه:"
+ },
+ {
+  "en": "In an HTTP handler this is the idiomatic pattern: json.NewDecoder(r.Body).Decode(&req) to read, json.NewEncoder(w).Encode(resp) to write.",
+  "ar": "في مُعالِج HTTP هذا هو النمط الاصطلاحي: <code>json.NewDecoder(r.Body).Decode(&amp;req)</code> للقراءة، و<code>json.NewEncoder(w).Encode(resp)</code> للكتابة."
+ },
+ {
+  "en": "Custom encoding: Marshaler and RawMessage",
+  "ar": "ترميز مخصّص: Marshaler و RawMessage"
+ },
+ {
+  "en": "When the default field-by-field mapping isn’t what the wire format needs, a type can implement json.Marshaler (MarshalJSON() ([]byte, error)) and json.Unmarshaler (UnmarshalJSON([]byte) error) to control its own representation — a date as a Unix epoch, an enum as a string, a money value as cents. And json.RawMessage lets you defer decoding part of a document: keep the raw bytes now, decode them once you know which concrete type they are.",
+  "ar": "حين لا يكون الربط الافتراضي حقلًا بحقل هو ما تحتاجه الصيغة السلكية، يمكن لنوع أن يحقّق <strong><code>json.Marshaler</code></strong> (<code>MarshalJSON() ([]byte, error)</code>) و<strong><code>json.Unmarshaler</code></strong> (<code>UnmarshalJSON([]byte) error</code>) ليتحكّم في تمثيله — تاريخ كحقبة Unix، أو enum كسلسلة، أو قيمة مالية كقروش. ويتيح لك <code>json.RawMessage</code> <strong>تأجيل</strong> فكّ ترميز جزء من المستند: احتفظ بالبايتات الخام الآن، وفُكّها بمجرّد أن تعرف نوعها الملموس."
+ },
+ {
+  "en": "Common edge cases",
+  "ar": "حالات حدّية شائعة"
+ },
+ {
+  "en": "Numbers decode to float64 inside an any, so large int64 IDs can lose precision. Decode into a typed int64 field, or call dec.UseNumber() to get a json.Number (a string you parse exactly).",
+  "ar": "<strong>تُفكّ الأرقام إلى <code>float64</code></strong> داخل <code>any</code>، فقد تفقد معرّفات <code>int64</code> الكبيرة دقّتها. فُكّ الترميز إلى حقل <code>int64</code> ذي نوع، أو استدعِ <code>dec.UseNumber()</code> للحصول على <code>json.Number</code> (سلسلة تحلّلها بدقّة)."
+ },
+ {
+  "en": "Missing vs zero. A plain int field can’t tell “key absent” from \"x\":0. Use a pointer (*int) — nil means absent.",
+  "ar": "<strong>المفقود مقابل الصفر.</strong> لا يستطيع حقل <code>int</code> عاديّ التمييز بين «مفتاح غائب» و<code>\"x\":0</code>. استعمل مؤشرًا (<code>*int</code>) — وقيمة nil تعني الغياب."
+ },
+ {
+  "en": "Unknown keys are ignored by default. Call dec.DisallowUnknownFields() to make extra keys an error (good for strict config parsing).",
+  "ar": "<strong>تُتجاهَل المفاتيح المجهولة</strong> افتراضيًا. استدعِ <code>dec.DisallowUnknownFields()</code> لجعل المفاتيح الزائدة خطأً (جيّد لتحليل الإعدادات الصارم)."
+ },
+ {
+  "en": "time.Time marshals/unmarshals as RFC 3339 automatically (it implements the interfaces).",
+  "ar": "<strong><code>time.Time</code></strong> يُرمَّز ويُفكّ بصيغة RFC 3339 تلقائيًا (فهو يحقّق الواجهتين)."
+ },
+ {
+  "en": "HTML escaping. Marshal escapes <, >, & to <, >, & for safe embedding in HTML; disable with enc.SetEscapeHTML(false).",
+  "ar": "<strong>هروب HTML.</strong> يُهرّب <code>Marshal</code> الرموز <code>&lt;</code> و<code>&gt;</code> و<code>&amp;</code> إلى <code>&lt;</code> ونحوها للتضمين الآمن في HTML؛ عطّله بـ <code>enc.SetEscapeHTML(false)</code>."
+ },
+ {
+  "en": "Maps sort keys. Marshaling a map produces keys in sorted order, so output is deterministic.",
+  "ar": "<strong>الخرائط تُرتِّب المفاتيح.</strong> يُنتج ترميز map المفاتيح بترتيب مفروز، فيكون المُخرَج حتميًا."
+ },
+ {
+  "en": "⚠️ Unmarshal needs a pointer, and is lenient by design",
+  "ar": "<span>⚠️ يحتاج Unmarshal إلى مؤشر، وهو متساهل بالتصميم</span>"
+ },
+ {
+  "en": "Pass a pointer to Unmarshal (&u) — it has to write into your value; passing a non-pointer silently does nothing useful. Decoding is deliberately forgiving: JSON keys with no matching field are dropped, fields absent from the JSON keep their zero value, and type mismatches return an error mid-decode (leaving earlier fields populated). So always check the returned error and then validate the result — JSON parsing succeeding does not mean the data is complete or sane.",
+  "ar": "مرّر <strong>مؤشرًا</strong> إلى <code>Unmarshal</code> (<code>&amp;u</code>) — فعليه الكتابة في قيمتك؛ وتمرير غير مؤشر لا يفعل شيئًا مفيدًا بصمت. وفكّ الترميز متسامح عمدًا: مفاتيح JSON بلا حقل مطابق تُسقَط، والحقول الغائبة عن JSON تبقى بقيمتها الصفرية، وعدم تطابق الأنواع يعيد خطأً في منتصف الفكّ (تاركًا الحقول السابقة مملوءة). لذا <strong>افحص الخطأ <code>error</code> المُعاد دائمًا ثم تحقّق</strong> من النتيجة — فنجاح تحليل JSON لا يعني أن البيانات كاملة أو سليمة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "fmt & io — Encoder/Decoder are built on io.Writer/io.Reader.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — يُبنى <code>Encoder</code>/<code>Decoder</code> على <code>io.Writer</code>/<code>io.Reader</code>."
+ },
+ {
+  "en": "structs — struct tags, exported fields, and embedding (which flattens into JSON).",
+  "ar": "<a href=\"/fundamentals/structs/\">structs</a> — struct tags، والحقول المُصدَّرة، والتضمين (الذي يُسطِّح إلى JSON)."
+ },
+ {
+  "en": "reflection — the mechanism encoding/json uses to read tags and fields at runtime.",
+  "ar": "<a href=\"/fundamentals/reflection/\">reflection</a> — الآلية التي يستعملها <code>encoding/json</code> لقراءة الوسوم والحقول وقت التشغيل."
+ },
+ {
+  "en": "REST APIs — decoding request bodies and encoding responses in handlers.",
+  "ar": "<a href=\"/web/rest-apis/\">REST APIs</a> — فكّ أجسام الطلبات وترميز الاستجابات في المُعالِجات."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "Marshal runs without an error here — and produces {}. The struct’s fields are invisible to encoding/json. Edit until Run & check matches.",
+  "ar": "تعمل <code>Marshal</code> هنا دون خطأ — وتُنتج <code>{}</code>. فحقول الـ struct غير مرئية لـ <code>encoding/json</code>. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+ },
+ {
+  "en": "Next: generating text and safe HTML from data — templates.",
+  "ar": "التالي: توليد النصوص و HTML الآمن من البيانات — <a href=\"/stdlib/templates/\">templates</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why must a struct field be exported (capitalized) to be marshaled to JSON?",
+  "ar": " 1.\n<span>لماذا يجب أن يكون حقل الـ struct مُصدَّرًا (بحرف كبير) لكي يُرمَّز إلى JSON؟</span> "
+ },
+ {
+  "en": "encoding/json uses reflection, which can only see exported fields",
+  "ar": " <span>يستعمل encoding/json الانعكاس، الذي لا يرى إلا الحقول المُصدَّرة</span> "
+ },
+ {
+  "en": "JSON keys must be uppercase",
+  "ar": " <span>يجب أن تكون مفاتيح JSON بأحرف كبيرة</span> "
+ },
+ {
+  "en": "It's a style rule, not a requirement",
+  "ar": " <span>إنها قاعدة أسلوب، لا شرط</span> "
+ },
+ {
+  "en": "Unexported fields become null",
+  "ar": " <span>تصبح الحقول غير المُصدَّرة null</span> "
+ },
+ {
+  "en": "json.Marshal reflects over the value, and reflection can't read unexported (lowercase) fields. They're silently skipped. Use a json:\"name\" tag to control the key's casing.",
+  "ar": "<span>ينعكس json.Marshal على القيمة، والانعكاس لا يقرأ الحقول غير المُصدَّرة (بأحرف صغيرة). فتُتجاهَل بصمت. استعمل وسم json:\"name\" للتحكّم في حالة أحرف المفتاح.</span>"
+ },
+ {
+  "en": "2.What does the `omitempty` option in a json struct tag do?",
+  "ar": " 2.\n<span>ماذا يفعل خيار `omitempty` في وسم struct الخاص بـ json؟</span> "
+ },
+ {
+  "en": "Drops the field from the output when it holds its zero value",
+  "ar": " <span>يُسقِط الحقل من المُخرَج حين يحمل قيمته الصفرية</span> "
+ },
+ {
+  "en": "Makes the field required",
+  "ar": " <span>يجعل الحقل إلزاميًا</span> "
+ },
+ {
+  "en": "Encrypts the field",
+  "ar": " <span>يشفّر الحقل</span> "
+ },
+ {
+  "en": "Renames it only when decoding",
+  "ar": " <span>يعيد تسميته عند فكّ الترميز فقط</span> "
+ },
+ {
+  "en": "The tag's first part renames the JSON key; omitempty drops the field from output when it's the zero value (empty string, 0, nil, …). Use json:\"-\" to skip a field entirely.",
+  "ar": "<span>يعيد الجزء الأول من الوسم تسمية مفتاح JSON؛ ويُسقِط omitempty الحقل من المُخرَج حين يكون قيمةً صفرية (سلسلة فارغة، 0، nil، …). استعمل json:\"-\" لتخطّي حقل كليًّا.</span>"
+ },
+ {
+  "en": "3.You Unmarshal arbitrary JSON whose shape you don't know. What type do you decode into?",
+  "ar": " 3.\n<span>تفكّ ترميز JSON اعتباطي لا تعرف هيئته. إلى أي نوع تفكّ الترميز؟</span> "
+ },
+ {
+  "en": "map[string]any (with []any and float64 for the nested values)",
+  "ar": " <span>map[string]any (مع []any و float64 للقيم المتداخلة)</span> "
+ },
+ {
+  "en": "string",
+  "ar": " <span>string</span> "
+ },
+ {
+  "en": "A struct with no fields",
+  "ar": " <span>struct بلا حقول</span> "
+ },
+ {
+  "en": "[]byte",
+  "ar": " <span>[]byte</span> "
+ },
+ {
+  "en": "Decoding into any/map[string]any gives a generic tree: objects become map[string]any, arrays []any, numbers float64. Prefer a typed struct when you know the shape.",
+  "ar": "<span>فكّ الترميز إلى any/map[string]any يعطي شجرة عامة: تصبح الكائنات map[string]any، والمصفوفات []any، والأرقام float64. فضّل struct ذا نوع حين تعرف الهيئة.</span>"
+ },
+ {
+  "en": "4.After json.Unmarshal, how do you tell a field that was absent from one explicitly set to its zero value (e.g. 0)?",
+  "ar": " 4.\n<span>بعد json.Unmarshal، كيف تميّز حقلًا كان غائبًا عن حقل ضُبط صراحةً على قيمته الصفرية (مثلًا 0)؟</span> "
+ },
+ {
+  "en": "Use a pointer field (*int): absent stays nil, present-but-zero is a non-nil pointer to 0",
+  "ar": " <span>استعمل حقل مؤشر (*int): الغائب يبقى nil، والموجود-لكن-صفر مؤشر غير nil إلى 0</span> "
+ },
+ {
+  "en": "You can't — both look identical",
+  "ar": " <span>لا يمكنك — كلاهما يبدو متطابقًا</span> "
+ },
+ {
+  "en": "Check the returned error",
+  "ar": " <span>افحص الخطأ المُعاد</span> "
+ },
+ {
+  "en": "omitempty makes the difference visible",
+  "ar": " <span>omitempty يُظهِر الفرق</span> "
+ },
+ {
+  "en": "A plain int can't distinguish missing from 0 — both end up 0. A *int is left nil when the key is absent and points to 0 when the JSON says \"x\":0. Pointers (or json.RawMessage / a custom Unmarshaler) are how you detect presence.",
+  "ar": "<span>لا يستطيع int عاديّ التمييز بين المفقود و0 — كلاهما ينتهي 0. أما *int فيبقى nil حين يغيب المفتاح ويشير إلى 0 حين يقول JSON \"x\":0. المؤشرات (أو json.RawMessage / مُفكِّك مخصّص) هي طريقة كشف الوجود.</span>"
+ },
+ {
+  "en": "5.Why might you implement json.Marshaler on a type?",
+  "ar": " 5.\n<span>لماذا قد تحقّق json.Marshaler على نوع؟</span> "
+ },
+ {
+  "en": "To control its JSON shape — e.g. encode a time as a Unix epoch, or an enum as its name",
+  "ar": " <span>للتحكّم في هيئته في JSON — مثلًا ترميز وقت كحقبة Unix، أو enum باسمه</span> "
+ },
+ {
+  "en": "To make marshaling faster automatically",
+  "ar": " <span>لجعل الترميز أسرع تلقائيًا</span> "
+ },
+ {
+  "en": "It's required for every struct",
+  "ar": " <span>إنه مطلوب لكل struct</span> "
+ },
+ {
+  "en": "To make unexported fields appear",
+  "ar": " <span>لإظهار الحقول غير المُصدَّرة</span> "
+ },
+ {
+  "en": "Implementing MarshalJSON() ([]byte, error) lets a type define exactly how it serializes — a custom date format, an enum-as-string, a wrapped value. The matching UnmarshalJSON does the reverse for decoding.",
+  "ar": "<span>تحقيق MarshalJSON() ([]byte, error) يتيح لنوع تعريف كيفية تسلسله بالضبط — صيغة تاريخ مخصّصة، أو enum-كسلسلة، أو قيمة مُغلَّفة. وتقوم UnmarshalJSON المقابِلة بالعكس عند فكّ الترميز.</span>"
+ }
 ]

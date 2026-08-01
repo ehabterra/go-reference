@@ -1,54 +1,210 @@
 [
-  " <span>🧗 تشبيه تقريبي</span> ",
-  "فريق تسلّق مربوط بحبل واحد على مسارات متوازية. وفي اللحظة التي يسقط فيها أحد المتسلّقين (يُرجع خطأ)، يُلغي القائد المحاولة ويشير إلى الجميع بالتوقف والعودة — ويبلّغ عما حدث. هذا هو errgroup: انتظر الجميع، لكن أجهض عند أول فشل.",
-  "المشكلة",
-  "تُشغّل عدة أشياء بالتزامن وقد يفشل أيٌّ منها. ينتظرها <code>sync.WaitGroup</code>، لكنه لا يجمع الأخطاء ولا يوقف البقية حين يتعطّل أحدها — فينتهي بك الأمر إلى تركيب متغيّر خطأ مشترك، وmutex، و<code>context</code>. وحزمة <code>golang.org/x/sync/errgroup</code> تغلّف ذلك بالضبط: <strong>انتظار + أول-خطأ + إلغاء-البقية</strong>.",
-  "البنية",
-  "Go بأسلوبها الاصطلاحي",
-  "يُطلق <code>g.Go</code> كل مهمة؛ والفشل يلغي الـ <code>ctx</code> المشترك، ويُرجع <code>g.Wait</code> أول خطأ. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 حصان التزامن اليومي</span> ",
-  "errgroup هو الجواب على «شغّل هذه الأشياء الـ N دفعةً واحدة، وتوقّف إن فشل أحدها.» أضف <code>g.SetLimit(n)</code> فيغدو <strong>worker pool محدودًا</strong> مع معالجة الأخطاء مدمجة فيه — جامعًا بين <a href=\"/patterns/worker-pool/\">Worker Pool</a> و<a href=\"/patterns/semaphore/\">Semaphore</a> و<a href=\"/patterns/context-cancellation/\">إلغاء Context</a> في بضعة أسطر. وهو يقيم في <code>golang.org/x/sync</code>، المكتبة القياسية الموسّعة شبه الرسمية.",
-  "المزالق",
-  " <span>⚠️ تحصل على أول خطأ، لا كلها</span> ",
-  "يُرجع <code>g.Wait</code> أول خطأ غير nil فقط؛ أما البقية فتُهمَل (وتُلغى الـ goroutines الخاصة بها). فإن احتجت أن ترى كل فشل، فاجمع الأخطاء بنفسك (مثلًا في شريحة slice محروسة بـ mutex، أو عبر <code>errors.Join</code>). كذلك: يجب على المهام أن <strong>تراقب <code>ctx.Done()</code></strong> فعلًا — فبوسع errgroup أن يشير إلى الإلغاء، لكن goroutine يتجاهل الـ context سيعمل حتى يكتمل رغم ذلك.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "توزّع العمل بالتزامن وقد تفشل أي مهمة — تريد أول خطأ وإيقاف البقية.",
-  "كنت لتصنع بنفسك يدويًا WaitGroup مع جمع للأخطاء مع إلغاء context.",
-  "تريد حدًا مدمجًا للتزامن عبر SetLimit.",
-  "⛔ أعد التفكير حين",
-  "لا تفشل المهام أبدًا — فالـ sync.WaitGroup البسيط يكفي.",
-  "تحتاج *كل* خطأ، لا الأول فقط — اجمعها بنفسك.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الذي يضيفه errgroup فوق sync.WaitGroup؟</span> ",
-  " <span>نشر الأخطاء (أول خطأ) وإلغاء context للأشقاء</span> ",
-  " <span>goroutines أسرع</span> ",
-  " <span>إعادات محاولة تلقائية</span> ",
-  " <span>التسجيل</span> ",
-  " <span>errgroup هو WaitGroup مع خطأ مشترك و(مع WithContext) context يلغي البقية حين يُرجع أحد الـ goroutines خطأ.</span> ",
-  " 2.\n<span>ماذا يمنحك errgroup.WithContext؟</span> ",
-  " <span>ctx يُلغى فور أن يُرجع أي goroutine خطأ غير nil</span> ",
-  " <span>تجمّع goroutine جديد</span> ",
-  " <span>مُسجّلًا</span> ",
-  " <span>mutex</span> ",
-  " <span>يُلغى الـ ctx المشتق عند أول خطأ (أو حين يعود Wait)، فتستطيع الـ goroutines الأخرى التي تستخدم select على ctx.Done() أن تتوقف مبكرًا.</span> ",
-  " 3.\n<span>كيف تحدّ من التزامن مع errgroup؟</span> ",
-  " <span>g.SetLimit(n) — n من الـ goroutines النشطة على الأكثر</span> ",
-  " <span>g.Workers = n</span> ",
-  " <span>لا يمكن الحدّ منه</span> ",
-  " <span>مرّر n إلى Wait()</span> ",
-  " <span>يجعل SetLimit(n) الدالة g.Go تتوقف حتى تتوفّر فُسحة، فتحوّل المجموعة إلى worker pool محدود مع معالجة للأخطاء.</span> ",
-  " 4.\n<span>errgroup.Wait يُعيد أول خطأ فقط. كيف تجمعها كلها؟</span> ",
-  " <span>لا تُرجِع الأخطاء من g.Go — اجمعها بنفسك (slice محروسة بـ mutex، ثم errors.Join)، لأن errgroup يحتفظ بالأول فقط</span> ",
-  " <span>استدعِ Wait() عدّة مرّات</span> ",
-  " <span>errgroup يُعيد كل الأخطاء افتراضيًّا</span> ",
-  " <span>استعمل SetLimit لالتقاطها</span> ",
-  " <span>errgroup يخزّن أول خطأ غير-nil ويُلغي البقية — ممتاز للفشل-السريع. وحين تحتاج كل خطأ (مثلًا التحقّق من مُدخلات كثيرة)، اجعل كل مهمّة تضيف إلى slice محميّة بـ mutex (أو ترسل على channel) وادمج بـ errors.Join، بدل إرجاعها للمجموعة.</span> ",
-  " 5.\n<span>ما عطب errgroup الكلاسيكيّ الذي تنتبه له؟</span> ",
-  " <span>closure في g.Go لا يُرجِع خطأه فعلًا (فتُبتلَع الإخفاقات بصمت) — وقبل Go 1.22، التقاط متغيّر الحلقة</span> ",
-  " <span>errgroup لا يمكن استعماله مع context</span> ",
-  " <span>SetLimit يُجمِّد دائمًا</span> ",
-  " <span>Wait() ينهار عند النجاح</span> ",
-  " <span>إن تجاهلت الدالة المُمرَّرة إلى g.Go خطأً أو سجّلته بدل إرجاعه، فلن تراه المجموعة أبدًا. وقبل 1.22، `for _, x := range xs { g.Go(func() error { use(x) }) }` التقط x مشتركًا — مرّره أو أعِد ربطه. (Go 1.22+ أصلح التقاط متغيّر الحلقة.)</span> "
+ {
+  "en": "🧗 Analogy",
+  "ar": " <span>🧗 تشبيه تقريبي</span> "
+ },
+ {
+  "en": "A climbing team is roped together on parallel pitches. The moment one climber falls (returns an error), the lead calls off the attempt and signals everyone to stop and come back — and reports what went wrong. That’s errgroup: wait for all, but abort on the first failure.",
+  "ar": "فريق تسلّق مربوط بحبل واحد على مسارات متوازية. وفي اللحظة التي يسقط فيها أحد المتسلّقين (يُرجع خطأ)، يُلغي القائد المحاولة ويشير إلى الجميع بالتوقف والعودة — ويبلّغ عما حدث. هذا هو errgroup: انتظر الجميع، لكن أجهض عند أول فشل."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You run several things concurrently and any of them might fail. A sync.WaitGroup waits for them, but it doesn’t collect errors or stop the others when one breaks — you end up bolting on a shared error variable, a mutex, and a context. golang.org/x/sync/errgroup packages exactly that: wait + first-error + cancel-the-rest.",
+  "ar": "تُشغّل عدة أشياء بالتزامن وقد يفشل أيٌّ منها. ينتظرها <code>sync.WaitGroup</code>، لكنه لا يجمع الأخطاء ولا يوقف البقية حين يتعطّل أحدها — فينتهي بك الأمر إلى تركيب متغيّر خطأ مشترك، وmutex، و<code>context</code>. وحزمة <code>golang.org/x/sync/errgroup</code> تغلّف ذلك بالضبط: <strong>انتظار + أول-خطأ + إلغاء-البقية</strong>."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "Go بأسلوبها الاصطلاحي"
+ },
+ {
+  "en": "g.Go launches each task; a failure cancels the shared ctx, and g.Wait returns the first error. Edit and Run:",
+  "ar": "يُطلق <code>g.Go</code> كل مهمة؛ والفشل يلغي الـ <code>ctx</code> المشترك، ويُرجع <code>g.Wait</code> أول خطأ. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 The everyday concurrency workhorse",
+  "ar": " <span>🐹 حصان التزامن اليومي</span> "
+ },
+ {
+  "en": "errgroup is the answer to “run these N things at once, stop if one fails.” Add g.SetLimit(n) and it becomes a bounded worker pool with error handling baked in — combining Worker Pool, Semaphore, and Context cancellation in a few lines. It lives in golang.org/x/sync, the semi-official extended standard library.",
+  "ar": "errgroup هو الجواب على «شغّل هذه الأشياء الـ N دفعةً واحدة، وتوقّف إن فشل أحدها.» أضف <code>g.SetLimit(n)</code> فيغدو <strong>worker pool محدودًا</strong> مع معالجة الأخطاء مدمجة فيه — جامعًا بين <a href=\"/patterns/worker-pool/\">Worker Pool</a> و<a href=\"/patterns/semaphore/\">Semaphore</a> و<a href=\"/patterns/context-cancellation/\">إلغاء Context</a> في بضعة أسطر. وهو يقيم في <code>golang.org/x/sync</code>، المكتبة القياسية الموسّعة شبه الرسمية."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ You get the FIRST error, not all of them",
+  "ar": " <span>⚠️ تحصل على أول خطأ، لا كلها</span> "
+ },
+ {
+  "en": "g.Wait returns only the first non-nil error; the rest are discarded (their goroutines are cancelled). If you need to see every failure, collect errors yourself (e.g. into a slice guarded by a mutex, or via errors.Join). Also: tasks must actually watch ctx.Done() — errgroup can signal cancellation, but a goroutine ignoring the context will run to completion regardless.",
+  "ar": "يُرجع <code>g.Wait</code> أول خطأ غير nil فقط؛ أما البقية فتُهمَل (وتُلغى الـ goroutines الخاصة بها). فإن احتجت أن ترى كل فشل، فاجمع الأخطاء بنفسك (مثلًا في شريحة slice محروسة بـ mutex، أو عبر <code>errors.Join</code>). كذلك: يجب على المهام أن <strong>تراقب <code>ctx.Done()</code></strong> فعلًا — فبوسع errgroup أن يشير إلى الإلغاء، لكن goroutine يتجاهل الـ context سيعمل حتى يكتمل رغم ذلك."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "You fan work out concurrently and any task can fail — you want the first error and to stop the others.",
+  "ar": "توزّع العمل بالتزامن وقد تفشل أي مهمة — تريد أول خطأ وإيقاف البقية."
+ },
+ {
+  "en": "You'd otherwise hand-roll a WaitGroup plus error-collecting plus context cancellation.",
+  "ar": "كنت لتصنع بنفسك يدويًا WaitGroup مع جمع للأخطاء مع إلغاء context."
+ },
+ {
+  "en": "You want a built-in concurrency limit via SetLimit.",
+  "ar": "تريد حدًا مدمجًا للتزامن عبر SetLimit."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير حين"
+ },
+ {
+  "en": "Tasks never fail — a plain sync.WaitGroup is enough.",
+  "ar": "لا تفشل المهام أبدًا — فالـ sync.WaitGroup البسيط يكفي."
+ },
+ {
+  "en": "You need *every* error, not just the first — collect them yourself.",
+  "ar": "تحتاج *كل* خطأ، لا الأول فقط — اجمعها بنفسك."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does errgroup add over sync.WaitGroup?",
+  "ar": " 1.\n<span>ما الذي يضيفه errgroup فوق sync.WaitGroup؟</span> "
+ },
+ {
+  "en": "Error propagation (the first error) and context cancellation of siblings",
+  "ar": " <span>نشر الأخطاء (أول خطأ) وإلغاء context للأشقاء</span> "
+ },
+ {
+  "en": "Faster goroutines",
+  "ar": " <span>goroutines أسرع</span> "
+ },
+ {
+  "en": "Automatic retries",
+  "ar": " <span>إعادات محاولة تلقائية</span> "
+ },
+ {
+  "en": "Logging",
+  "ar": " <span>التسجيل</span> "
+ },
+ {
+  "en": "errgroup is a WaitGroup plus a shared error and (with WithContext) a context that cancels the rest when one goroutine returns an error.",
+  "ar": " <span>errgroup هو WaitGroup مع خطأ مشترك و(مع WithContext) context يلغي البقية حين يُرجع أحد الـ goroutines خطأ.</span> "
+ },
+ {
+  "en": "2.What does errgroup.WithContext give you?",
+  "ar": " 2.\n<span>ماذا يمنحك errgroup.WithContext؟</span> "
+ },
+ {
+  "en": "A ctx that is cancelled as soon as any goroutine returns a non-nil error",
+  "ar": " <span>ctx يُلغى فور أن يُرجع أي goroutine خطأ غير nil</span> "
+ },
+ {
+  "en": "A new goroutine pool",
+  "ar": " <span>تجمّع goroutine جديد</span> "
+ },
+ {
+  "en": "A logger",
+  "ar": " <span>مُسجّلًا</span> "
+ },
+ {
+  "en": "A mutex",
+  "ar": " <span>mutex</span> "
+ },
+ {
+  "en": "The derived ctx is cancelled on the first error (or when Wait returns), so the other goroutines selecting on ctx.Done() can stop early.",
+  "ar": " <span>يُلغى الـ ctx المشتق عند أول خطأ (أو حين يعود Wait)، فتستطيع الـ goroutines الأخرى التي تستخدم select على ctx.Done() أن تتوقف مبكرًا.</span> "
+ },
+ {
+  "en": "3.How do you bound concurrency with errgroup?",
+  "ar": " 3.\n<span>كيف تحدّ من التزامن مع errgroup؟</span> "
+ },
+ {
+  "en": "g.SetLimit(n) — at most n active goroutines",
+  "ar": " <span>g.SetLimit(n) — n من الـ goroutines النشطة على الأكثر</span> "
+ },
+ {
+  "en": "g.Workers = n",
+  "ar": " <span>g.Workers = n</span> "
+ },
+ {
+  "en": "It can't be bounded",
+  "ar": " <span>لا يمكن الحدّ منه</span> "
+ },
+ {
+  "en": "Pass n to Wait()",
+  "ar": " <span>مرّر n إلى Wait()</span> "
+ },
+ {
+  "en": "SetLimit(n) makes g.Go block until a slot is free, turning the group into a bounded worker pool with error handling.",
+  "ar": " <span>يجعل SetLimit(n) الدالة g.Go تتوقف حتى تتوفّر فُسحة، فتحوّل المجموعة إلى worker pool محدود مع معالجة للأخطاء.</span> "
+ },
+ {
+  "en": "4.errgroup.Wait returns only the FIRST error. How do you collect them all?",
+  "ar": " 4.\n<span>errgroup.Wait يُعيد أول خطأ فقط. كيف تجمعها كلها؟</span> "
+ },
+ {
+  "en": "Don't return errors from g.Go — accumulate them yourself (a mutex-guarded slice, then errors.Join), since errgroup keeps only the first",
+  "ar": " <span>لا تُرجِع الأخطاء من g.Go — اجمعها بنفسك (slice محروسة بـ mutex، ثم errors.Join)، لأن errgroup يحتفظ بالأول فقط</span> "
+ },
+ {
+  "en": "Call Wait() multiple times",
+  "ar": " <span>استدعِ Wait() عدّة مرّات</span> "
+ },
+ {
+  "en": "errgroup returns all errors by default",
+  "ar": " <span>errgroup يُعيد كل الأخطاء افتراضيًّا</span> "
+ },
+ {
+  "en": "Use SetLimit to capture them",
+  "ar": " <span>استعمل SetLimit لالتقاطها</span> "
+ },
+ {
+  "en": "errgroup stores the first non-nil error and cancels the rest — great for fail-fast. When you need every error (e.g. validating many inputs), have each task append to a mutex-protected slice (or send on a channel) and combine with errors.Join, instead of returning them to the group.",
+  "ar": " <span>errgroup يخزّن أول خطأ غير-nil ويُلغي البقية — ممتاز للفشل-السريع. وحين تحتاج كل خطأ (مثلًا التحقّق من مُدخلات كثيرة)، اجعل كل مهمّة تضيف إلى slice محميّة بـ mutex (أو ترسل على channel) وادمج بـ errors.Join، بدل إرجاعها للمجموعة.</span> "
+ },
+ {
+  "en": "5.What's the classic errgroup bug to watch for?",
+  "ar": " 5.\n<span>ما عطب errgroup الكلاسيكيّ الذي تنتبه له؟</span> "
+ },
+ {
+  "en": "A g.Go closure that doesn't actually return its error (so failures are silently swallowed) — and, before Go 1.22, capturing the loop variable",
+  "ar": " <span>closure في g.Go لا يُرجِع خطأه فعلًا (فتُبتلَع الإخفاقات بصمت) — وقبل Go 1.22، التقاط متغيّر الحلقة</span> "
+ },
+ {
+  "en": "errgroup can't be used with context",
+  "ar": " <span>errgroup لا يمكن استعماله مع context</span> "
+ },
+ {
+  "en": "SetLimit deadlocks always",
+  "ar": " <span>SetLimit يُجمِّد دائمًا</span> "
+ },
+ {
+  "en": "Wait() panics on success",
+  "ar": " <span>Wait() ينهار عند النجاح</span> "
+ },
+ {
+  "en": "If the func passed to g.Go ignores or logs an error instead of returning it, the group never sees it. And pre-1.22, `for _, x := range xs { g.Go(func() error { use(x) }) }` captured a shared x — pass it in or rebind. (Go 1.22+ fixed loop-var capture.)",
+  "ar": " <span>إن تجاهلت الدالة المُمرَّرة إلى g.Go خطأً أو سجّلته بدل إرجاعه، فلن تراه المجموعة أبدًا. وقبل 1.22، `for _, x := range xs { g.Go(func() error { use(x) }) }` التقط x مشتركًا — مرّره أو أعِد ربطه. (Go 1.22+ أصلح التقاط متغيّر الحلقة.)</span> "
+ }
 ]

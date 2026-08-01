@@ -1,63 +1,246 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "برنامج Go جارٍ كسيّارة على الطريق. لا تحتاج فتح المحرّك (<a href=\"/internals/garbage-collector/\">الـ GC</a>، <a href=\"/internals/scheduler-internals/\">المجدوِل</a>) لتعرف كيف حاله — بل تقرأ <strong>لوحة العدّادات</strong>. <code>runtime.MemStats</code> نظرة سريعة على مقياسَي الوقود والحرارة. و<code>runtime/metrics</code> هي مجموعة الأدوات الحديثة القابلة للتوسيع بوسوم ووحدات لائقة. ومقابض <code>GODEBUG</code> كتشغيل قراءة تشخيصية تبثّ القياسات وأنت تقود. والـ <strong>متعقّب التنفيذ (execution tracer)</strong> هو مسجّل الصندوق الأسود الكامل تشغّله لاحقًا لترى ما حدث بالضبط، ثانيةً بثانية.",
-  "ثلاثة مستويات للنظر في الداخل",
-  "تشحن Go استبطانًا غنيًّا مُضمَّنًا — لا وكيل ولا محلّل خارجيّ مطلوب للبدء:",
-  "<strong>قراءات <code>runtime</code> السريعة</strong> — <code>MemStats</code> و<code>NumGoroutine</code> و<code>Version</code> و<code>GOMAXPROCS</code>. رخيصة لنثرها لنظرة سريعة.",
-  "<strong><code>runtime/metrics</code></strong> — واجهة القياسات الحديثة المستقرّة ذاتية الوصف (Go 1.16+). ما توصّله بـ Prometheus/لوحات المعلومات.",
-  "<strong><code>GODEBUG</code> + التعقّب</strong> — قياسات إنتاج بلا كود (<code>gctrace</code>، <code>schedtrace</code>) وأدوات <a href=\"/stdlib/profiling-pprof/\">pprof</a> / متعقّب التنفيذ العميقة للتحليل غير المباشر.",
-  "MemStats: المقياس السريع",
-  "<code>runtime.ReadMemStats</code> يملأ struct بعدّادات الـ heap والـ GC. وهو أسرع طريقة للإجابة عن «كم أخصّص وكم مرّة يعمل الـ GC؟» — لكنه لقطة توقف-العالم، فلا تستطلعه في حلقة ساخنة.",
-  "<code>HeapAlloc</code> هو الذاكرة الحيّة <em>الآن</em>؛ و<code>TotalAlloc</code> و<code>Mallocs</code> يتسلّقان فقط (تراكميّان)؛ و<code>NumGC</code> يعدّ الدورات المكتملة. وبعد إسقاط الـ slice وفرض GC، يهبط <code>HeapAlloc</code> بينما تبقى العدّادات التراكمية عالية.",
-  "runtime/metrics: مجموعة الأدوات الحديثة",
-  "<code>runtime/metrics</code> يحلّ محلّ قراءات <code>MemStats</code> المرتجلة لأي شيء ستراقبه عبر الوقت. القياسات <em>مسمّاة</em> (مثلًا <code>/gc/heap/allocs:bytes</code>)، وتحمل <strong>وحدات</strong> موثَّقة، ويمكن للمجموعة أن تنمو عبر إصدارات Go دون كسر كودك. وتقرأ فقط ما تطلبه:",
-  "استدعِ <code>metrics.All()</code> لاكتشاف كل قياس متاح مع وصفه ووحدته — فهرسٌ ذاتيّ التوثيق ينمو مع الـ runtime.",
-  "GODEBUG: قياسات بلا كود",
-  "<code>GODEBUG</code> متغيّر بيئيّ يقرؤه الـ runtime عند البدء. يشغّل التعقّب المُضمَّن دون إعادة تصريف — لا يُقدَّر بثمن في الإنتاج:",
-  "للتحليل العميق غير المباشر هناك أداتان، كلتاهما تتغذّيان من حزمة <code>runtime</code>:",
-  "<strong>pprof</strong> يجيب عن <em>أين</em> — تحليلات مُجمَّعة للمعالج والـ heap والـ goroutines والـ mutex والحجب. راجع <a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a>.",
-  "<strong>متعقّب التنفيذ</strong> (<code>runtime/trace</code> ← <code>go tool trace</code>) يجيب عن <em>متى</em> — خطّ زمنيّ لجدولة الـ goroutines وأطوار الـ GC والـ syscalls وأحداث الحجب، الأداة الصحيحة لألغاز زمن الاستجابة والتزامن.",
-  "مرجع",
-  "<span>🐹 MemStats للنظر، runtime/metrics للمراقبة، GODEBUG للتشخيص</span>",
-  "قاعدة قرار بسيطة. لـ <strong>فحص لمرّة واحدة</strong> في اختبار أو سكربت، <code>ReadMemStats</code> هو الأسرع. ولـ <strong>المراقبة المستمرّة</strong> (مُصدَّرة إلى Prometheus وGrafana وغيرهما)، وصّل <code>runtime/metrics</code> — فهو مستقرّ عبر الإصدارات ولن يفاجئك. ولـ <strong>حادثة إنتاج</strong> لا تستطيع فيها إعادة النشر، يمنح <code>GODEBUG=gctrace=1</code>/<code>schedtrace</code> بصيرةً فورية بمتغيّر بيئيّ. وحين تحتاج فعلًا أن <em>تجد</em> عنق زجاجة، الجأ إلى <a href=\"/stdlib/profiling-pprof/\">pprof</a> ومتعقّب التنفيذ بدل عدّادات مصنوعة يدويًا.",
-  "<span>⚠️ لا تستطلع MemStats في المسارات الساخنة؛ وانتبه لثبات GODEBUG</span>",
-  "<code>runtime.ReadMemStats</code> <strong>يوقف العالم</strong> ليأخذ لقطةً متّسقة — فاستدعاؤه عند كل طلب سيضيف زمن استجابة ويُحرِّف الأرقام نفسها التي تقيسها؛ خذ عيّنته على مؤقّت (مثلًا مرّة في الثانية) أو استعمل <code>runtime/metrics</code>، الأرخص بكثير للعدّادات الشائعة. وأيضًا، إعدادات <code>GODEBUG</code> <strong>تشخيصية، لا واجهة مستقرّة</strong> — الأسماء وصِيَغ الإخراج قد تتغيّر بين إصدارات Go، فحلّل مخرجات <code>gctrace</code>/<code>schedtrace</code> بحذر وفضّل <code>runtime/metrics</code> لأي شيء برمجيّ. وأخيرًا، ترك نقطة <code>net/http/pprof</code> مكشوفةً على واجهة عامّة خطر <strong>أمنيّ</strong> حقيقيّ — اربطها بـ localhost أو خلف مصادقة.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — ما يصفه <code>gctrace</code> وقياسات الـ GC.",
-  "<a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a> — ما يكشفه <code>schedtrace</code> ومتعقّب التنفيذ.",
-  "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof (المكتبة القياسية)</a> — أداة <em>أين</em>، بتعمّق.",
-  "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — مصدر عدّادات التخصيص.",
-  "التالي: من المصدر إلى ملف ثنائيّ جارٍ — <a href=\"/internals/compile-and-link/\">التصريف والربط</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يعطيك runtime.ReadMemStats؟</span> ",
-  " <span>لقطة لإحصاءات الـ heap والـ GC — التخصيصات، والـ heap الحيّ، وعدد الـ GC، وأزمنة التوقّف، وحصّة المعالج</span> ",
-  " <span>تحليل معالج (CPU profile)</span> ",
-  " <span>الكود المصدريّ للـ runtime</span> ",
-  " <span>آثار stack لكل goroutine</span> ",
-  "<span>‏ReadMemStats يملأ struct ‏runtime.MemStats بعدّادات: Alloc/HeapAlloc (البايتات الحيّة)، وTotalAlloc وMallocs/Frees (تراكميّة)، وNumGC، وPauseNs، وGCCPUFraction. وهو لقطة توقف-العالم، فاستدعِه باقتصاد، لا في حلقة ساخنة.</span>",
-  " 2.\n<span>لماذا تُفضَّل حزمة runtime/metrics على runtime.MemStats للكود الجديد؟</span> ",
-  " <span>تكشف مجموعة قياسات مستقرّة ذاتية الوصف قابلة للتمديد (بما فيها ما يفتقده MemStats) دون كلفة توقف-العالم لقراءة MemStats كاملة</span> ",
-  " <span>تطبع مخرجات أجمل</span> ",
-  " <span>إنها الطريقة الوحيدة لقراءة إحصاءات الذاكرة</span> ",
-  " <span>تعطّل الـ GC</span> ",
-  "<span>runtime/metrics (Go 1.16+) هي الواجهة الحديثة: القياسات سلاسل مسمّاة بوحدات موثَّقة، ويمكن للمجموعة أن تنمو عبر الإصدارات دون كسرك، وتقرأ فقط ما تريده. وMemStats ما زال جيّدًا للفحوص السريعة لكنه لقطة خشنة الكلّ-أو-لا-شيء.</span>",
-  " 3.\n<span>ماذا يفعل GODEBUG=gctrace=1؟</span> ",
-  " <span>يطبع سطرًا إلى stderr لكل دورة GC: التوقيت، وأحجام الـ heap قبل/بعد، واستعمال المعالج — بلا إعادة تصريف</span> ",
-  " <span>يعطّل جامع المهملات</span> ",
-  " <span>يكتب تحليل heap إلى ملف</span> ",
-  " <span>يجعل الـ GC يعمل ضعف المرّات</span> ",
-  "<span>‏GODEBUG متغيّر بيئيّ لزمن التشغيل يُقرَأ عند البدء. وgctrace=1 يُصدِر سطرًا لكل GC مع توقيتات الأطوار، وهدف الـ heap، ونسبة معالج الـ GC — أسرع طريقة لرؤية سلوك الـ GC في الإنتاج دون تغييرات كود أو محلّل.</span>",
-  " 4.\n<span>كيف تحصل على العدد الحاليّ للـ goroutines الحيّة؟</span> ",
-  " <span>runtime.NumGoroutine()</span> ",
-  " <span>runtime.MemStats.Goroutines</span> ",
-  " <span>len(runtime.Goroutines())</span> ",
-  " <span>GODEBUG=goroutines=1</span> ",
-  "<span>runtime.NumGoroutine() يُرجِع عدد الـ goroutines الموجودة حاليًا. ومراقبته يتسلّق بلا حدّ هي الإشارة الكلاسيكية لتسريب goroutine. وللآثار الفعلية، استعمل runtime.Stack أو تحليل goroutine من net/http/pprof.</span>",
-  " 5.\n<span>فيمَ يفيد متعقّب التنفيذ (go tool trace) ولا يفيد pprof؟</span> ",
-  " <span>خطّ زمنيّ لأحداث المجدوِل/الـ GC/الـ goroutines — رؤية زمن الاستجابة والحجب وكيف تُجدوَل الـ goroutines عبر الوقت، لا مجرّد أين يذهب المعالج/الذاكرة</span> ",
-  " <span>لا شيء — إنه مطابق لـ pprof</span> ",
-  " <span>تحرير المصدر</span> ",
-  " <span>عدّ التخصيصات فقط</span> ",
-  "<span>pprof يجيب عن 'أين يُنفَق الزمن/الذاكرة' (مُجمَّعًا). ومتعقّب التنفيذ (runtime/trace + go tool trace) يجيب عن 'ماذا حدث متى' — خطّ زمنيّ دقيق لجدولة الـ goroutines وأطوار الـ GC والـ syscalls والحجب، مثاليّ لمشكلات زمن الاستجابة والتزامن.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A running Go program is like a car on the road. You don’t need to open the engine (the GC, the scheduler) to know how it’s doing — you read the dashboard. runtime.MemStats is a quick glance at the fuel and temperature gauges. runtime/metrics is the modern, expandable instrument cluster with proper labels and units. GODEBUG knobs are like flipping on a diagnostic readout that streams telemetry while you drive. And the execution tracer is the full black-box recorder you play back later to see exactly what happened, second by second.",
+  "ar": "برنامج Go جارٍ كسيّارة على الطريق. لا تحتاج فتح المحرّك (<a href=\"/internals/garbage-collector/\">الـ GC</a>، <a href=\"/internals/scheduler-internals/\">المجدوِل</a>) لتعرف كيف حاله — بل تقرأ <strong>لوحة العدّادات</strong>. <code>runtime.MemStats</code> نظرة سريعة على مقياسَي الوقود والحرارة. و<code>runtime/metrics</code> هي مجموعة الأدوات الحديثة القابلة للتوسيع بوسوم ووحدات لائقة. ومقابض <code>GODEBUG</code> كتشغيل قراءة تشخيصية تبثّ القياسات وأنت تقود. والـ <strong>متعقّب التنفيذ (execution tracer)</strong> هو مسجّل الصندوق الأسود الكامل تشغّله لاحقًا لترى ما حدث بالضبط، ثانيةً بثانية."
+ },
+ {
+  "en": "Three levels of looking inside",
+  "ar": "ثلاثة مستويات للنظر في الداخل"
+ },
+ {
+  "en": "Go ships rich, built-in introspection — no agent, no external profiler required to start:",
+  "ar": "تشحن Go استبطانًا غنيًّا مُضمَّنًا — لا وكيل ولا محلّل خارجيّ مطلوب للبدء:"
+ },
+ {
+  "en": "runtime quick reads — MemStats, NumGoroutine, Version, GOMAXPROCS. Cheap to sprinkle in for a glance.",
+  "ar": "<strong>قراءات <code>runtime</code> السريعة</strong> — <code>MemStats</code> و<code>NumGoroutine</code> و<code>Version</code> و<code>GOMAXPROCS</code>. رخيصة لنثرها لنظرة سريعة."
+ },
+ {
+  "en": "runtime/metrics — the modern, stable, self-describing metrics interface (Go 1.16+). What you wire into Prometheus/dashboards.",
+  "ar": "<strong><code>runtime/metrics</code></strong> — واجهة القياسات الحديثة المستقرّة ذاتية الوصف (Go 1.16+). ما توصّله بـ Prometheus/لوحات المعلومات."
+ },
+ {
+  "en": "GODEBUG + tracing — zero-code production telemetry (gctrace, schedtrace) and the deep pprof / execution-tracer tooling for offline analysis.",
+  "ar": "<strong><code>GODEBUG</code> + التعقّب</strong> — قياسات إنتاج بلا كود (<code>gctrace</code>، <code>schedtrace</code>) وأدوات <a href=\"/stdlib/profiling-pprof/\">pprof</a> / متعقّب التنفيذ العميقة للتحليل غير المباشر."
+ },
+ {
+  "en": "MemStats: the quick gauge",
+  "ar": "MemStats: المقياس السريع"
+ },
+ {
+  "en": "runtime.ReadMemStats fills a struct with heap and GC counters. It’s the fastest way to answer “how much am I allocating and how often does the GC run?” — but it’s a stop-the-world snapshot, so don’t poll it in a hot loop.",
+  "ar": "<code>runtime.ReadMemStats</code> يملأ struct بعدّادات الـ heap والـ GC. وهو أسرع طريقة للإجابة عن «كم أخصّص وكم مرّة يعمل الـ GC؟» — لكنه لقطة توقف-العالم، فلا تستطلعه في حلقة ساخنة."
+ },
+ {
+  "en": "HeapAlloc is live memory right now; TotalAlloc and Mallocs only ever climb (cumulative); NumGC counts completed cycles. After dropping the slice and forcing a GC, HeapAlloc falls back while the cumulative counters stay high.",
+  "ar": "<code>HeapAlloc</code> هو الذاكرة الحيّة <em>الآن</em>؛ و<code>TotalAlloc</code> و<code>Mallocs</code> يتسلّقان فقط (تراكميّان)؛ و<code>NumGC</code> يعدّ الدورات المكتملة. وبعد إسقاط الـ slice وفرض GC، يهبط <code>HeapAlloc</code> بينما تبقى العدّادات التراكمية عالية."
+ },
+ {
+  "en": "runtime/metrics: the modern instrument cluster",
+  "ar": "runtime/metrics: مجموعة الأدوات الحديثة"
+ },
+ {
+  "en": "runtime/metrics replaces ad-hoc MemStats reads for anything you’ll monitor over time. Metrics are named (e.g. /gc/heap/allocs:bytes), carry documented units, and the set can grow across Go versions without breaking your code. You read only what you ask for:",
+  "ar": "<code>runtime/metrics</code> يحلّ محلّ قراءات <code>MemStats</code> المرتجلة لأي شيء ستراقبه عبر الوقت. القياسات <em>مسمّاة</em> (مثلًا <code>/gc/heap/allocs:bytes</code>)، وتحمل <strong>وحدات</strong> موثَّقة، ويمكن للمجموعة أن تنمو عبر إصدارات Go دون كسر كودك. وتقرأ فقط ما تطلبه:"
+ },
+ {
+  "en": "Call metrics.All() to discover every available metric with its description and unit — a self-documenting catalog that grows with the runtime.",
+  "ar": "استدعِ <code>metrics.All()</code> لاكتشاف كل قياس متاح مع وصفه ووحدته — فهرسٌ ذاتيّ التوثيق ينمو مع الـ runtime."
+ },
+ {
+  "en": "GODEBUG: telemetry with zero code",
+  "ar": "GODEBUG: قياسات بلا كود"
+ },
+ {
+  "en": "GODEBUG is an environment variable the runtime reads at startup. It turns on built-in tracing without recompiling — invaluable in production:",
+  "ar": "<code>GODEBUG</code> متغيّر بيئيّ يقرؤه الـ runtime عند البدء. يشغّل التعقّب المُضمَّن دون إعادة تصريف — لا يُقدَّر بثمن في الإنتاج:"
+ },
+ {
+  "en": "For deep, offline analysis there are two tools, both fed by the runtime package:",
+  "ar": "للتحليل العميق غير المباشر هناك أداتان، كلتاهما تتغذّيان من حزمة <code>runtime</code>:"
+ },
+ {
+  "en": "pprof answers where — aggregated CPU, heap, goroutine, mutex, and block profiles. See profiling with pprof.",
+  "ar": "<strong>pprof</strong> يجيب عن <em>أين</em> — تحليلات مُجمَّعة للمعالج والـ heap والـ goroutines والـ mutex والحجب. راجع <a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a>."
+ },
+ {
+  "en": "the execution tracer (runtime/trace → go tool trace) answers when — a timeline of goroutine scheduling, GC phases, syscalls, and blocking events, the right tool for latency and concurrency mysteries.",
+  "ar": "<strong>متعقّب التنفيذ</strong> (<code>runtime/trace</code> ← <code>go tool trace</code>) يجيب عن <em>متى</em> — خطّ زمنيّ لجدولة الـ goroutines وأطوار الـ GC والـ syscalls وأحداث الحجب، الأداة الصحيحة لألغاز زمن الاستجابة والتزامن."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 MemStats to look, runtime/metrics to monitor, GODEBUG to diagnose",
+  "ar": "<span>🐹 MemStats للنظر، runtime/metrics للمراقبة، GODEBUG للتشخيص</span>"
+ },
+ {
+  "en": "A simple decision rule. For a one-off check in a test or a script, ReadMemStats is the quickest. For continuous monitoring (exported to Prometheus, Grafana, etc.), wire up runtime/metrics — it’s stable across versions and won’t surprise you. For a production incident where you can’t redeploy, GODEBUG=gctrace=1/schedtrace give instant insight with an env var. And when you need to actually find a bottleneck, reach for pprof and the execution tracer rather than hand-rolled counters.",
+  "ar": "قاعدة قرار بسيطة. لـ <strong>فحص لمرّة واحدة</strong> في اختبار أو سكربت، <code>ReadMemStats</code> هو الأسرع. ولـ <strong>المراقبة المستمرّة</strong> (مُصدَّرة إلى Prometheus وGrafana وغيرهما)، وصّل <code>runtime/metrics</code> — فهو مستقرّ عبر الإصدارات ولن يفاجئك. ولـ <strong>حادثة إنتاج</strong> لا تستطيع فيها إعادة النشر، يمنح <code>GODEBUG=gctrace=1</code>/<code>schedtrace</code> بصيرةً فورية بمتغيّر بيئيّ. وحين تحتاج فعلًا أن <em>تجد</em> عنق زجاجة، الجأ إلى <a href=\"/stdlib/profiling-pprof/\">pprof</a> ومتعقّب التنفيذ بدل عدّادات مصنوعة يدويًا."
+ },
+ {
+  "en": "⚠️ Don't poll MemStats in hot paths; mind GODEBUG's stability",
+  "ar": "<span>⚠️ لا تستطلع MemStats في المسارات الساخنة؛ وانتبه لثبات GODEBUG</span>"
+ },
+ {
+  "en": "runtime.ReadMemStats stops the world to take a consistent snapshot — calling it on every request will add latency and skew the very numbers you’re measuring; sample it on a timer (e.g. once a second) or use runtime/metrics, which is far cheaper for the common counters. Also, GODEBUG settings are diagnostic, not a stable API — names and output formats can change between Go releases, so parse gctrace/schedtrace output defensively and prefer runtime/metrics for anything programmatic. Finally, leaving the net/http/pprof endpoint exposed on a public interface is a real security risk — bind it to localhost or behind auth.",
+  "ar": "<code>runtime.ReadMemStats</code> <strong>يوقف العالم</strong> ليأخذ لقطةً متّسقة — فاستدعاؤه عند كل طلب سيضيف زمن استجابة ويُحرِّف الأرقام نفسها التي تقيسها؛ خذ عيّنته على مؤقّت (مثلًا مرّة في الثانية) أو استعمل <code>runtime/metrics</code>، الأرخص بكثير للعدّادات الشائعة. وأيضًا، إعدادات <code>GODEBUG</code> <strong>تشخيصية، لا واجهة مستقرّة</strong> — الأسماء وصِيَغ الإخراج قد تتغيّر بين إصدارات Go، فحلّل مخرجات <code>gctrace</code>/<code>schedtrace</code> بحذر وفضّل <code>runtime/metrics</code> لأي شيء برمجيّ. وأخيرًا، ترك نقطة <code>net/http/pprof</code> مكشوفةً على واجهة عامّة خطر <strong>أمنيّ</strong> حقيقيّ — اربطها بـ localhost أو خلف مصادقة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "the garbage collector — what gctrace and the GC metrics describe.",
+  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — ما يصفه <code>gctrace</code> وقياسات الـ GC."
+ },
+ {
+  "en": "scheduler internals — what schedtrace and the execution tracer reveal.",
+  "ar": "<a href=\"/internals/scheduler-internals/\">بنية المجدوِل الداخلية</a> — ما يكشفه <code>schedtrace</code> ومتعقّب التنفيذ."
+ },
+ {
+  "en": "profiling with pprof (stdlib) — the where tool, in depth.",
+  "ar": "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof (المكتبة القياسية)</a> — أداة <em>أين</em>، بتعمّق."
+ },
+ {
+  "en": "the memory allocator — the allocation counters’ source.",
+  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — مصدر عدّادات التخصيص."
+ },
+ {
+  "en": "Next: from source to a running binary — compile & link.",
+  "ar": "التالي: من المصدر إلى ملف ثنائيّ جارٍ — <a href=\"/internals/compile-and-link/\">التصريف والربط</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does runtime.ReadMemStats give you?",
+  "ar": " 1.\n<span>ماذا يعطيك runtime.ReadMemStats؟</span> "
+ },
+ {
+  "en": "A snapshot of heap and GC statistics — allocations, live heap, GC count, pause times, and CPU fraction",
+  "ar": " <span>لقطة لإحصاءات الـ heap والـ GC — التخصيصات، والـ heap الحيّ، وعدد الـ GC، وأزمنة التوقّف، وحصّة المعالج</span> "
+ },
+ {
+  "en": "A CPU profile",
+  "ar": " <span>تحليل معالج (CPU profile)</span> "
+ },
+ {
+  "en": "The source code of the runtime",
+  "ar": " <span>الكود المصدريّ للـ runtime</span> "
+ },
+ {
+  "en": "Per-goroutine stack traces",
+  "ar": " <span>آثار stack لكل goroutine</span> "
+ },
+ {
+  "en": "ReadMemStats fills a runtime.MemStats struct with counters: Alloc/HeapAlloc (live bytes), TotalAlloc and Mallocs/Frees (cumulative), NumGC, PauseNs, and GCCPUFraction. It's a stop-the-world snapshot, so call it sparingly, not in a hot loop.",
+  "ar": "<span>‏ReadMemStats يملأ struct ‏runtime.MemStats بعدّادات: Alloc/HeapAlloc (البايتات الحيّة)، وTotalAlloc وMallocs/Frees (تراكميّة)، وNumGC، وPauseNs، وGCCPUFraction. وهو لقطة توقف-العالم، فاستدعِه باقتصاد، لا في حلقة ساخنة.</span>"
+ },
+ {
+  "en": "2.Why is the runtime/metrics package preferred over runtime.MemStats for new code?",
+  "ar": " 2.\n<span>لماذا تُفضَّل حزمة runtime/metrics على runtime.MemStats للكود الجديد؟</span> "
+ },
+ {
+  "en": "It exposes a stable, self-describing, extensible set of metrics (including ones MemStats lacks) without the stop-the-world cost of a full MemStats read",
+  "ar": " <span>تكشف مجموعة قياسات مستقرّة ذاتية الوصف قابلة للتمديد (بما فيها ما يفتقده MemStats) دون كلفة توقف-العالم لقراءة MemStats كاملة</span> "
+ },
+ {
+  "en": "It prints prettier output",
+  "ar": " <span>تطبع مخرجات أجمل</span> "
+ },
+ {
+  "en": "It's the only way to read memory stats",
+  "ar": " <span>إنها الطريقة الوحيدة لقراءة إحصاءات الذاكرة</span> "
+ },
+ {
+  "en": "It disables the GC",
+  "ar": " <span>تعطّل الـ GC</span> "
+ },
+ {
+  "en": "runtime/metrics (Go 1.16+) is the modern interface: metrics are named strings with documented units, the set can grow across versions without breaking you, and you can read just the ones you want. MemStats is still fine for quick checks but is a coarse, all-or-nothing snapshot.",
+  "ar": "<span>runtime/metrics (Go 1.16+) هي الواجهة الحديثة: القياسات سلاسل مسمّاة بوحدات موثَّقة، ويمكن للمجموعة أن تنمو عبر الإصدارات دون كسرك، وتقرأ فقط ما تريده. وMemStats ما زال جيّدًا للفحوص السريعة لكنه لقطة خشنة الكلّ-أو-لا-شيء.</span>"
+ },
+ {
+  "en": "3.What does GODEBUG=gctrace=1 do?",
+  "ar": " 3.\n<span>ماذا يفعل GODEBUG=gctrace=1؟</span> "
+ },
+ {
+  "en": "Prints a line to stderr for every GC cycle: timing, heap sizes before/after, and CPU usage — no recompile needed",
+  "ar": " <span>يطبع سطرًا إلى stderr لكل دورة GC: التوقيت، وأحجام الـ heap قبل/بعد، واستعمال المعالج — بلا إعادة تصريف</span> "
+ },
+ {
+  "en": "Disables the garbage collector",
+  "ar": " <span>يعطّل جامع المهملات</span> "
+ },
+ {
+  "en": "Writes a heap profile to a file",
+  "ar": " <span>يكتب تحليل heap إلى ملف</span> "
+ },
+ {
+  "en": "Makes GC run twice as often",
+  "ar": " <span>يجعل الـ GC يعمل ضعف المرّات</span> "
+ },
+ {
+  "en": "GODEBUG is a runtime environment variable read at startup. gctrace=1 emits one line per GC with phase timings, the heap goal, and GC CPU percentage — the fastest way to see GC behavior in production without code changes or a profiler.",
+  "ar": "<span>‏GODEBUG متغيّر بيئيّ لزمن التشغيل يُقرَأ عند البدء. وgctrace=1 يُصدِر سطرًا لكل GC مع توقيتات الأطوار، وهدف الـ heap، ونسبة معالج الـ GC — أسرع طريقة لرؤية سلوك الـ GC في الإنتاج دون تغييرات كود أو محلّل.</span>"
+ },
+ {
+  "en": "4.How do you get the current number of live goroutines?",
+  "ar": " 4.\n<span>كيف تحصل على العدد الحاليّ للـ goroutines الحيّة؟</span> "
+ },
+ {
+  "en": "runtime.NumGoroutine()",
+  "ar": " <span>runtime.NumGoroutine()</span> "
+ },
+ {
+  "en": "runtime.MemStats.Goroutines",
+  "ar": " <span>runtime.MemStats.Goroutines</span> "
+ },
+ {
+  "en": "len(runtime.Goroutines())",
+  "ar": " <span>len(runtime.Goroutines())</span> "
+ },
+ {
+  "en": "GODEBUG=goroutines=1",
+  "ar": " <span>GODEBUG=goroutines=1</span> "
+ },
+ {
+  "en": "runtime.NumGoroutine() returns the count of goroutines that currently exist. Watching it climb without bound is the classic signal of a goroutine leak. For the actual stacks, use runtime.Stack or the goroutine profile from net/http/pprof.",
+  "ar": "<span>runtime.NumGoroutine() يُرجِع عدد الـ goroutines الموجودة حاليًا. ومراقبته يتسلّق بلا حدّ هي الإشارة الكلاسيكية لتسريب goroutine. وللآثار الفعلية، استعمل runtime.Stack أو تحليل goroutine من net/http/pprof.</span>"
+ },
+ {
+  "en": "5.What is the execution tracer (go tool trace) good for that pprof isn't?",
+  "ar": " 5.\n<span>فيمَ يفيد متعقّب التنفيذ (go tool trace) ولا يفيد pprof؟</span> "
+ },
+ {
+  "en": "A timeline of scheduler/GC/goroutine events — seeing latency, blocking, and how goroutines are scheduled over time, not just where CPU/memory goes",
+  "ar": " <span>خطّ زمنيّ لأحداث المجدوِل/الـ GC/الـ goroutines — رؤية زمن الاستجابة والحجب وكيف تُجدوَل الـ goroutines عبر الوقت، لا مجرّد أين يذهب المعالج/الذاكرة</span> "
+ },
+ {
+  "en": "Nothing — it's identical to pprof",
+  "ar": " <span>لا شيء — إنه مطابق لـ pprof</span> "
+ },
+ {
+  "en": "Editing the source",
+  "ar": " <span>تحرير المصدر</span> "
+ },
+ {
+  "en": "Counting allocations only",
+  "ar": " <span>عدّ التخصيصات فقط</span> "
+ },
+ {
+  "en": "pprof answers 'where is time/memory spent' (aggregated). The execution tracer (runtime/trace + go tool trace) answers 'what happened when' — a fine-grained timeline of goroutine scheduling, GC phases, syscalls, and blocking, ideal for latency and concurrency problems.",
+  "ar": "<span>pprof يجيب عن 'أين يُنفَق الزمن/الذاكرة' (مُجمَّعًا). ومتعقّب التنفيذ (runtime/trace + go tool trace) يجيب عن 'ماذا حدث متى' — خطّ زمنيّ دقيق لجدولة الـ goroutines وأطوار الـ GC والـ syscalls والحجب، مثاليّ لمشكلات زمن الاستجابة والتزامن.</span>"
+ }
 ]

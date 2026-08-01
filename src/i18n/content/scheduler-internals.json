@@ -1,77 +1,302 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخيّل ورشةً فيها بضع <strong>طاولات عمل</strong> (الـ <strong>P</strong>s — عددها بالضبط <code>GOMAXPROCS</code>)، ومجموعة <strong>عمّال</strong> (خيوط نظام التشغيل، الـ <strong>M</strong>s)، وكومة كبيرة من <strong>تذاكر المهام</strong> (الـ goroutines، الـ <strong>G</strong>s). لا يستطيع العامل العمل إلا عند طاولة، وكل طاولة تحتفظ بكومتها القصيرة من التذاكر التالية. وإن اضطرّ عامل للمغادرة لمكالمة هاتفية طويلة (syscall محجوب)، يسلّم طاولته لعامل آخر كي تظلّ التذاكر المصفوفة تتحرّك. وطاولة تنفد تذاكرها لا تتعطّل — عاملها يمشي و<strong>يسرق نصف</strong> كومة طاولة مشغولة. ومدير الصالة (<strong>sysmon</strong>) يجوب بلا طاولة، ينقر على من احتكر طاولةً أطول من اللازم ويستردّ الطاولات من العمّال العالقين على الهاتف.",
-  "تفترض هذه الصفحة <a href=\"/concurrency/scheduler/\">صفحة مجدوِل التزامن</a>، التي تقدّم نموذج G-M-P و<code>GOMAXPROCS</code>. هنا نذهب تحته: خيط المراقبة، والـ preemption، والـ netpoller، والسرقة.",
-  "G وM وP — مراجعة سريعة",
-  "<strong>G</strong> — ‏goroutine: ‏stackها، ومؤشّر التعليمات، وحالة الجدولة.",
-  "<strong>M</strong> — «آلة (machine)»، أي خيط نظام تشغيل. الـ M وحده يستطيع تنفيذ الكود.",
-  "<strong>P</strong> — معالج منطقيّ: سياق جدولة يحمل <strong>طابور تشغيل محلّيًّا</strong> والـ <a href=\"/internals/memory-allocator/\">mcache</a>. ويجب أن يحمل الـ M ‏P ليشغّل الـ Gs. وهناك <code>GOMAXPROCS</code> من الـ Ps، مما يحدّ التوازي.",
-  "التسليم (Handoff): لماذا لا يُجمِّد syscall محجوب كل شيء",
-  "فصل P/M موجود لسبب واحد كبير. حين تُجري goroutine <strong>syscall محجوبًا</strong>، يركن الـ M في النواة ولا يستطيع تشغيل شيء. ولو عاش العمل على الـ M، لتجمّد الطابور المحلّيّ كله. بدلًا من ذلك يعيش العمل على الـ <strong>P</strong>: يفصل الـ runtime الـ P عن الـ M المحجوب ويسلّمه لـ M آخر (موقظًا مركونًا أو مُطلِقًا جديدًا)، الذي يستأنف فورًا الـ goroutines المصفوفة. وحين يعود الـ syscall، يحاول الـ M الأصليّ إعادة اكتساب P؛ فإن لم يتوفّر، تذهب goroutineه إلى الطابور العالميّ ويركن الـ M.",
-  "هذا الـ <strong>handoff</strong> هو لماذا لا تُغرِق حفنةُ استدعاءات محجوبة الإنتاجيّة — لكنه أيضًا لماذا برنامج يُطلق آلاف الـ syscalls <em>المحجوبة آنيًا</em> قد يُنشئ آلاف الـ Ms.",
-  "سرقة العمل مع التسليم",
-  "لا مُوزِّع مركزيّ يُسنِد الـ goroutines إلى الـ Ps. بدلًا من ذلك، حين يفرغ طابور تشغيل P المحلّيّ، يبحث الـ M عن عمل بالترتيب:",
-  "طابوره المحلّيّ (فارغ)،",
-  "طابور التشغيل <strong>العالميّ</strong>،",
-  "الـ <strong>netpoller</strong> (الـ goroutines التي صار إدخالها/إخراجها جاهزًا للتوّ)،",
-  "<strong>يسرق</strong> ~نصف طابور P آخر مختار عشوائيًّا.",
-  "سرقة النصف (لا واحد) تعني أن P المسروق حديثًا سرعان ما يملك عملًا ليشاركه ثانيةً، ناشرًا الحمل في بضع قفزات. والـ goroutines الجديدة تذهب إلى طابور المُنشئ المحلّيّ (سريع، بلا قفل)؛ والفائض يفيض إلى الطابور العالميّ.",
-  "sysmon والـ preemption",
-  "قرار الجدولة العاديّ يحدث عند <em>نقطة آمنة</em> — عادةً استدعاء دالة. لكن بعض الأمور لا تستطيع انتظار أن تتأدّب الـ goroutine الجارية:",
-  "‏goroutine في <strong>حلقة ضيّقة بلا استدعاءات</strong> لن تتنازل أبدًا؛",
-  "‏M عالق في <strong>syscall طويل</strong> يحتجز موارد؛",
-  "الـ <strong>شبكة</strong> تحتاج استطلاعًا والـ <strong>GC</strong> يحتاج إطلاقًا في الوقت المناسب.",
-  "فتُشغّل Go ‏<strong>sysmon</strong>، وهو M خاصّ <strong>بلا P</strong> يدور إلى الأبد (متراجعًا عند الخمول). يقوم sysmon بـ:",
-  "<strong>استرداد الـ Ps</strong> من الـ Ms المحجوبة في syscalls مدّةً طويلة،",
-  "<strong>تمييز الـ goroutines طويلة التشغيل لـ preemption</strong>،",
-  "<strong>استطلاع الشبكة</strong> (الـ netpoller يدمج epoll/kqueue/IOCP فيركن المقبس المحجوب goroutineه بدل خيطه)،",
-  "إطلاق الـ <strong>GC</strong> و<strong>كنس</strong> الذاكرة على مؤقّتات.",
-  "منذ <strong>Go 1.14</strong>، الـ preemption <strong>غير متزامن</strong>: يرسل sysmon إشارة (<code>SIGURG</code> على يونكس) إلى خيط يشغّل goroutine محتكِرة؛ ومعالج الـ runtime يوقفها عند نقطة آمنة. وقبل 1.14، كان <code>for {}</code> بلا استدعاءات قد يثبّت P إلى الأبد بل ويُجمِّد الـ GC — الآن لا يستطيع.",
-  "مراقبة المجدوِل",
-  "لا يمكنك مشاهدة طوابير التشغيل من Go خالصة، لكن يمكنك رؤية الأجزاء المتحرّكة — <code>GOMAXPROCS</code>، وعددَي الخيوط والـ goroutines — وأثر التنازل:",
-  "<code>runtime.Gosched()</code> هو استدعاء «تنازل عن الـ P الآن» الصريح. نادرًا ما تحتاجه — فالمجدوِل يفرض الـ preemption نيابةً عنك — لكنه يجسّد الجانب التعاونيّ من الجدولة.",
-  "لمشاهدة المجدوِل نفسه، استعمل مقبض التنقيح <code>schedtrace</code> (بيئة وقت بناء/تشغيل، لا داخل الملعب):",
-  "مرجع",
-  "<span>🐹 GOMAXPROCS والحجب والـ netpoller</span>",
-  "ثلاث خلاصات عملية. <strong><code>GOMAXPROCS</code> افتراضه <code>NumCPU</code></strong> — صحيح عادةً؛ وفي الحاويات، اضبطه على <em>حدّ</em> معالجك (أو استعمل <code>automaxprocs</code>) كي لا يُفرِط الـ runtime في الجدولة. <strong>إدخال/إخراج الشبكة لا يحرق خيطًا</strong> — الـ netpoller يركن الـ goroutine ويحرّر الـ M، فـ «goroutine لكل اتصال» يتقايس إلى مئات الآلاف. لكن <strong>الـ syscalls <em>المحجوبة</em> (إدخال/إخراج الملفّات، cgo، بعض DNS) تربط M</strong> عبر التسليم، فسيلٌ منها قد يُطلق خيوطًا كثيرة — حُدّ ذلك التزامن بـ <a href=\"/patterns/semaphore/\">semaphore</a> أو <a href=\"/patterns/worker-pool/\">worker pool</a>.",
-  "<span>⚠️ العدالة جيّدة الآن، لكن أنماط التجويع باقية</span>",
-  "الـ preemption غير المتزامن (1.14+) قتل عطب «الحلقة الضيّقة تثبّت معالجًا وتُجمِّد الـ GC» الكلاسيكيّ — لكن بضع حافّات حادّة باقية. <strong>cgo والـ syscalls المحجوبة</strong> تعمل خارج preemption Go، فاستدعاء C طويل يحتجز Mه طوال الوقت. و<strong><code>runtime.LockOSThread</code></strong> يثبّت goroutine على Mها (مطلوب لبعض واجهات نظام التشغيل/الرسوميّات) وذلك الـ M لن يشغّل Gs أخرى حتى تفكّ القفل. و<code>runtime.Gosched()</code> لا يكاد يكون أبدًا إصلاح مشكلة أداء — فإن لم تتقدّم الـ goroutines، ابحث عن استدعاءات محجوبة، أو تنازع أقفال، أو إنشاء goroutines بلا حدّ، لا عن تنازلات مفقودة. تحقّق بـ <code>schedtrace</code> و<a href=\"/internals/runtime-introspection/\">متعقّب التنفيذ</a>.",
-  "اطّلع أيضًا",
-  "<a href=\"/concurrency/scheduler/\">المجدوِل (التزامن)</a> — نموذج G-M-P و<code>GOMAXPROCS</code> على مستوى المستخدم.",
-  "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>schedtrace</code> و<code>NumGoroutine</code> ومتعقّب التنفيذ.",
-  "<a href=\"/concurrency/goroutines/\">الـ goroutines (التزامن)</a> — ما يُجدوَل، وتفادي التسريب.",
-  "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — لماذا يهمّ الـ preemption في الوقت المناسب للـ GC.",
-  "التالي: مراقبة كل هذا من داخل برنامجك — <a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا ترمز G وM وP في مجدوِل Go؟</span> ",
-  " <span>G = goroutine، M = خيط نظام التشغيل (machine)، P = معالج (سياق جدولة يحمل طابور تشغيل)</span> ",
-  " <span>G = عالميّ، M = ذاكرة، P = مؤشّر</span> ",
-  " <span>G = مجموعة، M = mutex، P = أنبوب</span> ",
-  " <span>كلها الشيء نفسه</span> ",
-  "<span>الـ goroutines (G) تعمل على خيوط نظام التشغيل (M)، لكن فقط بينما يحمل الـ M ‏P. والـ P معالج منطقيّ: يملك طابور تشغيل محلّيًّا من الـ goroutines القابلة للتشغيل والـ mcache. وعدد الـ Ps هو GOMAXPROCS، الذي يحدّ كم goroutine تعمل بالتوازي.</span>",
-  " 2.\n<span>لماذا يحتاج الـ P إلى الوجود منفصلًا عن الـ M؟</span> ",
-  " <span>يفصل العمل القابل للتشغيل (الطوابير، المخابئ) عن الخيوط، فحين يُحجَب M في syscall يمكن تسليم Pه لـ M آخر فيظلّ يشغّل الـ goroutines</span> ",
-  " <span>الـ Ps تجعل الخيوط أسرع</span> ",
-  " <span>الـ Ps مجرّد عدّاد</span> ",
-  " <span>لاستعمال ذاكرة أكثر</span> ",
-  "<span>إن أجرت goroutine ‏syscall محجوبًا، يركن Mها في النواة. والـ P الذي كانت تحمله يُفصَل ويُسلَّم لـ M آخر (أو جديد) فيظلّ الطابور المحلّيّ ينفّذ. وهذا التسليم هو لماذا لا تُجمِّد بضعة syscalls محجوبة كل الـ goroutines — فالـ P، لا الـ M، يملك العمل القابل للجدولة.</span>",
-  " 3.\n<span>ما هي سرقة العمل (work-stealing)؟</span> ",
-  " <span>P خامل، يجد طابور تشغيله فارغًا، يسرق نصف الـ goroutines من طابور P آخر (أو الطابور العالميّ) ليظلّ مشغولًا</span> ",
-  " <span>goroutine تسرق ذاكرة أخرى</span> ",
-  " <span>الـ GC يأخذ معالجًا من الـ goroutines</span> ",
-  " <span>خيوط تسرق أقفالًا</span> ",
-  "<span>لموازنة الحمل بلا مُوزِّع مركزيّ، يفحص P خامل الطابور العالميّ والـ netpoller، ثم يسرق ~نصف طابور تشغيل P ضحيّة مختار عشوائيًّا. وهذا يُبقي كل الـ Ps مشغولة بأدنى تنسيق، جوهر تقايس المجدوِل.</span>",
-  " 4.\n<span>ماذا يفعل sysmon؟</span> ",
-  " <span>خيط مراقبة مخصّص يعمل بلا P — يفرض الـ preemption على الـ goroutines طويلة التشغيل، ويستردّ الـ Ps من الـ goroutines العالقة في syscalls، ويستطلع الشبكة/يفرض الـ GC عند الحاجة</span> ",
-  " <span>يجمع المهملات</span> ",
-  " <span>إنه الـ goroutine الرئيسية</span> ",
-  " <span>يسجّل أحداث المجدوِل</span> ",
-  "<span>sysmon (مراقب النظام) هو M خاصّ يعمل في حلقة بلا حاجة إلى P. يتولّى ما لا يستطيع انتظار نقطة جدولة عاديّة: تمييز الـ goroutines طويلة التشغيل لـ preemption، واسترداد الـ Ps من الـ Ms المحجوبة في syscalls، واستطلاع الشبكة، وإطلاق الـ GC أو الكنس على مؤقّتات.</span>",
-  " 5.\n<span>كيف تفرض Go الـ preemption على goroutine لا تُجري أي استدعاء دالة (مثل حلقة حسابية ضيّقة)، اعتبارًا من Go 1.14+؟</span> ",
-  " <span>preemption غير متزامن — يُرسِل sysmon إشارةً إلى الخيط، ويقاطع الـ runtime الـ goroutine بأمان عند نقطة آمنة</span> ",
-  " <span>لا يستطيع — تعمل تلك الحلقات إلى الأبد وتحجب المجدوِل</span> ",
-  " <span>ينتظر انتهاء الحلقة</span> ",
-  " <span>يقتل خيط نظام التشغيل</span> ",
-  "<span>قبل Go 1.14، كان الـ preemption تعاونيًّا — فقط عند نقاط استدعاء الدوال الآمنة — فحلقة ضيّقة بلا استدعاءات قد تحتكر P. وأضافت Go 1.14 ‏preemption غير متزامن: يرسل sysmon إشارة (SIGURG على يونكس) إلى الخيط الجاري، ويوقف الـ runtime الـ goroutine عند نقطة آمنة، ضامنًا العدالة والـ GC في الوقت المناسب.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Picture a workshop with a few workbenches (the Ps — exactly GOMAXPROCS of them), a pool of workers (the OS threads, Ms), and a big pile of job tickets (goroutines, Gs). A worker can only work at a bench, and each bench keeps its own short stack of next tickets. If a worker has to leave for a long phone call (a blocking syscall), they hand their bench to another worker so the queued tickets keep moving. A bench that runs out of tickets doesn’t idle — its worker walks over and steals half of a busy bench’s stack. And a floor manager (sysmon) roams without a bench, tapping anyone who’s hogged a bench too long and reclaiming benches from workers stuck on the phone.",
+  "ar": "تخيّل ورشةً فيها بضع <strong>طاولات عمل</strong> (الـ <strong>P</strong>s — عددها بالضبط <code>GOMAXPROCS</code>)، ومجموعة <strong>عمّال</strong> (خيوط نظام التشغيل، الـ <strong>M</strong>s)، وكومة كبيرة من <strong>تذاكر المهام</strong> (الـ goroutines، الـ <strong>G</strong>s). لا يستطيع العامل العمل إلا عند طاولة، وكل طاولة تحتفظ بكومتها القصيرة من التذاكر التالية. وإن اضطرّ عامل للمغادرة لمكالمة هاتفية طويلة (syscall محجوب)، يسلّم طاولته لعامل آخر كي تظلّ التذاكر المصفوفة تتحرّك. وطاولة تنفد تذاكرها لا تتعطّل — عاملها يمشي و<strong>يسرق نصف</strong> كومة طاولة مشغولة. ومدير الصالة (<strong>sysmon</strong>) يجوب بلا طاولة، ينقر على من احتكر طاولةً أطول من اللازم ويستردّ الطاولات من العمّال العالقين على الهاتف."
+ },
+ {
+  "en": "This page assumes the concurrency scheduler page, which introduces the G-M-P model and GOMAXPROCS. Here we go beneath it: the monitor thread, preemption, the netpoller, and stealing.",
+  "ar": "تفترض هذه الصفحة <a href=\"/concurrency/scheduler/\">صفحة مجدوِل التزامن</a>، التي تقدّم نموذج G-M-P و<code>GOMAXPROCS</code>. هنا نذهب تحته: خيط المراقبة، والـ preemption، والـ netpoller، والسرقة."
+ },
+ {
+  "en": "G, M, P — the quick recap",
+  "ar": "G وM وP — مراجعة سريعة"
+ },
+ {
+  "en": "G — a goroutine: its stack, instruction pointer, and scheduling state.",
+  "ar": "<strong>G</strong> — ‏goroutine: ‏الـ stack الخاص بها، ومؤشّر التعليمات، وحالة الجدولة."
+ },
+ {
+  "en": "M — a “machine,” i.e. an OS thread. Only an M can execute code.",
+  "ar": "<strong>M</strong> — «آلة (machine)»، أي خيط نظام تشغيل. الـ M وحده يستطيع تنفيذ الكود."
+ },
+ {
+  "en": "P — a logical processor: a scheduling context holding a local run queue and the mcache. An M must hold a P to run Gs. There are GOMAXPROCS Ps, which bounds parallelism.",
+  "ar": "<strong>P</strong> — معالج منطقيّ: سياق جدولة يحمل <strong>طابور تشغيل محلّيًّا</strong> والـ <a href=\"/internals/memory-allocator/\">mcache</a>. ويجب أن يحمل الـ M ‏P ليشغّل الـ Gs. وهناك <code>GOMAXPROCS</code> من الـ Ps، مما يحدّ التوازي."
+ },
+ {
+  "en": "Handoff: why a blocking syscall doesn’t stall everything",
+  "ar": "التسليم (Handoff): لماذا لا يُجمِّد syscall محجوب كل شيء"
+ },
+ {
+  "en": "The P/M split exists for one big reason. When a goroutine makes a blocking syscall, its M parks in the kernel and can’t run anything. If work lived on the M, the whole local queue would freeze. Instead the work lives on the P: the runtime detaches the P from the blocked M and hands it to another M (waking a parked one or spawning a new one), which immediately resumes the queued goroutines. When the syscall returns, the original M tries to reacquire a P; if none is free, its goroutine goes to the global queue and the M parks.",
+  "ar": "فصل P/M موجود لسبب واحد كبير. حين تُجري goroutine <strong>syscall محجوبًا</strong>، يركن الـ M في النواة ولا يستطيع تشغيل شيء. ولو عاش العمل على الـ M، لتجمّد الطابور المحلّيّ كله. بدلًا من ذلك يعيش العمل على الـ <strong>P</strong>: يفصل الـ runtime الـ P عن الـ M المحجوب ويسلّمه لـ M آخر (موقظًا مركونًا أو مُطلِقًا جديدًا)، الذي يستأنف فورًا الـ goroutines المصفوفة. وحين يعود الـ syscall، يحاول الـ M الأصليّ إعادة اكتساب P؛ فإن لم يتوفّر، تذهب الـ goroutine التابعة له إلى الطابور العالميّ ويركن الـ M."
+ },
+ {
+  "en": "This handoff is why a handful of blocking calls don’t tank throughput — but it’s also why a program that spawns thousands of simultaneously blocking syscalls can create thousands of Ms.",
+  "ar": "هذا الـ <strong>handoff</strong> هو لماذا لا تُغرِق حفنةُ استدعاءات محجوبة الإنتاجيّة — لكنه أيضًا لماذا برنامج يُطلق آلاف الـ syscalls <em>المحجوبة آنيًا</em> قد يُنشئ آلاف الـ Ms."
+ },
+ {
+  "en": "Work-stealing with handoff",
+  "ar": "سرقة العمل مع التسليم"
+ },
+ {
+  "en": "There’s no central dispatcher assigning goroutines to Ps. Instead, when a P’s local run queue empties, its M looks for work in order:",
+  "ar": "لا مُوزِّع مركزيّ يُسنِد الـ goroutines إلى الـ Ps. بدلًا من ذلك، حين يفرغ طابور تشغيل P المحلّيّ، يبحث الـ M عن عمل بالترتيب:"
+ },
+ {
+  "en": "its own local queue (empty),",
+  "ar": "طابوره المحلّيّ (فارغ)،"
+ },
+ {
+  "en": "the global run queue,",
+  "ar": "طابور التشغيل <strong>العالميّ</strong>،"
+ },
+ {
+  "en": "the netpoller (goroutines whose I/O just became ready),",
+  "ar": "الـ <strong>netpoller</strong> (الـ goroutines التي صار إدخالها/إخراجها جاهزًا للتوّ)،"
+ },
+ {
+  "en": "steal ~half of a randomly chosen other P’s local queue.",
+  "ar": "<strong>يسرق</strong> ~نصف طابور P آخر مختار عشوائيًّا."
+ },
+ {
+  "en": "Stealing half (not one) means a freshly-stolen P quickly has work to share again, spreading load in a few hops. New goroutines go on the creator’s local queue (fast, no lock); overflow spills to the global queue.",
+  "ar": "سرقة النصف (لا واحد) تعني أن P المسروق حديثًا سرعان ما يملك عملًا ليشاركه ثانيةً، ناشرًا الحمل في بضع قفزات. والـ goroutines الجديدة تذهب إلى طابور المُنشئ المحلّيّ (سريع، بلا قفل)؛ والفائض يفيض إلى الطابور العالميّ."
+ },
+ {
+  "en": "sysmon and preemption",
+  "ar": "sysmon والـ preemption"
+ },
+ {
+  "en": "A normal scheduling decision happens at a safe point — typically a function call. But some things can’t wait for the running goroutine to be polite:",
+  "ar": "قرار الجدولة العاديّ يحدث عند <em>نقطة آمنة</em> — عادةً استدعاء دالة. لكن بعض الأمور لا تستطيع انتظار أن تتأدّب الـ goroutine الجارية:"
+ },
+ {
+  "en": "a goroutine in a tight loop with no calls would never yield;",
+  "ar": "‏goroutine في <strong>حلقة ضيّقة بلا استدعاءات</strong> لن تتنازل أبدًا؛"
+ },
+ {
+  "en": "an M stuck in a long syscall holds resources;",
+  "ar": "‏M عالق في <strong>syscall طويل</strong> يحتجز موارد؛"
+ },
+ {
+  "en": "the network needs polling and the GC needs triggering on time.",
+  "ar": "الـ <strong>شبكة</strong> تحتاج استطلاعًا والـ <strong>GC</strong> يحتاج إطلاقًا في الوقت المناسب."
+ },
+ {
+  "en": "So Go runs sysmon, a special M with no P that loops forever (backing off when idle). sysmon:",
+  "ar": "فتُشغّل Go ‏<strong>sysmon</strong>، وهو M خاصّ <strong>بلا P</strong> يدور إلى الأبد (متراجعًا عند الخمول). يقوم sysmon بـ:"
+ },
+ {
+  "en": "retakes Ps from Ms blocked in syscalls for too long,",
+  "ar": "<strong>استرداد الـ Ps</strong> من الـ Ms المحجوبة في syscalls مدّةً طويلة،"
+ },
+ {
+  "en": "marks long-running goroutines for preemption,",
+  "ar": "<strong>تمييز الـ goroutines طويلة التشغيل لـ preemption</strong>،"
+ },
+ {
+  "en": "polls the network (the netpoller integrates epoll/kqueue/IOCP so a blocked socket parks its goroutine instead of its thread),",
+  "ar": "<strong>استطلاع الشبكة</strong> (الـ netpoller يدمج epoll/kqueue/IOCP فيركن المقبس المحجوب الـ goroutine التابعة له بدل خيطه)،"
+ },
+ {
+  "en": "triggers GC and memory scavenging on timers.",
+  "ar": "إطلاق الـ <strong>GC</strong> و<strong>كنس</strong> الذاكرة على مؤقّتات."
+ },
+ {
+  "en": "Since Go 1.14, preemption is asynchronous: sysmon sends a signal (SIGURG on Unix) to a thread running a hog goroutine; the runtime handler stops it at a safe point. Before 1.14, a for {} with no calls could pin a P forever and even stall the GC — now it can’t.",
+  "ar": "منذ <strong>Go 1.14</strong>، الـ preemption <strong>غير متزامن</strong>: يرسل sysmon إشارة (<code>SIGURG</code> على يونكس) إلى خيط يشغّل goroutine محتكِرة؛ ومعالج الـ runtime يوقفها عند نقطة آمنة. وقبل 1.14، كان <code>for {}</code> بلا استدعاءات قد يثبّت P إلى الأبد بل ويُجمِّد الـ GC — الآن لا يستطيع."
+ },
+ {
+  "en": "Observing the scheduler",
+  "ar": "مراقبة المجدوِل"
+ },
+ {
+  "en": "You can’t watch the run queues from pure Go, but you can see the moving parts — GOMAXPROCS, thread and goroutine counts — and the effect of yielding:",
+  "ar": "لا يمكنك مشاهدة طوابير التشغيل من Go خالصة، لكن يمكنك رؤية الأجزاء المتحرّكة — <code>GOMAXPROCS</code>، وعددَي الخيوط والـ goroutines — وأثر التنازل:"
+ },
+ {
+  "en": "runtime.Gosched() is the explicit “yield the P now” call. You rarely need it — the scheduler preempts for you — but it makes the cooperative side of scheduling concrete.",
+  "ar": "<code>runtime.Gosched()</code> هو استدعاء «تنازل عن الـ P الآن» الصريح. نادرًا ما تحتاجه — فالمجدوِل يفرض الـ preemption نيابةً عنك — لكنه يجسّد الجانب التعاونيّ من الجدولة."
+ },
+ {
+  "en": "To watch the scheduler itself, use the schedtrace debug knob (build-time/runtime env, not in-playground):",
+  "ar": "لمشاهدة المجدوِل نفسه، استعمل مقبض التنقيح <code>schedtrace</code> (بيئة وقت بناء/تشغيل، لا داخل الملعب):"
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 GOMAXPROCS, blocking, and the netpoller",
+  "ar": "<span>🐹 GOMAXPROCS والحجب والـ netpoller</span>"
+ },
+ {
+  "en": "Three practical takeaways. GOMAXPROCS defaults to NumCPU — usually right; in containers, set it to your CPU limit (or use automaxprocs) so the runtime doesn’t over-schedule. Network I/O doesn’t burn a thread — the netpoller parks the goroutine and frees the M, so “a goroutine per connection” scales to hundreds of thousands. But blocking syscalls (file I/O, cgo, some DNS) do tie up an M via handoff, so a flood of them can spawn many threads — bound that concurrency with a semaphore or worker pool.",
+  "ar": "ثلاث خلاصات عملية. <strong><code>GOMAXPROCS</code> افتراضه <code>NumCPU</code></strong> — صحيح عادةً؛ وفي الحاويات، اضبطه على <em>حدّ</em> معالجك (أو استعمل <code>automaxprocs</code>) كي لا يُفرِط الـ runtime في الجدولة. <strong>إدخال/إخراج الشبكة لا يحرق خيطًا</strong> — الـ netpoller يركن الـ goroutine ويحرّر الـ M، فـ «goroutine لكل اتصال» يتقايس إلى مئات الآلاف. لكن <strong>الـ syscalls <em>المحجوبة</em> (إدخال/إخراج الملفّات، cgo، بعض DNS) تربط M</strong> عبر التسليم، فسيلٌ منها قد يُطلق خيوطًا كثيرة — حُدّ ذلك التزامن بـ <a href=\"/patterns/semaphore/\">semaphore</a> أو <a href=\"/patterns/worker-pool/\">worker pool</a>."
+ },
+ {
+  "en": "⚠️ Fairness is good now, but starvation patterns remain",
+  "ar": "<span>⚠️ العدالة جيّدة الآن، لكن أنماط التجويع باقية</span>"
+ },
+ {
+  "en": "Async preemption (1.14+) killed the classic “tight loop pins a CPU and stalls GC” bug — but a few sharp edges remain. cgo and blocking syscalls run outside Go’s preemption, so a long C call holds its M the whole time. runtime.LockOSThread pins a goroutine to its M (needed for some OS/graphics APIs) and that M won’t run other Gs until you unlock. And runtime.Gosched() is almost never the fix for a performance problem — if goroutines aren’t progressing, look for blocking calls, lock contention, or unbounded goroutine creation, not missing yields. Verify with schedtrace and the execution tracer.",
+  "ar": "الـ preemption غير المتزامن (1.14+) قتل عطب «الحلقة الضيّقة تثبّت معالجًا وتُجمِّد الـ GC» الكلاسيكيّ — لكن بضع حافّات حادّة باقية. <strong>cgo والـ syscalls المحجوبة</strong> تعمل خارج preemption Go، فاستدعاء C طويل يحتجز الـ M التابع له طوال الوقت. و<strong><code>runtime.LockOSThread</code></strong> يثبّت goroutine على الـ M الخاص بها (مطلوب لبعض واجهات نظام التشغيل/الرسوميّات) وذلك الـ M لن يشغّل Gs أخرى حتى تفكّ القفل. و<code>runtime.Gosched()</code> لا يكاد يكون أبدًا إصلاح مشكلة أداء — فإن لم تتقدّم الـ goroutines، ابحث عن استدعاءات محجوبة، أو تنازع أقفال، أو إنشاء goroutines بلا حدّ، لا عن تنازلات مفقودة. تحقّق بـ <code>schedtrace</code> و<a href=\"/internals/runtime-introspection/\">متعقّب التنفيذ</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "the scheduler (concurrency) — the G-M-P model and GOMAXPROCS at the user level.",
+  "ar": "<a href=\"/concurrency/scheduler/\">المجدوِل (التزامن)</a> — نموذج G-M-P و<code>GOMAXPROCS</code> على مستوى المستخدم."
+ },
+ {
+  "en": "runtime introspection — schedtrace, NumGoroutine, the execution tracer.",
+  "ar": "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>schedtrace</code> و<code>NumGoroutine</code> ومتعقّب التنفيذ."
+ },
+ {
+  "en": "goroutines (concurrency) — what’s being scheduled, and leak avoidance.",
+  "ar": "<a href=\"/concurrency/goroutines/\">الـ goroutines (التزامن)</a> — ما يُجدوَل، وتفادي التسريب."
+ },
+ {
+  "en": "the garbage collector — why timely preemption matters for GC.",
+  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — لماذا يهمّ الـ preemption في الوقت المناسب للـ GC."
+ },
+ {
+  "en": "Next: observing all of this from inside your program — runtime introspection.",
+  "ar": "التالي: مراقبة كل هذا من داخل برنامجك — <a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What do G, M, and P stand for in the Go scheduler?",
+  "ar": " 1.\n<span>ماذا ترمز G وM وP في مجدوِل Go؟</span> "
+ },
+ {
+  "en": "G = goroutine, M = OS thread (machine), P = processor (a scheduling context that holds a run queue)",
+  "ar": " <span>G = goroutine، M = خيط نظام التشغيل (machine)، P = معالج (سياق جدولة يحمل طابور تشغيل)</span> "
+ },
+ {
+  "en": "G = global, M = memory, P = pointer",
+  "ar": " <span>G = عالميّ، M = ذاكرة، P = مؤشّر</span> "
+ },
+ {
+  "en": "G = group, M = mutex, P = pipe",
+  "ar": " <span>G = مجموعة، M = mutex، P = أنبوب</span> "
+ },
+ {
+  "en": "They're all the same thing",
+  "ar": " <span>كلها الشيء نفسه</span> "
+ },
+ {
+  "en": "Goroutines (G) run on OS threads (M), but only while the M holds a P. A P is a logical processor: it owns a local run queue of runnable goroutines and the mcache. The number of Ps is GOMAXPROCS, which bounds how many goroutines run in parallel.",
+  "ar": "<span>الـ goroutines (G) تعمل على خيوط نظام التشغيل (M)، لكن فقط بينما يحمل الـ M ‏P. والـ P معالج منطقيّ: يملك طابور تشغيل محلّيًّا من الـ goroutines القابلة للتشغيل والـ mcache. وعدد الـ Ps هو GOMAXPROCS، الذي يحدّ كم goroutine تعمل بالتوازي.</span>"
+ },
+ {
+  "en": "2.Why does a P need to exist separately from an M?",
+  "ar": " 2.\n<span>لماذا يحتاج الـ P إلى الوجود منفصلًا عن الـ M؟</span> "
+ },
+ {
+  "en": "It decouples runnable work (queues, caches) from threads, so when an M blocks in a syscall its P can be handed to another M and keep running goroutines",
+  "ar": " <span>يفصل العمل القابل للتشغيل (الطوابير، المخابئ) عن الخيوط، فحين يُحجَب M في syscall يمكن تسليم الـ P التابع له لـ M آخر فيظلّ يشغّل الـ goroutines</span> "
+ },
+ {
+  "en": "Ps make threads faster",
+  "ar": " <span>الـ Ps تجعل الخيوط أسرع</span> "
+ },
+ {
+  "en": "Ps are just a counter",
+  "ar": " <span>الـ Ps مجرّد عدّاد</span> "
+ },
+ {
+  "en": "To use more memory",
+  "ar": " <span>لاستعمال ذاكرة أكثر</span> "
+ },
+ {
+  "en": "If a goroutine makes a blocking syscall, its M parks in the kernel. The P it was holding is detached and handed to another (or new) M so the local run queue keeps executing. This handoff is why a few blocking syscalls don't stall all your goroutines — the P, not the M, owns the schedulable work.",
+  "ar": "<span>إن أجرت goroutine ‏syscall محجوبًا، يركن الـ M الخاص بها في النواة. والـ P الذي كانت تحمله يُفصَل ويُسلَّم لـ M آخر (أو جديد) فيظلّ الطابور المحلّيّ ينفّذ. وهذا التسليم هو لماذا لا تُجمِّد بضعة syscalls محجوبة كل الـ goroutines — فالـ P، لا الـ M، يملك العمل القابل للجدولة.</span>"
+ },
+ {
+  "en": "3.What is work-stealing?",
+  "ar": " 3.\n<span>ما هي سرقة العمل (work-stealing)؟</span> "
+ },
+ {
+  "en": "An idle P, finding its own run queue empty, steals half the goroutines from another P's queue (or the global queue) to stay busy",
+  "ar": " <span>P خامل، يجد طابور تشغيله فارغًا، يسرق نصف الـ goroutines من طابور P آخر (أو الطابور العالميّ) ليظلّ مشغولًا</span> "
+ },
+ {
+  "en": "One goroutine stealing another's memory",
+  "ar": " <span>goroutine تسرق ذاكرة أخرى</span> "
+ },
+ {
+  "en": "The GC taking CPU from goroutines",
+  "ar": " <span>الـ GC يأخذ معالجًا من الـ goroutines</span> "
+ },
+ {
+  "en": "Threads stealing locks",
+  "ar": " <span>خيوط تسرق أقفالًا</span> "
+ },
+ {
+  "en": "To balance load without a central dispatcher, an idle P checks the global queue and the netpoller, then steals ~half of a randomly chosen victim P's local run queue. This keeps all Ps busy with minimal coordination, the core of the scheduler's scalability.",
+  "ar": "<span>لموازنة الحمل بلا مُوزِّع مركزيّ، يفحص P خامل الطابور العالميّ والـ netpoller، ثم يسرق ~نصف طابور تشغيل P ضحيّة مختار عشوائيًّا. وهذا يُبقي كل الـ Ps مشغولة بأدنى تنسيق، جوهر تقايس المجدوِل.</span>"
+ },
+ {
+  "en": "4.What does sysmon do?",
+  "ar": " 4.\n<span>ماذا يفعل sysmon؟</span> "
+ },
+ {
+  "en": "A dedicated monitor thread that runs without a P — it preempts long-running goroutines, retakes Ps from goroutines stuck in syscalls, and polls the network/forces GC when needed",
+  "ar": " <span>خيط مراقبة مخصّص يعمل بلا P — يفرض الـ preemption على الـ goroutines طويلة التشغيل، ويستردّ الـ Ps من الـ goroutines العالقة في syscalls، ويستطلع الشبكة/يفرض الـ GC عند الحاجة</span> "
+ },
+ {
+  "en": "It collects garbage",
+  "ar": " <span>يجمع المهملات</span> "
+ },
+ {
+  "en": "It's the main goroutine",
+  "ar": " <span>إنه الـ goroutine الرئيسية</span> "
+ },
+ {
+  "en": "It logs scheduler events",
+  "ar": " <span>يسجّل أحداث المجدوِل</span> "
+ },
+ {
+  "en": "sysmon (system monitor) is a special M that runs in a loop without needing a P. It handles the things that can't wait for a normal scheduling point: marking long-running goroutines for preemption, taking back Ps from Ms blocked in syscalls, network polling, and triggering GC or scavenging on timers.",
+  "ar": "<span>sysmon (مراقب النظام) هو M خاصّ يعمل في حلقة بلا حاجة إلى P. يتولّى ما لا يستطيع انتظار نقطة جدولة عاديّة: تمييز الـ goroutines طويلة التشغيل لـ preemption، واسترداد الـ Ps من الـ Ms المحجوبة في syscalls، واستطلاع الشبكة، وإطلاق الـ GC أو الكنس على مؤقّتات.</span>"
+ },
+ {
+  "en": "5.How does Go preempt a goroutine that never makes a function call (e.g. a tight math loop), as of Go 1.14+?",
+  "ar": " 5.\n<span>كيف تفرض Go الـ preemption على goroutine لا تُجري أي استدعاء دالة (مثل حلقة حسابية ضيّقة)، اعتبارًا من Go 1.14+؟</span> "
+ },
+ {
+  "en": "Asynchronous preemption — sysmon signals the thread, and the runtime safely interrupts the goroutine at a safe point",
+  "ar": " <span>preemption غير متزامن — يُرسِل sysmon إشارةً إلى الخيط، ويقاطع الـ runtime الـ goroutine بأمان عند نقطة آمنة</span> "
+ },
+ {
+  "en": "It can't — such loops run forever and block the scheduler",
+  "ar": " <span>لا يستطيع — تعمل تلك الحلقات إلى الأبد وتحجب المجدوِل</span> "
+ },
+ {
+  "en": "It waits for the loop to finish",
+  "ar": " <span>ينتظر انتهاء الحلقة</span> "
+ },
+ {
+  "en": "It kills the OS thread",
+  "ar": " <span>يقتل خيط نظام التشغيل</span> "
+ },
+ {
+  "en": "Before Go 1.14, preemption was cooperative — only at function-call safe points — so a tight loop with no calls could monopolize a P. Go 1.14 added asynchronous preemption: sysmon sends a signal (SIGURG on Unix) to the running thread, and the runtime stops the goroutine at a safe point, guaranteeing fairness and timely GC.",
+  "ar": "<span>قبل Go 1.14، كان الـ preemption تعاونيًّا — فقط عند نقاط استدعاء الدوال الآمنة — فحلقة ضيّقة بلا استدعاءات قد تحتكر P. وأضافت Go 1.14 ‏preemption غير متزامن: يرسل sysmon إشارة (SIGURG على يونكس) إلى الخيط الجاري، ويوقف الـ runtime الـ goroutine عند نقطة آمنة، ضامنًا العدالة والـ GC في الوقت المناسب.</span>"
+ }
 ]

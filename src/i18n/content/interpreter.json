@@ -1,62 +1,242 @@
 [
-  " <span>🧮 تشبيه</span> ",
-  "آلة حاسبة تقرأ <code>3 + 4 * 2</code> لا تكتفي بالمسح من اليسار إلى اليمين — بل تفهم القواعد النحوية: فالضرب أوثق ارتباطًا، لذا تحسب <code>4 * 2</code> أولًا ثم تضيف <code>3</code>. والـ Interpreter هو ذلك الفهم مُجسَّدًا: كل قاعدة من قواعد اللغة الصغيرة قطعةٌ تعرف كيف تقيّم نفسها.",
-  "المشكلة",
-  "لديك لغة صغيرة محدّدة جيدًا — حساب، تعبير قواعد، مرشّح استعلام — وتريد تقييم الجُمل فيها. يمثّل Interpreter كل قاعدة نحوية بوصفها <strong>نوع عقدة (node type)</strong>، ويجمّع الجُمل في <strong>شجرة تعبير (expression tree)</strong>، ويقيّم الشجرة على نحوٍ تعاوُدي (recursively). (وتحويل النص إلى تلك الشجرة خطوة تحليل (parsing) منفصلة.)",
-  "البنية",
-  "يصبح التعبير <code>3 + 4 * 2</code> هذه الشجرة، التي تُقيَّم من الأسفل إلى الأعلى:",
-  "Go الاصطلاحية",
-  "تنفّذ كل عقدة <code>Eval</code>؛ والعقد غير الطرفية تتعاود إلى أبنائها. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 إنه Composite مع Eval، إضافةً إلى parser تأتي به أنت</span> ",
-  "Interpreter هو في حقيقته <a href=\"/patterns/composite/\">Composite</a> — تتشارك الطرفيات وغير الطرفيات interface واحدًا هو <code>Eval</code> — يُمشّى على نحوٍ تعاوُدي. والقطعة التي يتركها هي تحويل <code>\"3 + 4 * 2\"</code> إلى الشجرة؛ وذلك عمل lexer/parser. والمكتبة القياسية لـ Go مليئة بالمفسِّرات: يفسّر <code>text/template</code> و<code>html/template</code> لغة قوالب، ويترجم <code>regexp</code> الأنماط ويشغّلها، ويفسّر <code>go/parser</code> + <code>go/types</code> لغة Go نفسها. استخدم النمط للقواعد النحوية <em>الصغيرة المستقرة</em> — وparser حقيقي لأيّ شيء أكبر.",
-  "إضافة المتغيّرات: بيئة (environment)",
-  "اللغات الصغيرة الحقيقية فيها <em>متغيّرات</em>، لا حرفيّات فقط. مرّر <strong>بيئة</strong> عبر <code>Eval</code> — خريطة سياق من اسم → قيمة — وأضِف عقدة <code>Var</code> تبحث عن نفسها. الطرفيّات تتجاهل البيئة؛ وكل ما عداها يمرّرها للأسفل. عدّل ثم <strong>Run</strong>:",
-  "وقناة السياق نفسها تحمل لاحقًا النطاقات (scopes) وروابط الدوال والمُضمَّنات. وحين تحتاج أيضًا <em>تمريرات متعدّدة</em> (طباعة، تحسين) على الشجرة، الجأ إلى <a href=\"/patterns/visitor/\">Visitor</a> بدل تكديس مزيد من الطرق على كل عقدة.",
-  "في المكتبة القياسية",
-  "<strong><code>text/template</code> / <code>html/template</code></strong> — يفسّران لغة قوالب.",
-  "<strong><code>regexp</code></strong> — يترجم نمطًا، ثم يفسّره على المُدخل.",
-  "<strong><code>go/ast</code> + <code>go/types</code></strong> — مفسِّر/visitor كامل على شِفرة Go المصدرية.",
-  "المزالق",
-  " <span>⚠️ القواعد النحوية تنمو؛ والعقد المصنوعة يدويًا لا تتوسّع</span> ",
-  "مفسِّرٌ بعقدةٍ لكل قاعدة بهيجٌ لقواعد نحوية من خمس قواعد، وبائسٌ لخمسين. وسرعان ما تهيمن أسبقية المعاملات ومعالجة الأخطاء والتحليل (parsing). وفي اللحظة التي تبدأ فيها «لغتك الصغيرة» بالنمو، انتقل إلى parser لائق (مولّد، أو مكتبة PEG مثل <code>participle</code>، أو <code>go/parser</code> إن كانت شبيهة بـ Go) واحتفظ بـ Interpreter للغات DSL الصغيرة حقًا.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تملك لغة صغيرة مستقرة تتحكم بها — محرّك قواعد، مقيّم تعبير، DSL صغيرة.",
-  "تتكرّر الجُمل في تلك اللغة بقدرٍ يبرّر نمذجتها شجرةً.",
-  "تنطبق كل قاعدة نحوية بنظافة على نوع يحمل دالة Eval.",
-  "⛔ أعد التفكير عندما",
-  "تكون القواعد النحوية كبيرة أو كثيرة التغيّر — استخدم parser/مولّد حقيقي بدلًا من العقد المصنوعة يدويًا.",
-  "يكون الأداء مهمًّا — فتفسير شجرة أبطأ من الترجمة (compiling).",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما هو Interpreter، بنيويًا؟</span> ",
-  " <span>Composite من عقد تعبير مع Eval تعاوُدية — طرفيات (أعداد) وغير طرفيات (عمليات)</span> ",
-  " <span>عبارة switch واحدة</span> ",
-  " <span>goroutine pool</span> ",
-  " <span>factory من factories</span> ",
-  " <span>كل قاعدة نحوية هي نوع عقدة ينفّذ Eval مشتركًا؛ والعقد غير الطرفية تحمل تعابير أبناء وتتعاود — إنه Composite مع تعاوُد.</span> ",
-  " 2.\n<span>ماذا لا يغطّي Interpreter؟</span> ",
-  " <span>التحليل (Parsing) — تحويل النص إلى شجرة التعبير شأنٌ منفصل (lexer/parser)</span> ",
-  " <span>تقييم الشجرة</span> ",
-  " <span>تمثيل القواعد النحوية</span> ",
-  " <span>التعاوُد</span> ",
-  " <span>يدور النمط حول تمثيل القواعد النحوية وتقييمها. أما إنتاج الشجرة من النص المصدري فهو عمل parser، يفترض Interpreter أنه لديك بالفعل.</span> ",
-  " 3.\n<span>متى يجب ألا تصنع Interpreter يدويًا؟</span> ",
-  " <span>عندما تكون القواعد النحوية كبيرة أو متطوّرة — استخدم go/parser أو مولّد parser أو مكتبة</span> ",
-  " <span>عندما تكون القواعد النحوية ضئيلة وثابتة</span> ",
-  " <span>عندما تحتاج إلى تقييم التعابير</span> ",
-  " <span>عندما تتحكم باللغة</span> ",
-  " <span>المفسِّرات المصنوعة يدويًا بعقدةٍ لكل قاعدة تتوسّع على نحوٍ سيئ. وللغات الحقيقية، استخدم أدوات تحليل لائقة؛ فـ Interpreter يناسب القواعد النحوية الصغيرة المستقرة فقط.</span> ",
-  " 4.\n<span>كيف تضيف متغيّرات (مثل x، y) إلى Interpreter؟</span> ",
-  " <span>مرّر بيئة/سياقًا إلى Eval — Eval(env) — وأضِف عقدة Var تبحث عن اسمها في env</span> ",
-  " <span>استعمل متغيّرًا عامًّا لكل اسم</span> ",
-  " <span>لا يمكن — المفسّرات تعالج الحرفيّات فقط</span> ",
-  " <span>خزّن القيم في عقدة Num</span> ",
-  " <span>مرّر خريطة سياق عبر التقييم: Eval(env Env). الطرفيّات مثل Num تتجاهلها؛ وعقدة Var{name} جديدة تُرجِع env[name]. والقناة نفسها تحمل روابط الدوال والنطاقات والمُضمَّنات مع نموّ اللغة.</span> ",
-  " 5.\n<span>تحتاج Eval وPrint (ولاحقًا Optimize) على الشجرة نفسها. ما الذي يتركّب جيّدًا مع Interpreter؟</span> ",
-  " <span>Visitor — أبقِ أنواع العقد مستقرّة وأضِف كل عملية كـ visitor بدل طريقة أخرى لكل عقدة</span> ",
-  " <span>Singleton</span> ",
-  " <span>Flyweight</span> ",
-  " <span>Adapter</span> ",
-  " <span>حالما تريد عدّة تمريرات على الشجرة، يصبح وضع Eval/Print/Optimize كلها على كل عقدة تضخيمًا لها. وVisitor ينقل كل عملية إلى كائنها الخاصّ — السبب نفسه الذي يجعل go/ast يقرن شجرة عقده بـ ast.Visitor.</span> "
+ {
+  "en": "🧮 Analogy",
+  "ar": " <span>🧮 تشبيه</span> "
+ },
+ {
+  "en": "A calculator reading 3 + 4 * 2 doesn’t just scan left to right — it understands the grammar: multiplication binds tighter, so it computes 4 * 2 first, then adds 3. Interpreter is that understanding made concrete: each rule of the little language is a piece that knows how to evaluate itself.",
+  "ar": "آلة حاسبة تقرأ <code>3 + 4 * 2</code> لا تكتفي بالمسح من اليسار إلى اليمين — بل تفهم القواعد النحوية: فالضرب أوثق ارتباطًا، لذا تحسب <code>4 * 2</code> أولًا ثم تضيف <code>3</code>. والـ Interpreter هو ذلك الفهم مُجسَّدًا: كل قاعدة من قواعد اللغة الصغيرة قطعةٌ تعرف كيف تقيّم نفسها."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You have a small, well-defined language — arithmetic, a rules expression, a query filter — and you want to evaluate sentences in it. Interpreter represents each grammar rule as a node type, assembles sentences into an expression tree, and evaluates the tree recursively. (Turning text into that tree is a separate parsing step.)",
+  "ar": "لديك لغة صغيرة محدّدة جيدًا — حساب، تعبير قواعد، مرشّح استعلام — وتريد تقييم الجُمل فيها. يمثّل Interpreter كل قاعدة نحوية بوصفها <strong>نوع عقدة (node type)</strong>، ويجمّع الجُمل في <strong>شجرة تعبير (expression tree)</strong>، ويقيّم الشجرة على نحوٍ تعاوُدي (recursively). (وتحويل النص إلى تلك الشجرة خطوة تحليل (parsing) منفصلة.)"
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "The expression 3 + 4 * 2 becomes this tree, evaluated bottom-up:",
+  "ar": "يصبح التعبير <code>3 + 4 * 2</code> هذه الشجرة، التي تُقيَّم من الأسفل إلى الأعلى:"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "Go الاصطلاحية"
+ },
+ {
+  "en": "Each node implements Eval; non-terminal nodes recurse into their children. Edit and Run:",
+  "ar": "تنفّذ كل عقدة <code>Eval</code>؛ والعقد غير الطرفية تتعاود إلى أبنائها. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 It's Composite with an Eval, plus a parser you bring",
+  "ar": " <span>🐹 إنه Composite مع Eval، إضافةً إلى parser تأتي به أنت</span> "
+ },
+ {
+  "en": "Interpreter is really Composite — terminals and non-terminals sharing one Eval interface — walked recursively. The piece it leaves out is turning \"3 + 4 * 2\" into the tree; that’s a lexer/parser. Go’s standard library is full of interpreters: text/template and html/template interpret a template language, regexp compiles and runs patterns, and go/parser + go/types interpret Go itself. Use the pattern for small, stable grammars — and a real parser for anything bigger.",
+  "ar": "Interpreter هو في حقيقته <a href=\"/patterns/composite/\">Composite</a> — تتشارك الطرفيات وغير الطرفيات interface واحدًا هو <code>Eval</code> — يُمشّى على نحوٍ تعاوُدي. والقطعة التي يتركها هي تحويل <code>\"3 + 4 * 2\"</code> إلى الشجرة؛ وذلك عمل lexer/parser. والمكتبة القياسية لـ Go مليئة بالمفسِّرات: يفسّر <code>text/template</code> و<code>html/template</code> لغة قوالب، ويترجم <code>regexp</code> الأنماط ويشغّلها، ويفسّر <code>go/parser</code> + <code>go/types</code> لغة Go نفسها. استخدم النمط للقواعد النحوية <em>الصغيرة المستقرة</em> — وparser حقيقي لأيّ شيء أكبر."
+ },
+ {
+  "en": "Adding variables: an environment",
+  "ar": "إضافة المتغيّرات: بيئة (environment)"
+ },
+ {
+  "en": "Real little languages have variables, not just literals. Thread an environment through Eval — a context map of name → value — and add a Var node that looks itself up. Terminals ignore the env; everything else passes it down. Edit and Run:",
+  "ar": "اللغات الصغيرة الحقيقية فيها <em>متغيّرات</em>، لا حرفيّات فقط. مرّر <strong>بيئة</strong> عبر <code>Eval</code> — خريطة سياق من اسم → قيمة — وأضِف عقدة <code>Var</code> تبحث عن نفسها. الطرفيّات تتجاهل البيئة؛ وكل ما عداها يمرّرها للأسفل. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "The same context channel later carries scopes, function bindings, and built-ins. When you also need multiple passes (print, optimize) over the tree, reach for a Visitor instead of piling more methods onto each node.",
+  "ar": "وقناة السياق نفسها تحمل لاحقًا النطاقات (scopes) وروابط الدوال والمُضمَّنات. وحين تحتاج أيضًا <em>تمريرات متعدّدة</em> (طباعة، تحسين) على الشجرة، الجأ إلى <a href=\"/patterns/visitor/\">Visitor</a> بدل تكديس مزيد من الطرق على كل عقدة."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "text/template / html/template — interpret a templating language.",
+  "ar": "<strong><code>text/template</code> / <code>html/template</code></strong> — يفسّران لغة قوالب."
+ },
+ {
+  "en": "regexp — compiles a pattern, then interprets it against input.",
+  "ar": "<strong><code>regexp</code></strong> — يترجم نمطًا، ثم يفسّره على المُدخل."
+ },
+ {
+  "en": "go/ast + go/types — a full interpreter/visitor over Go source.",
+  "ar": "<strong><code>go/ast</code> + <code>go/types</code></strong> — مفسِّر/visitor كامل على شِفرة Go المصدرية."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Grammars grow; hand-rolled nodes don't scale",
+  "ar": " <span>⚠️ القواعد النحوية تنمو؛ والعقد المصنوعة يدويًا لا تتوسّع</span> "
+ },
+ {
+  "en": "A node-per-rule interpreter is delightful for a five-rule grammar and miserable for fifty. Operator precedence, error handling, and parsing quickly dominate. The moment your “little language” starts growing, switch to a proper parser (a generator, a PEG library like participle, or go/parser if it’s Go-like) and keep Interpreter for the genuinely tiny DSLs.",
+  "ar": "مفسِّرٌ بعقدةٍ لكل قاعدة بهيجٌ لقواعد نحوية من خمس قواعد، وبائسٌ لخمسين. وسرعان ما تهيمن أسبقية المعاملات ومعالجة الأخطاء والتحليل (parsing). وفي اللحظة التي تبدأ فيها «لغتك الصغيرة» بالنمو، انتقل إلى parser لائق (مولّد، أو مكتبة PEG مثل <code>participle</code>، أو <code>go/parser</code> إن كانت شبيهة بـ Go) واحتفظ بـ Interpreter للغات DSL الصغيرة حقًا."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You have a small, stable language you control — a rules engine, an expression evaluator, a tiny DSL.",
+  "ar": "تملك لغة صغيرة مستقرة تتحكم بها — محرّك قواعد، مقيّم تعبير، DSL صغيرة."
+ },
+ {
+  "en": "Sentences in that language recur often enough to be worth modelling as a tree.",
+  "ar": "تتكرّر الجُمل في تلك اللغة بقدرٍ يبرّر نمذجتها شجرةً."
+ },
+ {
+  "en": "Each grammar rule maps cleanly to a type with an Eval method.",
+  "ar": "تنطبق كل قاعدة نحوية بنظافة على نوع يحمل دالة Eval."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير عندما"
+ },
+ {
+  "en": "The grammar is large or changes often — use a real parser/generator instead of hand-built nodes.",
+  "ar": "تكون القواعد النحوية كبيرة أو كثيرة التغيّر — استخدم parser/مولّد حقيقي بدلًا من العقد المصنوعة يدويًا."
+ },
+ {
+  "en": "Performance matters — interpreting a tree is slower than compiling.",
+  "ar": "يكون الأداء مهمًّا — فتفسير شجرة أبطأ من الترجمة (compiling)."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is an Interpreter, structurally?",
+  "ar": " 1.\n<span>ما هو Interpreter، بنيويًا؟</span> "
+ },
+ {
+  "en": "A Composite of expression nodes with a recursive Eval — terminals (numbers) and non-terminals (operations)",
+  "ar": " <span>Composite من عقد تعبير مع Eval تعاوُدية — طرفيات (أعداد) وغير طرفيات (عمليات)</span> "
+ },
+ {
+  "en": "A single switch statement",
+  "ar": " <span>عبارة switch واحدة</span> "
+ },
+ {
+  "en": "A goroutine pool",
+  "ar": " <span>goroutine pool</span> "
+ },
+ {
+  "en": "A factory of factories",
+  "ar": " <span>factory من factories</span> "
+ },
+ {
+  "en": "Each grammar rule is a node type implementing a common Eval; non-terminal nodes hold child expressions and recurse — it's Composite plus recursion.",
+  "ar": " <span>كل قاعدة نحوية هي نوع عقدة ينفّذ Eval مشتركًا؛ والعقد غير الطرفية تحمل تعابير أبناء وتتعاود — إنه Composite مع تعاوُد.</span> "
+ },
+ {
+  "en": "2.What does Interpreter NOT cover?",
+  "ar": " 2.\n<span>ماذا لا يغطّي Interpreter؟</span> "
+ },
+ {
+  "en": "Parsing — turning text into the expression tree is a separate concern (a lexer/parser)",
+  "ar": " <span>التحليل (Parsing) — تحويل النص إلى شجرة التعبير شأنٌ منفصل (lexer/parser)</span> "
+ },
+ {
+  "en": "Evaluating the tree",
+  "ar": " <span>تقييم الشجرة</span> "
+ },
+ {
+  "en": "Representing the grammar",
+  "ar": " <span>تمثيل القواعد النحوية</span> "
+ },
+ {
+  "en": "Recursion",
+  "ar": " <span>التعاوُد</span> "
+ },
+ {
+  "en": "The pattern is about representing and evaluating a grammar. Producing the tree from source text is the job of a parser, which Interpreter assumes you already have.",
+  "ar": " <span>يدور النمط حول تمثيل القواعد النحوية وتقييمها. أما إنتاج الشجرة من النص المصدري فهو عمل parser، يفترض Interpreter أنه لديك بالفعل.</span> "
+ },
+ {
+  "en": "3.When should you NOT hand-roll an Interpreter?",
+  "ar": " 3.\n<span>متى يجب ألا تصنع Interpreter يدويًا؟</span> "
+ },
+ {
+  "en": "When the grammar is large or evolving — reach for go/parser, a parser generator, or a library",
+  "ar": " <span>عندما تكون القواعد النحوية كبيرة أو متطوّرة — استخدم go/parser أو مولّد parser أو مكتبة</span> "
+ },
+ {
+  "en": "When the grammar is tiny and fixed",
+  "ar": " <span>عندما تكون القواعد النحوية ضئيلة وثابتة</span> "
+ },
+ {
+  "en": "When you need to evaluate expressions",
+  "ar": " <span>عندما تحتاج إلى تقييم التعابير</span> "
+ },
+ {
+  "en": "When you control the language",
+  "ar": " <span>عندما تتحكم باللغة</span> "
+ },
+ {
+  "en": "Hand-built node-per-rule interpreters scale badly. For real languages, use proper parsing tooling; Interpreter suits only small, stable grammars.",
+  "ar": " <span>المفسِّرات المصنوعة يدويًا بعقدةٍ لكل قاعدة تتوسّع على نحوٍ سيئ. وللغات الحقيقية، استخدم أدوات تحليل لائقة؛ فـ Interpreter يناسب القواعد النحوية الصغيرة المستقرة فقط.</span> "
+ },
+ {
+  "en": "4.How do you add variables (like x, y) to an Interpreter?",
+  "ar": " 4.\n<span>كيف تضيف متغيّرات (مثل x، y) إلى Interpreter؟</span> "
+ },
+ {
+  "en": "Pass an environment/context to Eval — Eval(env) — and add a Var node that looks its name up in env",
+  "ar": " <span>مرّر بيئة/سياقًا إلى Eval — Eval(env) — وأضِف عقدة Var تبحث عن اسمها في env</span> "
+ },
+ {
+  "en": "Use a global variable for each name",
+  "ar": " <span>استعمل متغيّرًا عامًّا لكل اسم</span> "
+ },
+ {
+  "en": "You can't — interpreters only handle literals",
+  "ar": " <span>لا يمكن — المفسّرات تعالج الحرفيّات فقط</span> "
+ },
+ {
+  "en": "Store values in the Num node",
+  "ar": " <span>خزّن القيم في عقدة Num</span> "
+ },
+ {
+  "en": "Thread a context map through evaluation: Eval(env Env). Terminals like Num ignore it; a new Var{name} node returns env[name]. The same channel carries function bindings, scopes, and built-ins as the language grows.",
+  "ar": " <span>مرّر خريطة سياق عبر التقييم: Eval(env Env). الطرفيّات مثل Num تتجاهلها؛ وعقدة Var{name} جديدة تُرجِع env[name]. والقناة نفسها تحمل روابط الدوال والنطاقات والمُضمَّنات مع نموّ اللغة.</span> "
+ },
+ {
+  "en": "5.You need both Eval and Print (and later Optimize) over the same expression tree. What composes well with Interpreter?",
+  "ar": " 5.\n<span>تحتاج Eval وPrint (ولاحقًا Optimize) على الشجرة نفسها. ما الذي يتركّب جيّدًا مع Interpreter؟</span> "
+ },
+ {
+  "en": "Visitor — keep the node types stable and add each operation as a visitor instead of another method per node",
+  "ar": " <span>Visitor — أبقِ أنواع العقد مستقرّة وأضِف كل عملية كـ visitor بدل طريقة أخرى لكل عقدة</span> "
+ },
+ {
+  "en": "Singleton",
+  "ar": " <span>Singleton</span> "
+ },
+ {
+  "en": "Flyweight",
+  "ar": " <span>Flyweight</span> "
+ },
+ {
+  "en": "Adapter",
+  "ar": " <span>Adapter</span> "
+ },
+ {
+  "en": "Once you want several passes over the tree, putting Eval/Print/Optimize all on every node bloats them. A [Visitor](/patterns/visitor/) moves each operation into its own object — the same reason go/ast pairs its node tree with ast.Visitor.",
+  "ar": " <span>حالما تريد عدّة تمريرات على الشجرة، يصبح وضع Eval/Print/Optimize كلها على كل عقدة تضخيمًا لها. وVisitor ينقل كل عملية إلى كائنها الخاصّ — السبب نفسه الذي يجعل go/ast يقرن شجرة عقده بـ ast.Visitor.</span> "
+ }
 ]

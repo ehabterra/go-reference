@@ -1,55 +1,214 @@
 [
-  "<span>📤 تشبيه</span>",
-  "تخيّل تسجيل بيع في دفترك و، منفصلًا، إسقاط ملاحظة في البريد للمستودع. إن كتبت الدفتر ثم سقطت ميتًا قبل الإرسال، يوجد البيع لكن المستودع لا يشحن أبدًا — سجلّاك يتعارضان. صندوق الصادر يصلح هذا بكتابة ملاحظة-للإرسال <em>في الدفتر نفسه، بنفس حركة القلم</em> كالبيع: إما يُسجَّلان معًا أو لا. ويلتقط موظّف بريد لاحقًا الملاحظات من الدفتر ويُرسلها. يصبح الدفتر الحقيقة الواحدة، ولا تُفقَد ملاحظة أبدًا بالنسبة لبيع.",
-  "مشكلة الكتابة المزدوجة",
-  "معالِج يحفظ حالةً <em>وينشر</em> حدثًا يُجري <strong>كتابتين مستقلّتين</strong>:",
-  "لا يوجد «التزام لقاعدة البيانات والوسيط معًا» ذرّيّ، فالكتابات المزدوجة الساذجة تفقد أحداثًا بصمت (الطلب موجود، لا أحد يتفاعل) أو تُصدِر وهمية (الحدث منشور، الحفظ تراجع).",
-  "صندوق الصادر المعامليّ",
-  "اجعل الحدث جزءًا من <strong>معاملة قاعدة البيانات نفسها</strong> كالتغيير التجاريّ بكتابته في جدول <strong>صندوق صادر (outbox)</strong>. ثم ينشره <strong>مُرحِّل (relay)</strong> منفصل.",
-  "الآن قاعدة البيانات مصدر الحقيقة الواحد: لا يمكن أن يوجد طلب دون اصطفاف حدثه للنشر. ويستطيع المُرحِّل التعطّل والاستئناف — لكن لأنه قد ينشر صفًّا ثم يتعطّل قبل تعليمه مُرسَلًا، يعطي نشرًا <strong>على-الأقل-مرّة</strong> (تكرار ممكن).",
-  "شاهِده: مستهلِكون عديمو-تأثّر-بالتكرار",
-  "على-الأقل-مرّة يعني تكرارًا، فيجب أن يكون المستهلِكون <strong>عديمي-تأثّر-بالتكرار</strong> — معالجة الحدث نفسه مرّتين لها الأثر نفسه كمرّة. والآلية <strong>مفتاح idempotency</strong> يزيل المستهلِك التكرار به. هذا يعمل هنا، حتميًّا:",
-  "التكرار <code>evt-1</code> يُتخطّى، فالرصيد صحيح (150، لا 250). في الإنتاج تسجّل المُعرِّفات المُعالَجة في قاعدة البيانات (قيد فريد، <code>INSERT ... ON CONFLICT DO NOTHING</code> مشروط، أو upsert) كي تنجو إزالة التكرار من إعادات التشغيل.",
-  "<span>🐹 على-الأقل-مرّة + عدم-تأثّر-بالتكرار = نتائج مرّة-بالضبط</span>",
-  "لن تحصل أبدًا على <em>تسليم</em> مرّة-بالضبط عبر شبكة — كُفّ عن مطاردته. التصميم العمليّ <strong>تسليم على-الأقل-مرّة زائد مستهلِكين عديمي-تأثّر-بالتكرار</strong>، يعطي <em>آثار</em> مرّة-بالضبط ('فعليًّا-مرّة'). عمليًّا: انشر عبر صندوق الصادر (بلا أحداث مفقودة)، احمِل مفتاح idempotency ثابتًا على كل رسالة، واجعل كل معالِج آمنًا للتشغيل مرّتين (أزِل التكرار بمفتاح، استخدم upserts/كتابات مشروطة، أو صمّم عمليّات عديمة-التأثّر-بالتكرار طبيعيًّا كـ 'set status = shipped'). أصِب هذه الثلاثة وتصبح التكرارات وإعادات التسليم لا-أحداث.",
-  "<span>⚠️ عدم-التأثّر-بالتكرار يجب أن يغطّي الآثار الجانبية، لا صفّ قاعدة البيانات فقط</span>",
-  "إزالة تكرار كتابة قاعدة البيانات نصف العمل: إن أرسلت معالجة حدث أيضًا بريدًا، أو شحنت بطاقة، أو استدعت خدمةً أخرى، يمكن أن تنطلق تلك الآثار الجانبية على كل تكرار حتى لو كُتِب الصفّ مرّةً. اجعل <em>المعالِج كله</em> عديم-تأثّر-بالتكرار — افحص مفتاح idempotency قبل أي أثر جانبيّ خارجيّ، اجعل الاستدعاءات التابعة عديمة-تأثّر-بالتكرار أيضًا (مرّر المفتاح، مثل مفتاح idempotency في Stripe)، وحيث أمكن اطوِ سجلّ الأثر الجانبيّ في المعاملة نفسها. ومعالِج عديم-تأثّر-بالتكرار لقاعدة البيانات لكنه يشحن البطاقة مرّتين لم يحلّ المشكلة.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — التسليم على-الأقل-مرّة الذي يجعله هذا آمنًا.",
-  "<a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a> — ما ينشره صندوق الصادر بموثوقية.",
-  "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — sagas، الشقيق متعدّد الخدمات.",
-  "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — المعاملة التي يركبها صندوق الصادر.",
-  "التالي: تخبئة القراءات لتخفيف الحِمل عن مخزن بياناتك — <a href=\"/cloud/caching-with-redis/\">التخبئة بـ Redis</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هي 'مشكلة الكتابة المزدوجة'؟</span> ",
-  " <span>الكتابة إلى قاعدة البيانات والنشر إلى وسيط كخطوتين منفصلتين — إن نجحت واحدة وفشلت الأخرى، تتعارض حالتك وأحداثك</span> ",
-  " <span>كتابة الصفّ نفسه مرّتين</span> ",
-  " <span>خدمتان تكتبان الجدول نفسه</span> ",
-  " <span>استخدام قاعدتَي بيانات</span> ",
-  " <span>معالِج يفعل db.Save(order) ثم broker.Publish(OrderPlaced) له كتابتان مستقلّتان بلا معاملة مشتركة. إن فشل النشر بعد الحفظ (أو تعطّلت العملية بينهما)، يوجد الطلب لكن لا حدث صدر — والخدمات التابعة لا تتفاعل أبدًا. لا يوجد 'التزام لقاعدة البيانات والوسيط معًا' ذرّيّ، فالكتابات المزدوجة الساذجة تفقد أحداثًا بصمت (أو تُصدِر وهمية).</span> ",
-  " 2.\n<span>كيف يحلّ صندوق الصادر المعامليّ مشكلة الكتابة المزدوجة؟</span> ",
-  " <span>اكتب الحدث في جدول 'outbox' في معاملة قاعدة البيانات نفسها كالتغيير التجاريّ؛ ويقرأ مُرحِّل منفصل الـ outbox وينشر للوسيط</span> ",
-  " <span>انشر للوسيط أولًا، ثم احفظ في قاعدة البيانات</span> ",
-  " <span>استخدم التزامًا ثنائيّ الطور عبر قاعدة البيانات والوسيط</span> ",
-  " <span>أعِد محاولة النشر إلى الأبد في الطلب</span> ",
-  " <span>صندوق الصادر يجعل الحدث جزءًا من معاملة قاعدة البيانات الذرّية نفسها كتغيير الحالة: إما يلتزم صفّ الطلب وصفّ الـ outbox معًا، أو لا. ثم يقرأ مُرحِّل/مُستطلِع منفصل (أو التقاط-تغيّر-البيانات كـ Debezium) صفوف الـ outbox غير المنشورة ويرسلها للوسيط، مُعلِّمًا إياها مُرسَلة. الآن قاعدة البيانات مصدر الحقيقة الواحد ولا يمكن فقدان الأحداث بالنسبة للحالة.</span> ",
-  " 3.\n<span>لماذا يعطيك مُرحِّل صندوق الصادر نشرًا على-الأقل-مرّة (لا مرّة-بالضبط)؟</span> ",
-  " <span>قد ينشر المُرحِّل صفًّا ثم يتعطّل قبل تعليمه مُرسَلًا، فيعيد نشره عند إعادة التشغيل — التكرار ممكن، ولهذا يجب أن يكون المستهلِكون عديمي-تأثّر-بالتكرار</span> ",
-  " <span>لأن قاعدة البيانات غير موثوقة</span> ",
-  " <span>يعطي فعلًا مرّة-بالضبط</span> ",
-  " <span>لأن الوسطاء يُسقِطون رسائل</span> ",
-  " <span>المُرحِّل ينشر صفّ outbox، ثم يعلّمه 'مُرسَلًا'. إن تعطّل بين هاتين الخطوتين، يراه عند إعادة التشغيل غير مُرسَل وينشره ثانيةً — تكرار. ذلك حتميّ (نفس فجوة تأكيد-ثم-تعطّل لأي مراسلة). فيضمن صندوق الصادر تسليمًا على-الأقل-مرّة؛ ويجب أن يكون المستهلِكون عديمي-تأثّر-بالتكرار لجعله آمنًا.</span> ",
-  " 4.\n<span>ما مفتاح idempotency وكيف يستخدمه مستهلِك؟</span> ",
-  " <span>مُعرِّف فريد ثابت على كل رسالة/طلب؛ يسجّل المستهلِك المُعرِّفات المُعالَجة ويتخطّى (لا-يفعل) أي عالجها أصلًا، فلا أثر إضافيّ للتكرار</span> ",
-  " <span>مفتاح تعمية للرسالة</span> ",
-  " <span>مفتاح يجعل الرسائل تُعالَج أسرع</span> ",
-  " <span>كلمة مرور للطابور</span> ",
-  " <span>مفتاح idempotency (مُعرِّف الحدث، أو مفتاح طلب من العميل) يحدّد عمليةً بشكل فريد. يفحص المستهلِك هل عالج ذلك المفتاح أصلًا — عبر جدول 'processed_ids'، أو إدراج مشروط، أو upsert — وإن كان، يتخطّى الآثار الجانبية ويعيد النتيجة السابقة. هذا يحوّل التسليم على-الأقل-مرّة إلى 'فعليًّا-مرّة': إعادة معالجة تكرار غير مؤذية.</span> ",
-  " 5.\n<span>لماذا العملية عديمة-التأثّر-بالتكرار البديل العمليّ لمرّة-بالضبط؟</span> ",
-  " <span>إن كانت معالجة مرّتين لها الأثر نفسه كمرّة، تصبح التكرارات من التسليم على-الأقل-مرّة غير مؤذية — تحصل على نتائج مرّة-بالضبط دون تسليم مرّة-بالضبط</span> ",
-  " <span>يجعل الوسيط لا يعيد التسليم أبدًا</span> ",
-  " <span>يحذف الرسائل المُكرَّرة عند الوسيط</span> ",
-  " <span>أبطأ لكن أدقّ</span> ",
-  " <span>تسليم مرّة-بالضبط الحقيقيّ شبه مستحيل عبر شبكة، لكنك لا تحتاجه: إن كان معالِجك عديم-تأثّر-بالتكرار، يبلغ النظام الحالة النهائية الصحيحة بصرف النظر عن كم مرّة سُلِّمت الرسالة. تسليم على-الأقل-مرّة + مستهلِكون عديمو-تأثّر-بالتكرار = أثر مرّة-بالضبط ('فعليًّا-مرّة'). والتصميم لعدم-التأثّر-بالتكرار، لا مطاردة تسليم مرّة-بالضبط، هو الجواب العمليّ.</span> "
+ {
+  "en": "📤 Analogy",
+  "ar": "<span>📤 تشبيه</span>"
+ },
+ {
+  "en": "Imagine recording a sale in your ledger and, separately, dropping a note in the mail to the warehouse. If you write the ledger then drop dead before mailing, the sale exists but the warehouse never ships — your two records disagree. The outbox fixes this by writing the to-mail note into the same ledger, in the same pen-stroke as the sale: either both are recorded or neither is. A mail clerk later picks up notes from the ledger and posts them. The ledger becomes the single truth, and no note is ever lost relative to a sale.",
+  "ar": "تخيّل تسجيل بيع في دفترك و، منفصلًا، إسقاط ملاحظة في البريد للمستودع. إن كتبت الدفتر ثم سقطت ميتًا قبل الإرسال، يوجد البيع لكن المستودع لا يشحن أبدًا — سجلّاك يتعارضان. صندوق الصادر يصلح هذا بكتابة ملاحظة-للإرسال <em>في الدفتر نفسه، بنفس حركة القلم</em> كالبيع: إما يُسجَّلان معًا أو لا. ويلتقط موظّف بريد لاحقًا الملاحظات من الدفتر ويُرسلها. يصبح الدفتر الحقيقة الواحدة، ولا تُفقَد ملاحظة أبدًا بالنسبة لبيع."
+ },
+ {
+  "en": "The dual-write problem",
+  "ar": "مشكلة الكتابة المزدوجة"
+ },
+ {
+  "en": "A handler that saves state and publishes an event does two independent writes:",
+  "ar": "معالِج يحفظ حالةً <em>وينشر</em> حدثًا يُجري <strong>كتابتين مستقلّتين</strong>:"
+ },
+ {
+  "en": "There is no atomic “commit to the database and the broker together,” so naive dual writes silently lose events (order exists, nobody reacts) or emit phantom ones (event published, save rolled back).",
+  "ar": "لا يوجد «التزام لقاعدة البيانات والوسيط معًا» ذرّيّ، فالكتابات المزدوجة الساذجة تفقد أحداثًا بصمت (الطلب موجود، لا أحد يتفاعل) أو تُصدِر وهمية (الحدث منشور، الحفظ تراجع)."
+ },
+ {
+  "en": "The transactional outbox",
+  "ar": "صندوق الصادر المعامليّ"
+ },
+ {
+  "en": "Make the event part of the same database transaction as the business change by writing it to an outbox table. A separate relay then publishes it.",
+  "ar": "اجعل الحدث جزءًا من <strong>معاملة قاعدة البيانات نفسها</strong> كالتغيير التجاريّ بكتابته في جدول <strong>صندوق صادر (outbox)</strong>. ثم ينشره <strong>مُرحِّل (relay)</strong> منفصل."
+ },
+ {
+  "en": "Now the database is the single source of truth: an order can’t exist without its event being queued for publication. The relay can crash and resume — but because it might publish a row then crash before marking it sent, it gives at-least-once publishing (duplicates possible).",
+  "ar": "الآن قاعدة البيانات مصدر الحقيقة الواحد: لا يمكن أن يوجد طلب دون اصطفاف حدثه للنشر. ويستطيع المُرحِّل التعطّل والاستئناف — لكن لأنه قد ينشر صفًّا ثم يتعطّل قبل تعليمه مُرسَلًا، يعطي نشرًا <strong>على-الأقل-مرّة</strong> (تكرار ممكن)."
+ },
+ {
+  "en": "See it: idempotent consumers",
+  "ar": "شاهِده: مستهلِكون عديمو-تأثّر-بالتكرار"
+ },
+ {
+  "en": "At-least-once means duplicates, so consumers must be idempotent — processing the same event twice has the same effect as once. The mechanism is an idempotency key the consumer dedupes on. This runs here, deterministically:",
+  "ar": "على-الأقل-مرّة يعني تكرارًا، فيجب أن يكون المستهلِكون <strong>عديمي-تأثّر-بالتكرار</strong> — معالجة الحدث نفسه مرّتين لها الأثر نفسه كمرّة. والآلية <strong>مفتاح idempotency</strong> يزيل المستهلِك التكرار به. هذا يعمل هنا، حتميًّا:"
+ },
+ {
+  "en": "The duplicate evt-1 is skipped, so the balance is correct (150, not 250). In production you record processed IDs in the database (a unique constraint, a conditional INSERT ... ON CONFLICT DO NOTHING, or an upsert) so dedup survives restarts.",
+  "ar": "التكرار <code>evt-1</code> يُتخطّى، فالرصيد صحيح (150، لا 250). في الإنتاج تسجّل المُعرِّفات المُعالَجة في قاعدة البيانات (قيد فريد، <code>INSERT ... ON CONFLICT DO NOTHING</code> مشروط، أو upsert) كي تنجو إزالة التكرار من إعادات التشغيل."
+ },
+ {
+  "en": "🐹 At-least-once + idempotency = exactly-once outcomes",
+  "ar": "<span>🐹 على-الأقل-مرّة + عدم-تأثّر-بالتكرار = نتائج مرّة-بالضبط</span>"
+ },
+ {
+  "en": "You will never get exactly-once delivery over a network — stop chasing it. The workable design is at-least-once delivery plus idempotent consumers, which gives exactly-once effects (‘effectively-once’). Concretely: publish via the outbox (no lost events), carry a stable idempotency key on every message, and make each handler safe to run twice (dedupe by key, use upserts/conditional writes, or design naturally-idempotent operations like ‘set status = shipped’). Get those three right and duplicates and redeliveries become non-events.",
+  "ar": "لن تحصل أبدًا على <em>تسليم</em> مرّة-بالضبط عبر شبكة — كُفّ عن مطاردته. التصميم العمليّ <strong>تسليم على-الأقل-مرّة زائد مستهلِكين عديمي-تأثّر-بالتكرار</strong>، يعطي <em>آثار</em> مرّة-بالضبط ('فعليًّا-مرّة'). عمليًّا: انشر عبر صندوق الصادر (بلا أحداث مفقودة)، احمِل مفتاح idempotency ثابتًا على كل رسالة، واجعل كل معالِج آمنًا للتشغيل مرّتين (أزِل التكرار بمفتاح، استخدم upserts/كتابات مشروطة، أو صمّم عمليّات عديمة-التأثّر-بالتكرار طبيعيًّا كـ 'set status = shipped'). أصِب هذه الثلاثة وتصبح التكرارات وإعادات التسليم لا-أحداث."
+ },
+ {
+  "en": "⚠️ Idempotency must cover the side effects, not just the database row",
+  "ar": "<span>⚠️ عدم-التأثّر-بالتكرار يجب أن يغطّي الآثار الجانبية، لا صفّ قاعدة البيانات فقط</span>"
+ },
+ {
+  "en": "Deduping the DB write is only half the job: if processing an event also sends an email, charges a card, or calls another service, those side effects can fire on every duplicate even if the row is written once. Make the whole handler idempotent — check the idempotency key before any external side effect, make downstream calls idempotent too (pass the key through, e.g. Stripe’s idempotency key), and where possible fold the side-effect record into the same transaction. A handler that’s idempotent for the database but double-charges the customer hasn’t solved the problem.",
+  "ar": "إزالة تكرار كتابة قاعدة البيانات نصف العمل: إن أرسلت معالجة حدث أيضًا بريدًا، أو شحنت بطاقة، أو استدعت خدمةً أخرى، يمكن أن تنطلق تلك الآثار الجانبية على كل تكرار حتى لو كُتِب الصفّ مرّةً. اجعل <em>المعالِج كله</em> عديم-تأثّر-بالتكرار — افحص مفتاح idempotency قبل أي أثر جانبيّ خارجيّ، اجعل الاستدعاءات التابعة عديمة-تأثّر-بالتكرار أيضًا (مرّر المفتاح، مثل مفتاح idempotency في Stripe)، وحيث أمكن اطوِ سجلّ الأثر الجانبيّ في المعاملة نفسها. ومعالِج عديم-تأثّر-بالتكرار لقاعدة البيانات لكنه يشحن البطاقة مرّتين لم يحلّ المشكلة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Message queues — the at-least-once delivery this makes safe.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — التسليم على-الأقل-مرّة الذي يجعله هذا آمنًا."
+ },
+ {
+  "en": "Event-driven architecture — what the outbox reliably publishes.",
+  "ar": "<a href=\"/cloud/event-driven-architecture/\">المعمارية المدفوعة بالأحداث</a> — ما ينشره صندوق الصادر بموثوقية."
+ },
+ {
+  "en": "Distributed transactions — sagas, the multi-service sibling.",
+  "ar": "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — sagas، الشقيق متعدّد الخدمات."
+ },
+ {
+  "en": "database/sql & transactions — the transaction the outbox rides in.",
+  "ar": "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — المعاملة التي يركبها صندوق الصادر."
+ },
+ {
+  "en": "Next: caching reads to take load off your datastore — caching with Redis.",
+  "ar": "التالي: تخبئة القراءات لتخفيف الحِمل عن مخزن بياناتك — <a href=\"/cloud/caching-with-redis/\">التخبئة بـ Redis</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the 'dual-write problem'?",
+  "ar": " 1.\n<span>ما هي 'مشكلة الكتابة المزدوجة'؟</span> "
+ },
+ {
+  "en": "Writing to the database AND publishing to a broker as two separate steps — if one succeeds and the other fails, your state and your events disagree",
+  "ar": " <span>الكتابة إلى قاعدة البيانات والنشر إلى وسيط كخطوتين منفصلتين — إن نجحت واحدة وفشلت الأخرى، تتعارض حالتك وأحداثك</span> "
+ },
+ {
+  "en": "Writing the same row twice",
+  "ar": " <span>كتابة الصفّ نفسه مرّتين</span> "
+ },
+ {
+  "en": "Two services writing the same table",
+  "ar": " <span>خدمتان تكتبان الجدول نفسه</span> "
+ },
+ {
+  "en": "Using two databases",
+  "ar": " <span>استخدام قاعدتَي بيانات</span> "
+ },
+ {
+  "en": "A handler that does db.Save(order) then broker.Publish(OrderPlaced) has two independent writes with no shared transaction. If the publish fails after the save (or the process crashes between them), the order exists but no event was emitted — downstream services never react. There's no atomic 'commit to DB and broker together', so naive dual writes silently lose events (or emit phantom ones).",
+  "ar": " <span>معالِج يفعل db.Save(order) ثم broker.Publish(OrderPlaced) له كتابتان مستقلّتان بلا معاملة مشتركة. إن فشل النشر بعد الحفظ (أو تعطّلت العملية بينهما)، يوجد الطلب لكن لا حدث صدر — والخدمات التابعة لا تتفاعل أبدًا. لا يوجد 'التزام لقاعدة البيانات والوسيط معًا' ذرّيّ، فالكتابات المزدوجة الساذجة تفقد أحداثًا بصمت (أو تُصدِر وهمية).</span> "
+ },
+ {
+  "en": "2.How does the transactional outbox solve the dual-write problem?",
+  "ar": " 2.\n<span>كيف يحلّ صندوق الصادر المعامليّ مشكلة الكتابة المزدوجة؟</span> "
+ },
+ {
+  "en": "Write the event into an 'outbox' table in the SAME database transaction as the business change; a separate relay reads the outbox and publishes to the broker",
+  "ar": " <span>اكتب الحدث في جدول 'outbox' في معاملة قاعدة البيانات نفسها كالتغيير التجاريّ؛ ويقرأ مُرحِّل منفصل الـ outbox وينشر للوسيط</span> "
+ },
+ {
+  "en": "Publish to the broker first, then save to the database",
+  "ar": " <span>انشر للوسيط أولًا، ثم احفظ في قاعدة البيانات</span> "
+ },
+ {
+  "en": "Use two-phase commit across DB and broker",
+  "ar": " <span>استخدم التزامًا ثنائيّ الطور عبر قاعدة البيانات والوسيط</span> "
+ },
+ {
+  "en": "Retry the publish forever in the request",
+  "ar": " <span>أعِد محاولة النشر إلى الأبد في الطلب</span> "
+ },
+ {
+  "en": "The outbox makes the event part of the same atomic DB transaction as the state change: either both the order row and the outbox row commit, or neither does. A separate relay/poller (or change-data-capture like Debezium) then reads unpublished outbox rows and sends them to the broker, marking them sent. Now the DB is the single source of truth and events can't be lost relative to state.",
+  "ar": " <span>صندوق الصادر يجعل الحدث جزءًا من معاملة قاعدة البيانات الذرّية نفسها كتغيير الحالة: إما يلتزم صفّ الطلب وصفّ الـ outbox معًا، أو لا. ثم يقرأ مُرحِّل/مُستطلِع منفصل (أو التقاط-تغيّر-البيانات كـ Debezium) صفوف الـ outbox غير المنشورة ويرسلها للوسيط، مُعلِّمًا إياها مُرسَلة. الآن قاعدة البيانات مصدر الحقيقة الواحد ولا يمكن فقدان الأحداث بالنسبة للحالة.</span> "
+ },
+ {
+  "en": "3.Why does the outbox relay give you AT-LEAST-once (not exactly-once) publishing?",
+  "ar": " 3.\n<span>لماذا يعطيك مُرحِّل صندوق الصادر نشرًا على-الأقل-مرّة (لا مرّة-بالضبط)؟</span> "
+ },
+ {
+  "en": "The relay may publish a row then crash before marking it sent, so it republishes on restart — duplicates are possible, which is why consumers must be idempotent",
+  "ar": " <span>قد ينشر المُرحِّل صفًّا ثم يتعطّل قبل تعليمه مُرسَلًا، فيعيد نشره عند إعادة التشغيل — التكرار ممكن، ولهذا يجب أن يكون المستهلِكون عديمي-تأثّر-بالتكرار</span> "
+ },
+ {
+  "en": "Because the database is unreliable",
+  "ar": " <span>لأن قاعدة البيانات غير موثوقة</span> "
+ },
+ {
+  "en": "It actually gives exactly-once",
+  "ar": " <span>يعطي فعلًا مرّة-بالضبط</span> "
+ },
+ {
+  "en": "Because brokers drop messages",
+  "ar": " <span>لأن الوسطاء يُسقِطون رسائل</span> "
+ },
+ {
+  "en": "The relay publishes an outbox row, then marks it 'sent'. If it crashes between those two steps, on restart it sees the row as unsent and publishes again — a duplicate. That's unavoidable (the same ack-then-crash gap as any messaging). So the outbox guarantees at-least-once delivery; consumers must be idempotent to make it safe.",
+  "ar": " <span>المُرحِّل ينشر صفّ outbox، ثم يعلّمه 'مُرسَلًا'. إن تعطّل بين هاتين الخطوتين، يراه عند إعادة التشغيل غير مُرسَل وينشره ثانيةً — تكرار. ذلك حتميّ (نفس فجوة تأكيد-ثم-تعطّل لأي مراسلة). فيضمن صندوق الصادر تسليمًا على-الأقل-مرّة؛ ويجب أن يكون المستهلِكون عديمي-تأثّر-بالتكرار لجعله آمنًا.</span> "
+ },
+ {
+  "en": "4.What is an idempotency key and how does a consumer use it?",
+  "ar": " 4.\n<span>ما مفتاح idempotency وكيف يستخدمه مستهلِك؟</span> "
+ },
+ {
+  "en": "A stable unique ID on each message/request; the consumer records processed IDs and skips (no-ops) any it has already handled, so duplicates have no extra effect",
+  "ar": " <span>مُعرِّف فريد ثابت على كل رسالة/طلب؛ يسجّل المستهلِك المُعرِّفات المُعالَجة ويتخطّى (لا-يفعل) أي عالجها أصلًا، فلا أثر إضافيّ للتكرار</span> "
+ },
+ {
+  "en": "An encryption key for the message",
+  "ar": " <span>مفتاح تعمية للرسالة</span> "
+ },
+ {
+  "en": "A key that makes messages process faster",
+  "ar": " <span>مفتاح يجعل الرسائل تُعالَج أسرع</span> "
+ },
+ {
+  "en": "A password for the queue",
+  "ar": " <span>كلمة مرور للطابور</span> "
+ },
+ {
+  "en": "An idempotency key (the event ID, or a client-supplied request key) uniquely identifies an operation. The consumer checks whether it's already processed that key — via a 'processed_ids' table, a conditional insert, or an upsert — and if so, skips the side effects and returns the prior result. This turns at-least-once delivery into 'effectively-once': reprocessing a duplicate is harmless.",
+  "ar": " <span>مفتاح idempotency (مُعرِّف الحدث، أو مفتاح طلب من العميل) يحدّد عمليةً بشكل فريد. يفحص المستهلِك هل عالج ذلك المفتاح أصلًا — عبر جدول 'processed_ids'، أو إدراج مشروط، أو upsert — وإن كان، يتخطّى الآثار الجانبية ويعيد النتيجة السابقة. هذا يحوّل التسليم على-الأقل-مرّة إلى 'فعليًّا-مرّة': إعادة معالجة تكرار غير مؤذية.</span> "
+ },
+ {
+  "en": "5.Why is an idempotent operation the practical substitute for exactly-once?",
+  "ar": " 5.\n<span>لماذا العملية عديمة-التأثّر-بالتكرار البديل العمليّ لمرّة-بالضبط؟</span> "
+ },
+ {
+  "en": "If processing twice has the same effect as processing once, duplicates from at-least-once delivery become harmless — you get exactly-once OUTCOMES without exactly-once delivery",
+  "ar": " <span>إن كانت معالجة مرّتين لها الأثر نفسه كمرّة، تصبح التكرارات من التسليم على-الأقل-مرّة غير مؤذية — تحصل على نتائج مرّة-بالضبط دون تسليم مرّة-بالضبط</span> "
+ },
+ {
+  "en": "It makes the broker never redeliver",
+  "ar": " <span>يجعل الوسيط لا يعيد التسليم أبدًا</span> "
+ },
+ {
+  "en": "It deletes duplicate messages at the broker",
+  "ar": " <span>يحذف الرسائل المُكرَّرة عند الوسيط</span> "
+ },
+ {
+  "en": "It is slower but more accurate",
+  "ar": " <span>أبطأ لكن أدقّ</span> "
+ },
+ {
+  "en": "True exactly-once delivery is effectively impossible across a network, but you don't need it: if your handler is idempotent, the system reaches the correct end state regardless of how many times a message is delivered. At-least-once delivery + idempotent consumers = exactly-once effect ('effectively-once'). Designing for idempotency, not chasing exactly-once delivery, is the workable answer.",
+  "ar": " <span>تسليم مرّة-بالضبط الحقيقيّ شبه مستحيل عبر شبكة، لكنك لا تحتاجه: إن كان معالِجك عديم-تأثّر-بالتكرار، يبلغ النظام الحالة النهائية الصحيحة بصرف النظر عن كم مرّة سُلِّمت الرسالة. تسليم على-الأقل-مرّة + مستهلِكون عديمو-تأثّر-بالتكرار = أثر مرّة-بالضبط ('فعليًّا-مرّة'). والتصميم لعدم-التأثّر-بالتكرار، لا مطاردة تسليم مرّة-بالضبط، هو الجواب العمليّ.</span> "
+ }
 ]

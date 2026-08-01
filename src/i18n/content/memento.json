@@ -1,57 +1,222 @@
 [
-  " <span>🎮 تشبيه</span> ",
-  "تلتقط نقطة الحفظ في لعبة فيديو حالتك بالكامل — الموضع والمخزون والصحة — في كتلة واحدة. وبعد ساعات تُعيد تحميلها فتجد نفسك تمامًا حيث كنت. أنت لا ترى تفاصيل ملف الحفظ الداخلية؛ بل تحفظ وتستعيد فحسب. تلك الكتلة هي memento.",
-  "المشكلة",
-  "تريد التراجع (undo) أو نقاط التحقق أو الإرجاع — وهذا يعني التقاط حالة كائن واستعادتها لاحقًا. لكنك لا تريد أن يتطفّل الجزء الذي يقوم بالحفظ (الـ <em>caretaker</em>) على الحقول الخاصة بالكائن. يضع الـ Memento اللقطة في <strong>كائن مُعتِم (opaque object)</strong>: الـ originator يُنشئه ويقرأه؛ وكل من سواه يحمله فحسب.",
-  "البنية",
-  "أسلوب Go الاصطلاحي",
-  "يحتوي الـ <code>memento</code> على حقول غير مُصدَّرة (unexported)، لذا يمكن لـ <code>History</code> (الـ caretaker) تكديس اللقطات دون قراءتها — وحده الـ <code>Editor</code> يستطيع ذلك. عدّل و<strong>شغّل</strong>:",
-  " <span>🐹 التغليف عبر الحزمة، والتراجع عبر Command</span> ",
-  "لا تملك Go كلمة مفتاحية <code>private</code> — فالتغليف يكون على مستوى الحزمة. حقول الـ memento غير المُصدَّرة تعني أن الـ caretaker يستطيع حمل اللقطات لا التطلّع داخلها، وهذا بالضبط هو مقصد النمط. يقترن الـ Memento طبيعيًا مع <a href=\"/patterns/command/\">Command</a> للتراجع (إذ يلتقط الأمر الحالة قبل التنفيذ) ويشترك مع <a href=\"/patterns/prototype/\">Prototype</a> في تحذير النسخ العميق: إن كانت حالتك تحوي slices أو maps، فعلى اللقطة أن تنسخها لا أن تتشاركها بالإشارة (alias).",
-  "ثلاث طرق للتراجع",
-  "Memento واحدة من ثلاث استراتيجيات لـ 'العودة للوراء'، وهي تقايض الذاكرة بالتعقيد:",
-  "في Go، يمكن أن تكون اللقطة struct صغيرًا من حقول غير مُصدَّرة (كما أعلاه)، أو — للرسوم الاعتباطية — جولة <code>gob</code>/<code>json</code> (بطيئة، تُسقِط الحقول غير المُصدَّرة، لكنها عامّة). والعتامة التي تُعرِّف Memento تأتي مجّانًا من تغليف Go على مستوى الحزمة.",
-  "المزالق",
-  " <span>⚠️ قد تصير اللقطات الكاملة مكلفة</span> ",
-  "حفظ الحالة بكاملها عند كل نقطة تحقق بسيط لكنه نهِم للذاكرة مع الكائنات الكبيرة أو السجلات الطويلة. عندما يؤلمك ذلك، خزّن <strong>الفروقات (diffs)</strong> (ما تغيّر) بدلًا من النسخ الكاملة، أو حُدّ من عمق السجل، أو استعمل <code>Undo</code> الخاص بـ Command لعكس الأفعال بدل استعادة اللقطات.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تحتاج إلى التراجع/الإعادة (undo/redo) أو نقاط التحقق أو لقطات لحالة كائن.",
-  "تريد الإرجاع إلى حالة سابقة بعد عملية فاشلة (المعاملات).",
-  "ينبغي حفظ الحالة دون كشف داخليات الكائن للجهة الحافظة.",
-  "⛔ أعِد التفكير عندما",
-  "تكون الحالة ضخمة — فاللقطات الكاملة تكلّف ذاكرة كثيرة؛ خزّن الفروقات أو استعمل Command لعكس الأفعال.",
-  "يكون الكائن تافهًا — فحفظ حقل واستعادته يدويًا أبسط.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يحفظ الـ Memento بينما يحفظ الحالة؟</span> ",
-  " <span>التغليف (Encapsulation) — فالحالة المحفوظة مُعتِمة على الجميع عدا الـ originator</span> ",
-  " <span>أمان الخيوط (Thread safety)</span> ",
-  " <span>محو النوع (Type erasure)</span> ",
-  " <span>الشفافية الشبكية (Network transparency)</span> ",
-  " <span>يلتقط الـ memento الحالة الداخلية في كائن لا يستطيع قراءة محتوياته إلا الـ originator، فيمكن للـ caretaker تخزينه/استعادته دون رؤية ما بداخله.</span> ",
-  " 2.\n<span>في Go، ما الذي يفرض إعتام الـ memento؟</span> ",
-  " <span>الحقول غير المُصدَّرة (unexported) — فحزمة الـ originator وحدها تستطيع قراءتها</span> ",
-  " <span>الـ Generics</span> ",
-  " <span>الـ Reflection</span> ",
-  " <span>الـ Build tags</span> ",
-  " <span>تغليف Go يكون على مستوى الحزمة. مع حقول memento غير مُصدَّرة، يستطيع الـ caretaker حمل الـ mementos لكن لا يستطيع فحصها أو العبث بها.</span> ",
-  " 3.\n<span>أي نمط يقترن عادةً مع الـ Memento للتراجع؟</span> ",
-  " <span>Command — إذ يخزّن الأمر memento لعكس أثره</span> ",
-  " <span>Singleton</span> ",
-  " <span>Adapter</span> ",
-  " <span>Flyweight</span> ",
-  " <span>Command + Memento هو ثنائي التراجع الكلاسيكي: يلتقط الأمر لقطة (أو ما يكفي من الحالة) قبل التنفيذ، فيستطيع Undo استعادتها.</span> ",
-  " 4.\n<span>حالة محرّرك تحمل []string. ماذا يجب أن يفعل Save() لـ memento صحيح؟</span> ",
-  " <span>ينسخ الـ slice نسخًا عميقًا إلى الـ memento — فالنسخ السطحيّ يدع تعديلات لاحقة تطفر اللقطة</span> ",
-  " <span>لا شيء — إسناد الـ slice يكفي</span> ",
-  " <span>يخزّن مؤشّرًا إلى الـ slice الحيّ</span> ",
-  " <span>يحوّله إلى string</span> ",
-  " <span>حقل الـ slice ترويسة تتشارك مصفوفة داعمة. فإن نسخ الـ memento الترويسة فقط، فإن تعديل المستند الحيّ يُفسِد اللقطة أيضًا. وMemento يرث تحذير النسخ العميق من Prototype: كرّر الـ slices/الخرائط (slices.Clone وغيرها) عند أخذ اللقطة.</span> ",
-  " 5.\n<span>متى تخزّن فروقات (diffs) (أو تستعمل Undo في Command) بدل mementos كاملة؟</span> ",
-  " <span>حين تكون الحالة كبيرة أو التاريخ طويلًا — فاللقطات الكاملة لكل خطوة تكلّف ذاكرة أكثر من اللازم</span> ",
-  " <span>أبدًا — اللقطات الكاملة دائمًا الأفضل</span> ",
-  " <span>فقط لكائنات ذات حالتين</span> ",
-  " <span>حين تكون الحالة int واحدًا</span> ",
-  " <span>اللقطات الكاملة بسيطة لكنها O(حجم الحالة) لكل نقطة تفتيش. وللمستندات الكبيرة أو مكدّسات التراجع العميقة، خزّن ما تغيّر فقط (diff) أو اعكس الإجراء عبر Command.Undo، الذي يحتاج غالبًا ذاكرة أقلّ بكثير من لقطة كاملة.</span> "
+ {
+  "en": "🎮 Analogy",
+  "ar": " <span>🎮 تشبيه</span> "
+ },
+ {
+  "en": "A video game save point captures your entire state — position, inventory, health — in one blob. Hours later you reload it and you’re exactly where you were. You never see the save file’s internals; you just save and restore. That blob is a memento.",
+  "ar": "تلتقط نقطة الحفظ في لعبة فيديو حالتك بالكامل — الموضع والمخزون والصحة — في كتلة واحدة. وبعد ساعات تُعيد تحميلها فتجد نفسك تمامًا حيث كنت. أنت لا ترى تفاصيل ملف الحفظ الداخلية؛ بل تحفظ وتستعيد فحسب. تلك الكتلة هي memento."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You want undo, checkpoints, or rollback — which means capturing an object’s state and restoring it later. But you don’t want the thing doing the saving (the caretaker) to rummage through the object’s private fields. Memento puts the snapshot in an opaque object: the originator creates and reads it; everyone else just holds it.",
+  "ar": "تريد التراجع (undo) أو نقاط التحقق أو الإرجاع — وهذا يعني التقاط حالة كائن واستعادتها لاحقًا. لكنك لا تريد أن يتطفّل الجزء الذي يقوم بالحفظ (الـ <em>caretaker</em>) على الحقول الخاصة بالكائن. يضع الـ Memento اللقطة في <strong>كائن مُعتِم (opaque object)</strong>: الـ originator يُنشئه ويقرأه؛ وكل من سواه يحمله فحسب."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "memento has unexported fields, so History (the caretaker) can stack snapshots without reading them — only the Editor can. Edit and Run:",
+  "ar": "يحتوي الـ <code>memento</code> على حقول غير مُصدَّرة (unexported)، لذا يمكن لـ <code>History</code> (الـ caretaker) تكديس اللقطات دون قراءتها — وحده الـ <code>Editor</code> يستطيع ذلك. عدّل و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 Encapsulation by package, undo by Command",
+  "ar": " <span>🐹 التغليف عبر الحزمة، والتراجع عبر Command</span> "
+ },
+ {
+  "en": "Go has no private keyword — encapsulation is per package. Unexported memento fields mean the caretaker can hold snapshots but not peek inside, which is exactly the pattern’s intent. Memento pairs naturally with Command for undo (a command snapshots state before acting) and shares the Prototype deep-copy caveat: if your state has slices or maps, the snapshot must copy them, not alias them.",
+  "ar": "لا تملك Go كلمة مفتاحية <code>private</code> — فالتغليف يكون على مستوى الحزمة. حقول الـ memento غير المُصدَّرة تعني أن الـ caretaker يستطيع حمل اللقطات لا التطلّع داخلها، وهذا بالضبط هو مقصد النمط. يقترن الـ Memento طبيعيًا مع <a href=\"/patterns/command/\">Command</a> للتراجع (إذ يلتقط الأمر الحالة قبل التنفيذ) ويشترك مع <a href=\"/patterns/prototype/\">Prototype</a> في تحذير النسخ العميق: إن كانت حالتك تحوي slices أو maps، فعلى اللقطة أن تنسخها لا أن تتشاركها بالإشارة (alias)."
+ },
+ {
+  "en": "Three ways to undo",
+  "ar": "ثلاث طرق للتراجع"
+ },
+ {
+  "en": "Memento is one of three strategies for “go back,” and they trade memory for complexity:",
+  "ar": "Memento واحدة من ثلاث استراتيجيات لـ 'العودة للوراء'، وهي تقايض الذاكرة بالتعقيد:"
+ },
+ {
+  "en": "In Go, a snapshot can be a small struct of unexported fields (as above), or — for arbitrary graphs — a gob/json round-trip (slow, drops unexported fields, but generic). The opacity that defines Memento comes for free from Go’s package-level encapsulation.",
+  "ar": "في Go، يمكن أن تكون اللقطة struct صغيرًا من حقول غير مُصدَّرة (كما أعلاه)، أو — للرسوم الاعتباطية — جولة <code>gob</code>/<code>json</code> (بطيئة، تُسقِط الحقول غير المُصدَّرة، لكنها عامّة). والعتامة التي تُعرِّف Memento تأتي مجّانًا من تغليف Go على مستوى الحزمة."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Full snapshots can get expensive",
+  "ar": " <span>⚠️ قد تصير اللقطات الكاملة مكلفة</span> "
+ },
+ {
+  "en": "Saving the whole state on every checkpoint is simple but memory-hungry for large objects or long histories. When that bites, store diffs (what changed) instead of full copies, cap the history depth, or use Command’s Undo to reverse actions rather than restore snapshots.",
+  "ar": "حفظ الحالة بكاملها عند كل نقطة تحقق بسيط لكنه نهِم للذاكرة مع الكائنات الكبيرة أو السجلات الطويلة. عندما يؤلمك ذلك، خزّن <strong>الفروقات (diffs)</strong> (ما تغيّر) بدلًا من النسخ الكاملة، أو حُدّ من عمق السجل، أو استعمل <code>Undo</code> الخاص بـ Command لعكس الأفعال بدل استعادة اللقطات."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You need undo/redo, checkpoints, or snapshots of an object's state.",
+  "ar": "تحتاج إلى التراجع/الإعادة (undo/redo) أو نقاط التحقق أو لقطات لحالة كائن."
+ },
+ {
+  "en": "You want to roll back to a previous state after a failed operation (transactions).",
+  "ar": "تريد الإرجاع إلى حالة سابقة بعد عملية فاشلة (المعاملات)."
+ },
+ {
+  "en": "The state should be saved without exposing the object's internals to the saver.",
+  "ar": "ينبغي حفظ الحالة دون كشف داخليات الكائن للجهة الحافظة."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعِد التفكير عندما"
+ },
+ {
+  "en": "The state is huge — full snapshots cost too much memory; store diffs or use Command to reverse actions.",
+  "ar": "تكون الحالة ضخمة — فاللقطات الكاملة تكلّف ذاكرة كثيرة؛ خزّن الفروقات أو استعمل Command لعكس الأفعال."
+ },
+ {
+  "en": "The object is trivial — saving and restoring a field by hand is simpler.",
+  "ar": "يكون الكائن تافهًا — فحفظ حقل واستعادته يدويًا أبسط."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does Memento preserve while saving state?",
+  "ar": " 1.\n<span>ماذا يحفظ الـ Memento بينما يحفظ الحالة؟</span> "
+ },
+ {
+  "en": "Encapsulation — the saved state is opaque to everyone but the originator",
+  "ar": " <span>التغليف (Encapsulation) — فالحالة المحفوظة مُعتِمة على الجميع عدا الـ originator</span> "
+ },
+ {
+  "en": "Thread safety",
+  "ar": " <span>أمان الخيوط (Thread safety)</span> "
+ },
+ {
+  "en": "Type erasure",
+  "ar": " <span>محو النوع (Type erasure)</span> "
+ },
+ {
+  "en": "Network transparency",
+  "ar": " <span>الشفافية الشبكية (Network transparency)</span> "
+ },
+ {
+  "en": "The memento captures internal state in an object whose contents only the originator can read, so the caretaker can store/restore it without seeing inside.",
+  "ar": " <span>يلتقط الـ memento الحالة الداخلية في كائن لا يستطيع قراءة محتوياته إلا الـ originator، فيمكن للـ caretaker تخزينه/استعادته دون رؤية ما بداخله.</span> "
+ },
+ {
+  "en": "2.In Go, what enforces the memento's opacity?",
+  "ar": " 2.\n<span>في Go، ما الذي يفرض إعتام الـ memento؟</span> "
+ },
+ {
+  "en": "Unexported fields — only the originator's package can read them",
+  "ar": " <span>الحقول غير المُصدَّرة (unexported) — فحزمة الـ originator وحدها تستطيع قراءتها</span> "
+ },
+ {
+  "en": "Generics",
+  "ar": " <span>الـ Generics</span> "
+ },
+ {
+  "en": "Reflection",
+  "ar": " <span>الـ Reflection</span> "
+ },
+ {
+  "en": "Build tags",
+  "ar": " <span>الـ Build tags</span> "
+ },
+ {
+  "en": "Go's encapsulation is at the package level. With unexported memento fields, the caretaker can hold mementos but can't inspect or tamper with them.",
+  "ar": " <span>تغليف Go يكون على مستوى الحزمة. مع حقول memento غير مُصدَّرة، يستطيع الـ caretaker حمل الـ mementos لكن لا يستطيع فحصها أو العبث بها.</span> "
+ },
+ {
+  "en": "3.Which pattern commonly pairs with Memento for undo?",
+  "ar": " 3.\n<span>أي نمط يقترن عادةً مع الـ Memento للتراجع؟</span> "
+ },
+ {
+  "en": "Command — a command stores a memento to reverse its effect",
+  "ar": " <span>Command — إذ يخزّن الأمر memento لعكس أثره</span> "
+ },
+ {
+  "en": "Singleton",
+  "ar": " <span>Singleton</span> "
+ },
+ {
+  "en": "Adapter",
+  "ar": " <span>Adapter</span> "
+ },
+ {
+  "en": "Flyweight",
+  "ar": " <span>Flyweight</span> "
+ },
+ {
+  "en": "Command + Memento is the classic undo combo: the command captures a snapshot (or enough state) before acting, so Undo can restore it.",
+  "ar": " <span>Command + Memento هو ثنائي التراجع الكلاسيكي: يلتقط الأمر لقطة (أو ما يكفي من الحالة) قبل التنفيذ، فيستطيع Undo استعادتها.</span> "
+ },
+ {
+  "en": "4.Your editor state holds a []string. What must Save() do for a correct memento?",
+  "ar": " 4.\n<span>حالة محرّرك تحمل []string. ماذا يجب أن يفعل Save() لـ memento صحيح؟</span> "
+ },
+ {
+  "en": "Deep-copy the slice into the memento — a shallow copy would let later edits mutate the snapshot",
+  "ar": " <span>ينسخ الـ slice نسخًا عميقًا إلى الـ memento — فالنسخ السطحيّ يدع تعديلات لاحقة تطفر اللقطة</span> "
+ },
+ {
+  "en": "Nothing — assigning the slice is enough",
+  "ar": " <span>لا شيء — إسناد الـ slice يكفي</span> "
+ },
+ {
+  "en": "Store a pointer to the live slice",
+  "ar": " <span>يخزّن مؤشّرًا إلى الـ slice الحيّ</span> "
+ },
+ {
+  "en": "Convert it to a string",
+  "ar": " <span>يحوّله إلى string</span> "
+ },
+ {
+  "en": "A slice field is a header sharing a backing array. If the memento just copies the header, editing the live document also corrupts the snapshot. Memento inherits Prototype's deep-copy caveat: duplicate slices/maps (slices.Clone, etc.) when snapshotting.",
+  "ar": " <span>حقل الـ slice ترويسة تتشارك مصفوفة داعمة. فإن نسخ الـ memento الترويسة فقط، فإن تعديل المستند الحيّ يُفسِد اللقطة أيضًا. وMemento يرث تحذير النسخ العميق من Prototype: كرّر الـ slices/الخرائط (slices.Clone وغيرها) عند أخذ اللقطة.</span> "
+ },
+ {
+  "en": "5.When should you store diffs (or use Command's Undo) instead of full mementos?",
+  "ar": " 5.\n<span>متى تخزّن فروقات (diffs) (أو تستعمل Undo في Command) بدل mementos كاملة؟</span> "
+ },
+ {
+  "en": "When state is large or history is long — full snapshots per step cost too much memory",
+  "ar": " <span>حين تكون الحالة كبيرة أو التاريخ طويلًا — فاللقطات الكاملة لكل خطوة تكلّف ذاكرة أكثر من اللازم</span> "
+ },
+ {
+  "en": "Never — full snapshots are always best",
+  "ar": " <span>أبدًا — اللقطات الكاملة دائمًا الأفضل</span> "
+ },
+ {
+  "en": "Only for two-state objects",
+  "ar": " <span>فقط لكائنات ذات حالتين</span> "
+ },
+ {
+  "en": "When the state is a single int",
+  "ar": " <span>حين تكون الحالة int واحدًا</span> "
+ },
+ {
+  "en": "Full snapshots are simple but O(state size) per checkpoint. For big documents or deep undo stacks, store just what changed (a diff) or reverse the action via Command.Undo, which often needs far less memory than a whole snapshot.",
+  "ar": " <span>اللقطات الكاملة بسيطة لكنها O(حجم الحالة) لكل نقطة تفتيش. وللمستندات الكبيرة أو مكدّسات التراجع العميقة، خزّن ما تغيّر فقط (diff) أو اعكس الإجراء عبر Command.Undo، الذي يحتاج غالبًا ذاكرة أقلّ بكثير من لقطة كاملة.</span> "
+ }
 ]

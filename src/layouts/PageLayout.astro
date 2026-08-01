@@ -10,6 +10,7 @@ import Pager from '../components/Pager.astro';
 import Comments from '../components/Comments.astro';
 import LikeButton from '../components/islands/LikeButton.tsx';
 import { readingTime } from '../lib/reading-time';
+import { blockKey } from '../i18n/blocks.js';
 
 const {
   entry,
@@ -24,9 +25,18 @@ const d = entry.data;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const catLabel = cap(d.category.replace(/-/g, ' '));
 
-// Per-page Arabic content (ordered to match the runtime block collector).
+// Per-page Arabic content. The source file keeps the English alongside each
+// translation so it stays reviewable and diffable; what ships is the compact
+// lookup the runtime needs — the hash of a block's English text to its Arabic.
+// Keying on content rather than document position is what stops an added or
+// removed block from re-pointing every later translation (issue #44).
 const contentModules = import.meta.glob('../i18n/content/*.json', { eager: true });
-const contentAr = (contentModules[`../i18n/content/${entry.id}.json`] as any)?.default ?? [];
+const contentEntries: Array<{ en: string; ar: string }> =
+  (contentModules[`../i18n/content/${entry.id}.json`] as any)?.default ?? [];
+const contentAr: Record<string, string> = {};
+for (const { en, ar } of contentEntries) {
+  if (en && ar) contentAr[blockKey(en)] = ar;
+}
 
 // The track's full slug list, so marking a page learned can detect milestone
 // crossings (25/50/75/100%) right at the moment they happen.

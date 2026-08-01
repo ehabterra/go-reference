@@ -1,56 +1,218 @@
 [
-  "<span>📝 تشبيه تقريبي</span>",
-  "القالب (template) <strong>استمارة بفراغات تُملأ</strong>: تكتب النص الثابت مرّة واحدة، وتُعلّم الفراغات بإجراءات <code>{{…}}</code>، ثم تسلّم المحرّك قيمة بيانات ليملأها. يملأ محرّك <code>text/template</code> أي نص؛ أما توأمه <code>html/template</code> فيملأ HTML <em>و</em> يفحص الحبر — مُهرِّبًا (escaping) أي شيء قد يحوّل البيانات إلى ترميز قابل للتنفيذ. وللويب تريد التوأم الحذر دائمًا.",
-  "أساسيات text/template",
-  "تقوم بـ<strong>تحليل (parse)</strong> سلسلة قالب إلى <code>*template.Template</code>، ثم <strong>تنفيذها (execute)</strong> على قيمة بيانات، فتكتب النتيجة إلى أي <a href=\"/stdlib/fmt-and-io/\"><code>io.Writer</code></a>. تستمدّ الإجراءات في <code>{{…}}</code> من سياق البيانات الحالي، المكتوب كنقطة (<code>.</code>). و<code>{{.Field}}</code> يقرأ حقل struct مُصدَّرًا، أو مفتاح map، أو دالة بلا وسائط:",
-  "التحكّم بالتدفّق: if و range و with",
-  "للقوالب من المنطق ما يكفي لتشكيل المُخرَج فقط: <code>{{if}}</code>/<code>{{else}}</code> للشروط، و<code>{{range}}</code> للتكرار (مُعيدًا ربط النقطة بكل عنصر)، و<code>{{with}}</code> لتضييق النقطة إلى قيمة فرعية. ولا توجد تعابير اعتباطية — وهذا متعمَّد؛ فالمنطق محلّه Go، والعرض محلّه القالب:",
-  "الدوال والـ pipelines",
-  "يمكن للقالب استدعاء دوال. ومن المُدمَجة <code>len</code> و<code>printf</code> و<code>index</code> والمقارنات (<code>eq</code>، <code>lt</code>، …). وتضيف دوالك الخاصة عبر <code>template.FuncMap</code> — مُرفَقة بـ <code>.Funcs(...)</code> <strong>قبل</strong> التحليل، لأن المُحلّل يجب أن يتعرّف على الأسماء. ويُغذّي مُشغِّل الـ <strong>pipeline</strong> <code>|</code> نتيجةً إلى التالية، تمامًا كالـ shell:",
-  "html/template: الهروب التلقائي للأمان",
-  "تبديل الاستيراد إلى <code>html/template</code> يبقي <strong>الواجهة متطابقة</strong> لكنه يضيف الميزة التي تهمّ الويب: <strong>الهروب التلقائي الواعي بالسياق</strong>. يتتبّع المحرّك ما إذا كانت القيمة تحطّ في نص HTML، أو سمة (attribute)، أو URL، أو كتلة <code>&lt;script&gt;</code>، ويُهرّبها بالطريقة الصحيحة لذلك الموضع. وهذا ما يمنع مُدخلًا من المستخدم مثل <code>&lt;script&gt;steal()&lt;/script&gt;</code> من أن يصبح قابلًا للتنفيذ — دفاع <a href=\"/web/tls-and-https/\">البرمجة عبر المواقع (XSS)</a> الذي تناله مجانًا:",
-  "البيانات نفسها عبر <code>text/template</code> ستُخرِج وسم <code>&lt;script&gt;</code> الخام حرفيًا — ثغرة XSS حيّة. وذلك الفرق هو السبب الكامل في وجود الحزمتين معًا.",
-  "text/template مقابل html/template",
-  "تحت الغطاء: حلّل مرّة، نفّذ مرارًا",
-  "يصرّف التحليل نصّ القالب إلى شجرة داخلية؛ ويسير <strong>التنفيذ</strong> في تلك الشجرة على بياناتك. والتحليل هو الجزء المكلِف، فافعله <strong>مرّة واحدة</strong> — عند تهيئة الحزمة أو بدء الخادم — ونفّذ لكل طلب. والـ <code>*template.Template</code> آمن لاستدعاءات <code>Execute</code> المتزامنة بعد تحليله، فيخدم قالب واحد مُحلَّل كل goroutines لديك. وعادةً ما تستعمل التطبيقات الحقيقية <code>template.ParseGlob(\"templates/*.html\")</code> لتحميل مجلّد كامل في مجموعة قوالب واحدة، ثم <code>ExecuteTemplate(w, \"page.html\", data)</code> لعرض قالب مُسمّى — مُتيحةً للقوالب أن تتضمّن بعضها عبر <code>{{define}}</code> و<code>{{template}}</code> لأجل القوالب الإطارية (layouts).",
-  "<span>⚠️ استعمل html/template للويب، وحلّل قبل الخدمة</span>",
-  "قاعدتان. <strong>(1)</strong> لأي شيء يعرضه المتصفّح، استعمل <strong><code>html/template</code></strong> — فـ <code>text/template</code> لا يُهرّب شيئًا ويحوّل بيانات المستخدم إلى ناقل حقن. ولا تُبطل المُهرِّب بوسم بيانات غير موثوقة كـ <code>template.HTML</code>. <strong>(2)</strong> حلّل القوالب <strong>مرّة واحدة</strong> عند البدء بـ <code>template.Must</code>، لا في كل طلب — فإعادة التحليل لكل طلب بطيئة، وخطأ ملف مفقود سيظهر في أثناء الطلب لا عند الإقلاع. وأيضًا: حقول الـ struct <strong>المُصدَّرة</strong> فقط مرئية للقوالب (القاعدة نفسها في الانعكاس كـ <a href=\"/stdlib/encoding-json/\">JSON</a>).",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — الطريقة الأخرى لتحويل بيانات Go إلى صيغة سلكية؛ وكلاهما يعتمد على الحقول المُصدَّرة.",
-  "<a href=\"/web/http-server/\">http-server</a> — اعرض مُخرَج <code>html/template</code> مباشرةً إلى الـ <code>http.ResponseWriter</code>.",
-  "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — <code>strings.Builder</code> هدف <code>Execute</code> مفيد حين تريد سلسلة نصية.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — يكتب <code>Execute</code> إلى أي <code>io.Writer</code>.",
-  "التالي: العمل مع التواريخ والمُدد والمؤقّتات — <a href=\"/stdlib/time/\">time</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما السبب الأهمّ على الإطلاق لاستعمال html/template بدلًا من text/template لصفحات الويب؟</span> ",
-  " <span>يُهرّب html/template البيانات تلقائيًا حسب السياق (HTML، سمة، JS، URL)، فيدافع ضد XSS؛ أما text/template فلا يُهرّب شيئًا</span> ",
-  " <span>html/template أسرع</span> ",
-  " <span>لا يستطيع text/template استعمال حقول الـ struct</span> ",
-  " <span>إنهما متطابقان؛ والاسم مجرّد عُرف</span> ",
-  "<span>يفهم html/template أين تحطّ القيمة في المستند ويُهرّبها بما يناسب، فيُبطل وسوم &lt;script&gt; المحقونة وما شابهها. أما text/template فيُخرِج البايتات حرفيًا — واستعماله لـ HTML ثغرة XSS.</span>",
-  " 2.\n<span>في قالب، ماذا يعني {{.Name}}؟</span> ",
-  " <span>أدرِج حقل/مفتاح/دالة Name لقيمة البيانات الحالية (النقطة)</span> ",
-  " <span>استدعِ دالة اسمها Name</span> ",
-  " <span>صرّح متغيّرًا اسمه Name</span> ",
-  " <span>تعليق</span> ",
-  "<span>النقطة (.) هي سياق البيانات الحالي. و{{.Name}} يصل إلى حقل Name المُصدَّر في struct، أو المفتاح \"Name\" في map، أو دالة Name بلا وسائط. وداخل {{range}} أو {{with}} تُعاد النقطة لتربط بالعنصر.</span>",
-  " 3.\n<span>لماذا يُعَدّ template.Must(template.New(...).Parse(...)) صياغة شائعة؟</span> ",
-  " <span>يُحدِث Must panic إن فشل التحليل، فيفشل قالبٌ معروف عند البدء فشلًا مبكرًا بدل إعادة خطأ عليك فحصه</span> ",
-  " <span>يجعل Must العرض أسرع</span> ",
-  " <span>إنه مطلوب لكل القوالب</span> ",
-  " <span>يُفعّل الهروب التلقائي</span> ",
-  "<span>القوالب المعرّفة كثوابت في المصدر إمّا أن تُحلَّل أو لا — لا تعافي وقت التشغيل. ويغلّف template.Must الزوج (*Template, error) ويُحدِث panic عند الخطأ، فيظهر الخطأ المطبعي عند بدء البرنامج لا عند أول طلب.</span>",
-  " 4.\n<span>ماذا يفعل {{range .Items}} … {{end}}؟</span> ",
-  " <span>يكرّر على Items (شريحة/خريطة/مصفوفة)، مُعيدًا ربط النقطة بكل عنصر داخل الكتلة</span> ",
-  " <span>يختار مدى من الأحرف</span> ",
-  " <span>يعرّف متغيّر حلقة اسمه Items</span> ",
-  " <span>يكرّر الكتلة عددًا ثابتًا من المرّات</span> ",
-  "<span>يكرّر range على شريحة أو مصفوفة أو خريطة أو channel. وداخل الكتلة تصبح . هي العنصر الحالي (استعمل {{.}} أو {{.Field}}). ويعمل {{else}} الاختياري حين تكون المجموعة فارغة.</span>",
-  " 5.\n<span>كيف تضيف دالة مخصّصة (مثلًا تحويل لأحرف كبيرة) قابلة للاستعمال داخل قالب؟</span> ",
-  " <span>سجّلها بـ .Funcs(template.FuncMap{...}) قبل التحليل، ثم استدعِها في pipeline: {{.Name | upper}}</span> ",
-  " <span>لا يمكنك؛ توجد الدوال المُدمَجة فقط</span> ",
-  " <span>مرّرها كجزء من struct البيانات</span> ",
-  " <span>عرّفها داخل القالب بـ {{func}}</span> ",
-  "<span>يربط template.FuncMap الأسماء بدوال Go؛ أرفِقها بـ .Funcs(...) قبل Parse (يجب أن يعرف المُحلّل الأسماء). ثم استدعِها كـ {{upper .Name}} أو عبر pipeline {{.Name | upper}}.</span>"
+ {
+  "en": "📝 Analogy",
+  "ar": "<span>📝 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A template is a fill-in-the-blanks form: you write the fixed text once, mark the blanks with {{…}} actions, then hand the engine a data value to fill them. The text/template engine fills any text; its twin html/template fills HTML and checks the ink — escaping anything that could turn data into executable markup. For the web you always want the careful twin.",
+  "ar": "القالب (template) <strong>استمارة بفراغات تُملأ</strong>: تكتب النص الثابت مرّة واحدة، وتُعلّم الفراغات بإجراءات <code>{{…}}</code>، ثم تسلّم المحرّك قيمة بيانات ليملأها. يملأ محرّك <code>text/template</code> أي نص؛ أما توأمه <code>html/template</code> فيملأ HTML <em>و</em> يفحص الحبر — مُهرِّبًا (escaping) أي شيء قد يحوّل البيانات إلى ترميز قابل للتنفيذ. وللويب تريد التوأم الحذر دائمًا."
+ },
+ {
+  "en": "text/template basics",
+  "ar": "أساسيات text/template"
+ },
+ {
+  "en": "You parse a template string into a *template.Template, then execute it against a data value, writing the result to any io.Writer. Actions in {{…}} pull from the current data context, written as the dot (.). {{.Field}} reads an exported struct field, a map key, or a zero-argument method:",
+  "ar": "تقوم بـ<strong>تحليل (parse)</strong> سلسلة قالب إلى <code>*template.Template</code>، ثم <strong>تنفيذها (execute)</strong> على قيمة بيانات، فتكتب النتيجة إلى أي <a href=\"/stdlib/fmt-and-io/\"><code>io.Writer</code></a>. تستمدّ الإجراءات في <code>{{…}}</code> من سياق البيانات الحالي، المكتوب كنقطة (<code>.</code>). و<code>{{.Field}}</code> يقرأ حقل struct مُصدَّرًا، أو مفتاح map، أو دالة بلا وسائط:"
+ },
+ {
+  "en": "Control flow: if, range, with",
+  "ar": "التحكّم بالتدفّق: if و range و with"
+ },
+ {
+  "en": "Templates have just enough logic to shape output: {{if}}/{{else}} for conditionals, {{range}} to iterate (re-binding the dot to each element), and {{with}} to narrow the dot to a sub-value. There are no arbitrary expressions — that’s deliberate; logic belongs in Go, presentation in the template:",
+  "ar": "للقوالب من المنطق ما يكفي لتشكيل المُخرَج فقط: <code>{{if}}</code>/<code>{{else}}</code> للشروط، و<code>{{range}}</code> للتكرار (مُعيدًا ربط النقطة بكل عنصر)، و<code>{{with}}</code> لتضييق النقطة إلى قيمة فرعية. ولا توجد تعابير اعتباطية — وهذا متعمَّد؛ فالمنطق محلّه Go، والعرض محلّه القالب:"
+ },
+ {
+  "en": "Functions and pipelines",
+  "ar": "الدوال والـ pipelines"
+ },
+ {
+  "en": "A template can call functions. Built-ins include len, printf, index, and comparisons (eq, lt, …). You add your own via a template.FuncMap — attached with .Funcs(...) before parsing, because the parser must recognize the names. The pipeline operator | feeds one result into the next, just like a shell:",
+  "ar": "يمكن للقالب استدعاء دوال. ومن المُدمَجة <code>len</code> و<code>printf</code> و<code>index</code> والمقارنات (<code>eq</code>، <code>lt</code>، …). وتضيف دوالك الخاصة عبر <code>template.FuncMap</code> — مُرفَقة بـ <code>.Funcs(...)</code> <strong>قبل</strong> التحليل، لأن المُحلّل يجب أن يتعرّف على الأسماء. ويُغذّي مُشغِّل الـ <strong>pipeline</strong> <code>|</code> نتيجةً إلى التالية، تمامًا كالـ shell:"
+ },
+ {
+  "en": "html/template: auto-escaping for safety",
+  "ar": "html/template: الهروب التلقائي للأمان"
+ },
+ {
+  "en": "Switching the import to html/template keeps the identical API but adds the feature that matters for the web: context-aware auto-escaping. The engine tracks whether a value is landing in HTML text, an attribute, a URL, or a <script> block, and escapes it the right way for that spot. This is what stops user input like <script>steal()</script> from becoming executable — the cross-site scripting (XSS) defense you get for free:",
+  "ar": "تبديل الاستيراد إلى <code>html/template</code> يبقي <strong>الواجهة متطابقة</strong> لكنه يضيف الميزة التي تهمّ الويب: <strong>الهروب التلقائي الواعي بالسياق</strong>. يتتبّع المحرّك ما إذا كانت القيمة تحطّ في نص HTML، أو سمة (attribute)، أو URL، أو كتلة <code>&lt;script&gt;</code>، ويُهرّبها بالطريقة الصحيحة لذلك الموضع. وهذا ما يمنع مُدخلًا من المستخدم مثل <code>&lt;script&gt;steal()&lt;/script&gt;</code> من أن يصبح قابلًا للتنفيذ — دفاع <a href=\"/web/tls-and-https/\">البرمجة عبر المواقع (XSS)</a> الذي تناله مجانًا:"
+ },
+ {
+  "en": "The same data through text/template would emit the raw <script> tag verbatim — a live XSS hole. That difference is the whole reason both packages exist.",
+  "ar": "البيانات نفسها عبر <code>text/template</code> ستُخرِج وسم <code>&lt;script&gt;</code> الخام حرفيًا — ثغرة XSS حيّة. وذلك الفرق هو السبب الكامل في وجود الحزمتين معًا."
+ },
+ {
+  "en": "text/template vs html/template",
+  "ar": "text/template مقابل html/template"
+ },
+ {
+  "en": "Under the hood: parse once, execute many",
+  "ar": "تحت الغطاء: حلّل مرّة، نفّذ مرارًا"
+ },
+ {
+  "en": "Parsing compiles the template text into an internal tree; executing walks that tree against your data. Parsing is the expensive part, so do it once — at package init or server startup — and execute per request. A *template.Template is safe for concurrent Execute calls once parsed, so one parsed template serves all your goroutines. Real apps usually template.ParseGlob(\"templates/*.html\") to load a whole directory into one template set, then ExecuteTemplate(w, \"page.html\", data) to render a named one — letting templates {{define}} and {{template}} include each other for layouts.",
+  "ar": "يصرّف التحليل نصّ القالب إلى شجرة داخلية؛ ويسير <strong>التنفيذ</strong> في تلك الشجرة على بياناتك. والتحليل هو الجزء المكلِف، فافعله <strong>مرّة واحدة</strong> — عند تهيئة الحزمة أو بدء الخادم — ونفّذ لكل طلب. والـ <code>*template.Template</code> آمن لاستدعاءات <code>Execute</code> المتزامنة بعد تحليله، فيخدم قالب واحد مُحلَّل كل goroutines لديك. وعادةً ما تستعمل التطبيقات الحقيقية <code>template.ParseGlob(\"templates/*.html\")</code> لتحميل مجلّد كامل في مجموعة قوالب واحدة، ثم <code>ExecuteTemplate(w, \"page.html\", data)</code> لعرض قالب مُسمّى — مُتيحةً للقوالب أن تتضمّن بعضها عبر <code>{{define}}</code> و<code>{{template}}</code> لأجل القوالب الإطارية (layouts)."
+ },
+ {
+  "en": "⚠️ Use html/template for the web, and parse before serving",
+  "ar": "<span>⚠️ استعمل html/template للويب، وحلّل قبل الخدمة</span>"
+ },
+ {
+  "en": "Two rules. (1) For anything a browser renders, use html/template — text/template does zero escaping and turns user data into an injection vector. Don’t defeat the escaper by marking untrusted data template.HTML. (2) Parse templates once at startup with template.Must, not on every request — re-parsing per request is slow and a missing-file error would surface mid-request instead of at boot. Also: only exported struct fields are visible to templates (same reflection rule as JSON).",
+  "ar": "قاعدتان. <strong>(1)</strong> لأي شيء يعرضه المتصفّح، استعمل <strong><code>html/template</code></strong> — فـ <code>text/template</code> لا يُهرّب شيئًا ويحوّل بيانات المستخدم إلى ناقل حقن. ولا تُبطل المُهرِّب بوسم بيانات غير موثوقة كـ <code>template.HTML</code>. <strong>(2)</strong> حلّل القوالب <strong>مرّة واحدة</strong> عند البدء بـ <code>template.Must</code>، لا في كل طلب — فإعادة التحليل لكل طلب بطيئة، وخطأ ملف مفقود سيظهر في أثناء الطلب لا عند الإقلاع. وأيضًا: حقول الـ struct <strong>المُصدَّرة</strong> فقط مرئية للقوالب (القاعدة نفسها في الانعكاس كـ <a href=\"/stdlib/encoding-json/\">JSON</a>)."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "encoding/json — the other way to turn Go data into a wire format; both rely on exported fields.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — الطريقة الأخرى لتحويل بيانات Go إلى صيغة سلكية؛ وكلاهما يعتمد على الحقول المُصدَّرة."
+ },
+ {
+  "en": "http-server — render html/template output straight to the http.ResponseWriter.",
+  "ar": "<a href=\"/web/http-server/\">http-server</a> — اعرض مُخرَج <code>html/template</code> مباشرةً إلى الـ <code>http.ResponseWriter</code>."
+ },
+ {
+  "en": "strings & bytes — strings.Builder is a handy Execute target when you want a string.",
+  "ar": "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — <code>strings.Builder</code> هدف <code>Execute</code> مفيد حين تريد سلسلة نصية."
+ },
+ {
+  "en": "fmt & io — Execute writes to any io.Writer.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — يكتب <code>Execute</code> إلى أي <code>io.Writer</code>."
+ },
+ {
+  "en": "Next: working with dates, durations and timers — time.",
+  "ar": "التالي: العمل مع التواريخ والمُدد والمؤقّتات — <a href=\"/stdlib/time/\">time</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the single most important reason to use html/template instead of text/template for web pages?",
+  "ar": " 1.\n<span>ما السبب الأهمّ على الإطلاق لاستعمال html/template بدلًا من text/template لصفحات الويب؟</span> "
+ },
+ {
+  "en": "html/template auto-escapes data per context (HTML, attribute, JS, URL), defending against XSS; text/template does not escape anything",
+  "ar": " <span>يُهرّب html/template البيانات تلقائيًا حسب السياق (HTML، سمة، JS، URL)، فيدافع ضد XSS؛ أما text/template فلا يُهرّب شيئًا</span> "
+ },
+ {
+  "en": "html/template is faster",
+  "ar": " <span>html/template أسرع</span> "
+ },
+ {
+  "en": "text/template can't use struct fields",
+  "ar": " <span>لا يستطيع text/template استعمال حقول الـ struct</span> "
+ },
+ {
+  "en": "They're identical; the name is just convention",
+  "ar": " <span>إنهما متطابقان؛ والاسم مجرّد عُرف</span> "
+ },
+ {
+  "en": "html/template understands where in the document a value lands and escapes it appropriately, neutralizing injected <script> and similar. text/template emits bytes verbatim — using it for HTML is an XSS hole.",
+  "ar": "<span>يفهم html/template أين تحطّ القيمة في المستند ويُهرّبها بما يناسب، فيُبطل وسوم &lt;script&gt; المحقونة وما شابهها. أما text/template فيُخرِج البايتات حرفيًا — واستعماله لـ HTML ثغرة XSS.</span>"
+ },
+ {
+  "en": "2.In a template, what does {{.Name}} mean?",
+  "ar": " 2.\n<span>في قالب، ماذا يعني {{.Name}}؟</span> "
+ },
+ {
+  "en": "Insert the Name field/key/method of the current data value (the dot)",
+  "ar": " <span>أدرِج حقل/مفتاح/دالة Name لقيمة البيانات الحالية (النقطة)</span> "
+ },
+ {
+  "en": "Call a function named Name",
+  "ar": " <span>استدعِ دالة اسمها Name</span> "
+ },
+ {
+  "en": "Declare a variable Name",
+  "ar": " <span>صرّح متغيّرًا اسمه Name</span> "
+ },
+ {
+  "en": "A comment",
+  "ar": " <span>تعليق</span> "
+ },
+ {
+  "en": "The dot (.) is the current data context. {{.Name}} accesses the Name exported field of a struct, the \"Name\" key of a map, or a zero-arg method Name. Inside {{range}} or {{with}}, the dot is rebound to the element.",
+  "ar": "<span>النقطة (.) هي سياق البيانات الحالي. و{{.Name}} يصل إلى حقل Name المُصدَّر في struct، أو المفتاح \"Name\" في map، أو دالة Name بلا وسائط. وداخل {{range}} أو {{with}} تُعاد النقطة لتربط بالعنصر.</span>"
+ },
+ {
+  "en": "3.Why is template.Must(template.New(...).Parse(...)) a common idiom?",
+  "ar": " 3.\n<span>لماذا يُعَدّ template.Must(template.New(...).Parse(...)) صياغة شائعة؟</span> "
+ },
+ {
+  "en": "Must panics if parsing fails, so a template literal known at startup fails fast instead of returning an error you'd have to check",
+  "ar": " <span>يُحدِث Must panic إن فشل التحليل، فيفشل قالبٌ معروف عند البدء فشلًا مبكرًا بدل إعادة خطأ عليك فحصه</span> "
+ },
+ {
+  "en": "Must makes the template render faster",
+  "ar": " <span>يجعل Must العرض أسرع</span> "
+ },
+ {
+  "en": "It's required for all templates",
+  "ar": " <span>إنه مطلوب لكل القوالب</span> "
+ },
+ {
+  "en": "It enables auto-escaping",
+  "ar": " <span>يُفعّل الهروب التلقائي</span> "
+ },
+ {
+  "en": "Templates defined as constants in source either parse or they don't — there's no runtime recovery. template.Must wraps the (\\*Template, error) pair and panics on error, so a typo surfaces at program start, not on first request.",
+  "ar": "<span>القوالب المعرّفة كثوابت في المصدر إمّا أن تُحلَّل أو لا — لا تعافي وقت التشغيل. ويغلّف template.Must الزوج (*Template, error) ويُحدِث panic عند الخطأ، فيظهر الخطأ المطبعي عند بدء البرنامج لا عند أول طلب.</span>"
+ },
+ {
+  "en": "4.What does {{range .Items}} … {{end}} do?",
+  "ar": " 4.\n<span>ماذا يفعل {{range .Items}} … {{end}}؟</span> "
+ },
+ {
+  "en": "Iterates the slice/map/array Items, re-binding the dot to each element inside the block",
+  "ar": " <span>يكرّر على Items (شريحة/خريطة/مصفوفة)، مُعيدًا ربط النقطة بكل عنصر داخل الكتلة</span> "
+ },
+ {
+  "en": "Selects a range of characters",
+  "ar": " <span>يختار مدى من الأحرف</span> "
+ },
+ {
+  "en": "Defines a loop variable named Items",
+  "ar": " <span>يعرّف متغيّر حلقة اسمه Items</span> "
+ },
+ {
+  "en": "Repeats the block a fixed number of times",
+  "ar": " <span>يكرّر الكتلة عددًا ثابتًا من المرّات</span> "
+ },
+ {
+  "en": "range iterates a slice, array, map, or channel. Inside the block, . becomes the current element (use {{.}} or {{.Field}}). An optional {{else}} runs when the collection is empty.",
+  "ar": "<span>يكرّر range على شريحة أو مصفوفة أو خريطة أو channel. وداخل الكتلة تصبح . هي العنصر الحالي (استعمل {{.}} أو {{.Field}}). ويعمل {{else}} الاختياري حين تكون المجموعة فارغة.</span>"
+ },
+ {
+  "en": "5.How do you add a custom function (e.g. uppercase) usable inside a template?",
+  "ar": " 5.\n<span>كيف تضيف دالة مخصّصة (مثلًا تحويل لأحرف كبيرة) قابلة للاستعمال داخل قالب؟</span> "
+ },
+ {
+  "en": "Register it with .Funcs(template.FuncMap{...}) before parsing, then call it in a pipeline: {{.Name | upper}}",
+  "ar": " <span>سجّلها بـ .Funcs(template.FuncMap{...}) قبل التحليل، ثم استدعِها في pipeline: {{.Name | upper}}</span> "
+ },
+ {
+  "en": "You can't; only built-in functions exist",
+  "ar": " <span>لا يمكنك؛ توجد الدوال المُدمَجة فقط</span> "
+ },
+ {
+  "en": "Pass it as part of the data struct",
+  "ar": " <span>مرّرها كجزء من struct البيانات</span> "
+ },
+ {
+  "en": "Define it inside the template with {{func}}",
+  "ar": " <span>عرّفها داخل القالب بـ {{func}}</span> "
+ },
+ {
+  "en": "template.FuncMap maps names to Go functions; attach it with .Funcs(...) BEFORE Parse (the parser must know the names). Then invoke as {{upper .Name}} or via a pipeline {{.Name | upper}}.",
+  "ar": "<span>يربط template.FuncMap الأسماء بدوال Go؛ أرفِقها بـ .Funcs(...) قبل Parse (يجب أن يعرف المُحلّل الأسماء). ثم استدعِها كـ {{upper .Name}} أو عبر pipeline {{.Name | upper}}.</span>"
+ }
 ]

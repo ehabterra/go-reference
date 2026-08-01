@@ -1,52 +1,202 @@
 [
-  "<span>🏦 تشبيه تقريبي</span>",
-  "المعاملة (transaction) تحويل مصرفيّ. خصم حساب وإيداع آخر خطوتان، لكن يجب أن تحدثا كـ <strong>حدث واحد</strong> — إن فشل الإيداع، يجب أن يختفي الخصم أيضًا. <code>Commit</code> يجعل التحويل كله حقيقيًا؛ و<code>Rollback</code> يتظاهر أنه لم يبدأ قط. ولا حالة نصفية يختفي فيها المال.",
-  "ابدأ، أنجِز العمل، التزم أو تراجَع",
-  "المعاملة تحوّل عدّة عبارات إلى وحدة الكلّ-أو-لا-شيء. يسحب <code>db.BeginTx</code> اتصالًا ويثبّته؛ وتشغّل كل عبارة عبر الـ <code>*sql.Tx</code> المُعاد؛ ثم ينهيه واحد بالضبط من <code>Commit</code> أو <code>Rollback</code>.",
-  "نمط أمان التراجع المؤجَّل (defer-rollback)",
-  "يؤجِّل الشكل الاصطلاحيّ <code>Rollback</code> فورًا، فتُغطّى <strong>كل</strong> مخارج مبكرة، ولا يلتزم إلا في المسار السعيد:",
-  "لماذا يعمل هذا: بمجرّد نجاح <code>Commit</code> تنتهي المعاملة، فالـ <code>Rollback</code> المؤجَّل لا يفعل شيئًا. لكن إن فشلت أي عبارة — أو حدث panic في الدالة، أو عاد فحص تحقّق مبكرًا — ينطلق التأجيل ويُهمَل العمل نصف المُنجَز. فلا تسرّب معاملة مفتوحة أبدًا (التي ستحتجز اتصال مجمّع رهينة).",
-  "ACID ومستويات العزل",
-  "ضمانات المعاملة تُلخَّص بـ <strong>ACID</strong>: <strong>الذرّية (Atomicity)</strong> (تُطبَّق كل العبارات أو لا شيء)، و<strong>الاتّساق (Consistency)</strong> (تنتقل قاعدة البيانات من حالة صالحة إلى أخرى، محترمةً القيود)، و<strong>العزل (Isolation)</strong> (لا ترى المعاملات المتزامنة عمل بعضها الجزئيّ)، و<strong>الديمومة (Durability)</strong> (بعد الالتزام، تنجو البيانات من عطل). والذرّية ما يمنحك إياه <code>Rollback</code>؛ والديمومة ما يعد به <code>Commit</code>.",
-  "<strong>العزل</strong> قابل للضبط. يأخذ <code>BeginTx</code> قيمة <code>*sql.TxOptions</code> تضبط فيها المستوى — من <code>LevelReadCommitted</code> (لا ترى إلا البيانات الملتزَمة، الافتراضيّ الشائع) صعودًا إلى <code>LevelSerializable</code> (تتصرّف المعاملات كأنها تعمل واحدة في كل مرّة). والعزل الأعلى يمنع شذوذات أكثر (قراءات وسخة، غير قابلة للتكرار، شبحية) لكنه يزيد التنافس واحتمال أخطاء التسلسل التي يجب إعادة محاولتها:",
-  "<span>💡 أبقِ المعاملات قصيرة، ووجّه عبر tx، وراعِ الـ context</span>",
-  "أبقِ معاملة مفتوحة بقدر الحاجة فقط — فهي تثبّت <a href=\"/web/database-sql/\">اتصال مجمّع</a> وقد تحجب آخرين. ولا تؤدِّ عملًا بطيئًا (نداء HTTP، حساب طويل) بين <code>Begin</code> و<code>Commit</code>. وتأكّد من أن <strong>كل</strong> عبارة تستعمل <code>tx.…</code>، لا <code>db.…</code>، وإلا عملت بصمت خارج المعاملة على اتصال مختلف. وتذكّر الـ context: إن أُلغي الـ <code>ctx</code> المُمرَّر لـ <code>BeginTx</code>، تُتراجَع المعاملة تلقائيًا — مفيد أثناء <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>، حيث ينبغي أن ينفكّ العمل الجاري بنظافة.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/database-sql/\">database/sql</a> — المجمّع والاستعلامات والمسح التي تُبنى المعاملات عليها.",
-  "<a href=\"/web/postgres-and-redis/\">Postgres و Redis</a> — اختيارات السائق ومخزن البيانات.",
-  "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — إلغاء الـ context يتراجع عن المعاملات الجارية.",
-  "<a href=\"/concurrency/context/\">context</a> — الإلغاء الذي يحترمه <code>BeginTx</code>.",
-  "التالي: اختيار مخازن بيانات حقيقية — <a href=\"/web/postgres-and-redis/\">Postgres و Redis</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا `defer tx.Rollback()` نمط آمن حتى حين تنوي الالتزام؟</span> ",
-  " <span>Rollback لا يفعل شيئًا بعد Commit ناجح، فالتأجيل ينظّف مسارات الخطأ فقط بلا ضرر</span> ",
-  " <span>يمكن استدعاء Commit و Rollback معًا وتدمجهما قاعدة البيانات</span> ",
-  " <span>يتراجع، ثم يعيد Commit تطبيق التغييرات</span> ",
-  " <span>يزيل Go التأجيل تلقائيًا بمجرّد تشغيل Commit</span> ",
-  "<span>بعد نجاح Commit تنتهي المعاملة، فـ Rollback لاحق يعيد sql.ErrTxDone ولا يغيّر شيئًا. وتأجيل Rollback مباشرةً بعد Begin يضمن أن أي عودة مبكرة — عبارة فاشلة، أو panic، أو خطأ تحقّق — تُحرِّر المعاملة بدل تسريبها.</span>",
-  " 2.\n<span>كل العبارات في معاملة يجب أن تعمل على…</span> ",
-  " <span>الاتصال الواحد المُثبَّت بـ tx — استعمل tx.Exec/tx.Query، لا db.Exec أبدًا</span> ",
-  " <span>أي اتصال مُجمَّع؛ المجمّع يبقيها متّسقة</span> ",
-  " <span>اتصال جديد تمامًا لكل عبارة</span> ",
-  " <span>الـ goroutine نفسه، لكن أي اتصال</span> ",
-  "<span>يسحب Begin اتصالًا واحدًا من المجمّع ويثبّته بـ *sql.Tx. وكل عبارة في المعاملة يجب أن تمرّ عبر ذلك الـ tx (tx.ExecContext، tx.QueryContext)؛ واستدعاء db.Exec سيمسك اتصالًا مُجمَّعًا مختلفًا خارج المعاملة كليًّا.</span>",
-  " 3.\n<span>ماذا يتحكّم بها حرف 'I' في ACID — العزل؟</span> ",
-  " <span>مدى رؤية المعاملات المتزامنة الأخرى لتغييرات معاملة قيد التقدّم</span> ",
-  " <span>ما إذا كان ملفّ قاعدة البيانات مُشفَّرًا</span> ",
-  " <span>كم اتصالًا يسمح به المجمّع</span> ",
-  " <span>ما إذا كانت البيانات الملتزَمة تنجو من عطل</span> ",
-  "<span>يحكم العزل التزامن: في المستويات الأعلى (Serializable) تتصرّف المعاملات كأنها تعمل واحدة في كل مرّة، مانعةً شذوذات كالقراءات الوسخة/غير القابلة للتكرار/الشبحية، بثمن تنافس أكثر. والديمومة ('D') ضمان النجاة من العطل؛ والخاصّيتان منفصلتان.</span>",
-  " 4.\n<span>يُلغى الـ ctx المُمرَّر لـ db.BeginTx في منتصف المعاملة. ماذا يحدث؟</span> ",
-  " <span>تُتراجَع المعاملة تلقائيًا — يُهمَل العمل غير الملتزَم</span> ",
-  " <span>تلتزم ما عمل حتى الآن</span> ",
-  " <span>لا شيء؛ تستمرّ المعاملة</span> ",
-  " <span>يتسرّب الاتصال</span> ",
-  "<span>يربط BeginTx المعاملة بالـ context. وإن أُلغي ذلك الـ context أو انتهت مهلته قبل Commit، يتراجع database/sql عن المعاملة ويُحرِّر اتصالها. وهذا ما يجعل العمل الجاري ينفكّ بنظافة أثناء إلغاء الطلب أو الإغلاق السلس.</span>",
-  " 5.\n<span>لماذا يجب أن تُبقي المعاملة قصيرة وتتجنّب العمل البطيء بين Begin و Commit؟</span> ",
-  " <span>معاملة مفتوحة تثبّت اتصال مجمّع وتحتجز أقفال صفوف، فالعمل البطيء بين Begin و Commit يحجب معاملات أخرى وقد يسبّب جمودًا/استنزاف مجمّع</span> ",
-  " <span>المعاملات الطويلة خطأ تصريف</span> ",
-  " <span>Commit يعمل خلال ثانية واحدة فقط</span> ",
-  " <span>ينتهي الـ context بعد 100 مللي ثانية</span> ",
-  "<span>بين Begin و Commit تحتجز المعاملة اتصالًا (من المجمّع) وأقفال قاعدة بيانات. وإجراء نداء HTTP أو حساب ثقيل هناك يحجب كُتّابًا آخرين، ويخاطر بالجمود، وقد يجوّع المجمّع. اجمع البيانات أولًا، وأبقِ نافذة Begin→Commit ضيّقة، ثم التزم.</span>"
+ {
+  "en": "🏦 Analogy",
+  "ar": "<span>🏦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A transaction is a bank transfer. Debiting one account and crediting another are two steps, but they must happen as one event — if the credit fails, the debit must vanish too. Commit makes the whole transfer real; Rollback pretends it never started. There is no halfway state where money disappeared.",
+  "ar": "المعاملة (transaction) تحويل مصرفيّ. خصم حساب وإيداع آخر خطوتان، لكن يجب أن تحدثا كـ <strong>حدث واحد</strong> — إن فشل الإيداع، يجب أن يختفي الخصم أيضًا. <code>Commit</code> يجعل التحويل كله حقيقيًا؛ و<code>Rollback</code> يتظاهر أنه لم يبدأ قط. ولا حالة نصفية يختفي فيها المال."
+ },
+ {
+  "en": "Begin, do the work, commit or roll back",
+  "ar": "ابدأ، أنجِز العمل، التزم أو تراجَع"
+ },
+ {
+  "en": "A transaction turns several statements into one all-or-nothing unit. db.BeginTx checks out a connection and pins it; you run every statement through the returned *sql.Tx; then exactly one of Commit or Rollback ends it.",
+  "ar": "المعاملة تحوّل عدّة عبارات إلى وحدة الكلّ-أو-لا-شيء. يسحب <code>db.BeginTx</code> اتصالًا ويثبّته؛ وتشغّل كل عبارة عبر الـ <code>*sql.Tx</code> المُعاد؛ ثم ينهيه واحد بالضبط من <code>Commit</code> أو <code>Rollback</code>."
+ },
+ {
+  "en": "The defer-rollback safety pattern",
+  "ar": "نمط أمان التراجع المؤجَّل (defer-rollback)"
+ },
+ {
+  "en": "The idiomatic shape defers Rollback immediately, so every early exit is covered, and only commits on the happy path:",
+  "ar": "يؤجِّل الشكل الاصطلاحيّ <code>Rollback</code> فورًا، فتُغطّى <strong>كل</strong> مخارج مبكرة، ولا يلتزم إلا في المسار السعيد:"
+ },
+ {
+  "en": "Why this works: once Commit succeeds the transaction is over, so the deferred Rollback does nothing. But if any statement fails — or the function panics, or a validation check returns early — the defer fires and the half-finished work is discarded. You never leak an open transaction (which would hold a pool connection hostage).",
+  "ar": "لماذا يعمل هذا: بمجرّد نجاح <code>Commit</code> تنتهي المعاملة، فالـ <code>Rollback</code> المؤجَّل لا يفعل شيئًا. لكن إن فشلت أي عبارة — أو حدث panic في الدالة، أو عاد فحص تحقّق مبكرًا — ينطلق التأجيل ويُهمَل العمل نصف المُنجَز. فلا تسرّب معاملة مفتوحة أبدًا (التي ستحتجز اتصال مجمّع رهينة)."
+ },
+ {
+  "en": "ACID and isolation levels",
+  "ar": "ACID ومستويات العزل"
+ },
+ {
+  "en": "A transaction’s guarantees are summarized as ACID: Atomicity (all statements apply or none do), Consistency (the database moves from one valid state to another, honoring constraints), Isolation (concurrent transactions don’t see each other’s partial work), and Durability (once committed, the data survives a crash). Atomicity is what Rollback gives you; durability is what Commit promises.",
+  "ar": "ضمانات المعاملة تُلخَّص بـ <strong>ACID</strong>: <strong>الذرّية (Atomicity)</strong> (تُطبَّق كل العبارات أو لا شيء)، و<strong>الاتّساق (Consistency)</strong> (تنتقل قاعدة البيانات من حالة صالحة إلى أخرى، محترمةً القيود)، و<strong>العزل (Isolation)</strong> (لا ترى المعاملات المتزامنة عمل بعضها الجزئيّ)، و<strong>الديمومة (Durability)</strong> (بعد الالتزام، تنجو البيانات من عطل). والذرّية ما يمنحك إياه <code>Rollback</code>؛ والديمومة ما يعد به <code>Commit</code>."
+ },
+ {
+  "en": "Isolation is tunable. BeginTx takes a *sql.TxOptions where you set the level — from LevelReadCommitted (you only see committed data, the common default) up to LevelSerializable (transactions behave as if run one at a time). Higher isolation prevents more anomalies (dirty reads, non-repeatable reads, phantom reads) but increases contention and the chance of serialization errors you must retry:",
+  "ar": "<strong>العزل</strong> قابل للضبط. يأخذ <code>BeginTx</code> قيمة <code>*sql.TxOptions</code> تضبط فيها المستوى — من <code>LevelReadCommitted</code> (لا ترى إلا البيانات الملتزَمة، الافتراضيّ الشائع) صعودًا إلى <code>LevelSerializable</code> (تتصرّف المعاملات كأنها تعمل واحدة في كل مرّة). والعزل الأعلى يمنع شذوذات أكثر (قراءات وسخة، غير قابلة للتكرار، شبحية) لكنه يزيد التنافس واحتمال أخطاء التسلسل التي يجب إعادة محاولتها:"
+ },
+ {
+  "en": "💡 Keep transactions short, route through tx, mind the context",
+  "ar": "<span>💡 أبقِ المعاملات قصيرة، ووجّه عبر tx، وراعِ الـ context</span>"
+ },
+ {
+  "en": "Hold a transaction open only as long as needed — it pins a pool connection and can block others. Never do slow work (an HTTP call, a long compute) between Begin and Commit. Make sure every statement uses tx.…, not db.…, or it silently runs outside the transaction on a different connection. And remember the context: if the ctx passed to BeginTx is cancelled, the transaction is rolled back automatically — handy during graceful shutdown, where in-flight work should unwind cleanly.",
+  "ar": "أبقِ معاملة مفتوحة بقدر الحاجة فقط — فهي تثبّت <a href=\"/web/database-sql/\">اتصال مجمّع</a> وقد تحجب آخرين. ولا تؤدِّ عملًا بطيئًا (نداء HTTP، حساب طويل) بين <code>Begin</code> و<code>Commit</code>. وتأكّد من أن <strong>كل</strong> عبارة تستعمل <code>tx.…</code>، لا <code>db.…</code>، وإلا عملت بصمت خارج المعاملة على اتصال مختلف. وتذكّر الـ context: إن أُلغي الـ <code>ctx</code> المُمرَّر لـ <code>BeginTx</code>، تُتراجَع المعاملة تلقائيًا — مفيد أثناء <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>، حيث ينبغي أن ينفكّ العمل الجاري بنظافة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "database/sql — the pool, queries, and scanning that transactions build on.",
+  "ar": "<a href=\"/web/database-sql/\">database/sql</a> — المجمّع والاستعلامات والمسح التي تُبنى المعاملات عليها."
+ },
+ {
+  "en": "Postgres & Redis — drivers and datastore choices.",
+  "ar": "<a href=\"/web/postgres-and-redis/\">Postgres و Redis</a> — اختيارات السائق ومخزن البيانات."
+ },
+ {
+  "en": "graceful shutdown — context cancellation rolls in-flight transactions back.",
+  "ar": "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — إلغاء الـ context يتراجع عن المعاملات الجارية."
+ },
+ {
+  "en": "context — the cancellation BeginTx honors.",
+  "ar": "<a href=\"/concurrency/context/\">context</a> — الإلغاء الذي يحترمه <code>BeginTx</code>."
+ },
+ {
+  "en": "Next: picking real datastores — Postgres & Redis.",
+  "ar": "التالي: اختيار مخازن بيانات حقيقية — <a href=\"/web/postgres-and-redis/\">Postgres و Redis</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why is `defer tx.Rollback()` a safe pattern even when you intend to commit?",
+  "ar": " 1.\n<span>لماذا `defer tx.Rollback()` نمط آمن حتى حين تنوي الالتزام؟</span> "
+ },
+ {
+  "en": "Rollback is a no-op after a successful Commit, so the defer harmlessly cleans up only the error paths",
+  "ar": " <span>Rollback لا يفعل شيئًا بعد Commit ناجح، فالتأجيل ينظّف مسارات الخطأ فقط بلا ضرر</span> "
+ },
+ {
+  "en": "Commit and Rollback can both be called and the database merges them",
+  "ar": " <span>يمكن استدعاء Commit و Rollback معًا وتدمجهما قاعدة البيانات</span> "
+ },
+ {
+  "en": "It rolls back, then Commit re-applies the changes",
+  "ar": " <span>يتراجع، ثم يعيد Commit تطبيق التغييرات</span> "
+ },
+ {
+  "en": "Go automatically removes the defer once Commit runs",
+  "ar": " <span>يزيل Go التأجيل تلقائيًا بمجرّد تشغيل Commit</span> "
+ },
+ {
+  "en": "After Commit succeeds the transaction is finished, so a later Rollback returns sql.ErrTxDone and changes nothing. Deferring Rollback right after Begin guarantees that any early return — a failed statement, a panic, a validation error — releases the transaction instead of leaking it.",
+  "ar": "<span>بعد نجاح Commit تنتهي المعاملة، فـ Rollback لاحق يعيد sql.ErrTxDone ولا يغيّر شيئًا. وتأجيل Rollback مباشرةً بعد Begin يضمن أن أي عودة مبكرة — عبارة فاشلة، أو panic، أو خطأ تحقّق — تُحرِّر المعاملة بدل تسريبها.</span>"
+ },
+ {
+  "en": "2.All statements in a transaction must run on…",
+  "ar": " 2.\n<span>كل العبارات في معاملة يجب أن تعمل على…</span> "
+ },
+ {
+  "en": "The single connection bound by tx — use tx.Exec/tx.Query, never db.Exec",
+  "ar": " <span>الاتصال الواحد المُثبَّت بـ tx — استعمل tx.Exec/tx.Query، لا db.Exec أبدًا</span> "
+ },
+ {
+  "en": "Any pooled connection; the pool keeps them consistent",
+  "ar": " <span>أي اتصال مُجمَّع؛ المجمّع يبقيها متّسقة</span> "
+ },
+ {
+  "en": "A brand-new connection per statement",
+  "ar": " <span>اتصال جديد تمامًا لكل عبارة</span> "
+ },
+ {
+  "en": "The same goroutine, but any connection",
+  "ar": " <span>الـ goroutine نفسه، لكن أي اتصال</span> "
+ },
+ {
+  "en": "Begin checks out one connection from the pool and pins it to the *sql.Tx. Every statement in the transaction must go through that tx (tx.ExecContext, tx.QueryContext); calling db.Exec would grab a DIFFERENT pooled connection that is outside the transaction entirely.",
+  "ar": "<span>يسحب Begin اتصالًا واحدًا من المجمّع ويثبّته بـ *sql.Tx. وكل عبارة في المعاملة يجب أن تمرّ عبر ذلك الـ tx (tx.ExecContext، tx.QueryContext)؛ واستدعاء db.Exec سيمسك اتصالًا مُجمَّعًا مختلفًا خارج المعاملة كليًّا.</span>"
+ },
+ {
+  "en": "3.What does the 'I' in ACID — isolation — control?",
+  "ar": " 3.\n<span>ماذا يتحكّم بها حرف 'I' في ACID — العزل؟</span> "
+ },
+ {
+  "en": "How visible one transaction's in-progress changes are to other concurrent transactions",
+  "ar": " <span>مدى رؤية المعاملات المتزامنة الأخرى لتغييرات معاملة قيد التقدّم</span> "
+ },
+ {
+  "en": "Whether the database file is encrypted",
+  "ar": " <span>ما إذا كان ملفّ قاعدة البيانات مُشفَّرًا</span> "
+ },
+ {
+  "en": "How many connections the pool allows",
+  "ar": " <span>كم اتصالًا يسمح به المجمّع</span> "
+ },
+ {
+  "en": "Whether committed data survives a crash",
+  "ar": " <span>ما إذا كانت البيانات الملتزَمة تنجو من عطل</span> "
+ },
+ {
+  "en": "Isolation governs concurrency: at higher levels (Serializable) transactions behave as if run one-at-a-time, preventing anomalies like dirty/non-repeatable/phantom reads, at the cost of more contention. Durability (the 'D') is the crash-survival guarantee; the two are separate properties.",
+  "ar": "<span>يحكم العزل التزامن: في المستويات الأعلى (Serializable) تتصرّف المعاملات كأنها تعمل واحدة في كل مرّة، مانعةً شذوذات كالقراءات الوسخة/غير القابلة للتكرار/الشبحية، بثمن تنافس أكثر. والديمومة ('D') ضمان النجاة من العطل؛ والخاصّيتان منفصلتان.</span>"
+ },
+ {
+  "en": "4.The ctx passed to db.BeginTx is cancelled mid-transaction. What happens?",
+  "ar": " 4.\n<span>يُلغى الـ ctx المُمرَّر لـ db.BeginTx في منتصف المعاملة. ماذا يحدث؟</span> "
+ },
+ {
+  "en": "The transaction is rolled back automatically — uncommitted work is discarded",
+  "ar": " <span>تُتراجَع المعاملة تلقائيًا — يُهمَل العمل غير الملتزَم</span> "
+ },
+ {
+  "en": "It commits what ran so far",
+  "ar": " <span>تلتزم ما عمل حتى الآن</span> "
+ },
+ {
+  "en": "Nothing; the transaction continues",
+  "ar": " <span>لا شيء؛ تستمرّ المعاملة</span> "
+ },
+ {
+  "en": "The connection leaks",
+  "ar": " <span>يتسرّب الاتصال</span> "
+ },
+ {
+  "en": "BeginTx binds the transaction to the context. If that context is cancelled or times out before Commit, database/sql rolls the transaction back and releases its connection. This is what makes in-flight work unwind cleanly during request cancellation or graceful shutdown.",
+  "ar": "<span>يربط BeginTx المعاملة بالـ context. وإن أُلغي ذلك الـ context أو انتهت مهلته قبل Commit، يتراجع database/sql عن المعاملة ويُحرِّر اتصالها. وهذا ما يجعل العمل الجاري ينفكّ بنظافة أثناء إلغاء الطلب أو الإغلاق السلس.</span>"
+ },
+ {
+  "en": "5.Why must you keep a transaction short and avoid slow work between Begin and Commit?",
+  "ar": " 5.\n<span>لماذا يجب أن تُبقي المعاملة قصيرة وتتجنّب العمل البطيء بين Begin و Commit؟</span> "
+ },
+ {
+  "en": "An open transaction pins a pool connection and holds row locks, so slow work between Begin and Commit blocks other transactions and can cause deadlocks/pool exhaustion",
+  "ar": " <span>معاملة مفتوحة تثبّت اتصال مجمّع وتحتجز أقفال صفوف، فالعمل البطيء بين Begin و Commit يحجب معاملات أخرى وقد يسبّب جمودًا/استنزاف مجمّع</span> "
+ },
+ {
+  "en": "Long transactions are a compile error",
+  "ar": " <span>المعاملات الطويلة خطأ تصريف</span> "
+ },
+ {
+  "en": "Commit only works within one second",
+  "ar": " <span>Commit يعمل خلال ثانية واحدة فقط</span> "
+ },
+ {
+  "en": "The context expires after 100ms",
+  "ar": " <span>ينتهي الـ context بعد 100 مللي ثانية</span> "
+ },
+ {
+  "en": "Between Begin and Commit the transaction holds a connection (out of the pool) and database locks. Doing an HTTP call or heavy computation there blocks other writers, risks deadlocks, and can starve the pool. Gather data first, keep the Begin→Commit window tight, then commit.",
+  "ar": "<span>بين Begin و Commit تحتجز المعاملة اتصالًا (من المجمّع) وأقفال قاعدة بيانات. وإجراء نداء HTTP أو حساب ثقيل هناك يحجب كُتّابًا آخرين، ويخاطر بالجمود، وقد يجوّع المجمّع. اجمع البيانات أولًا، وأبقِ نافذة Begin→Commit ضيّقة، ثم التزم.</span>"
+ }
 ]

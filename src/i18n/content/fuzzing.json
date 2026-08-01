@@ -1,51 +1,198 @@
 [
-  "<span>🎲 تشبيه تقريبي</span>",
-  "الاختبار العاديّ يسأل <em>«هل يعمل للحالات التي فكّرت فيها؟»</em> أما الـ fuzzer فيسأل <em>«هل يعمل للحالات التي <strong>لم</strong> أفكّر فيها؟»</em> إنه قرد لا يكلّ على لوحة المفاتيح، يحشر مُدخلات مُحوَّرة في دالتك ويترقّب اللحظة التي تُحدِث فيها panic أو تكسر قاعدة أقسمت أنها صحيحة دائمًا. لا تقدّم الأجوبة — بل تقدّم <strong>خاصّية (property)</strong> يجب أن تصمد دائمًا.",
-  "هدف fuzz",
-  "وصل الـ fuzzing الأصليّ في <strong>Go 1.18</strong>. وهدف الـ fuzz هو <code>func FuzzXxx(f *testing.F)</code>: تبذره بـ <code>f.Add</code>، ثم تسلّم <code>f.Fuzz</code> دالةً يملأ الـ fuzzer وسائطها بقيم مُولَّدة. ويؤكّد الجسم <strong>خاصّية</strong>:",
-  "شغّله بـ <code>-fuzz</code>. وبدون تلك الراية، يشغّل <code>go test</code> مجموعة البذور كحالات عادية فحسب:",
-  "إن وجد مُدخلًا فاشلًا، يكتبه Go إلى <code>testdata/fuzz/FuzzReverse/</code> فيصبح الفشل اختبار انحدار دائمًا يُعاد تشغيله في كل مرّة:",
-  "ماذا يفعل الـ fuzzer",
-  "يأخذ الـ fuzzer بذورك، و<strong>يُحوِّرها</strong>، ويشغّل الجسم على كل نتيجة — مسترشدًا بتغطية الكود، فيوجّه نحو مُدخلات تبلغ فروعًا جديدة:",
-  "إليك الخاصّية تعمل على مُدخلات عيّنة في <code>main</code>، لترى <em>لماذا</em> يجب أن يصمد <code>Reverse(Reverse(s)) == s</code> دائمًا — وحرّر <code>Reverse</code> لتراه ينكسر:",
-  "<span>⚠️ يجب أن تطابق أنواع f.Add أنواع f.Fuzz بالضبط</span>",
-  "يجب أن تتراصف وسائط <code>f.Add</code> — عددًا وترتيبًا ونوعًا — مع معاملات دالة <code>f.Fuzz</code> (بعد <code>*testing.T</code> الأولى). فإن أخذت <code>f.Fuzz</code> القيم <code>(t *testing.T, in string, n int)</code>، فيجب أن تكون كل بذرة <code>f.Add(\"x\", 7)</code>. وعدم التطابق يفشل وقت التشغيل، لا وقت التصريف. ولاحظ أيضًا أن الـ fuzzing يدعم مجموعة ثابتة من أنواع الوسائط فقط (<code>string</code>، <code>[]byte</code>، الأنواع العددية، <code>bool</code>، <code>rune</code>/<code>byte</code>) — لا الـ structs الاعتباطية.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/table-driven-tests/\">الاختبارات الجدولية</a> — غطِّ الحالات التي <em>تعرفها</em>؛ وافحص بالـ fuzz ما لا تعرفه.",
-  "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — الـ <code>*testing.T</code> الذي يتلقّاه جسم <code>f.Fuzz</code>.",
-  "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — وضع <code>testing</code> الثالث، للسرعة لا للصحّة.",
-  "<a href=\"/fundamentals/errors/\">الثوابت بنمط الخواصّ</a> — الدورات (round-trips) و«لا panic أبدًا» هما خبز وملح خواصّ الـ fuzz.",
-  "التالي: قياس كم يعمل ذلك الكود فعلًا بسرعة — <a href=\"/stdlib/benchmarks/\">benchmarks</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يفعل الـ fuzzer فعلًا؟</span> ",
-  " <span>يولّد مُدخلات عشوائية/مُحوَّرة كثيرة ويشغّل جسم f.Fuzz على كلٍّ، باحثًا عن panics أو تأكيدات فاشلة</span> ",
-  " <span>يشغّل حالات اختبارك القائمة أسرع</span> ",
-  " <span>يعيد ترتيب دوال اختبارك عشوائيًا</span> ",
-  " <span>يقيس كم يستغرق كل اختبار</span> ",
-  "<span>يؤكّد هدف الـ fuzz خاصّيةً على مُدخل. ويُحوِّر الـ fuzzer مجموعة البذور لتوليد مُدخلات جديدة، عاملًا بإرشاد التغطية لبلوغ مسارات كود جديدة، ويُبلِغ بأي مُدخل يُحدِث panic أو يُطلِق t.Errorf/t.Fatalf.</span>",
-  " 2.\n<span>أي نوع من الفحص يصنع خاصّية fuzz جيّدة؟</span> ",
-  " <span>ثابت يجب أن يصمد لأي مُدخل، مثل Reverse(Reverse(s)) == s أو Decode(Encode(x)) == x</span> ",
-  " <span>فحص أن مُدخلًا واحدًا مكتوبًا يدويًا يساوي مُخرَجًا واحدًا بعينه</span> ",
-  " <span>طباعة المُدخل على الشاشة</span> ",
-  " <span>تأكيد أن الدالة لا تعيد خطأً أبدًا</span> ",
-  "<span>يتألّق الـ fuzzing على الخواصّ الكلّية — الدورات، والثبات (idempotence)، و'لا panic أبدًا'، والمُخرَج صالح دائمًا — لأنها تصمد لكل مُدخل قد يتخيّله الـ fuzzer. أما زوج مُدخل/مُخرَج ثابت واحد فمجرّد حالة جدولية عادية.</span>",
-  " 3.\n<span>فيمَ تُستعمل f.Add؟</span> ",
-  " <span>تبذر المجموعة بمُدخلات بداية يُحوِّر الـ fuzzer منها (ويشغّلها كحالات عادية أيضًا)</span> ",
-  " <span>تجمع عددين قيد الاختبار</span> ",
-  " <span>تسجّل هدف fuzz جديدًا</span> ",
-  " <span>تضبط عدد التكرارات</span> ",
-  "<span>توفّر f.Add مُدخلات بذور. ويشغّلها الـ fuzzer مباشرةً ويستعملها نقطة بداية للتحوير. والبذور الجيّدة (الحالات الحدّية، القيم الواقعية) تساعد الـ fuzzer على بلوغ الكود المهمّ أسرع. ويجب أن تطابق أنواع الوسائط بصمة دالة f.Fuzz.</span>",
-  " 4.\n<span>حين يجد الـ fuzzer مُدخلًا فاشلًا، ماذا يحدث له؟</span> ",
-  " <span>يُحفَظ في testdata/fuzz/&lt;FuzzName&gt;/ ويصبح حالة انحدار دائمة يعيد `go test` العاديّ تشغيلها</span> ",
-  " <span>يُطبَع مرّة ويُنسى</span> ",
-  " <span>يُرسَل إليك بالبريد</span> ",
-  " <span>يحذف هدف الـ fuzz</span> ",
-  "<span>يُكتَب المُدخل المُعطِّل تحت testdata/fuzz/&lt;FuzzName&gt;/ (التزمه في git). وبعد ذلك، حتى تشغيلة `go test` عادية تعيد تشغيله كحالة عادية، فلا يستطيع العطب العودة بصمت بعد إصلاحه.</span>",
-  " 5.\n<span>لماذا تشغّل هدف fuzz بـ `go test` العاديّ (بلا -fuzz) في CI؟</span> ",
-  " <span>بلا -fuzz يشغّل مجموعة البذور والمُدخلات الفاشلة المحفوظة كاختبارات سريعة عادية فقط — مُبقيًا الانحدارات مُلتقَطة دون جلسة fuzzing مفتوحة</span> ",
-  " <span>يفحص بالـ fuzz إلى الأبد، وهو ما يريده CI</span> ",
-  " <span>لا يفعل شيئًا مفيدًا</span> ",
-  " <span>يصرّف الهدف فقط</span> ",
-  "<span>يعمل `-fuzz` حتى توقفه، فهو ليس لـ CI العاديّ. ويشغّل `go test` العاديّ بذور f.Add إضافةً إلى كل ما في testdata/fuzz كحالات حتمية سريعة — فتحرس المجموعة والإخفاقات السابقة الكود في كل تشغيلة. وجدوِل الـ fuzzing الحقيقي على حدة.</span>"
+ {
+  "en": "🎲 Analogy",
+  "ar": "<span>🎲 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A normal test asks “does it work for the cases I thought of?” A fuzzer asks “does it work for the cases I didn’t?” It’s a tireless monkey at the keyboard, mashing mutated inputs into your function and watching for the moment it panics or breaks a rule you swore was always true. You don’t supply answers — you supply a property that must always hold.",
+  "ar": "الاختبار العاديّ يسأل <em>«هل يعمل للحالات التي فكّرت فيها؟»</em> أما الـ fuzzer فيسأل <em>«هل يعمل للحالات التي <strong>لم</strong> أفكّر فيها؟»</em> إنه قرد لا يكلّ على لوحة المفاتيح، يحشر مُدخلات مُحوَّرة في دالتك ويترقّب اللحظة التي تُحدِث فيها panic أو تكسر قاعدة أقسمت أنها صحيحة دائمًا. لا تقدّم الأجوبة — بل تقدّم <strong>خاصّية (property)</strong> يجب أن تصمد دائمًا."
+ },
+ {
+  "en": "A fuzz target",
+  "ar": "هدف fuzz"
+ },
+ {
+  "en": "Native fuzzing arrived in Go 1.18. A fuzz target is func FuzzXxx(f *testing.F): you seed it with f.Add, then hand f.Fuzz a function whose arguments the fuzzer fills with generated values. The body asserts a property:",
+  "ar": "وصل الـ fuzzing الأصليّ في <strong>Go 1.18</strong>. وهدف الـ fuzz هو <code>func FuzzXxx(f *testing.F)</code>: تبذره بـ <code>f.Add</code>، ثم تسلّم <code>f.Fuzz</code> دالةً يملأ الـ fuzzer وسائطها بقيم مُولَّدة. ويؤكّد الجسم <strong>خاصّية</strong>:"
+ },
+ {
+  "en": "Run it with -fuzz. Without that flag, go test just runs the seed corpus as ordinary cases:",
+  "ar": "شغّله بـ <code>-fuzz</code>. وبدون تلك الراية، يشغّل <code>go test</code> مجموعة البذور كحالات عادية فحسب:"
+ },
+ {
+  "en": "If it finds a failing input, Go writes it to testdata/fuzz/FuzzReverse/ so the failure becomes a permanent regression test that reruns every time:",
+  "ar": "إن وجد مُدخلًا فاشلًا، يكتبه Go إلى <code>testdata/fuzz/FuzzReverse/</code> فيصبح الفشل اختبار انحدار دائمًا يُعاد تشغيله في كل مرّة:"
+ },
+ {
+  "en": "What the fuzzer does",
+  "ar": "ماذا يفعل الـ fuzzer"
+ },
+ {
+  "en": "The fuzzer takes your seeds, mutates them, and runs the body on each result — guided by code coverage, so it steers toward inputs that reach new branches:",
+  "ar": "يأخذ الـ fuzzer بذورك، و<strong>يُحوِّرها</strong>، ويشغّل الجسم على كل نتيجة — مسترشدًا بتغطية الكود، فيوجّه نحو مُدخلات تبلغ فروعًا جديدة:"
+ },
+ {
+  "en": "Here’s the property running over sample inputs in main, so you can see why Reverse(Reverse(s)) == s should always hold — and edit Reverse to watch it break:",
+  "ar": "إليك الخاصّية تعمل على مُدخلات عيّنة في <code>main</code>، لترى <em>لماذا</em> يجب أن يصمد <code>Reverse(Reverse(s)) == s</code> دائمًا — وحرّر <code>Reverse</code> لتراه ينكسر:"
+ },
+ {
+  "en": "⚠️ f.Add types must match f.Fuzz exactly",
+  "ar": "<span>⚠️ يجب أن تطابق أنواع f.Add أنواع f.Fuzz بالضبط</span>"
+ },
+ {
+  "en": "The arguments to f.Add must line up — in count, order, and type — with the parameters of the f.Fuzz function (after the leading *testing.T). If f.Fuzz takes (t *testing.T, in string, n int), every seed must be f.Add(\"x\", 7). A mismatch fails at runtime, not compile time. Also note fuzzing only supports a fixed set of argument types (string, []byte, the numeric types, bool, rune/byte) — not arbitrary structs.",
+  "ar": "يجب أن تتراصف وسائط <code>f.Add</code> — عددًا وترتيبًا ونوعًا — مع معاملات دالة <code>f.Fuzz</code> (بعد <code>*testing.T</code> الأولى). فإن أخذت <code>f.Fuzz</code> القيم <code>(t *testing.T, in string, n int)</code>، فيجب أن تكون كل بذرة <code>f.Add(\"x\", 7)</code>. وعدم التطابق يفشل وقت التشغيل، لا وقت التصريف. ولاحظ أيضًا أن الـ fuzzing يدعم مجموعة ثابتة من أنواع الوسائط فقط (<code>string</code>، <code>[]byte</code>، الأنواع العددية، <code>bool</code>، <code>rune</code>/<code>byte</code>) — لا الـ structs الاعتباطية."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "table-driven tests — cover the cases you know; fuzz the ones you don’t.",
+  "ar": "<a href=\"/stdlib/table-driven-tests/\">الاختبارات الجدولية</a> — غطِّ الحالات التي <em>تعرفها</em>؛ وافحص بالـ fuzz ما لا تعرفه."
+ },
+ {
+  "en": "testing basics — the *testing.T your f.Fuzz body receives.",
+  "ar": "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — الـ <code>*testing.T</code> الذي يتلقّاه جسم <code>f.Fuzz</code>."
+ },
+ {
+  "en": "benchmarks — the third testing mode, for speed rather than correctness.",
+  "ar": "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — وضع <code>testing</code> الثالث، للسرعة لا للصحّة."
+ },
+ {
+  "en": "property-style invariants — round-trips and “never panics” are the bread and butter of fuzz properties.",
+  "ar": "<a href=\"/fundamentals/errors/\">الثوابت بنمط الخواصّ</a> — الدورات (round-trips) و«لا panic أبدًا» هما خبز وملح خواصّ الـ fuzz."
+ },
+ {
+  "en": "Next: measuring how fast that code actually runs — benchmarks.",
+  "ar": "التالي: قياس كم يعمل ذلك الكود فعلًا بسرعة — <a href=\"/stdlib/benchmarks/\">benchmarks</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does a fuzzer actually do?",
+  "ar": " 1.\n<span>ماذا يفعل الـ fuzzer فعلًا؟</span> "
+ },
+ {
+  "en": "Generates many random/mutated inputs and runs your f.Fuzz body on each, looking for panics or failed assertions",
+  "ar": " <span>يولّد مُدخلات عشوائية/مُحوَّرة كثيرة ويشغّل جسم f.Fuzz على كلٍّ، باحثًا عن panics أو تأكيدات فاشلة</span> "
+ },
+ {
+  "en": "Runs your existing test cases faster",
+  "ar": " <span>يشغّل حالات اختبارك القائمة أسرع</span> "
+ },
+ {
+  "en": "Randomly reorders your test functions",
+  "ar": " <span>يعيد ترتيب دوال اختبارك عشوائيًا</span> "
+ },
+ {
+  "en": "Measures how long each test takes",
+  "ar": " <span>يقيس كم يستغرق كل اختبار</span> "
+ },
+ {
+  "en": "A fuzz target asserts a property over an input. The fuzzer mutates the seed corpus to generate new inputs, running coverage-guided to reach new code paths, and reports any input that panics or trips a t.Errorf/t.Fatalf.",
+  "ar": "<span>يؤكّد هدف الـ fuzz خاصّيةً على مُدخل. ويُحوِّر الـ fuzzer مجموعة البذور لتوليد مُدخلات جديدة، عاملًا بإرشاد التغطية لبلوغ مسارات كود جديدة، ويُبلِغ بأي مُدخل يُحدِث panic أو يُطلِق t.Errorf/t.Fatalf.</span>"
+ },
+ {
+  "en": "2.What kind of check makes a good fuzz property?",
+  "ar": " 2.\n<span>أي نوع من الفحص يصنع خاصّية fuzz جيّدة؟</span> "
+ },
+ {
+  "en": "An invariant that must hold for ANY input, like Reverse(Reverse(s)) == s or Decode(Encode(x)) == x",
+  "ar": " <span>ثابت يجب أن يصمد لأي مُدخل، مثل Reverse(Reverse(s)) == s أو Decode(Encode(x)) == x</span> "
+ },
+ {
+  "en": "Checking one specific hand-written input equals one specific output",
+  "ar": " <span>فحص أن مُدخلًا واحدًا مكتوبًا يدويًا يساوي مُخرَجًا واحدًا بعينه</span> "
+ },
+ {
+  "en": "Printing the input to the screen",
+  "ar": " <span>طباعة المُدخل على الشاشة</span> "
+ },
+ {
+  "en": "Asserting the function never returns an error",
+  "ar": " <span>تأكيد أن الدالة لا تعيد خطأً أبدًا</span> "
+ },
+ {
+  "en": "Fuzzing shines on universal properties — round-trips, idempotence, 'never panics', output always valid — because they hold for every input the fuzzer can dream up. A single fixed input/output pair is just a normal table case.",
+  "ar": "<span>يتألّق الـ fuzzing على الخواصّ الكلّية — الدورات، والثبات (idempotence)، و'لا panic أبدًا'، والمُخرَج صالح دائمًا — لأنها تصمد لكل مُدخل قد يتخيّله الـ fuzzer. أما زوج مُدخل/مُخرَج ثابت واحد فمجرّد حالة جدولية عادية.</span>"
+ },
+ {
+  "en": "3.What is f.Add used for?",
+  "ar": " 3.\n<span>فيمَ تُستعمل f.Add؟</span> "
+ },
+ {
+  "en": "Seeds the corpus with starting inputs the fuzzer mutates from (and runs as regular cases too)",
+  "ar": " <span>تبذر المجموعة بمُدخلات بداية يُحوِّر الـ fuzzer منها (ويشغّلها كحالات عادية أيضًا)</span> "
+ },
+ {
+  "en": "Adds two numbers under test",
+  "ar": " <span>تجمع عددين قيد الاختبار</span> "
+ },
+ {
+  "en": "Registers a new fuzz target",
+  "ar": " <span>تسجّل هدف fuzz جديدًا</span> "
+ },
+ {
+  "en": "Sets the number of iterations",
+  "ar": " <span>تضبط عدد التكرارات</span> "
+ },
+ {
+  "en": "f.Add provides seed inputs. The fuzzer runs them directly and uses them as a starting point for mutation. Good seeds (edge cases, realistic values) help the fuzzer reach interesting code faster. The arg types must match the f.Fuzz function signature.",
+  "ar": "<span>توفّر f.Add مُدخلات بذور. ويشغّلها الـ fuzzer مباشرةً ويستعملها نقطة بداية للتحوير. والبذور الجيّدة (الحالات الحدّية، القيم الواقعية) تساعد الـ fuzzer على بلوغ الكود المهمّ أسرع. ويجب أن تطابق أنواع الوسائط بصمة دالة f.Fuzz.</span>"
+ },
+ {
+  "en": "4.When the fuzzer finds a failing input, what happens to it?",
+  "ar": " 4.\n<span>حين يجد الـ fuzzer مُدخلًا فاشلًا، ماذا يحدث له؟</span> "
+ },
+ {
+  "en": "It's saved to testdata/fuzz/<FuzzName>/ and becomes a permanent regression case that plain `go test` reruns",
+  "ar": " <span>يُحفَظ في testdata/fuzz/&lt;FuzzName&gt;/ ويصبح حالة انحدار دائمة يعيد `go test` العاديّ تشغيلها</span> "
+ },
+ {
+  "en": "It's printed once and forgotten",
+  "ar": " <span>يُطبَع مرّة ويُنسى</span> "
+ },
+ {
+  "en": "It's emailed to you",
+  "ar": " <span>يُرسَل إليك بالبريد</span> "
+ },
+ {
+  "en": "It deletes the fuzz target",
+  "ar": " <span>يحذف هدف الـ fuzz</span> "
+ },
+ {
+  "en": "A crashing input is written under testdata/fuzz/<FuzzName>/ (commit it). After that, even a normal `go test` run replays it as a regular case, so the bug can't silently come back once fixed.",
+  "ar": "<span>يُكتَب المُدخل المُعطِّل تحت testdata/fuzz/&lt;FuzzName&gt;/ (التزمه في git). وبعد ذلك، حتى تشغيلة `go test` عادية تعيد تشغيله كحالة عادية، فلا يستطيع العطب العودة بصمت بعد إصلاحه.</span>"
+ },
+ {
+  "en": "5.Why run a fuzz target with plain `go test` (no -fuzz) in CI?",
+  "ar": " 5.\n<span>لماذا تشغّل هدف fuzz بـ `go test` العاديّ (بلا -fuzz) في CI؟</span> "
+ },
+ {
+  "en": "Without -fuzz it just runs the seed corpus and saved failing inputs as ordinary fast tests — keeping regressions caught without an open-ended fuzzing session",
+  "ar": " <span>بلا -fuzz يشغّل مجموعة البذور والمُدخلات الفاشلة المحفوظة كاختبارات سريعة عادية فقط — مُبقيًا الانحدارات مُلتقَطة دون جلسة fuzzing مفتوحة</span> "
+ },
+ {
+  "en": "It fuzzes forever, which is what CI wants",
+  "ar": " <span>يفحص بالـ fuzz إلى الأبد، وهو ما يريده CI</span> "
+ },
+ {
+  "en": "It does nothing useful",
+  "ar": " <span>لا يفعل شيئًا مفيدًا</span> "
+ },
+ {
+  "en": "It only compiles the target",
+  "ar": " <span>يصرّف الهدف فقط</span> "
+ },
+ {
+  "en": "`-fuzz` runs until you stop it, so it's not for normal CI. Plain `go test` executes the f.Add seeds plus everything in testdata/fuzz as quick deterministic cases — so the corpus and past failures guard the code on every run. Schedule real fuzzing separately.",
+  "ar": "<span>يعمل `-fuzz` حتى توقفه، فهو ليس لـ CI العاديّ. ويشغّل `go test` العاديّ بذور f.Add إضافةً إلى كل ما في testdata/fuzz كحالات حتمية سريعة — فتحرس المجموعة والإخفاقات السابقة الكود في كل تشغيلة. وجدوِل الـ fuzzing الحقيقي على حدة.</span>"
+ }
 ]

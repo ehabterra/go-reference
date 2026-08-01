@@ -1,1 +1,202 @@
-["<span>🏢 تشبيه</span>","تخيّل كل موظّفٍ في شركةٍ له مساعدٌ شخصيّ يجلس بجانبه، يتولّى كل مكالماته — يتحقّق ممّن على الخطّ (mTLS)، ويُعيد الاتّصال إن انقطع (إعادات المحاولة)، ويقفل إن طال الرنين (المهلات)، ويسجّل كل مكالمة (الرصد)، ويوجّه بعض المكالمات للمكتب الجديد (تقسيم المرور). الموظّفون (خدماتك) «يجرون مكالمة» فحسب؛ والمساعدون (الحاويات الجانبية) يقومون بالعمل الشامل، كلّه منسَّقٌ من مكتبٍ رئيس واحد (مستوى التحكّم). تلك شبكة الخدمات — ذكاء التواصل يعيش بجوار كل خدمة، لا داخلها.","ما الذي تُخرِجه الشبكة من كودك","في نظام <a href=\"/cloud/microservices-basics/\">خدماتٍ مصغّرة</a>، كل خدمةٍ تحتاج السباكة الشاملة نفسها للتحدّث مع الأخرى: <strong>إعادات المحاولة، والمهلات، وموازنة الحِمل، وTLS المتبادل، وتوجيه المرور، والقياس عن بُعد</strong>. و<strong>شبكة الخدمات</strong> (Istio، Linkerd) توفّر هذه كطبقة بنيةٍ تحتية كي لا يُعيد التطبيق تنفيذها.","معظم الشبكات تستعمل نمط <strong>الحاوية الجانبية (sidecar)</strong>: وكيلٌ (غالبًا Envoy) يعمل بجوار كل نسخة خدمة ويعترض كل مرورها بشفافية. ومستوى تحكّمٍ مركزيّ يُعِدّ كل حاوية جانبية، فتغيّر مهلةً أو قسمة كناريّ <em>مركزيًّا</em> دون لمس التطبيقات أو إعادة نشرها.","شاهِده: فكرة الحاوية الجانبية، مصغّرةً","الحاوية الجانبية مفاهيميًّا غلافٌ يضيف إعادات محاولة/مهلات حول نداءٍ يجريه التطبيق «بسذاجة». وهذا النموذج داخل-العملية يُظهِر الشكل — التطبيق ينادي <code>Get</code>، غير مدرِكٍ أن الوكيل يطبّق سياسة. وهذا يعمل هنا:","التطبيق فيه <em>صفر</em> كود مرونة — الحاوية الجانبية توفّره. وشبكةٌ حقيقية تفعل هذا في طبقة الشبكة (فيعمل لأيّ لغة) وتضيف mTLS والتوجيه والقياس عن بُعد بالطريقة الشفافة نفسها.","<span>🐹 Go تستطيع المرونة في-الكود — قرّر أين الخطّ</span>","مكتبة Go القياسية تعطيك أصلًا لبِنات ما توفّره الشبكة لكل نداء: مهل <code>context</code> لـ<a href=\"/cloud/resilience-patterns/\">المهلات</a>، وحلقات إعادة-محاولةٍ بتراجع، و<code>crypto/tls</code> للتشفير، وتجميع اتّصالاتٍ في <code>http.Transport</code>. ولـ<strong>بضع</strong> خدمات Go، فعلُ هذا في مكتبةٍ داخلية مشتركة غالبًا أبسط وأقلّ عبئًا من تشغيل شبكة. والشبكة تفوز حين تملك خدماتٍ <strong>كثيرة</strong> (خصوصًا متعدّدة اللغات)، أو تريد تغيير السياسة مركزيًّا دون إعادة نشر، أو تحتاج mTLS وقياسًا موحَّدًا عبر الأسطول. القاعدة العامّة: ابدأ بمرونةٍ في-الكود (<a href=\"/cloud/grpc-and-service-comms/\">معترِضات gRPC</a> مكانٌ رائع لها)، وتبنَّ شبكةً حين يجعل حجم الأسطول أو انعدام-الثقة صيانةَ كل خدمةٍ الكلفةَ الأكبر.","<span>⚠️ الشبكة نظامٌ موزَّع تشغّله الآن أيضًا</span>","نموذج الحاوية الجانبية ليس مجّانيًّا: وكيلٌ إضافيّ بجوار كل حِمل يضيف <strong>كُمونًا لكل قفزة</strong> و<strong>عبء معالِج/ذاكرة</strong>، ومستوى التحكّم نظامٌ معقّد آخر تشغّله وترقّيه وتصحّحه (الآن قد يكون انقطاعك في الشبكة، لا في كودك). وللأنظمة الصغيرة هذا التعقيد عادةً يفوق العائد — لا تتبنَّ شبكةً لثلاث خدمات. وأيضًا: الشبكة تتولّى مرونة <em>النقل</em>، لا صحّة <em>العمل</em> — تستطيع إعادة طلب، لكن جعلَ إعادات المحاولة آمنة لا يزال يتطلّب <a href=\"/cloud/the-outbox-pattern/\">الخمول (idempotency)</a> في معالِجاتك. والتصاميم الأحدث بلا-حاوية-جانبية / لكل-عقدة (ambient) تهدف لقصّ العبء.","انظر أيضًا","<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — المهلات/إعادات المحاولة/قواطع الدارة التي تطبّقها الشبكة (وتستطيع فعلها في-الكود).","<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — المعترِضات هي البديل في-الكود للشواغل الشاملة.","<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة</a> — المعمارية التي تدعمها الشبكة.","<a href=\"https://istio.io/\">Istio</a> و<a href=\"https://linkerd.io/\">Linkerd</a> — شبكتا الخدمات الرئيستان.","التالي: تشغيل دوالّ Go دون إدارة خوادم إطلاقًا — <a href=\"/cloud/serverless-go/\">Go بلا خوادم</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما شبكة الخدمات؟</span> "," <span>طبقة بنيةٍ تحتية مخصّصة تتولّى تواصل خدمة-لخدمة — عادةً عبر وكلاء جانبيّين — موفّرةً إدارة المرور والأمن (mTLS) والرصد دون تغيير كود التطبيق</span> "," <span>شبكةٌ من الخوادم الفيزيائية</span> "," <span>طوبولوجيا نسخ قاعدة بيانات</span> "," <span>إطار واجهة أماميّة</span> ","<span>شبكة الخدمات طبقة بنيةٍ تحتية لمرور خدمة-لخدمة. تُخرِج الشواغل الشاملة — إعادات المحاولة، والمهلات، وموازنة الحِمل، وTLS المتبادل، وتقسيم المرور، والقياس عن بُعد — من كل تطبيق إلى وكلاء يجلسون بجوار خدماتك. تطبيقك يجري نداءً عاديًّا لخدمةٍ أخرى؛ والشبكة تعترضه وتطبّق السياسات. أمثلة: Istio، Linkerd.</span>"," 2.\n<span>ما نمط «الحاوية الجانبية (sidecar)» الذي تستعمله معظم الشبكات؟</span> "," <span>حاوية وكيلٍ تُنشَر بجوار كل نسخة خدمة وتعترض كل مرورها الوارد/الصادر، مطبّقةً سياسات الشبكة بشفافية</span> "," <span>نسخة احتياطية من الخدمة</span> "," <span>قاعدة بياناتٍ ثانية لكل خدمة</span> "," <span>أداة سطر أوامرٍ تُشغَّل أثناء النشر</span> ","<span>الحاوية الجانبية حاويةٌ مساعِدة تعمل في الحُجَيرة نفسها مع خدمتك وتعترض مرور شبكتها (عبر قواعد iptables أو eBPF). كل الطلبات داخلًا وخارجًا تتدفّق عبر وكيل الحاوية الجانبية (مثلًا Envoy)، الذي يطبّق بشفافية إعادات المحاولة والمهلات وmTLS والتوجيه — فكود التطبيق غير متغيّر وغير مدرِك. ومستوى تحكّم الشبكة يُعِدّ كل الحاويات الجانبية مركزيًّا. (بعض الشبكات الأحدث تستعمل وكيلًا لكل-عقدة بدل لكل-حُجَيرة لقصّ العبء.)</span>"," 3.\n<span>ماذا يوفّر TLS المتبادل (mTLS) للشبكة وهو صعبٌ لكل خدمة؟</span> "," <span>تشفيرًا تلقائيًّا موحَّدًا وكذلك التحقّق من هويّة كلا طرفَي كل نداء خدمة-لخدمة، مع إصدار/تدوير الشهادات تتولّاه الشبكة</span> "," <span>شبكةً أسرع</span> "," <span>طريقةً لتخطّي المصادقة كليًّا</span> "," <span>تشفير طرف العميل فقط</span> ","<span>mTLS يشفّر المرور ويصادِق كلا النظيرَين (كلٌّ يقدّم شهادةً تُثبِت هويّته)، مانحًا أمن خدمة-لخدمة بانعدام-ثقة. وفعلُ هذا يدويًّا في كل خدمة — إصدار الشهادات وتوزيعها وتدويرها والتحقّق منها باتّساق — مملٌّ وعرضةٌ للخطأ. والشبكة تُؤتمِت دورة حياة PKI كاملةً وتفرض mTLS بانتظامٍ عبر الأسطول، فـ«يجوز للخدمة A نداء الخدمة B» يصير سياسةً مبنية على الهويّة لا على ثقة موقع-الشبكة.</span>"," 4.\n<span>بما أن Go لديها أصلًا مهلات وإعادات محاولة وTLS في المكتبة القياسية، لماذا قد يتبنّى فريقٌ شبكةً مع ذلك؟</span> "," <span>لنيل تلك السلوكيّات بانتظامٍ عبر خدماتٍ كثيرة (بما فيها بلغاتٍ أخرى)، قابلةً للإعداد والرصد مركزيًّا، دون إعادة تنفيذها وصيانتها في كل قاعدة كود</span> "," <span>لأن net/http في Go لا تستطيع المهلات</span> "," <span>لأن الشبكة تجعل Go تعمل أسرع</span> "," <span>لأن Go لا تستطيع النداءات الصادرة</span> ","<span>خدمة Go واحدة تستطيع قطعًا المهلات وإعادات المحاولة بتراجع وTLS بنفسها (وينبغي على مستوى المكتبة). وقيمة الشبكة تظهر على مقياس الأسطول: فرض سياسةٍ متّسقة عبر عشرات الخدمات وعدّة لغات، وتغيير مهلةٍ أو قاعدة طرحٍ مركزيًّا دون إعادة نشر التطبيقات، ونيل قياسٍ موحَّد للإشارات الذهبية وmTLS في كل مكانٍ مجّانًا. ولحفنة خدمات Go، المرونة في-الكود قد تكون أبسط؛ والشبكة تكسب قيمتها مع ممتلكاتٍ متعدّدة اللغات كبيرة المقياس.</span>"," 5.\n<span>ما العيب الرئيس لشبكة الخدمات؟</span> "," <span>تعقيدٌ تشغيليّ كبير وكُمونٌ/عبء موارد مضاف من قفزات الوكيل الإضافية — وهي غالبًا مبالَغٌ فيها للأنظمة الصغيرة</span> "," <span>تجعل الخدمات مستحيلة النشر</span> "," <span>تزيل كل الرصد</span> "," <span>تعمل بلغة برمجةٍ واحدة فقط</span> ","<span>الشبكة نظامٌ موزَّع كبير بذاتها: مستوى تحكّمٍ زائد وكيلٌ بجوار كل حِمل. وذلك يضيف عبئًا تشغيليًّا (شيءٌ آخر تشغّله وترقّيه وتصحّحه)، وكُمونًا لكل قفزة، وعبء معالِج/ذاكرة للحاويات الجانبية. ولعددٍ صغير من الخدمات، هذا التعقيد عادةً يفوق الفائدة — ابدأ بمرونةٍ في-الكود وتبنَّ شبكةً فقط حين يبرّر حجم الأسطول أو احتياجات تعدّد-اللغات أو متطلّبات انعدام-الثقة ذلك. والتصاميم الأحدث بلا-حاوية-جانبية/لكل-عقدة تهدف لتقليل العبء.</span>"]
+[
+ {
+  "en": "🏢 Analogy",
+  "ar": "<span>🏢 تشبيه</span>"
+ },
+ {
+  "en": "Imagine every employee in a company having their own personal assistant who sits beside them, handles all their calls — verifying who’s on the line (mTLS), redialing if it drops (retries), hanging up if it rings too long (timeouts), logging every call (observability), and routing some calls to the new office (traffic splitting). The employees (your services) just “make a call”; the assistants (sidecars) do the cross-cutting work, all coordinated by one head office (the control plane). That’s a service mesh — the communication smarts live beside each service, not inside it.",
+  "ar": "تخيّل كل موظّفٍ في شركةٍ له مساعدٌ شخصيّ يجلس بجانبه، يتولّى كل مكالماته — يتحقّق ممّن على الخطّ (mTLS)، ويُعيد الاتّصال إن انقطع (إعادات المحاولة)، ويقفل إن طال الرنين (المهلات)، ويسجّل كل مكالمة (الرصد)، ويوجّه بعض المكالمات للمكتب الجديد (تقسيم المرور). الموظّفون (خدماتك) «يجرون مكالمة» فحسب؛ والمساعدون (الحاويات الجانبية) يقومون بالعمل الشامل، كلّه منسَّقٌ من مكتبٍ رئيس واحد (مستوى التحكّم). تلك شبكة الخدمات — ذكاء التواصل يعيش بجوار كل خدمة، لا داخلها."
+ },
+ {
+  "en": "What a mesh moves out of your code",
+  "ar": "ما الذي تُخرِجه الشبكة من كودك"
+ },
+ {
+  "en": "In a microservices system, every service needs the same cross-cutting plumbing for talking to others: retries, timeouts, load balancing, mutual TLS, traffic routing, and telemetry. A service mesh (Istio, Linkerd) provides these as an infrastructure layer so the application doesn’t re-implement them.",
+  "ar": "في نظام <a href=\"/cloud/microservices-basics/\">خدماتٍ مصغّرة</a>، كل خدمةٍ تحتاج السباكة الشاملة نفسها للتحدّث مع الأخرى: <strong>إعادات المحاولة، والمهلات، وموازنة الحِمل، وTLS المتبادل، وتوجيه المرور، والقياس عن بُعد</strong>. و<strong>شبكة الخدمات</strong> (Istio، Linkerd) توفّر هذه كطبقة بنيةٍ تحتية كي لا يُعيد التطبيق تنفيذها."
+ },
+ {
+  "en": "Most meshes use the sidecar pattern: a proxy (often Envoy) runs beside each service instance and transparently intercepts all its traffic. A central control plane configures every sidecar, so you change a timeout or a canary split centrally without touching or redeploying the apps.",
+  "ar": "معظم الشبكات تستعمل نمط <strong>الحاوية الجانبية (sidecar)</strong>: وكيلٌ (غالبًا Envoy) يعمل بجوار كل نسخة خدمة ويعترض كل مرورها بشفافية. ومستوى تحكّمٍ مركزيّ يُعِدّ كل حاوية جانبية، فتغيّر مهلةً أو قسمة كناريّ <em>مركزيًّا</em> دون لمس التطبيقات أو إعادة نشرها."
+ },
+ {
+  "en": "See it: the sidecar idea, in miniature",
+  "ar": "شاهِده: فكرة الحاوية الجانبية، مصغّرةً"
+ },
+ {
+  "en": "A sidecar is conceptually a wrapper that adds retries/timeouts around a call the app makes “plainly.” This in-process model shows the shape — the app calls Get, unaware the proxy is applying policy. This runs here:",
+  "ar": "الحاوية الجانبية مفاهيميًّا غلافٌ يضيف إعادات محاولة/مهلات حول نداءٍ يجريه التطبيق «بسذاجة». وهذا النموذج داخل-العملية يُظهِر الشكل — التطبيق ينادي <code>Get</code>، غير مدرِكٍ أن الوكيل يطبّق سياسة. وهذا يعمل هنا:"
+ },
+ {
+  "en": "The application has zero resilience code — the sidecar supplies it. A real mesh does this at the network layer (so it works for any language) and adds mTLS, routing, and telemetry the same transparent way.",
+  "ar": "التطبيق فيه <em>صفر</em> كود مرونة — الحاوية الجانبية توفّره. وشبكةٌ حقيقية تفعل هذا في طبقة الشبكة (فيعمل لأيّ لغة) وتضيف mTLS والتوجيه والقياس عن بُعد بالطريقة الشفافة نفسها."
+ },
+ {
+  "en": "🐹 Go can do resilience in-code — decide where the line is",
+  "ar": "<span>🐹 Go تستطيع المرونة في-الكود — قرّر أين الخطّ</span>"
+ },
+ {
+  "en": "Go’s stdlib already gives you the building blocks a mesh provides per-call: context deadlines for timeouts, retry-with-backoff loops, crypto/tls for encryption, and connection pooling in http.Transport. For a few Go services, doing this in a shared internal library is often simpler and lower-overhead than running a mesh. The mesh wins when you have many services (especially polyglot), want to change policy centrally without redeploys, or need fleet-wide mTLS and uniform telemetry. Rule of thumb: start with in-code resilience (gRPC interceptors are a great place for it), and adopt a mesh when fleet scale or zero-trust makes per-service maintenance the bigger cost.",
+  "ar": "مكتبة Go القياسية تعطيك أصلًا لبِنات ما توفّره الشبكة لكل نداء: مهل <code>context</code> لـ<a href=\"/cloud/resilience-patterns/\">المهلات</a>، وحلقات إعادة-محاولةٍ بتراجع، و<code>crypto/tls</code> للتشفير، وتجميع اتّصالاتٍ في <code>http.Transport</code>. ولـ<strong>بضع</strong> خدمات Go، فعلُ هذا في مكتبةٍ داخلية مشتركة غالبًا أبسط وأقلّ عبئًا من تشغيل شبكة. والشبكة تفوز حين تملك خدماتٍ <strong>كثيرة</strong> (خصوصًا متعدّدة اللغات)، أو تريد تغيير السياسة مركزيًّا دون إعادة نشر، أو تحتاج mTLS وقياسًا موحَّدًا عبر الأسطول. القاعدة العامّة: ابدأ بمرونةٍ في-الكود (<a href=\"/cloud/grpc-and-service-comms/\">معترِضات gRPC</a> مكانٌ رائع لها)، وتبنَّ شبكةً حين يجعل حجم الأسطول أو انعدام-الثقة صيانةَ كل خدمةٍ الكلفةَ الأكبر."
+ },
+ {
+  "en": "⚠️ A mesh is a distributed system you now also operate",
+  "ar": "<span>⚠️ الشبكة نظامٌ موزَّع تشغّله الآن أيضًا</span>"
+ },
+ {
+  "en": "The sidecar model isn’t free: an extra proxy beside every workload adds latency per hop and CPU/memory overhead, and the control plane is one more complex system to run, upgrade, and debug (now your outage might be in the mesh, not your code). For small systems this complexity usually outweighs the payoff — don’t adopt a mesh for three services. Also: the mesh handles transport resilience, not business correctness — it can retry a request, but making retries safe still requires idempotency in your handlers. Newer sidecar-less / per-node (ambient) designs aim to cut the overhead.",
+  "ar": "نموذج الحاوية الجانبية ليس مجّانيًّا: وكيلٌ إضافيّ بجوار كل حِمل يضيف <strong>كُمونًا لكل قفزة</strong> و<strong>عبء معالِج/ذاكرة</strong>، ومستوى التحكّم نظامٌ معقّد آخر تشغّله وترقّيه وتصحّحه (الآن قد يكون انقطاعك في الشبكة، لا في كودك). وللأنظمة الصغيرة هذا التعقيد عادةً يفوق العائد — لا تتبنَّ شبكةً لثلاث خدمات. وأيضًا: الشبكة تتولّى مرونة <em>النقل</em>، لا صحّة <em>العمل</em> — تستطيع إعادة طلب، لكن جعلَ إعادات المحاولة آمنة لا يزال يتطلّب <a href=\"/cloud/the-outbox-pattern/\">الخمول (idempotency)</a> في معالِجاتك. والتصاميم الأحدث بلا-حاوية-جانبية / لكل-عقدة (ambient) تهدف لقصّ العبء."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Resilience patterns — the timeouts/retries/circuit-breakers a mesh applies (and you can do in-code).",
+  "ar": "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — المهلات/إعادات المحاولة/قواطع الدارة التي تطبّقها الشبكة (وتستطيع فعلها في-الكود)."
+ },
+ {
+  "en": "gRPC & service communication — interceptors are the in-code alternative for cross-cutting concerns.",
+  "ar": "<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — المعترِضات هي البديل في-الكود للشواغل الشاملة."
+ },
+ {
+  "en": "Microservices basics — the architecture a mesh supports.",
+  "ar": "<a href=\"/cloud/microservices-basics/\">أساسيّات الخدمات المصغّرة</a> — المعمارية التي تدعمها الشبكة."
+ },
+ {
+  "en": "Istio & Linkerd — the major service meshes.",
+  "ar": "<a href=\"https://istio.io/\">Istio</a> و<a href=\"https://linkerd.io/\">Linkerd</a> — شبكتا الخدمات الرئيستان."
+ },
+ {
+  "en": "Next: running Go functions without managing servers at all — serverless Go.",
+  "ar": "التالي: تشغيل دوالّ Go دون إدارة خوادم إطلاقًا — <a href=\"/cloud/serverless-go/\">Go بلا خوادم</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is a service mesh?",
+  "ar": " 1.\n<span>ما شبكة الخدمات؟</span> "
+ },
+ {
+  "en": "A dedicated infrastructure layer that handles service-to-service communication — typically via sidecar proxies — providing traffic management, security (mTLS), and observability without changing app code",
+  "ar": " <span>طبقة بنيةٍ تحتية مخصّصة تتولّى تواصل خدمة-لخدمة — عادةً عبر وكلاء جانبيّين — موفّرةً إدارة المرور والأمن (mTLS) والرصد دون تغيير كود التطبيق</span> "
+ },
+ {
+  "en": "A mesh network of physical servers",
+  "ar": " <span>شبكةٌ من الخوادم الفيزيائية</span> "
+ },
+ {
+  "en": "A database replication topology",
+  "ar": " <span>طوبولوجيا نسخ قاعدة بيانات</span> "
+ },
+ {
+  "en": "A frontend UI framework",
+  "ar": " <span>إطار واجهة أماميّة</span> "
+ },
+ {
+  "en": "A service mesh is an infrastructure layer for service-to-service traffic. It moves cross-cutting concerns — retries, timeouts, load balancing, mutual TLS, traffic splitting, and telemetry — out of each application and into proxies that sit alongside your services. Your app just makes a normal call to another service; the mesh intercepts it and applies the policies. Examples: Istio, Linkerd.",
+  "ar": "<span>شبكة الخدمات طبقة بنيةٍ تحتية لمرور خدمة-لخدمة. تُخرِج الشواغل الشاملة — إعادات المحاولة، والمهلات، وموازنة الحِمل، وTLS المتبادل، وتقسيم المرور، والقياس عن بُعد — من كل تطبيق إلى وكلاء يجلسون بجوار خدماتك. تطبيقك يجري نداءً عاديًّا لخدمةٍ أخرى؛ والشبكة تعترضه وتطبّق السياسات. أمثلة: Istio، Linkerd.</span>"
+ },
+ {
+  "en": "2.What is the 'sidecar' pattern that most meshes use?",
+  "ar": " 2.\n<span>ما نمط «الحاوية الجانبية (sidecar)» الذي تستعمله معظم الشبكات؟</span> "
+ },
+ {
+  "en": "A proxy container deployed alongside each service instance that intercepts all its inbound/outbound traffic, applying mesh policies transparently",
+  "ar": " <span>حاوية وكيلٍ تُنشَر بجوار كل نسخة خدمة وتعترض كل مرورها الوارد/الصادر، مطبّقةً سياسات الشبكة بشفافية</span> "
+ },
+ {
+  "en": "A backup copy of the service",
+  "ar": " <span>نسخة احتياطية من الخدمة</span> "
+ },
+ {
+  "en": "A second database for each service",
+  "ar": " <span>قاعدة بياناتٍ ثانية لكل خدمة</span> "
+ },
+ {
+  "en": "A CLI tool run during deploys",
+  "ar": " <span>أداة سطر أوامرٍ تُشغَّل أثناء النشر</span> "
+ },
+ {
+  "en": "A sidecar is a helper container that runs in the same pod as your service and intercepts its network traffic (via iptables rules or eBPF). All requests in and out flow through the sidecar proxy (e.g. Envoy), which transparently applies retries, timeouts, mTLS, and routing — so the application code is unchanged and unaware. The mesh's control plane configures all the sidecars centrally. (Some newer meshes use a per-node proxy instead of per-pod to cut overhead.)",
+  "ar": "<span>الحاوية الجانبية حاويةٌ مساعِدة تعمل في الحُجَيرة نفسها مع خدمتك وتعترض مرور شبكتها (عبر قواعد iptables أو eBPF). كل الطلبات داخلًا وخارجًا تتدفّق عبر وكيل الحاوية الجانبية (مثلًا Envoy)، الذي يطبّق بشفافية إعادات المحاولة والمهلات وmTLS والتوجيه — فكود التطبيق غير متغيّر وغير مدرِك. ومستوى تحكّم الشبكة يُعِدّ كل الحاويات الجانبية مركزيًّا. (بعض الشبكات الأحدث تستعمل وكيلًا لكل-عقدة بدل لكل-حُجَيرة لقصّ العبء.)</span>"
+ },
+ {
+  "en": "3.What does a mesh's mutual TLS (mTLS) provide that's hard to do per-service?",
+  "ar": " 3.\n<span>ماذا يوفّر TLS المتبادل (mTLS) للشبكة وهو صعبٌ لكل خدمة؟</span> "
+ },
+ {
+  "en": "Automatic, uniform encryption AND identity verification of BOTH sides of every service-to-service call, with certificate issuance/rotation handled by the mesh",
+  "ar": " <span>تشفيرًا تلقائيًّا موحَّدًا وكذلك التحقّق من هويّة كلا طرفَي كل نداء خدمة-لخدمة، مع إصدار/تدوير الشهادات تتولّاه الشبكة</span> "
+ },
+ {
+  "en": "Faster networking",
+  "ar": " <span>شبكةً أسرع</span> "
+ },
+ {
+  "en": "A way to skip authentication entirely",
+  "ar": " <span>طريقةً لتخطّي المصادقة كليًّا</span> "
+ },
+ {
+  "en": "Encryption only of the client side",
+  "ar": " <span>تشفير طرف العميل فقط</span> "
+ },
+ {
+  "en": "mTLS encrypts traffic and authenticates both peers (each presents a certificate proving its identity), giving you zero-trust service-to-service security. Doing this by hand in every service — issuing, distributing, rotating, and validating certs consistently — is tedious and error-prone. A mesh automates the whole PKI lifecycle and enforces mTLS uniformly across the fleet, so 'service A may call service B' becomes an identity-based policy rather than network-location trust.",
+  "ar": "<span>mTLS يشفّر المرور ويصادِق كلا النظيرَين (كلٌّ يقدّم شهادةً تُثبِت هويّته)، مانحًا أمن خدمة-لخدمة بانعدام-ثقة. وفعلُ هذا يدويًّا في كل خدمة — إصدار الشهادات وتوزيعها وتدويرها والتحقّق منها باتّساق — مملٌّ وعرضةٌ للخطأ. والشبكة تُؤتمِت دورة حياة PKI كاملةً وتفرض mTLS بانتظامٍ عبر الأسطول، فـ«يجوز للخدمة A نداء الخدمة B» يصير سياسةً مبنية على الهويّة لا على ثقة موقع-الشبكة.</span>"
+ },
+ {
+  "en": "4.Since Go already has timeouts, retries, and TLS in the stdlib, why might a team still adopt a mesh?",
+  "ar": " 4.\n<span>بما أن Go لديها أصلًا مهلات وإعادات محاولة وTLS في المكتبة القياسية، لماذا قد يتبنّى فريقٌ شبكةً مع ذلك؟</span> "
+ },
+ {
+  "en": "To get those behaviors uniformly across many services (including ones in other languages), centrally configurable and observable, without re-implementing and maintaining them in each codebase",
+  "ar": " <span>لنيل تلك السلوكيّات بانتظامٍ عبر خدماتٍ كثيرة (بما فيها بلغاتٍ أخرى)، قابلةً للإعداد والرصد مركزيًّا، دون إعادة تنفيذها وصيانتها في كل قاعدة كود</span> "
+ },
+ {
+  "en": "Because Go's net/http can't do timeouts",
+  "ar": " <span>لأن net/http في Go لا تستطيع المهلات</span> "
+ },
+ {
+  "en": "Because a mesh makes Go run faster",
+  "ar": " <span>لأن الشبكة تجعل Go تعمل أسرع</span> "
+ },
+ {
+  "en": "Because Go can't make outbound calls",
+  "ar": " <span>لأن Go لا تستطيع النداءات الصادرة</span> "
+ },
+ {
+  "en": "A single Go service can absolutely do timeouts, retries with backoff, and TLS itself (and should at the library level). The mesh's value appears at fleet scale: enforcing consistent policy across dozens of services and multiple languages, changing a timeout or rollout rule centrally without redeploying apps, and getting uniform golden-signal telemetry and mTLS everywhere for free. For a handful of Go services, in-code resilience may be simpler; the mesh earns its keep with polyglot, large-scale estates.",
+  "ar": "<span>خدمة Go واحدة تستطيع قطعًا المهلات وإعادات المحاولة بتراجع وTLS بنفسها (وينبغي على مستوى المكتبة). وقيمة الشبكة تظهر على مقياس الأسطول: فرض سياسةٍ متّسقة عبر عشرات الخدمات وعدّة لغات، وتغيير مهلةٍ أو قاعدة طرحٍ مركزيًّا دون إعادة نشر التطبيقات، ونيل قياسٍ موحَّد للإشارات الذهبية وmTLS في كل مكانٍ مجّانًا. ولحفنة خدمات Go، المرونة في-الكود قد تكون أبسط؛ والشبكة تكسب قيمتها مع ممتلكاتٍ متعدّدة اللغات كبيرة المقياس.</span>"
+ },
+ {
+  "en": "5.What's the main downside of a service mesh?",
+  "ar": " 5.\n<span>ما العيب الرئيس لشبكة الخدمات؟</span> "
+ },
+ {
+  "en": "Significant operational complexity and added latency/resource overhead from the extra proxy hops — it's often overkill for small systems",
+  "ar": " <span>تعقيدٌ تشغيليّ كبير وكُمونٌ/عبء موارد مضاف من قفزات الوكيل الإضافية — وهي غالبًا مبالَغٌ فيها للأنظمة الصغيرة</span> "
+ },
+ {
+  "en": "It makes services impossible to deploy",
+  "ar": " <span>تجعل الخدمات مستحيلة النشر</span> "
+ },
+ {
+  "en": "It removes all observability",
+  "ar": " <span>تزيل كل الرصد</span> "
+ },
+ {
+  "en": "It only works with one programming language",
+  "ar": " <span>تعمل بلغة برمجةٍ واحدة فقط</span> "
+ },
+ {
+  "en": "A mesh is a substantial distributed system in its own right: a control plane plus a proxy next to every workload. That adds operational burden (another thing to run, upgrade, and debug), per-hop latency, and CPU/memory overhead for the sidecars. For a small number of services, this complexity usually outweighs the benefit — start with in-code resilience and adopt a mesh only when fleet size, polyglot needs, or zero-trust requirements justify it. Newer sidecar-less/per-node designs aim to reduce the overhead.",
+  "ar": "<span>الشبكة نظامٌ موزَّع كبير بذاتها: مستوى تحكّمٍ زائد وكيلٌ بجوار كل حِمل. وذلك يضيف عبئًا تشغيليًّا (شيءٌ آخر تشغّله وترقّيه وتصحّحه)، وكُمونًا لكل قفزة، وعبء معالِج/ذاكرة للحاويات الجانبية. ولعددٍ صغير من الخدمات، هذا التعقيد عادةً يفوق الفائدة — ابدأ بمرونةٍ في-الكود وتبنَّ شبكةً فقط حين يبرّر حجم الأسطول أو احتياجات تعدّد-اللغات أو متطلّبات انعدام-الثقة ذلك. والتصاميم الأحدث بلا-حاوية-جانبية/لكل-عقدة تهدف لتقليل العبء.</span>"
+ }
+]

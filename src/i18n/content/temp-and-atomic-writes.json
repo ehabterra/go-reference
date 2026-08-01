@@ -1,63 +1,246 @@
 [
-  "<span>📝 تشبيه تقريبي</span>",
-  "حين تحرّر مستندًا مهمًّا، لا تخربش فوق الأصل بالحبر — فإن قُوطِعت في المنتصف دمّرته. بل تكتب <em>نسخة نظيفة</em> على ورقة جديدة، وحين تكتمل فقط تبدّلها بالأصل بحركة واحدة. نمط اكتب-المؤقّت-ثم-أعِد-التسمية هو ذلك بالضبط: ابنِ الملفّ الجديد جانبًا، ثم <code>rename</code>ه إلى مكانه في تبديلة ذرّية واحدة. والقارئ يحصل دائمًا على مستند كامل — القديم أو الجديد، لا فوضى نصف-منجَزة أبدًا.",
-  "المشكلة: الكتابات في المكان ليست ذرّية",
-  "الطريقة البديهية لتحديث ملفّ —",
-  "— خطيرة لأي شيء تهتمّ به. <code>WriteFile</code> يبتر الملفّ <em>ثم</em> يكتب البايتات. فإن انهار البرنامج، أو فقدت الآلة الطاقة، أو أرسل أحدٌ <code>SIGKILL</code> بين تلك الخطوتين، فستبقى بـ <strong>ملفّ مبتور أو نصف-مكتوب</strong>، والمحتوى الجيّد السابق ذهب أصلًا. ملفّات الإعداد، والمخابئ، والحالة المحفوظة، وقواعد البيانات — كلها تحتاج أفضل.",
-  "النمط: اكتب إلى مؤقّت، ثم أعِد التسمية",
-  "الإصلاح يعتمد على ضمان واحد: <strong><code>rename()</code> ذرّيّ داخل نظام ملفّات.</strong> فإذن:",
-  "هذا يعمل على الملعب — يكتب ملفًّا مؤقّتًا في <em>المجلّد نفسه</em>، ثم يعيد تسميته فوق الهدف، ويثبت أن النتيجة سليمة:",
-  "حتى لو مات البرنامج مباشرةً بعد <code>CreateTemp</code> أو في وسط <code>Write</code>، فإن <code>config.json</code> سيظلّ يحمل <code>{\"v\":1}</code> القديم — فإعادة التسمية تحدث فقط متى اكتمل الملفّ الجديد.",
-  "الملفّات والمجلّدات المؤقّتة",
-  "Go تمنحك إنشاء مؤقّتات خاليًا من السباقات:",
-  "<strong><code>os.CreateTemp(dir, pattern)</code></strong> — يُنشئ <em>ويفتح</em> ملفًّا باسم فريد (<code>*</code> في النمط تصير أحرفًا عشوائية). مرّر <code>\"\"</code> لمجلّد نظام التشغيل المؤقّت، أو مجلّد الهدف لإعادة تسمية ذرّية.",
-  "<strong><code>os.MkdirTemp(dir, pattern)</code></strong> — مجلّد مؤقّت باسم فريد؛ اقرنه بـ <code>defer os.RemoveAll(dir)</code>.",
-  "<strong><code>os.TempDir()</code></strong> — موقع النظام المؤقّت (<code>$TMPDIR</code> أو <code>/tmp</code>).",
-  "الديمومة: أين يقع fsync",
-  "<code>rename</code> يضمن <em>الترتيب</em> (لا ملفّ ممزّق)، لكن البايتات قد تظلّ في مخبأ صفحات نظام التشغيل حين تُفقَد الطاقة. ولديمومة حقيقية ضدّ الأعطال:",
-  "<code>tmp.Sync()</code> — اطرد بيانات الملفّ المؤقّت إلى تخزين مستقرّ <strong>قبل</strong> إعادة التسمية.",
-  "بعد إعادة التسمية، <code>fsync</code> <em>المجلّد</em> كي يُحفَظ مُدخل إعادة التسمية نفسه.",
-  "معظم التطبيقات تتوقّف عند إعادة التسمية الذرّية (الخطوة 1 اختيارية). أما قواعد البيانات وأي شيء يجب أن ينجو من نزع سلك الطاقة فتفعل كل ذلك.",
-  "<span>🐹 هكذا تحفظ الأدوات الحقيقية حالتها</span>",
-  "رقصة المؤقّت-ثم-إعادة-التسمية في كل مكان في Go الإنتاجية: كتابة إعداد، تحديث ملفّ مخبأ، حفظ نقطة حالة، توليد أثر بناء. وهي أيضًا لماذا تُنشئ الأدوات المتينة ملفّها المؤقّت <em>في مجلّد الوجهة</em> بدل <code>/tmp</code> — كي تبقى إعادة التسمية على نظام ملفّات واحد. الجأ إلى مساعِد <code>atomicWrite</code> صغير (أو مكتبة كـ <code>lestrrat-go/atomicwrite</code> / <code>google/renameio</code>) بدل <code>os.WriteFile</code> كلما كان الملفّ نصف-المكتوب عطبًا.",
-  "<span>⚠️ نظام الملفّات نفسه، والمؤقّتات المتبقّية، وWindows</span>",
-  "ثلاث حافّات حادّة. <strong>إعادة التسمية عبر أنظمة ملفّات ليست ذرّية</strong> — <code>os.Rename</code> من <code>/tmp</code> إلى <code>/var/lib/app</code> قد يُخفِق بخطأ «invalid cross-device link» أو يتدهور إلى نسخ+حذف؛ فأنشئ الملفّ المؤقّت بجوار الهدف دائمًا. <strong>نظّف عند الإخفاق</strong> — <code>defer os.Remove(tmpName)</code> كي لا تُبعثِر كتابةٌ منهارة ملفّات <code>.tmp-*</code>. وعلى <strong>Windows</strong>، تُخفِق <code>rename</code> فوق ملفّ وجهة <em>مفتوح</em>، فأغلِق أي قرّاء أولًا؛ و<code>google/renameio</code> يغطّي هذه الفروق بين المنصّات إن احتجت ضمانات عابرة للمنصّات.",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — القراءة والمشي والبيانات الوصفية.",
-  "<a href=\"/systems/signals/\">الإشارات</a> — لماذا قد تُقاطَع كتابة، والإغلاق الآمن.",
-  "<a href=\"/stdlib/files-and-os/\">الملفّات وحزمة os (المكتبة القياسية)</a> — واجهة الملفّات الأوسع.",
-  "<a href=\"/systems/system-calls/\">نداءات النظام</a> — نداءا <code>rename</code>/<code>fsync</code> تحتها.",
-  "التالي: برامج تُطلِق برامج أخرى وتديرها — <a href=\"/systems/processes-and-exec/\">العمليّات وexec</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا الكتابة مباشرةً فوق ملفّ قائم بـ os.WriteFile خطيرة للبيانات المهمّة؟</span> ",
-  " <span>إن انهار البرنامج أو قُتِل في وسط الكتابة، يُترَك الملفّ مبتورًا/نصف-مكتوب والمحتوى القديم ذهب</span> ",
-  " <span>os.WriteFile أبطأ دائمًا</span> ",
-  " <span>لا يستطيع كتابة أكثر من 4 كيلوبايت</span> ",
-  " <span>يغيّر أذونات الملفّ</span> ",
-  " <span>الكتابة في المكان ليست ذرّية: انهيار، أو فقد طاقة، أو SIGKILL بين البتر والبايت الأخير يترك ملفًّا فاسدًا — والنسخة الجيّدة السابقة ذهبت أصلًا. والإصلاح كتابة ملفّ مؤقّت وإعادة تسميته إلى مكانه.</span> ",
-  " 2.\n<span>ما الذي يجعل نمط اكتب-المؤقّت-ثم-أعِد-التسمية ذرّيًّا؟</span> ",
-  " <span>rename() داخل نظام الملفّات نفسه عملية ذرّية — يرى القرّاء إما الملفّ القديم أو الجديد المكتمل، لا حالة جزئية أبدًا</span> ",
-  " <span>إعادة التسمية أسرع من الكتابة</span> ",
-  " <span>يضغط الملفّ</span> ",
-  " <span>نظام التشغيل يقفل الملفّ أثناء إعادة التسمية</span> ",
-  " <span>POSIX يضمن أن rename() يستبدل الوجهة ذرّيًّا (على نظام الملفّات نفسه). فتكتب المحتوى الجديد كاملًا إلى ملفّ مؤقّت، ثم تبدّله إعادة تسمية واحدة — فيرى أي قارئ ملفًّا كاملًا، قديمًا أو جديدًا، لا ممزّقًا أبدًا.</span> ",
-  " 3.\n<span>لماذا يجب أن يكون الملفّ المؤقّت على نظام الملفّات نفسه كالوجهة؟</span> ",
-  " <span>rename() ذرّيّ داخل نظام ملفّات واحد فقط؛ وعبر أنظمة الملفّات يصير نسخًا+حذفًا، وهو ليس ذرّيًّا</span> ",
-  " <span>الملفّات المؤقّتة غير قانونية على أنظمة ملفّات أخرى</span> ",
-  " <span>سيكون أبطأ فقط</span> ",
-  " <span>يغيّر وضع الملفّ</span> ",
-  " <span>إعادة التسمية عبر الأجهزة لا يمكن أن تكون ذرّية — تتراجع النواة إلى نسخ-ثم-حذف (وos.Rename يُرجِع خطأً كان عليك معالجته بالنسخ). فأنشئ الملفّ المؤقّت في المجلّد نفسه كالهدف (مثلًا عبر os.CreateTemp(dir, ...))، ضامنًا نظام الملفّات نفسه.</span> ",
-  " 4.\n<span>ماذا يضيف fsync (File.Sync) للديمومة؟</span> ",
-  " <span>يفرض دفع البيانات المخزَّنة إلى القرص الفيزيائيّ، فتنجو الكتابة من فقد الطاقة — وإعادة التسمية وحدها تضمن الترتيب فقط، لا أن البايتات بلغت الصفيحة</span> ",
-  " <span>يعيد تسمية الملفّ</span> ",
-  " <span>يضغط البيانات</span> ",
-  " <span>لا شيء؛ إنه عملية فارغة</span> ",
-  " <span>الكتابات تجلس في مخبأ صفحات نظام التشغيل. وf.Sync() (fsync) يطردها إلى تخزين مستقرّ. ولديمومة حقيقية ضدّ الأعطال تُجري fsync للملفّ المؤقّت قبل إعادة التسمية، ومثاليًّا fsync للمجلّد بعدها، كي تُحفَظ إعادة التسمية نفسها. ولمعظم التطبيقات تكفي إعادة التسمية الذرّية؛ ولقواعد البيانات/الحالة الحرِجة، أضِف الـ fsyncs.</span> ",
-  " 5.\n<span>ما الطريقة الصحيحة لإنشاء ملفّ مؤقّت باسم فريد؟</span> ",
-  " <span>os.CreateTemp(dir, pattern) — يُنشئ ويفتح ملفًّا باسم فريد، متفاديًا التصادمات والسباقات</span> ",
-  " <span>اربط time.Now() في اسم ملفّ</span> ",
-  " <span>سمِّه دائمًا tmp.txt</span> ",
-  " <span>استعمل رقمًا عشوائيًّا دون فحص</span> ",
-  " <span>os.CreateTemp(dir, \"prefix-*.tmp\") يُنشئ ويفتح ذرّيًّا ملفًّا باسم فريد (الـ * تصير أحرفًا عشوائية)، مُعيدًا *os.File المفتوح. ويتفادى سباق 'افحص إن كان الاسم حرًّا، ثم أنشئ' الكلاسيكيّ ويتيح لك اختيار المجلّد (استعمل مجلّد الهدف لإعادة تسمية ذرّية).</span> "
+ {
+  "en": "📝 Analogy",
+  "ar": "<span>📝 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Editing an important document, you don’t scribble over the original in ink — if you’re interrupted halfway, you’ve destroyed it. You write a clean copy on a fresh sheet, and only when it’s complete do you swap it for the original in one motion. The write-temp-then-rename pattern is exactly that: build the new file off to the side, then rename it into place in a single atomic swap. A reader always gets a whole document — the old one or the new one, never a half-finished mess.",
+  "ar": "حين تحرّر مستندًا مهمًّا، لا تخربش فوق الأصل بالحبر — فإن قُوطِعت في المنتصف دمّرته. بل تكتب <em>نسخة نظيفة</em> على ورقة جديدة، وحين تكتمل فقط تبدّلها بالأصل بحركة واحدة. نمط اكتب-المؤقّت-ثم-أعِد-التسمية هو ذلك بالضبط: ابنِ الملفّ الجديد جانبًا، ثم <code>rename</code>ه إلى مكانه في تبديلة ذرّية واحدة. والقارئ يحصل دائمًا على مستند كامل — القديم أو الجديد، لا فوضى نصف-منجَزة أبدًا."
+ },
+ {
+  "en": "The problem: in-place writes aren’t atomic",
+  "ar": "المشكلة: الكتابات في المكان ليست ذرّية"
+ },
+ {
+  "en": "The obvious way to update a file —",
+  "ar": "الطريقة البديهية لتحديث ملفّ —"
+ },
+ {
+  "en": "— is dangerous for anything you care about. WriteFile truncates the file and then writes the bytes. If the process crashes, the machine loses power, or someone sends SIGKILL between those steps, you’re left with a truncated or half-written file, and the previous good contents are already gone. Config files, caches, saved state, databases — all need better.",
+  "ar": "— خطيرة لأي شيء تهتمّ به. <code>WriteFile</code> يبتر الملفّ <em>ثم</em> يكتب البايتات. فإن انهار البرنامج، أو فقدت الآلة الطاقة، أو أرسل أحدٌ <code>SIGKILL</code> بين تلك الخطوتين، فستبقى بـ <strong>ملفّ مبتور أو نصف-مكتوب</strong>، والمحتوى الجيّد السابق ذهب أصلًا. ملفّات الإعداد، والمخابئ، والحالة المحفوظة، وقواعد البيانات — كلها تحتاج أفضل."
+ },
+ {
+  "en": "The pattern: write to temp, then rename",
+  "ar": "النمط: اكتب إلى مؤقّت، ثم أعِد التسمية"
+ },
+ {
+  "en": "The fix relies on one guarantee: rename() is atomic within a filesystem. So:",
+  "ar": "الإصلاح يعتمد على ضمان واحد: <strong><code>rename()</code> ذرّيّ داخل نظام ملفّات.</strong> فإذن:"
+ },
+ {
+  "en": "This runs on the playground — it writes a temp file in the same directory, then renames it over the target, and proves the result is intact:",
+  "ar": "هذا يعمل على الملعب — يكتب ملفًّا مؤقّتًا في <em>المجلّد نفسه</em>، ثم يعيد تسميته فوق الهدف، ويثبت أن النتيجة سليمة:"
+ },
+ {
+  "en": "Even if the program died right after CreateTemp or mid-Write, config.json would still hold the old {\"v\":1} — the rename only happens once the new file is complete.",
+  "ar": "حتى لو مات البرنامج مباشرةً بعد <code>CreateTemp</code> أو في وسط <code>Write</code>، فإن <code>config.json</code> سيظلّ يحمل <code>{\"v\":1}</code> القديم — فإعادة التسمية تحدث فقط متى اكتمل الملفّ الجديد."
+ },
+ {
+  "en": "Temp files and directories",
+  "ar": "الملفّات والمجلّدات المؤقّتة"
+ },
+ {
+  "en": "Go gives you race-free temp creation:",
+  "ar": "Go تمنحك إنشاء مؤقّتات خاليًا من السباقات:"
+ },
+ {
+  "en": "os.CreateTemp(dir, pattern) — creates and opens a uniquely-named file (* in the pattern becomes random chars). Pass \"\" for the OS temp dir, or the target’s dir for atomic rename.",
+  "ar": "<strong><code>os.CreateTemp(dir, pattern)</code></strong> — يُنشئ <em>ويفتح</em> ملفًّا باسم فريد (<code>*</code> في النمط تصير أحرفًا عشوائية). مرّر <code>\"\"</code> لمجلّد نظام التشغيل المؤقّت، أو مجلّد الهدف لإعادة تسمية ذرّية."
+ },
+ {
+  "en": "os.MkdirTemp(dir, pattern) — a uniquely-named temp directory; pair with defer os.RemoveAll(dir).",
+  "ar": "<strong><code>os.MkdirTemp(dir, pattern)</code></strong> — مجلّد مؤقّت باسم فريد؛ اقرنه بـ <code>defer os.RemoveAll(dir)</code>."
+ },
+ {
+  "en": "os.TempDir() — the system temp location ($TMPDIR or /tmp).",
+  "ar": "<strong><code>os.TempDir()</code></strong> — موقع النظام المؤقّت (<code>$TMPDIR</code> أو <code>/tmp</code>)."
+ },
+ {
+  "en": "Durability: where fsync fits",
+  "ar": "الديمومة: أين يقع fsync"
+ },
+ {
+  "en": "rename guarantees ordering (no torn file), but bytes may still sit in the OS page cache when power is lost. For true crash durability:",
+  "ar": "<code>rename</code> يضمن <em>الترتيب</em> (لا ملفّ ممزّق)، لكن البايتات قد تظلّ في مخبأ صفحات نظام التشغيل حين تُفقَد الطاقة. ولديمومة حقيقية ضدّ الأعطال:"
+ },
+ {
+  "en": "tmp.Sync() — flush the temp file’s data to stable storage before the rename.",
+  "ar": "<code>tmp.Sync()</code> — اطرد بيانات الملفّ المؤقّت إلى تخزين مستقرّ <strong>قبل</strong> إعادة التسمية."
+ },
+ {
+  "en": "After the rename, fsync the directory so the rename entry itself is persisted.",
+  "ar": "بعد إعادة التسمية، <code>fsync</code> <em>المجلّد</em> كي يُحفَظ مُدخل إعادة التسمية نفسه."
+ },
+ {
+  "en": "Most applications stop at the atomic rename (step 1 optional). Databases and anything that must survive a yanked power cord do all of it.",
+  "ar": "معظم التطبيقات تتوقّف عند إعادة التسمية الذرّية (الخطوة 1 اختيارية). أما قواعد البيانات وأي شيء يجب أن ينجو من نزع سلك الطاقة فتفعل كل ذلك."
+ },
+ {
+  "en": "🐹 This is how real tools save state",
+  "ar": "<span>🐹 هكذا تحفظ الأدوات الحقيقية حالتها</span>"
+ },
+ {
+  "en": "The temp-then-rename dance is everywhere in production Go: writing a config, updating a cache file, checkpointing state, generating a build artifact. It’s also why robust tools create their temp file in the destination directory rather than /tmp — so the rename stays on one filesystem. Reach for a small atomicWrite helper (or a library like lestrrat-go/atomicwrite / google/renameio) instead of os.WriteFile whenever a half-written file would be a bug.",
+  "ar": "رقصة المؤقّت-ثم-إعادة-التسمية في كل مكان في Go الإنتاجية: كتابة إعداد، تحديث ملفّ مخبأ، حفظ نقطة حالة، توليد أثر بناء. وهي أيضًا لماذا تُنشئ الأدوات المتينة ملفّها المؤقّت <em>في مجلّد الوجهة</em> بدل <code>/tmp</code> — كي تبقى إعادة التسمية على نظام ملفّات واحد. الجأ إلى مساعِد <code>atomicWrite</code> صغير (أو مكتبة كـ <code>lestrrat-go/atomicwrite</code> / <code>google/renameio</code>) بدل <code>os.WriteFile</code> كلما كان الملفّ نصف-المكتوب عطبًا."
+ },
+ {
+  "en": "⚠️ Same filesystem, leftover temps, and Windows",
+  "ar": "<span>⚠️ نظام الملفّات نفسه، والمؤقّتات المتبقّية، وWindows</span>"
+ },
+ {
+  "en": "Three sharp edges. Cross-filesystem rename isn’t atomic — os.Rename from /tmp to /var/lib/app may fail with an “invalid cross-device link” error or degrade to copy+delete; always create the temp file beside the target. Clean up on failure — defer os.Remove(tmpName) so a crashed write doesn’t litter .tmp-* files. And on Windows, rename over an open destination file fails, so close any readers first; google/renameio papers over these platform differences if you need cross-platform guarantees.",
+  "ar": "ثلاث حافّات حادّة. <strong>إعادة التسمية عبر أنظمة ملفّات ليست ذرّية</strong> — <code>os.Rename</code> من <code>/tmp</code> إلى <code>/var/lib/app</code> قد يُخفِق بخطأ «invalid cross-device link» أو يتدهور إلى نسخ+حذف؛ فأنشئ الملفّ المؤقّت بجوار الهدف دائمًا. <strong>نظّف عند الإخفاق</strong> — <code>defer os.Remove(tmpName)</code> كي لا تُبعثِر كتابةٌ منهارة ملفّات <code>.tmp-*</code>. وعلى <strong>Windows</strong>، تُخفِق <code>rename</code> فوق ملفّ وجهة <em>مفتوح</em>، فأغلِق أي قرّاء أولًا؛ و<code>google/renameio</code> يغطّي هذه الفروق بين المنصّات إن احتجت ضمانات عابرة للمنصّات."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "files & directories — reading, walking, and metadata.",
+  "ar": "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — القراءة والمشي والبيانات الوصفية."
+ },
+ {
+  "en": "signals — why a write can be interrupted, and graceful shutdown.",
+  "ar": "<a href=\"/systems/signals/\">الإشارات</a> — لماذا قد تُقاطَع كتابة، والإغلاق الآمن."
+ },
+ {
+  "en": "files & the os package (stdlib) — the broader file API.",
+  "ar": "<a href=\"/stdlib/files-and-os/\">الملفّات وحزمة os (المكتبة القياسية)</a> — واجهة الملفّات الأوسع."
+ },
+ {
+  "en": "system calls — the rename/fsync calls underneath.",
+  "ar": "<a href=\"/systems/system-calls/\">نداءات النظام</a> — نداءا <code>rename</code>/<code>fsync</code> تحتها."
+ },
+ {
+  "en": "Next: programs that launch and manage other programs — processes & exec.",
+  "ar": "التالي: برامج تُطلِق برامج أخرى وتديرها — <a href=\"/systems/processes-and-exec/\">العمليّات وexec</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why is writing directly over an existing file with os.WriteFile risky for important data?",
+  "ar": " 1.\n<span>لماذا الكتابة مباشرةً فوق ملفّ قائم بـ os.WriteFile خطيرة للبيانات المهمّة؟</span> "
+ },
+ {
+  "en": "If the program crashes or is killed mid-write, the file is left truncated/half-written and the old contents are gone",
+  "ar": " <span>إن انهار البرنامج أو قُتِل في وسط الكتابة، يُترَك الملفّ مبتورًا/نصف-مكتوب والمحتوى القديم ذهب</span> "
+ },
+ {
+  "en": "os.WriteFile is always slower",
+  "ar": " <span>os.WriteFile أبطأ دائمًا</span> "
+ },
+ {
+  "en": "It can't write more than 4 KB",
+  "ar": " <span>لا يستطيع كتابة أكثر من 4 كيلوبايت</span> "
+ },
+ {
+  "en": "It changes the file's permissions",
+  "ar": " <span>يغيّر أذونات الملفّ</span> "
+ },
+ {
+  "en": "Overwriting in place is not atomic: a crash, power loss, or SIGKILL between truncation and the final byte leaves a corrupt file — and the previous good version is already gone. The fix is to write a temp file and rename it into place.",
+  "ar": " <span>الكتابة في المكان ليست ذرّية: انهيار، أو فقد طاقة، أو SIGKILL بين البتر والبايت الأخير يترك ملفًّا فاسدًا — والنسخة الجيّدة السابقة ذهبت أصلًا. والإصلاح كتابة ملفّ مؤقّت وإعادة تسميته إلى مكانه.</span> "
+ },
+ {
+  "en": "2.What makes the write-temp-then-rename pattern atomic?",
+  "ar": " 2.\n<span>ما الذي يجعل نمط اكتب-المؤقّت-ثم-أعِد-التسمية ذرّيًّا؟</span> "
+ },
+ {
+  "en": "rename() within the same filesystem is an atomic operation — readers see either the old file or the fully-written new one, never a partial state",
+  "ar": " <span>rename() داخل نظام الملفّات نفسه عملية ذرّية — يرى القرّاء إما الملفّ القديم أو الجديد المكتمل، لا حالة جزئية أبدًا</span> "
+ },
+ {
+  "en": "Renaming is faster than writing",
+  "ar": " <span>إعادة التسمية أسرع من الكتابة</span> "
+ },
+ {
+  "en": "It compresses the file",
+  "ar": " <span>يضغط الملفّ</span> "
+ },
+ {
+  "en": "The OS locks the file during rename",
+  "ar": " <span>نظام التشغيل يقفل الملفّ أثناء إعادة التسمية</span> "
+ },
+ {
+  "en": "POSIX guarantees rename() atomically replaces the destination (on the same filesystem). So you write the full new contents to a temp file, then a single rename swaps it in — any reader sees a complete file, old or new, never a torn one.",
+  "ar": " <span>POSIX يضمن أن rename() يستبدل الوجهة ذرّيًّا (على نظام الملفّات نفسه). فتكتب المحتوى الجديد كاملًا إلى ملفّ مؤقّت، ثم تبدّله إعادة تسمية واحدة — فيرى أي قارئ ملفًّا كاملًا، قديمًا أو جديدًا، لا ممزّقًا أبدًا.</span> "
+ },
+ {
+  "en": "3.Why must the temp file be on the SAME filesystem as the destination?",
+  "ar": " 3.\n<span>لماذا يجب أن يكون الملفّ المؤقّت على نظام الملفّات نفسه كالوجهة؟</span> "
+ },
+ {
+  "en": "rename() is only atomic within one filesystem; across filesystems it becomes a copy+delete, which isn't atomic",
+  "ar": " <span>rename() ذرّيّ داخل نظام ملفّات واحد فقط؛ وعبر أنظمة الملفّات يصير نسخًا+حذفًا، وهو ليس ذرّيًّا</span> "
+ },
+ {
+  "en": "Temp files are illegal on other filesystems",
+  "ar": " <span>الملفّات المؤقّتة غير قانونية على أنظمة ملفّات أخرى</span> "
+ },
+ {
+  "en": "It would be slower only",
+  "ar": " <span>سيكون أبطأ فقط</span> "
+ },
+ {
+  "en": "It changes the file mode",
+  "ar": " <span>يغيّر وضع الملفّ</span> "
+ },
+ {
+  "en": "Cross-device rename can't be atomic — the kernel falls back to copy-then-unlink (and os.Rename returns an error you'd have to handle by copying). So create the temp file in the SAME directory as the target (e.g. via os.CreateTemp(dir, ...)), guaranteeing the same filesystem.",
+  "ar": " <span>إعادة التسمية عبر الأجهزة لا يمكن أن تكون ذرّية — تتراجع النواة إلى نسخ-ثم-حذف (وos.Rename يُرجِع خطأً كان عليك معالجته بالنسخ). فأنشئ الملفّ المؤقّت في المجلّد نفسه كالهدف (مثلًا عبر os.CreateTemp(dir, ...))، ضامنًا نظام الملفّات نفسه.</span> "
+ },
+ {
+  "en": "4.What does fsync (File.Sync) add to durability?",
+  "ar": " 4.\n<span>ماذا يضيف fsync (File.Sync) للديمومة؟</span> "
+ },
+ {
+  "en": "It forces buffered data to the physical disk, so the write survives a power loss — rename alone only guarantees ordering, not that bytes hit the platter",
+  "ar": " <span>يفرض دفع البيانات المخزَّنة إلى القرص الفيزيائيّ، فتنجو الكتابة من فقد الطاقة — وإعادة التسمية وحدها تضمن الترتيب فقط، لا أن البايتات بلغت الصفيحة</span> "
+ },
+ {
+  "en": "It renames the file",
+  "ar": " <span>يعيد تسمية الملفّ</span> "
+ },
+ {
+  "en": "It compresses the data",
+  "ar": " <span>يضغط البيانات</span> "
+ },
+ {
+  "en": "Nothing; it's a no-op",
+  "ar": " <span>لا شيء؛ إنه عملية فارغة</span> "
+ },
+ {
+  "en": "Writes sit in OS page cache. f.Sync() (fsync) flushes them to stable storage. For true crash durability you fsync the temp file before rename, and ideally fsync the directory after, so the rename itself is persisted. For most apps, the atomic rename is enough; for databases/critical state, add the fsyncs.",
+  "ar": " <span>الكتابات تجلس في مخبأ صفحات نظام التشغيل. وf.Sync() (fsync) يطردها إلى تخزين مستقرّ. ولديمومة حقيقية ضدّ الأعطال تُجري fsync للملفّ المؤقّت قبل إعادة التسمية، ومثاليًّا fsync للمجلّد بعدها، كي تُحفَظ إعادة التسمية نفسها. ولمعظم التطبيقات تكفي إعادة التسمية الذرّية؛ ولقواعد البيانات/الحالة الحرِجة، أضِف الـ fsyncs.</span> "
+ },
+ {
+  "en": "5.What's the right way to create a uniquely-named temp file?",
+  "ar": " 5.\n<span>ما الطريقة الصحيحة لإنشاء ملفّ مؤقّت باسم فريد؟</span> "
+ },
+ {
+  "en": "os.CreateTemp(dir, pattern) — it creates and opens a uniquely-named file, avoiding collisions and races",
+  "ar": " <span>os.CreateTemp(dir, pattern) — يُنشئ ويفتح ملفًّا باسم فريد، متفاديًا التصادمات والسباقات</span> "
+ },
+ {
+  "en": "Concatenate time.Now() into a filename",
+  "ar": " <span>اربط time.Now() في اسم ملفّ</span> "
+ },
+ {
+  "en": "Always name it tmp.txt",
+  "ar": " <span>سمِّه دائمًا tmp.txt</span> "
+ },
+ {
+  "en": "Use a random number without checking",
+  "ar": " <span>استعمل رقمًا عشوائيًّا دون فحص</span> "
+ },
+ {
+  "en": "os.CreateTemp(dir, \"prefix-*.tmp\") atomically creates and opens a file with a unique name (the * becomes random chars), returning the open *os.File. It avoids the classic race of 'check if name is free, then create' and lets you pick the directory (use the target's dir for atomic rename).",
+  "ar": " <span>os.CreateTemp(dir, \"prefix-*.tmp\") يُنشئ ويفتح ذرّيًّا ملفًّا باسم فريد (الـ * تصير أحرفًا عشوائية)، مُعيدًا *os.File المفتوح. ويتفادى سباق 'افحص إن كان الاسم حرًّا، ثم أنشئ' الكلاسيكيّ ويتيح لك اختيار المجلّد (استعمل مجلّد الهدف لإعادة تسمية ذرّية).</span> "
+ }
 ]

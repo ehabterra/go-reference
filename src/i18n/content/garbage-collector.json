@@ -1,68 +1,266 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخيّل مكتبةً يجب فيها إزالة الكتب التي لم يعد أحد يشير إليها، لكنك لا تستطيع إغلاق المكتبة لفعل ذلك. فيعمل موظّف <em>بينما يتصفّح الروّاد</em>: بدءًا من قوائم مكتب الاستقبال (الـ <strong>roots</strong>)، يضع علامةً على كل كتاب لا يزال يمكن الوصول إليه — أولًا يميّز رفًّا «للفحص» (<strong>رماديّ</strong>)، ثم يتبع إحالاته إلى رفوف أخرى، ثم يميّزه «مُنجَزًا» (<strong>أسود</strong>). وأي شيء لم يُعلَّم أبدًا غير مُشار إليه ويُعاد تدويره (<strong>يُكنَس</strong>). والمأزق: قد يعيد أحد الروّاد رفّ كتاب في وسط الكنس، فهناك قاعدة — <em>كلما حرّكت إحالةً أخبِر الموظّف</em> (الـ <strong>write barrier</strong>) — ضامنةً ألّا يُرمى كتاب ما زال مستعمَلًا.",
-  "متزامن، ثلاثيّ الألوان، غير متحرّك",
-  "جامع Go هو GC <strong>متزامن ثلاثيّ الألوان بالعلامة والكنس</strong>. و«متزامن» هي العنوان الأبرز: يعمل غالبًا <em>بمحاذاة</em> الـ goroutines لديك، فالتوقّفات ضئيلة (عادةً أقلّ بكثير من ميلّي ثانية) بدل توقّفات «وقف العالم» الطويلة في الجامعات الأقدم. وهو <strong>غير جيليّ (non-generational)</strong> و<strong>غير متحرّك (non-moving)</strong> — لا يعيد نقل الكائنات، مما يُبقي المؤشّرات الداخلية و<code>unsafe</code> وcgo سهلةً مقابل عدم ضغط التجزئة.",
-  "للجمع طوران:",
-  "<strong>العلامة (Mark)</strong> — إيجاد كل ما يمكن الوصول إليه، بالتزامن.",
-  "<strong>الكنس (Sweep)</strong> — استرداد كل ما لم يُعلَّم، بكسل.",
-  "ثابتة الألوان الثلاثة",
-  "يلوّن وضع العلامة كل كائن بإحدى ثلاث درجات، بدءًا من الـ <strong>roots</strong> (المتغيّرات العامّة، وstack كل goroutine):",
-  "<strong>أبيض</strong> — لم يُثبَت بعد إمكان الوصول إليه. وفي النهاية، الأبيض = مهملات.",
-  "<strong>رماديّ</strong> — يمكن الوصول إليه، لكن مؤشّراته الصادرة لم تُمسَح بعد.",
-  "<strong>أسود</strong> — يمكن الوصول إليه ومُمسوح بالكامل.",
-  "يأخذ الجامع مرارًا كائنًا رماديًّا، ويُرمّد كل ما يشير إليه، ثم يُسوّده. وحين <strong>لا يبقى كائن رماديّ</strong>، يكتمل وضع العلامة: كل كائن قابل للوصول أسود، وكل ما بقي أبيض غير قابل للوصول ويمكن كنسه. وقاعدة الأمان — <strong>ثابتة الألوان الثلاثة</strong> — هي أنه <em>لا يجوز لكائن أسود أن يحمل مؤشّرًا إلى كائن أبيض</em>.",
-  "الـ write barrier",
-  "هنا خطر وضع العلامة بالتزامن: بينما يعمل الجامع، يظلّ برنامجك (الـ <strong>mutator</strong>) يعيد كتابة المؤشّرات. فإن خزّن مؤشّرًا إلى كائن <em>أبيض</em> داخل كائن <em>أسود أصلًا</em>، وحذف المسار الوحيد الآخر إلى ذلك الكائن الأبيض، فلن يعيد الجامع زيارة الكائن الأسود أبدًا — وسيحرّر خطأً كائنًا حيًّا.",
-  "الإصلاح هو <strong>write barrier</strong>: قطعة كود صغيرة يُدرِجها المُصرِّف عند كتابات المؤشّرات أثناء وضع العلامة. تلاحظ تلك الكتابات وتعيد تلوين الكائن (تُرمّده)، حافظةً الثابتة. والحاجز نشط فقط أثناء دورة GC، فكلفته تُدفَع فقط أثناء الجمع.",
-  "المقابض: GOGC وGOMEMLIMIT",
-  "نادرًا ما تضبط الـ GC، لكن متغيّرين بيئيّين (ونظيريهما في <code>runtime/debug</code>) يتحكّمان في <strong>مقايضة المعالج مقابل الذاكرة</strong>:",
-  "<strong><code>GOGC</code></strong> (الافتراضيّ <code>100</code>) — هدف نموّ الـ heap. عند <code>100</code>، تهدف الـ GC للعمل حالما ينمو الـ heap الحيّ بنحو 100% (تضاعف) منذ الدورة الأخيرة. ارفعه (<code>GOGC=200</code>) لعمليّات GC أقلّ واستعمال ذاكرة أكثر؛ واخفضه للعكس. و<code>GOGC=off</code> يعطّل الجمع كليًّا.",
-  "<strong><code>GOMEMLIMIT</code></strong> (Go 1.19+) — سقف ذاكرة إجماليّ <em>ليّن</em>. ولأن <code>GOGC</code> نسبيّ للـ heap الحيّ، قد تتجاوز دفقةٌ مفاجئة حدّ الحاوية الصلب قبل أن تنطلق الـ GC التالية. و<code>GOMEMLIMIT=512MiB</code> يجعل الـ GC تعمل بجدّ أكبر كلما اقترب الاستعمال من الحدّ، الدفاع القياسيّ ضدّ القتل بسبب نفاد الذاكرة في Kubernetes.",
-  "قيادة الـ GC من الكود",
-  "يمكنك قراءة إحصاءات الـ GC وإطلاق الجمع برمجيًّا — مفيد لفهم السلوك (وللاختبارات)، رغم أنك يجب ألّا تفرض GC في الإنتاج إلا نادرًا جدًا:",
-  "<code>GCCPUFraction</code> هو حصّة المعالج التي استعملتها الـ GC — أنفع رقم منفرد لـ «هل الـ GC مشكلة؟». فإن كان منخفضًا (بضعة بالمئة)، فالجامع ليس عنق زجاجتك.",
-  "مرجع",
-  "<span>🐹 الـ GC جيّد — قلّل المهملات، ولا تقاوم الجامع</span>",
-  "‏GC Go مضبوط لـ <strong>زمن استجابة منخفض</strong>، وللأغلبية الساحقة من الخدمات هو غير ذي شأن — افحص <code>GCCPUFraction</code> قبل افتراض العكس. وحين <em>يؤذي</em> فعلًا، فالإصلاح لا يكاد يكون «استدعِ <code>runtime.GC()</code>» (يزيد الأمر سوءًا عادةً)؛ بل <strong>صنع مهملات أقلّ</strong>: قلّص <a href=\"/internals/escape-analysis/\">الهروب</a>، وأعِد استعمال المخازن بـ <a href=\"/concurrency/sync-package/\"><code>sync.Pool</code></a>، وخصّص الـ slices مسبقًا بسعة، وفضّل أنواع القيم على الرسوم كثيرة المؤشّرات. وفي الحاويات، اضبط <code>GOMEMLIMIT</code>. اضبط <em>معدّل التخصيص</em>، لا الجامع.",
-  "<span>⚠️ غير المتحرّك يعني لا ضغط؛ وGOGC=off نادرًا ما هو ما تريد</span>",
-  "لأن GC Go <strong>لا يحرّك الكائنات</strong>، فهو لا يضغط الـ heap أبدًا — والبرامج طويلة العمر بأحجام كائنات متنوّعة قد تحتجز ذاكرة مجزّأة لا يستعيدها نظام التشغيل بسرعة. و<code>GOGC=off</code> (أو <code>GOGC</code> ضخم) قد يبدو مكسبًا في microbenchmark بينما يزحف بهدوء نحو القتل بسبب نفاد الذاكرة في الإنتاج؛ فضّل <code>GOMEMLIMIT</code> لتحديد الذاكرة بأمان. وأخيرًا، الـ GC يستردّ الذاكرة <strong>غير القابلة للوصول</strong> — و«التسريب» في Go هو دائمًا تقريبًا كائن لا يزال <em>قابلًا للوصول</em> سهوًا (goroutine لا تنتهي أبدًا، أو map لا يُقلَّم أبدًا، أو slice يحتجز مصفوفة داعمة عملاقة). الـ GC لا يساعد في تلك؛ راجع <a href=\"/concurrency/goroutines/\">تسريبات الـ goroutines</a>.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ينتج الـ spans التي يكنسها الـ GC.",
-  "<a href=\"/internals/stack-and-heap/\">الـ stack والـ heap</a> — كائنات الـ heap وحدها تُجمَع.",
-  "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>MemStats</code> و<code>runtime/metrics</code> و<code>gctrace</code>.",
-  "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والـ stacks وescape analysis (التزامن)</a> — الـ GC من زاوية كلفة الـ goroutine.",
-  "التالي: كيف ترتّب Go القيم في الذاكرة — <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>أي خوارزمية يستعمل جامع المهملات في Go؟</span> ",
-  " <span>علامة-وكنس ثلاثيّة الألوان متزامنة — يعمل غالبًا بمحاذاة برنامجك، لا ضاغطًا يوقف العالم</span> ",
-  " <span>عدّ المراجع (reference counting)</span> ",
-  " <span>جمع نسخيّ جيليّ</span> ",
-  " <span>استدعاءات free() يدوية يُدرِجها المُصرِّف</span> ",
-  "<span>تستعمل Go جامعًا متزامنًا غير متحرّك ثلاثيّ الألوان بالعلامة والكنس. يميّز الكائنات القابلة للوصول (أبيض/رماديّ/أسود) بالتزامن مع البرنامج، ثم يكنس غير المعلَّمة. وهو ليس جيليًّا ولا يضغط/يحرّك الكائنات (مما يُبقي المؤشّرات الداخلية وcgo أبسط).</span>",
-  " 2.\n<span>في تجريد الألوان الثلاثة، ماذا يعني الأبيض والرماديّ والأسود؟</span> ",
-  " <span>أبيض = لم يُثبَت بعد إمكان الوصول؛ رماديّ = قابل للوصول لكن أبناؤه لم يُمسَحوا؛ أسود = قابل للوصول ومُمسوح بالكامل</span> ",
-  " <span>أبيض = حرّ؛ رماديّ = stack؛ أسود = heap</span> ",
-  " <span>ألوان توقّفات الـ GC بحسب الشدّة</span> ",
-  " <span>ثلاثة أجيال من الكائنات</span> ",
-  "<span>يبدأ وضع العلامة من الـ roots، ملوّنًا إيّاها رماديًّا. يمسح الجامع مؤشّرات كائن رماديّ (مُرمّدًا أبناءه) ثم يُسوّده. وحين لا يبقى كائن رماديّ، يكون كل ما بقي أبيض مهملاتٍ غير قابلة للوصول. والثابتة: لا يجوز لكائن أسود أن يشير إلى أبيض.</span>",
-  " 3.\n<span>لماذا تحتاج Go إلى write barrier أثناء وضع العلامة المتزامن؟</span> ",
-  " <span>لأن البرنامج يطفر المؤشّرات بينما يعمل وضع العلامة؛ والحاجز يسجّل المراجع الجديدة كي لا يُفوَّت كائن قابل للوصول ويُحرَّر</span> ",
-  " <span>لجعل الكتابات أبطأ عمدًا</span> ",
-  " <span>لضغط الـ heap</span> ",
-  " <span>لعدّ المراجع</span> ",
-  "<span>إن خزّن الـ mutator مؤشّرًا إلى كائن أبيض داخل كائن أسود أصلًا أثناء جريان وضع العلامة، فقد يُجمَع الكائن الأبيض خطأً. والـ write barrier (خطّاف صغير يُدرِجه المُصرِّف عند كتابات المؤشّرات) يلتقط تلك الكتابات ويعيد التلوين، حافظًا ثابتة الألوان الثلاثة بأمان.</span>",
-  " 4.\n<span>ماذا يتحكّم به GOGC؟</span> ",
-  " <span>هدف نموّ الـ heap بين عمليّات الجمع — GOGC=100 يعني اجمع حين ينمو الـ heap الحيّ بنحو 100% (يتضاعف) منذ الـ GC الأخير</span> ",
-  " <span>عدد خيوط الـ GC</span> ",
-  " <span>أقصى حجم heap بالبايتات</span> ",
-  " <span>كم مرّة يُستدعى runtime.GC()</span> ",
-  "<span>‏GOGC يضبط المقايضة بين المعالج والذاكرة. عند GOGC=100 (الافتراضيّ)، تهدف الـ GC للعمل حين يتضاعف الـ heap نسبةً للبيانات الحيّة بعد الدورة السابقة. وGOGC أعلى = عمليّات GC أقلّ وذاكرة أكثر؛ وأدنى = عمليّات GC أكثر وذاكرة أقلّ. وGOGC=off يعطّله كليًّا.</span>",
-  " 5.\n<span>أي مشكلة يحلّها GOMEMLIMIT (Go 1.19+) ولا يستطيعها GOGC وحده؟</span> ",
-  " <span>سقف ذاكرة ليّن — تعمل الـ GC بعدوانية أكبر كلما اقتربت منه، مانعةً نفاد الذاكرة في الحاويات حتى مع تخصيص متدفّق</span> ",
-  " <span>يجعل الـ GC أسرع</span> ",
-  " <span>يعطّل الـ write barrier</span> ",
-  " <span>يضبط حجم stack الـ goroutine</span> ",
-  "<span>‏GOGC نسبيّ للـ heap الحيّ، فقد تتجاوز قفزةٌ حدّ ذاكرة الحاوية قبل الـ GC التالي. وGOMEMLIMIT يضبط هدف ذاكرة إجماليّ ليّن؛ وكلما اقترب الاستعمال منه تعمل الـ GC بجدّ أكبر للبقاء تحته. وأفضل ممارسة هي ضبط GOMEMLIMIT (غالبًا مع ترك GOGC افتراضيًّا أو off) في النشرات المحدودة الذاكرة.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Imagine a library where books nobody references anymore should be cleared, but you can’t close the library to do it. So a clerk works while patrons browse: starting from the front desk’s lists (the roots), they tag every book that’s still reachable — first marking a shelf “to inspect” (gray), then following its cross-references to other shelves, then marking it “done” (black). Anything never tagged is unreferenced and gets recycled (swept). The catch: a patron might re-shelve a book mid-sweep, so there’s a rule — whenever you move a reference, tell the clerk (the write barrier) — guaranteeing no still-used book is thrown away.",
+  "ar": "تخيّل مكتبةً يجب فيها إزالة الكتب التي لم يعد أحد يشير إليها، لكنك لا تستطيع إغلاق المكتبة لفعل ذلك. فيعمل موظّف <em>بينما يتصفّح الروّاد</em>: بدءًا من قوائم مكتب الاستقبال (الـ <strong>roots</strong>)، يضع علامةً على كل كتاب لا يزال يمكن الوصول إليه — أولًا يميّز رفًّا «للفحص» (<strong>رماديّ</strong>)، ثم يتبع إحالاته إلى رفوف أخرى، ثم يميّزه «مُنجَزًا» (<strong>أسود</strong>). وأي شيء لم يُعلَّم أبدًا غير مُشار إليه ويُعاد تدويره (<strong>يُكنَس</strong>). والمأزق: قد يعيد أحد الروّاد رفّ كتاب في وسط الكنس، فهناك قاعدة — <em>كلما حرّكت إحالةً أخبِر الموظّف</em> (الـ <strong>write barrier</strong>) — ضامنةً ألّا يُرمى كتاب ما زال مستعمَلًا."
+ },
+ {
+  "en": "Concurrent, tricolor, non-moving",
+  "ar": "متزامن، ثلاثيّ الألوان، غير متحرّك"
+ },
+ {
+  "en": "Go’s collector is a concurrent tricolor mark-and-sweep GC. “Concurrent” is the headline: it runs mostly alongside your goroutines, so pauses are tiny (typically well under a millisecond) rather than the long stop-the-world halts of older collectors. It is non-generational and non-moving — it doesn’t relocate objects, which keeps interior pointers, unsafe, and cgo straightforward at the cost of not compacting fragmentation.",
+  "ar": "جامع Go هو GC <strong>متزامن ثلاثيّ الألوان بالعلامة والكنس</strong>. و«متزامن» هي العنوان الأبرز: يعمل غالبًا <em>بمحاذاة</em> الـ goroutines لديك، فالتوقّفات ضئيلة (عادةً أقلّ بكثير من ميلّي ثانية) بدل توقّفات «وقف العالم» الطويلة في الجامعات الأقدم. وهو <strong>غير جيليّ (non-generational)</strong> و<strong>غير متحرّك (non-moving)</strong> — لا يعيد نقل الكائنات، مما يُبقي المؤشّرات الداخلية و<code>unsafe</code> وcgo سهلةً مقابل عدم ضغط التجزئة."
+ },
+ {
+  "en": "The collection has two phases:",
+  "ar": "للجمع طوران:"
+ },
+ {
+  "en": "Mark — find everything reachable, concurrently.",
+  "ar": "<strong>العلامة (Mark)</strong> — إيجاد كل ما يمكن الوصول إليه، بالتزامن."
+ },
+ {
+  "en": "Sweep — reclaim everything not marked, lazily.",
+  "ar": "<strong>الكنس (Sweep)</strong> — استرداد كل ما لم يُعلَّم، بكسل."
+ },
+ {
+  "en": "The tricolor invariant",
+  "ar": "ثابتة الألوان الثلاثة"
+ },
+ {
+  "en": "Marking colors every object one of three shades, starting from the roots (globals, and each goroutine’s stack):",
+  "ar": "يلوّن وضع العلامة كل كائن بإحدى ثلاث درجات، بدءًا من الـ <strong>roots</strong> (المتغيّرات العامّة، وstack كل goroutine):"
+ },
+ {
+  "en": "White — not yet proven reachable. At the end, white = garbage.",
+  "ar": "<strong>أبيض</strong> — لم يُثبَت بعد إمكان الوصول إليه. وفي النهاية، الأبيض = مهملات."
+ },
+ {
+  "en": "Gray — reachable, but its outgoing pointers haven’t been scanned yet.",
+  "ar": "<strong>رماديّ</strong> — يمكن الوصول إليه، لكن مؤشّراته الصادرة لم تُمسَح بعد."
+ },
+ {
+  "en": "Black — reachable and fully scanned.",
+  "ar": "<strong>أسود</strong> — يمكن الوصول إليه ومُمسوح بالكامل."
+ },
+ {
+  "en": "The collector repeatedly takes a gray object, grays everything it points to, then blackens it. When no gray objects remain, marking is done: every reachable object is black, everything still white is unreachable and can be swept. The safety rule — the tricolor invariant — is that no black object may hold a pointer to a white object.",
+  "ar": "يأخذ الجامع مرارًا كائنًا رماديًّا، ويُرمّد كل ما يشير إليه، ثم يُسوّده. وحين <strong>لا يبقى كائن رماديّ</strong>، يكتمل وضع العلامة: كل كائن قابل للوصول أسود، وكل ما بقي أبيض غير قابل للوصول ويمكن كنسه. وقاعدة الأمان — <strong>ثابتة الألوان الثلاثة</strong> — هي أنه <em>لا يجوز لكائن أسود أن يحمل مؤشّرًا إلى كائن أبيض</em>."
+ },
+ {
+  "en": "The write barrier",
+  "ar": "الـ write barrier"
+ },
+ {
+  "en": "Here’s the danger of marking concurrently: while the collector works, your program (the mutator) keeps rewriting pointers. If it stores a pointer to a white object into an already-black object, and deletes the only other path to that white object, the collector would never revisit the black object — and would wrongly free a live object.",
+  "ar": "هنا خطر وضع العلامة بالتزامن: بينما يعمل الجامع، يظلّ برنامجك (الـ <strong>mutator</strong>) يعيد كتابة المؤشّرات. فإن خزّن مؤشّرًا إلى كائن <em>أبيض</em> داخل كائن <em>أسود أصلًا</em>، وحذف المسار الوحيد الآخر إلى ذلك الكائن الأبيض، فلن يعيد الجامع زيارة الكائن الأسود أبدًا — وسيحرّر خطأً كائنًا حيًّا."
+ },
+ {
+  "en": "The fix is a write barrier: a tiny piece of code the compiler inserts on pointer writes during marking. It notices such stores and re-colors the object (grays it), preserving the invariant. The barrier is only active during a GC cycle, so its cost is paid only while collecting.",
+  "ar": "الإصلاح هو <strong>write barrier</strong>: قطعة كود صغيرة يُدرِجها المُصرِّف عند كتابات المؤشّرات أثناء وضع العلامة. تلاحظ تلك الكتابات وتعيد تلوين الكائن (تُرمّده)، حافظةً الثابتة. والحاجز نشط فقط أثناء دورة GC، فكلفته تُدفَع فقط أثناء الجمع."
+ },
+ {
+  "en": "The knobs: GOGC and GOMEMLIMIT",
+  "ar": "المقابض: GOGC وGOMEMLIMIT"
+ },
+ {
+  "en": "You rarely tune the GC, but two environment variables (and their runtime/debug equivalents) control the CPU-vs-memory trade-off:",
+  "ar": "نادرًا ما تضبط الـ GC، لكن متغيّرين بيئيّين (ونظيريهما في <code>runtime/debug</code>) يتحكّمان في <strong>مقايضة المعالج مقابل الذاكرة</strong>:"
+ },
+ {
+  "en": "GOGC (default 100) — the heap-growth target. At 100, the GC aims to run once the live heap has grown ~100% (doubled) since the last cycle. Raise it (GOGC=200) for fewer GCs and more memory use; lower it for the opposite. GOGC=off disables collection entirely.",
+  "ar": "<strong><code>GOGC</code></strong> (الافتراضيّ <code>100</code>) — هدف نموّ الـ heap. عند <code>100</code>، تهدف الـ GC للعمل حالما ينمو الـ heap الحيّ بنحو 100% (تضاعف) منذ الدورة الأخيرة. ارفعه (<code>GOGC=200</code>) لعمليّات GC أقلّ واستعمال ذاكرة أكثر؛ واخفضه للعكس. و<code>GOGC=off</code> يعطّل الجمع كليًّا."
+ },
+ {
+  "en": "GOMEMLIMIT (Go 1.19+) — a soft total-memory ceiling. Because GOGC is relative to live heap, a sudden burst can overshoot a container’s hard limit before the next GC fires. GOMEMLIMIT=512MiB makes the GC work harder as usage approaches the limit, the standard defense against OOM-kills in Kubernetes.",
+  "ar": "<strong><code>GOMEMLIMIT</code></strong> (Go 1.19+) — سقف ذاكرة إجماليّ <em>ليّن</em>. ولأن <code>GOGC</code> نسبيّ للـ heap الحيّ، قد تتجاوز دفقةٌ مفاجئة حدّ الحاوية الصلب قبل أن تنطلق الـ GC التالية. و<code>GOMEMLIMIT=512MiB</code> يجعل الـ GC تعمل بجدّ أكبر كلما اقترب الاستعمال من الحدّ، الدفاع القياسيّ ضدّ القتل بسبب نفاد الذاكرة في Kubernetes."
+ },
+ {
+  "en": "Driving the GC from code",
+  "ar": "قيادة الـ GC من الكود"
+ },
+ {
+  "en": "You can read GC stats and trigger collection programmatically — useful for understanding behavior (and for tests), though you should almost never force GC in production:",
+  "ar": "يمكنك قراءة إحصاءات الـ GC وإطلاق الجمع برمجيًّا — مفيد لفهم السلوك (وللاختبارات)، رغم أنك يجب ألّا تفرض GC في الإنتاج إلا نادرًا جدًا:"
+ },
+ {
+  "en": "GCCPUFraction is the share of CPU the GC has used — the single most useful “is the GC a problem?” number. If it’s low (a few percent), the collector isn’t your bottleneck.",
+  "ar": "<code>GCCPUFraction</code> هو حصّة المعالج التي استعملتها الـ GC — أنفع رقم منفرد لـ «هل الـ GC مشكلة؟». فإن كان منخفضًا (بضعة بالمئة)، فالجامع ليس عنق زجاجتك."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "🐹 The GC is good — reduce garbage, don't fight the collector",
+  "ar": "<span>🐹 الـ GC جيّد — قلّل المهملات، ولا تقاوم الجامع</span>"
+ },
+ {
+  "en": "Go’s GC is tuned for low latency, and for the vast majority of services it’s a non-issue — check GCCPUFraction before assuming otherwise. When it does hurt, the fix is almost never “call runtime.GC()” (that usually makes things worse); it’s to make less garbage: cut escapes, reuse buffers with sync.Pool, preallocate slices with a capacity, and prefer value types over pointer-heavy graphs. In containers, set GOMEMLIMIT. Tune the allocation rate, not the collector.",
+  "ar": "‏GC Go مضبوط لـ <strong>زمن استجابة منخفض</strong>، وللأغلبية الساحقة من الخدمات هو غير ذي شأن — افحص <code>GCCPUFraction</code> قبل افتراض العكس. وحين <em>يؤذي</em> فعلًا، فالإصلاح لا يكاد يكون «استدعِ <code>runtime.GC()</code>» (يزيد الأمر سوءًا عادةً)؛ بل <strong>صنع مهملات أقلّ</strong>: قلّص <a href=\"/internals/escape-analysis/\">الهروب</a>، وأعِد استعمال المخازن بـ <a href=\"/concurrency/sync-package/\"><code>sync.Pool</code></a>، وخصّص الـ slices مسبقًا بسعة، وفضّل أنواع القيم على الرسوم كثيرة المؤشّرات. وفي الحاويات، اضبط <code>GOMEMLIMIT</code>. اضبط <em>معدّل التخصيص</em>، لا الجامع."
+ },
+ {
+  "en": "⚠️ Non-moving means no compaction; GOGC=off is rarely what you want",
+  "ar": "<span>⚠️ غير المتحرّك يعني لا ضغط؛ وGOGC=off نادرًا ما هو ما تريد</span>"
+ },
+ {
+  "en": "Because Go’s GC doesn’t move objects, it never compacts the heap — long-lived programs with varied object sizes can hold fragmented memory the OS doesn’t get back quickly. And GOGC=off (or a huge GOGC) can look like a win in a microbenchmark while quietly marching toward an OOM-kill in production; prefer GOMEMLIMIT to cap memory safely. Finally, the GC reclaims unreachable memory — a “leak” in Go is almost always an object still reachable by accident (a goroutine that never exits, a map that’s never pruned, a slice holding a giant backing array). The GC can’t help with those; see goroutine leaks.",
+  "ar": "لأن GC Go <strong>لا يحرّك الكائنات</strong>، فهو لا يضغط الـ heap أبدًا — والبرامج طويلة العمر بأحجام كائنات متنوّعة قد تحتجز ذاكرة مجزّأة لا يستعيدها نظام التشغيل بسرعة. و<code>GOGC=off</code> (أو <code>GOGC</code> ضخم) قد يبدو مكسبًا في microbenchmark بينما يزحف بهدوء نحو القتل بسبب نفاد الذاكرة في الإنتاج؛ فضّل <code>GOMEMLIMIT</code> لتحديد الذاكرة بأمان. وأخيرًا، الـ GC يستردّ الذاكرة <strong>غير القابلة للوصول</strong> — و«التسريب» في Go هو دائمًا تقريبًا كائن لا يزال <em>قابلًا للوصول</em> سهوًا (goroutine لا تنتهي أبدًا، أو map لا يُقلَّم أبدًا، أو slice يحتجز مصفوفة داعمة عملاقة). الـ GC لا يساعد في تلك؛ راجع <a href=\"/concurrency/goroutines/\">تسريبات الـ goroutines</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "the memory allocator — produces the spans the GC sweeps.",
+  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ينتج الـ spans التي يكنسها الـ GC."
+ },
+ {
+  "en": "the stack & the heap — only heap objects are collected.",
+  "ar": "<a href=\"/internals/stack-and-heap/\">الـ stack والـ heap</a> — كائنات الـ heap وحدها تُجمَع."
+ },
+ {
+  "en": "runtime introspection — MemStats, runtime/metrics, and gctrace.",
+  "ar": "<a href=\"/internals/runtime-introspection/\">استبطان زمن التشغيل</a> — <code>MemStats</code> و<code>runtime/metrics</code> و<code>gctrace</code>."
+ },
+ {
+  "en": "GC, stacks & escape analysis (concurrency) — the GC from the goroutine-cost angle.",
+  "ar": "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والـ stacks وescape analysis (التزامن)</a> — الـ GC من زاوية كلفة الـ goroutine."
+ },
+ {
+  "en": "Next: how Go lays values out in memory — memory layout & alignment.",
+  "ar": "التالي: كيف ترتّب Go القيم في الذاكرة — <a href=\"/internals/memory-layout-and-alignment/\">تخطيط الذاكرة ومحاذاتها</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What algorithm does Go's garbage collector use?",
+  "ar": " 1.\n<span>أي خوارزمية يستعمل جامع المهملات في Go؟</span> "
+ },
+ {
+  "en": "Concurrent tricolor mark-and-sweep — it runs mostly alongside your program, not a stop-the-world compactor",
+  "ar": " <span>علامة-وكنس ثلاثيّة الألوان متزامنة — يعمل غالبًا بمحاذاة برنامجك، لا ضاغطًا يوقف العالم</span> "
+ },
+ {
+  "en": "Reference counting",
+  "ar": " <span>عدّ المراجع (reference counting)</span> "
+ },
+ {
+  "en": "Generational copying collection",
+  "ar": " <span>جمع نسخيّ جيليّ</span> "
+ },
+ {
+  "en": "Manual free() calls inserted by the compiler",
+  "ar": " <span>استدعاءات free() يدوية يُدرِجها المُصرِّف</span> "
+ },
+ {
+  "en": "Go uses a concurrent, non-moving, tricolor mark-and-sweep collector. It marks reachable objects (white/gray/black) concurrently with the program, then sweeps the unmarked ones. It is not generational and does not compact/move objects (which keeps interior pointers and cgo simpler).",
+  "ar": "<span>تستعمل Go جامعًا متزامنًا غير متحرّك ثلاثيّ الألوان بالعلامة والكنس. يميّز الكائنات القابلة للوصول (أبيض/رماديّ/أسود) بالتزامن مع البرنامج، ثم يكنس غير المعلَّمة. وهو ليس جيليًّا ولا يضغط/يحرّك الكائنات (مما يُبقي المؤشّرات الداخلية وcgo أبسط).</span>"
+ },
+ {
+  "en": "2.In the tricolor abstraction, what do white, gray, and black mean?",
+  "ar": " 2.\n<span>في تجريد الألوان الثلاثة، ماذا يعني الأبيض والرماديّ والأسود؟</span> "
+ },
+ {
+  "en": "White = not yet proven reachable; gray = reachable but children unscanned; black = reachable and fully scanned",
+  "ar": " <span>أبيض = لم يُثبَت بعد إمكان الوصول؛ رماديّ = قابل للوصول لكن أبناؤه لم يُمسَحوا؛ أسود = قابل للوصول ومُمسوح بالكامل</span> "
+ },
+ {
+  "en": "White = free; gray = stack; black = heap",
+  "ar": " <span>أبيض = حرّ؛ رماديّ = stack؛ أسود = heap</span> "
+ },
+ {
+  "en": "Colors of GC pauses by severity",
+  "ar": " <span>ألوان توقّفات الـ GC بحسب الشدّة</span> "
+ },
+ {
+  "en": "Three generations of objects",
+  "ar": " <span>ثلاثة أجيال من الكائنات</span> "
+ },
+ {
+  "en": "Marking starts from roots, coloring them gray. The collector scans a gray object's pointers (graying its children) then blackens it. When no gray objects remain, everything still white is unreachable garbage. The invariant: no black object may point to a white one.",
+  "ar": "<span>يبدأ وضع العلامة من الـ roots، ملوّنًا إيّاها رماديًّا. يمسح الجامع مؤشّرات كائن رماديّ (مُرمّدًا أبناءه) ثم يُسوّده. وحين لا يبقى كائن رماديّ، يكون كل ما بقي أبيض مهملاتٍ غير قابلة للوصول. والثابتة: لا يجوز لكائن أسود أن يشير إلى أبيض.</span>"
+ },
+ {
+  "en": "3.Why does Go need a write barrier during concurrent marking?",
+  "ar": " 3.\n<span>لماذا تحتاج Go إلى write barrier أثناء وضع العلامة المتزامن؟</span> "
+ },
+ {
+  "en": "Because the program mutates pointers while marking runs; the barrier records new references so a reachable object isn't missed and freed",
+  "ar": " <span>لأن البرنامج يطفر المؤشّرات بينما يعمل وضع العلامة؛ والحاجز يسجّل المراجع الجديدة كي لا يُفوَّت كائن قابل للوصول ويُحرَّر</span> "
+ },
+ {
+  "en": "To make writes slower on purpose",
+  "ar": " <span>لجعل الكتابات أبطأ عمدًا</span> "
+ },
+ {
+  "en": "To compact the heap",
+  "ar": " <span>لضغط الـ heap</span> "
+ },
+ {
+  "en": "To count references",
+  "ar": " <span>لعدّ المراجع</span> "
+ },
+ {
+  "en": "If the mutator stores a pointer to a white object into an already-black object while marking is in progress, the white object could be wrongly collected. The write barrier (a small compiler-inserted hook on pointer writes) catches such stores and re-colors, preserving the tricolor invariant safely.",
+  "ar": "<span>إن خزّن الـ mutator مؤشّرًا إلى كائن أبيض داخل كائن أسود أصلًا أثناء جريان وضع العلامة، فقد يُجمَع الكائن الأبيض خطأً. والـ write barrier (خطّاف صغير يُدرِجه المُصرِّف عند كتابات المؤشّرات) يلتقط تلك الكتابات ويعيد التلوين، حافظًا ثابتة الألوان الثلاثة بأمان.</span>"
+ },
+ {
+  "en": "4.What does GOGC control?",
+  "ar": " 4.\n<span>ماذا يتحكّم به GOGC؟</span> "
+ },
+ {
+  "en": "The heap growth target between collections — GOGC=100 means collect when the live heap has grown ~100% (doubled) since the last GC",
+  "ar": " <span>هدف نموّ الـ heap بين عمليّات الجمع — GOGC=100 يعني اجمع حين ينمو الـ heap الحيّ بنحو 100% (يتضاعف) منذ الـ GC الأخير</span> "
+ },
+ {
+  "en": "The number of GC threads",
+  "ar": " <span>عدد خيوط الـ GC</span> "
+ },
+ {
+  "en": "The maximum heap size in bytes",
+  "ar": " <span>أقصى حجم heap بالبايتات</span> "
+ },
+ {
+  "en": "How often runtime.GC() is called",
+  "ar": " <span>كم مرّة يُستدعى runtime.GC()</span> "
+ },
+ {
+  "en": "GOGC sets the trade-off between CPU and memory. At GOGC=100 (default), the GC aims to run when the heap has doubled relative to live data after the previous cycle. Higher GOGC = fewer GCs, more memory; lower = more GCs, less memory. GOGC=off disables it entirely.",
+  "ar": "<span>‏GOGC يضبط المقايضة بين المعالج والذاكرة. عند GOGC=100 (الافتراضيّ)، تهدف الـ GC للعمل حين يتضاعف الـ heap نسبةً للبيانات الحيّة بعد الدورة السابقة. وGOGC أعلى = عمليّات GC أقلّ وذاكرة أكثر؛ وأدنى = عمليّات GC أكثر وذاكرة أقلّ. وGOGC=off يعطّله كليًّا.</span>"
+ },
+ {
+  "en": "5.What problem does GOMEMLIMIT (Go 1.19+) solve that GOGC alone can't?",
+  "ar": " 5.\n<span>أي مشكلة يحلّها GOMEMLIMIT (Go 1.19+) ولا يستطيعها GOGC وحده؟</span> "
+ },
+ {
+  "en": "A soft memory ceiling — the GC runs more aggressively as you approach it, preventing OOM in containers even with bursty allocation",
+  "ar": " <span>سقف ذاكرة ليّن — تعمل الـ GC بعدوانية أكبر كلما اقتربت منه، مانعةً نفاد الذاكرة في الحاويات حتى مع تخصيص متدفّق</span> "
+ },
+ {
+  "en": "It makes the GC faster",
+  "ar": " <span>يجعل الـ GC أسرع</span> "
+ },
+ {
+  "en": "It disables the write barrier",
+  "ar": " <span>يعطّل الـ write barrier</span> "
+ },
+ {
+  "en": "It sets the goroutine stack size",
+  "ar": " <span>يضبط حجم stack الـ goroutine</span> "
+ },
+ {
+  "en": "GOGC is relative to live heap, so a spike can blow past a container memory limit before the next GC. GOMEMLIMIT sets a soft total-memory target; as usage nears it the GC works harder to stay under it. Best practice is to set GOMEMLIMIT (often with GOGC left default or off) in memory-constrained deployments.",
+  "ar": "<span>‏GOGC نسبيّ للـ heap الحيّ، فقد تتجاوز قفزةٌ حدّ ذاكرة الحاوية قبل الـ GC التالي. وGOMEMLIMIT يضبط هدف ذاكرة إجماليّ ليّن؛ وكلما اقترب الاستعمال منه تعمل الـ GC بجدّ أكبر للبقاء تحته. وأفضل ممارسة هي ضبط GOMEMLIMIT (غالبًا مع ترك GOGC افتراضيًّا أو off) في النشرات المحدودة الذاكرة.</span>"
+ }
 ]

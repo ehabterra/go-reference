@@ -1,71 +1,286 @@
 [
-  "<span>🔌 تشبيه تقريبي</span>",
-  "الـ interface مقبس حائط. إنه يَعِد بـ<em>شكل</em> — سنّان وجهد كهربائي — لا بعلامة تجارية. وأيّ جهاز يطابق الشكل يدخل في المقبس. فـ Go لا تسأل type قطّ «هل تعلن أنك Plug؟»؛ بل تتحقّق فحسب «هل لديك السنّان الصحيحان؟». وذلك التحقّق هو الـ <a href=\"/fundamentals/methods/\">method set</a> الخاص بالـ type. وهذه الفكرة الواحدة — وصف السلوك لا الهوية — هي العمود الفقري لتصميم Go الاصطلاحي.",
-  "ما هو الـ interface",
-  "الـ interface هو <strong>مجموعة من method signatures</strong> — عقد سلوكٍ مُسمّى. والـ type يحقّقه بـ<em>امتلاكه تلك الـ methods</em>؛ لا توجد كلمة مفتاحية <code>implements</code> ولا رابط صريح:",
-  "هذا هو <strong>التنميط البنيوي (structural typing)</strong> (ويُسمّى كثيرًا <em>duck typing</em>، ويُفحص في وقت الترجمة): إن كانت لديه الـ methods، فإنه يلائم. والمكسب هو فكّ الاقتران — إذ تستطيع أن تحقّق interfaces لم تسمع بها قطّ، بما فيها <code>fmt.Stringer</code> و<code>io.Writer</code> من المكتبة القياسية، دون أن تعلم تلك الحزم بوجود الـ type الخاص بك. فمنتِج type ومستهلِك يحتاج إلى سلوكٍ معيّن لا يحتاجان قطّ إلى الاتفاق على base class مشتركة؛ بل يكفي أن يتّفقا على شكل method.",
-  "تعدّد الأشكال عبر الـ interface",
-  "اكتب function تأخذ الـ interface، فيتدفّق كل مُنفِّذٍ عبر الشفرة ذاتها — دون <code>switch</code>، ودون تسلسل وراثة:",
-  "تحت الغطاء: الزوج (النوع، القيمة)",
-  "قيمة الـ interface ليست سحرًا — إنها بنية من كلمتين: <strong>type ديناميكي</strong> (مؤشّر إلى الـ <em>method table</em> الخاص بالـ type العياني) و<strong>قيمة</strong> (البيانات، أو مؤشّر إليها). واستدعاء method يبحث عن التنفيذ في ذلك الجدول — وهذا هو <strong>الإرسال الديناميكي (dynamic dispatch)</strong>:",
-  "تنبثق من هذا النموذج ثلاث نتائج:",
-  "<strong>المقارنات:</strong> تتساوى قيمتا interface حين يتساوى نوعاهما وقيمتاهما. ولا يكون الـ interface مساويًا <code>nil</code> إلا حين يكون <em>كلا</em> نصفيه nil (انظر <a href=\"#the-nil-interface-trap\">الفخّ أدناه</a>).",
-  "<strong>الـ Boxing:</strong> تخزين قيمة عيانية في interface قد ينسخها إلى الـ heap كي يكون المؤشّر مستقرًّا — وهو تخصيصٌ صغير. وفي الحلقات الكثيفة قد يكون لذلك أثر.",
-  "<strong>كلفة الإرسال:</strong> استدعاء الـ interface هو استدعاء غير مباشر عبر الجدول، أغلى قليلًا من الاستدعاء المباشر وغير قابل للـ inlining. وهو أمر حقيقي، لكنه نادرًا ما يكون عنق الزجاجة لديك.",
-  "الـ method sets تقرّر من يحقّق",
-  "إن كان الـ type يحقّق interface أم لا فهذا يعتمد على الـ <strong>method set</strong> الخاص به، وهي تختلف بين <code>T</code> و<code>*T</code>. القاعدة: الـ method set الخاص بـ<code>*T</code> يتضمّن <strong>كلا</strong> النوعين: methods الـ value- والـ pointer-receiver؛ أما الـ method set الخاص بـ<code>T</code> فيتضمّن <strong>فقط</strong> methods الـ value-receiver. لذا فإن وجود pointer-receiver method يعني أن <em>المؤشّر وحده</em> يحقّق الـ interface:",
-  "هذا هو أكثر أسباب «لماذا لا تُترجَم هذه؟» شيوعًا مع الـ interfaces — انظر <a href=\"/fundamentals/methods/\">methods</a> لمعرفة متى تختار كل receiver.",
-  "الـ interface الفارغ وtype switches",
-  "الـ interface الفارغ <code>interface{}</code> — الذي يُكتب <strong><code>any</code></strong> منذ Go 1.18 — لا methods له، فـ<em>كل</em> type يحقّقه. إنه مَخرج النجاة لـ«قيمة لا أعرف نوعها بعد»: فكّ ترميز JSON، ومُعاملات <code>fmt.Println</code>، والحاويات العامّة قبل الـ generics. وتستعيد الـ type العياني عبر <strong>type assertion</strong> أو <strong>type switch</strong>:",
-  "تحرَّ الاقتصاد في اللجوء إلى <code>any</code> — فهو يتخلّى عن نظام الأنواع. ومع <a href=\"/fundamentals/generics/\">generics</a> في Go 1.18+، يُعبَّر عن كثير من الاستخدامات القديمة لـ<code>any</code> (الحاويات، الدوال المساعِدة) تعبيرًا أفضل بـ type parameters؛ انظر <a href=\"/fundamentals/type-assertions/\">type assertions</a> للآلية الكاملة.",
-  "تركيب interfaces صغيرة",
-  "تُفضّل Go الاصطلاحية الـ interfaces <strong>الصغيرة</strong> — وأقواها هي ذات الـ method الواحدة (<code>io.Writer</code> و<code>io.Reader</code> و<code>fmt.Stringer</code> و<code>error</code>). وتبني عقودًا أكبر بـ<strong>embedding</strong> لها:",
-  "يحقّق الـ type الـ interface المركّب بالضبط حين يحقّق كل واحد مُضمَّن فيه. ولهذا يتداخل كثير من المكتبة القياسية بهذا القدر: فـ<code>*os.File</code> و<code>*bytes.Buffer</code> و<code>net.Conn</code> كلها <code>io.ReadWriter</code>، فأيّ شيء كُتب اعتمادًا على ذلك الـ interface يعمل معها جميعًا. انظر <a href=\"/fundamentals/embedding/\">embedding</a> للآلية الكاملة.",
-  "تنفيذ interface من المكتبة القياسية",
-  "القوة الحقيقية للتنميط البنيوي (structural typing): نفّذ interface من المكتبة القياسية واتصل فورًا بآليات المكتبة القياسية. امنح type الـ methods <code>Len</code> و<code>Less</code> و<code>Swap</code> فيقوم <code>sort.Sort</code> بترتيبه:",
-  "الـ interfaces الجديرة بأن تحفظها عن ظهر قلب:",
-  "تصميم interfaces جيّدة",
-  "<strong>أبقِها صغيرة.</strong> method واحدة أو اثنتان تتركّبان وتُحاكيان أفضل بكثير من «مدير» باثنتي عشرة method. فكلّما كبر الـ interface قلّ عدد الأنواع التي تحقّقه وزاد ما يُحدثه من اقتران.",
-  "<strong>عرّفها عند المستهلك.</strong> ينتمي الـ interface إلى جوار الشفرة التي <em>تحتاج</em> إلى السلوك، لا إلى جوار الـ type الذي يوفّره. فالمزوِّد يُعيد struct عيانيًّا؛ والمستهلك يعلن الـ interface الصغير الذي يعتمد عليه.",
-  "<strong>اقبل interfaces، وأعِد structs.</strong> كن سخيًّا فيما تأخذه، عيانيًّا فيما تردّه — كي يحتفظ المستدعون بالـ method set الكامل وتحتفظ أنت بحرّية التوسيع.",
-  "<strong>لا تُضِف interface «تحسّبًا».</strong> التنفيذ الوحيد لا يحتاج إلى interface؛ أدخِله حين يظهر فعلًا تنفيذٌ ثانٍ أو منفذُ اختبار. فالـ interfaces السابقة لأوانها («تلوّث الـ interface») تضيف وساطة دون أيّ مكسب.",
-  "<span>🧪 الـ interfaces هي منفذ الاختبار</span>",
-  "لأن التحقّق ضمنيّ، فإن الـ interface الصغير هو المكان الطبيعي لاستبدال تبعية حقيقية بأخرى زائفة. اجعل خدمتك تعتمد على interface اسمه <code>Store</code> فيه الـ methods الاثنتان اللتان تستعملهما؛ ومرّر قاعدة البيانات الحقيقية في <code>main</code> وزائفًا في الذاكرة في الاختبارات — دون حاجة إلى إطار محاكاة. وهذه هي الفكرة ذاتها التي في <a href=\"/web/project-layout-and-di/\">حقن التبعيات (dependency injection)</a>، وهي سبب أن «الاعتماد على interface ضيّق» يؤتي ثماره فور أن تكتب اختبارًا.",
-  "فخّ الـ nil-interface",
-  "<span>⚠️ المؤشّر nil المُنمَّط ليس interface مساويًا nil</span>",
-  "قيمة الـ interface هي <strong>زوج (النوع، القيمة)</strong>، فلا تساوي <code>nil</code> إلا حين يكون <em>كلا</em> نصفيها nil. خزّن <code>*T</code> مساويًا nil في interface فتمتلئ خانة النوع — والـ interface حينئذٍ <strong>ليس</strong> nil:",
-  "يعضّ هذا أشدّ ما يعضّ حين تعلن function متغيّرًا <code>var err *MyError</code>، وربما تُسنِد إليه، ثم تُعيده بوصفه <code>error</code>: فيرى المستدعون خطأً غير nil حتى في مسار النجاح. <strong>الإصلاح:</strong> أعِد نوع الـ <code>error</code> interface مباشرةً واستخدم <code>return nil</code> صراحةً عند النجاح — ولا تُعِد قطّ نوع مؤشّر عياني للأخطاء.",
-  "التالي: كيف تستعير الأنواع السلوك بـ embedding لأنواع أخرى — <a href=\"/fundamentals/embedding/\">struct وinterface embedding</a>.",
-  "موضوعات ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف يُعلن type أنه يُنفّذ interface في Go؟</span> ",
-  " <span>لا يُعلن — فالتحقّق ضمنيّ؛ ويكفي امتلاك الـ methods الصحيحة</span> ",
-  " <span>عبر كلمة مفتاحية `implements`</span> ",
-  " <span>عبر embedding للـ interface</span> ",
-  " <span>عبر تسجيله عند بدء التشغيل</span> ",
-  "<span>تستخدم Go التنميط البنيوي (structural typing): فأيّ type يمتلك الـ method set المطلوب يحقّق الـ interface تلقائيًّا، دون أيّ إعلان. وهذا يتيح لك تحقيق interfaces لم تكن تعلم بوجودها، بما فيها interfaces من حزم أخرى.</span>",
-  " 2.\n<span>أيّ شيئين تحملهما قيمة الـ interface؟</span> ",
-  " <span>type ديناميكي (أيّ type عياني تحمله) وقيمة (البيانات، وغالبًا مؤشّر)</span> ",
-  " <span>القيمة فحسب</span> ",
-  " <span>اسم وقيمة hash</span> ",
-  " <span>نسخة من كل جسم method</span> ",
-  "<span>قيمة الـ interface هي زوج (النوع، القيمة). فنصف النوع يشير إلى الـ method table الخاص بالـ type العياني (يُستعمل للإرسال الديناميكي dynamic dispatch)؛ ونصف القيمة يحمل البيانات أو مؤشّرًا إليها. وكون كلا النصفين nil هو ما يجعل الـ interface == nil.</span>",
-  " 3.\n<span>لـ method receiver مؤشّر: `func (d *Dog) Speak()`. أيّها يحقّق interface اسمه Speaker؟</span> ",
-  " <span>فقط *Dog — أما قيمة Dog فلا، لأن الـ method set الخاص بـ Dog يستبعد pointer-receiver methods</span> ",
-  " <span>كلاهما Dog و*Dog</span> ",
-  " <span>فقط Dog</span> ",
-  " <span>لا أيّ منهما</span> ",
-  "<span>الـ method set الخاص بـ *T يتضمّن كلا النوعين: methods الـ value- والـ pointer-receiver؛ أما الـ method set الخاص بـ T فيتضمّن methods الـ value-receiver فقط. لذا فإن وجود pointer-receiver method يعني أن عليك تمرير مؤشّر لتحقيق الـ interface.</span>",
-  " 4.\n<span>ما الإرشاد الاصطلاحي في Go للـ interfaces عند حدود الـ API؟</span> ",
-  " <span>اقبل interfaces، وأعِد structs — وعرّف الـ interface حيث يُستعمل، لا حيث يقيم الـ type</span> ",
-  " <span>أعِد interfaces، واقبل structs</span> ",
-  " <span>أعِد دائمًا `any`</span> ",
-  " <span>عرّف interface عملاقًا واحدًا لكل حزمة</span> ",
-  "<span>قبول interface صغير يتيح للمستدعين تمرير أيّ شيء يلائم؛ وإعادة type عياني تمنحهم سطحه الكامل. والـ interfaces تنتمي إلى المستهلك — عرّف الـ interface الأدنى الذي تحتاجه إلى جوار الشفرة التي تستعمله.</span>",
-  " 5.\n<span>يحمل متغيّر interface *مؤشّرًا مساويًا nil* من type عياني. فهل الـ interface == nil؟</span> ",
-  " <span>لا — فالـ interface يحمل زوج (النوع، القيمة)، فالنوع غير nil رغم أن القيمة nil</span> ",
-  " <span>نعم — فالمؤشّر المساوي nil يجعل الـ interface مساويًا nil</span> ",
-  " <span>فقط مع pointer-receiver methods</span> ",
-  " <span>يُحدث panic عند المقارنة</span> ",
-  "<span>لا يكون الـ interface مساويًا nil إلا حين يكون كلٌّ من نوعه وقيمته nil. فـ *T مساوٍ nil مخزّنًا في interface يمنحه type عيانيًّا، فبالتالي iface != nil. وهذه علّة كلاسيكية، خصوصًا عند إعادة typed nil error.</span>"
+ {
+  "en": "🔌 Analogy",
+  "ar": "<span>🔌 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "An interface is a wall socket. It promises a shape — two prongs and a voltage — not a brand. Any appliance that fits plugs in. Go never asks a type “do you declare yourself a Plug?”; it just checks “do you have the right prongs?” That check is the type’s method set. This one idea — describe behavior, not identity — is the backbone of idiomatic Go design.",
+  "ar": "الـ interface مقبس حائط. إنه يَعِد بـ<em>شكل</em> — سنّان وجهد كهربائي — لا بعلامة تجارية. وأيّ جهاز يطابق الشكل يدخل في المقبس. فـ Go لا تسأل type قطّ «هل تعلن أنك Plug؟»؛ بل تتحقّق فحسب «هل لديك السنّان الصحيحان؟». وذلك التحقّق هو الـ <a href=\"/fundamentals/methods/\">method set</a> الخاص بالـ type. وهذه الفكرة الواحدة — وصف السلوك لا الهوية — هي العمود الفقري لتصميم Go الاصطلاحي."
+ },
+ {
+  "en": "What an interface is",
+  "ar": "ما هو الـ interface"
+ },
+ {
+  "en": "An interface is a set of method signatures — a named contract of behavior. A type satisfies it by having those methods; there is no implements keyword and no explicit link:",
+  "ar": "الـ interface هو <strong>مجموعة من method signatures</strong> — عقد سلوكٍ مُسمّى. والـ type يحقّقه بـ<em>امتلاكه تلك الـ methods</em>؛ لا توجد كلمة مفتاحية <code>implements</code> ولا رابط صريح:"
+ },
+ {
+  "en": "This is structural typing (often called duck typing, checked at compile time): if it has the methods, it fits. The payoff is decoupling — you can satisfy interfaces you’ve never heard of, including fmt.Stringer and io.Writer from the standard library, without those packages knowing your type exists. A producer of a type and a consumer that needs a behavior never have to agree on a shared base class; they only have to agree on a method shape.",
+  "ar": "هذا هو <strong>التنميط البنيوي (structural typing)</strong> (ويُسمّى كثيرًا <em>duck typing</em>، ويُفحص في وقت الترجمة): إن كانت لديه الـ methods، فإنه يلائم. والمكسب هو فكّ الاقتران — إذ تستطيع أن تحقّق interfaces لم تسمع بها قطّ، بما فيها <code>fmt.Stringer</code> و<code>io.Writer</code> من المكتبة القياسية، دون أن تعلم تلك الحزم بوجود الـ type الخاص بك. فمنتِج type ومستهلِك يحتاج إلى سلوكٍ معيّن لا يحتاجان قطّ إلى الاتفاق على base class مشتركة؛ بل يكفي أن يتّفقا على شكل method."
+ },
+ {
+  "en": "Polymorphism through an interface",
+  "ar": "تعدّد الأشكال عبر الـ interface"
+ },
+ {
+  "en": "Write a function that takes the interface, and every implementer flows through the same code — no switch, no inheritance hierarchy:",
+  "ar": "اكتب function تأخذ الـ interface، فيتدفّق كل مُنفِّذٍ عبر الشفرة ذاتها — دون <code>switch</code>، ودون تسلسل وراثة:"
+ },
+ {
+  "en": "Under the hood: the (type, value) pair",
+  "ar": "تحت الغطاء: الزوج (النوع، القيمة)"
+ },
+ {
+  "en": "An interface value isn’t magic — it’s a two-word structure: a dynamic type (a pointer to the concrete type’s method table) and a value (the data, or a pointer to it). Calling a method looks up the implementation in that table — dynamic dispatch:",
+  "ar": "قيمة الـ interface ليست سحرًا — إنها بنية من كلمتين: <strong>type ديناميكي</strong> (مؤشّر إلى الـ <em>method table</em> الخاص بالـ type العياني) و<strong>قيمة</strong> (البيانات، أو مؤشّر إليها). واستدعاء method يبحث عن التنفيذ في ذلك الجدول — وهذا هو <strong>الإرسال الديناميكي (dynamic dispatch)</strong>:"
+ },
+ {
+  "en": "Three consequences fall out of this model:",
+  "ar": "تنبثق من هذا النموذج ثلاث نتائج:"
+ },
+ {
+  "en": "Comparisons: two interface values are equal when their types and values are equal. An interface is nil only when both halves are nil (the trap below).",
+  "ar": "<strong>المقارنات:</strong> تتساوى قيمتا interface حين يتساوى نوعاهما وقيمتاهما. ولا يكون الـ interface مساويًا <code>nil</code> إلا حين يكون <em>كلا</em> نصفيه nil (انظر <a href=\"#the-nil-interface-trap\">الفخّ أدناه</a>)."
+ },
+ {
+  "en": "Boxing: storing a concrete value in an interface may copy it to the heap so the pointer is stable — a small allocation. In tight loops this can matter.",
+  "ar": "<strong>الـ Boxing:</strong> تخزين قيمة عيانية في interface قد ينسخها إلى الـ heap كي يكون المؤشّر مستقرًّا — وهو تخصيصٌ صغير. وفي الحلقات الكثيفة قد يكون لذلك أثر."
+ },
+ {
+  "en": "Dispatch cost: an interface call is an indirect call through the table, slightly more expensive than a direct call and not inlinable. Real, but rarely your bottleneck.",
+  "ar": "<strong>كلفة الإرسال:</strong> استدعاء الـ interface هو استدعاء غير مباشر عبر الجدول، أغلى قليلًا من الاستدعاء المباشر وغير قابل للـ inlining. وهو أمر حقيقي، لكنه نادرًا ما يكون عنق الزجاجة لديك."
+ },
+ {
+  "en": "Method sets decide who satisfies",
+  "ar": "الـ method sets تقرّر من يحقّق"
+ },
+ {
+  "en": "Whether a type satisfies an interface depends on its method set, and that differs for T versus *T. The rule: the method set of *T includes both value- and pointer-receiver methods; the method set of T includes only value-receiver methods. So a pointer-receiver method means only a pointer satisfies the interface:",
+  "ar": "إن كان الـ type يحقّق interface أم لا فهذا يعتمد على الـ <strong>method set</strong> الخاص به، وهي تختلف بين <code>T</code> و<code>*T</code>. القاعدة: الـ method set الخاص بـ<code>*T</code> يتضمّن <strong>كلا</strong> النوعين: methods الـ value- والـ pointer-receiver؛ أما الـ method set الخاص بـ<code>T</code> فيتضمّن <strong>فقط</strong> methods الـ value-receiver. لذا فإن وجود pointer-receiver method يعني أن <em>المؤشّر وحده</em> يحقّق الـ interface:"
+ },
+ {
+  "en": "This is the single most common “why won’t this compile?” with interfaces — see methods for when to choose each receiver.",
+  "ar": "هذا هو أكثر أسباب «لماذا لا تُترجَم هذه؟» شيوعًا مع الـ interfaces — انظر <a href=\"/fundamentals/methods/\">methods</a> لمعرفة متى تختار كل receiver."
+ },
+ {
+  "en": "The empty interface and type switches",
+  "ar": "الـ interface الفارغ وtype switches"
+ },
+ {
+  "en": "The empty interface interface{} — spelled any since Go 1.18 — has no methods, so every type satisfies it. It’s the escape hatch for “a value whose type I don’t know yet”: JSON decoding, fmt.Println’s arguments, generic containers before generics. You recover the concrete type with a type assertion or a type switch:",
+  "ar": "الـ interface الفارغ <code>interface{}</code> — الذي يُكتب <strong><code>any</code></strong> منذ Go 1.18 — لا methods له، فـ<em>كل</em> type يحقّقه. إنه مَخرج النجاة لـ«قيمة لا أعرف نوعها بعد»: فكّ ترميز JSON، ومُعاملات <code>fmt.Println</code>، والحاويات العامّة قبل الـ generics. وتستعيد الـ type العياني عبر <strong>type assertion</strong> أو <strong>type switch</strong>:"
+ },
+ {
+  "en": "Reach for any sparingly — it discards the type system. With Go 1.18+ generics, many old uses of any (containers, utility functions) are better expressed with type parameters; see type assertions for the full mechanics.",
+  "ar": "تحرَّ الاقتصاد في اللجوء إلى <code>any</code> — فهو يتخلّى عن نظام الأنواع. ومع <a href=\"/fundamentals/generics/\">generics</a> في Go 1.18+، يُعبَّر عن كثير من الاستخدامات القديمة لـ<code>any</code> (الحاويات، الدوال المساعِدة) تعبيرًا أفضل بـ type parameters؛ انظر <a href=\"/fundamentals/type-assertions/\">type assertions</a> للآلية الكاملة."
+ },
+ {
+  "en": "Composing small interfaces",
+  "ar": "تركيب interfaces صغيرة"
+ },
+ {
+  "en": "Idiomatic Go favors small interfaces — the most powerful have a single method (io.Writer, io.Reader, fmt.Stringer, error). You build bigger contracts by embedding them:",
+  "ar": "تُفضّل Go الاصطلاحية الـ interfaces <strong>الصغيرة</strong> — وأقواها هي ذات الـ method الواحدة (<code>io.Writer</code> و<code>io.Reader</code> و<code>fmt.Stringer</code> و<code>error</code>). وتبني عقودًا أكبر بـ<strong>embedding</strong> لها:"
+ },
+ {
+  "en": "A type satisfies the composed interface exactly when it satisfies each embedded one. This is why so much of the standard library interoperates: a *os.File, a *bytes.Buffer, and a net.Conn are all io.ReadWriters, so anything written against that interface works with all of them. See embedding for the full mechanics.",
+  "ar": "يحقّق الـ type الـ interface المركّب بالضبط حين يحقّق كل واحد مُضمَّن فيه. ولهذا يتداخل كثير من المكتبة القياسية بهذا القدر: فـ<code>*os.File</code> و<code>*bytes.Buffer</code> و<code>net.Conn</code> كلها <code>io.ReadWriter</code>، فأيّ شيء كُتب اعتمادًا على ذلك الـ interface يعمل معها جميعًا. انظر <a href=\"/fundamentals/embedding/\">embedding</a> للآلية الكاملة."
+ },
+ {
+  "en": "Implementing a standard-library interface",
+  "ar": "تنفيذ interface من المكتبة القياسية"
+ },
+ {
+  "en": "The real power of structural typing: implement a stdlib interface and instantly plug into stdlib machinery. Give a type Len, Less, and Swap and sort.Sort will sort it:",
+  "ar": "القوة الحقيقية للتنميط البنيوي (structural typing): نفّذ interface من المكتبة القياسية واتصل فورًا بآليات المكتبة القياسية. امنح type الـ methods <code>Len</code> و<code>Less</code> و<code>Swap</code> فيقوم <code>sort.Sort</code> بترتيبه:"
+ },
+ {
+  "en": "The interfaces worth knowing by heart:",
+  "ar": "الـ interfaces الجديرة بأن تحفظها عن ظهر قلب:"
+ },
+ {
+  "en": "Designing good interfaces",
+  "ar": "تصميم interfaces جيّدة"
+ },
+ {
+  "en": "Keep them small. One or two methods compose and mock far better than a twelve-method “manager.” The bigger an interface, the fewer types satisfy it and the more it couples.",
+  "ar": "<strong>أبقِها صغيرة.</strong> method واحدة أو اثنتان تتركّبان وتُحاكيان أفضل بكثير من «مدير» باثنتي عشرة method. فكلّما كبر الـ interface قلّ عدد الأنواع التي تحقّقه وزاد ما يُحدثه من اقتران."
+ },
+ {
+  "en": "Define them at the consumer. An interface belongs next to the code that needs the behavior, not next to the type that provides it. The provider returns a concrete struct; the consumer declares the little interface it depends on.",
+  "ar": "<strong>عرّفها عند المستهلك.</strong> ينتمي الـ interface إلى جوار الشفرة التي <em>تحتاج</em> إلى السلوك، لا إلى جوار الـ type الذي يوفّره. فالمزوِّد يُعيد struct عيانيًّا؛ والمستهلك يعلن الـ interface الصغير الذي يعتمد عليه."
+ },
+ {
+  "en": "Accept interfaces, return structs. Be liberal in what you take, concrete in what you give back — so callers keep the full method set and you keep freedom to extend.",
+  "ar": "<strong>اقبل interfaces، وأعِد structs.</strong> كن سخيًّا فيما تأخذه، عيانيًّا فيما تردّه — كي يحتفظ المستدعون بالـ method set الكامل وتحتفظ أنت بحرّية التوسيع."
+ },
+ {
+  "en": "Don’t add an interface “just in case.” A single implementation needs no interface; introduce one when a second implementation or a test seam actually appears. Premature interfaces (“interface pollution”) add indirection with no payoff.",
+  "ar": "<strong>لا تُضِف interface «تحسّبًا».</strong> التنفيذ الوحيد لا يحتاج إلى interface؛ أدخِله حين يظهر فعلًا تنفيذٌ ثانٍ أو منفذُ اختبار. فالـ interfaces السابقة لأوانها («تلوّث الـ interface») تضيف وساطة دون أيّ مكسب."
+ },
+ {
+  "en": "🧪 Interfaces are the seam for testing",
+  "ar": "<span>🧪 الـ interfaces هي منفذ الاختبار</span>"
+ },
+ {
+  "en": "Because satisfaction is implicit, a small interface is the natural place to swap a real dependency for a fake. Have your service depend on a Store interface with the two methods it uses; pass the real database in main and an in-memory fake in tests — no mocking framework required. This is the same idea as dependency injection, and it’s why “depend on a narrow interface” pays off the moment you write a test.",
+  "ar": "لأن التحقّق ضمنيّ، فإن الـ interface الصغير هو المكان الطبيعي لاستبدال تبعية حقيقية بأخرى زائفة. اجعل خدمتك تعتمد على interface اسمه <code>Store</code> فيه الـ methods الاثنتان اللتان تستعملهما؛ ومرّر قاعدة البيانات الحقيقية في <code>main</code> وزائفًا في الذاكرة في الاختبارات — دون حاجة إلى إطار محاكاة. وهذه هي الفكرة ذاتها التي في <a href=\"/web/project-layout-and-di/\">حقن التبعيات (dependency injection)</a>، وهي سبب أن «الاعتماد على interface ضيّق» يؤتي ثماره فور أن تكتب اختبارًا."
+ },
+ {
+  "en": "The nil-interface trap",
+  "ar": "فخّ الـ nil-interface"
+ },
+ {
+  "en": "⚠️ A typed nil is not a nil interface",
+  "ar": "<span>⚠️ المؤشّر nil المُنمَّط ليس interface مساويًا nil</span>"
+ },
+ {
+  "en": "An interface value is a (type, value) pair, so it equals nil only when both halves are nil. Store a nil *T in an interface and the type slot is filled — the interface is not nil:",
+  "ar": "قيمة الـ interface هي <strong>زوج (النوع، القيمة)</strong>، فلا تساوي <code>nil</code> إلا حين يكون <em>كلا</em> نصفيها nil. خزّن <code>*T</code> مساويًا nil في interface فتمتلئ خانة النوع — والـ interface حينئذٍ <strong>ليس</strong> nil:"
+ },
+ {
+  "en": "This bites hardest when a function declares var err *MyError, maybe-assigns it, and returns it as error: callers see a non-nil error even on the success path. Fix: return the error interface type directly and return nil explicitly on success — never return a concrete pointer type for errors.",
+  "ar": "يعضّ هذا أشدّ ما يعضّ حين تعلن function متغيّرًا <code>var err *MyError</code>، وربما تُسنِد إليه، ثم تُعيده بوصفه <code>error</code>: فيرى المستدعون خطأً غير nil حتى في مسار النجاح. <strong>الإصلاح:</strong> أعِد نوع الـ <code>error</code> interface مباشرةً واستخدم <code>return nil</code> صراحةً عند النجاح — ولا تُعِد قطّ نوع مؤشّر عياني للأخطاء."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "The most famous interface gotcha in Go: a typed nil inside an interface is not nil. Valid input still takes the error branch here. Edit until Run & check matches.",
+  "ar": "أشهر مزلق للواجهات في Go: إن <strong>nil ذا نوع</strong> داخل interface ليس <code>nil</code>. فالمدخل الصحيح هنا يسلك فرع الخطأ رغم ذلك. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+ },
+ {
+  "en": "Next: how types borrow behavior by embedding others — struct & interface embedding.",
+  "ar": "التالي: كيف تستعير الأنواع السلوك بـ embedding لأنواع أخرى — <a href=\"/fundamentals/embedding/\">struct وinterface embedding</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "موضوعات ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How does a type declare that it implements an interface in Go?",
+  "ar": " 1.\n<span>كيف يُعلن type أنه يُنفّذ interface في Go؟</span> "
+ },
+ {
+  "en": "It doesn't — satisfaction is implicit; having the right methods is enough",
+  "ar": " <span>لا يُعلن — فالتحقّق ضمنيّ؛ ويكفي امتلاك الـ methods الصحيحة</span> "
+ },
+ {
+  "en": "With an `implements` keyword",
+  "ar": " <span>عبر كلمة مفتاحية `implements`</span> "
+ },
+ {
+  "en": "By embedding the interface",
+  "ar": " <span>عبر embedding للـ interface</span> "
+ },
+ {
+  "en": "By registering it at startup",
+  "ar": " <span>عبر تسجيله عند بدء التشغيل</span> "
+ },
+ {
+  "en": "Go uses structural typing: any type with the required method set satisfies the interface automatically, with no declaration. This lets you satisfy interfaces you didn't know existed, including ones from other packages.",
+  "ar": "<span>تستخدم Go التنميط البنيوي (structural typing): فأيّ type يمتلك الـ method set المطلوب يحقّق الـ interface تلقائيًّا، دون أيّ إعلان. وهذا يتيح لك تحقيق interfaces لم تكن تعلم بوجودها، بما فيها interfaces من حزم أخرى.</span>"
+ },
+ {
+  "en": "2.What two things does an interface value hold?",
+  "ar": " 2.\n<span>أيّ شيئين تحملهما قيمة الـ interface؟</span> "
+ },
+ {
+  "en": "A dynamic type (which concrete type it holds) and a value (the data, often a pointer)",
+  "ar": " <span>type ديناميكي (أيّ type عياني تحمله) وقيمة (البيانات، وغالبًا مؤشّر)</span> "
+ },
+ {
+  "en": "Just the value",
+  "ar": " <span>القيمة فحسب</span> "
+ },
+ {
+  "en": "A name and a hash",
+  "ar": " <span>اسم وقيمة hash</span> "
+ },
+ {
+  "en": "A copy of every method body",
+  "ar": " <span>نسخة من كل جسم method</span> "
+ },
+ {
+  "en": "An interface value is a (type, value) pair. The type half points at the concrete type's method table (used for dynamic dispatch); the value half holds the data or a pointer to it. Both halves being nil is what makes the interface == nil.",
+  "ar": "<span>قيمة الـ interface هي زوج (النوع، القيمة). فنصف النوع يشير إلى الـ method table الخاص بالـ type العياني (يُستعمل للإرسال الديناميكي dynamic dispatch)؛ ونصف القيمة يحمل البيانات أو مؤشّرًا إليها. وكون كلا النصفين nil هو ما يجعل الـ interface == nil.</span>"
+ },
+ {
+  "en": "3.A method has a POINTER receiver: `func (d *Dog) Speak()`. Which satisfies the Speaker interface?",
+  "ar": " 3.\n<span>لـ method receiver مؤشّر: `func (d *Dog) Speak()`. أيّها يحقّق interface اسمه Speaker؟</span> "
+ },
+ {
+  "en": "Only *Dog — a value Dog does not, because the method set of Dog excludes pointer-receiver methods",
+  "ar": " <span>فقط *Dog — أما قيمة Dog فلا، لأن الـ method set الخاص بـ Dog يستبعد pointer-receiver methods</span> "
+ },
+ {
+  "en": "Both Dog and *Dog",
+  "ar": " <span>كلاهما Dog و*Dog</span> "
+ },
+ {
+  "en": "Only Dog",
+  "ar": " <span>فقط Dog</span> "
+ },
+ {
+  "en": "Neither",
+  "ar": " <span>لا أيّ منهما</span> "
+ },
+ {
+  "en": "The method set of *T includes both value- and pointer-receiver methods; the method set of T includes only value-receiver ones. So a pointer-receiver method means you must pass a pointer to satisfy the interface.",
+  "ar": "<span>الـ method set الخاص بـ *T يتضمّن كلا النوعين: methods الـ value- والـ pointer-receiver؛ أما الـ method set الخاص بـ T فيتضمّن methods الـ value-receiver فقط. لذا فإن وجود pointer-receiver method يعني أن عليك تمرير مؤشّر لتحقيق الـ interface.</span>"
+ },
+ {
+  "en": "4.What is the idiomatic Go guidance for interfaces at API boundaries?",
+  "ar": " 4.\n<span>ما الإرشاد الاصطلاحي في Go للـ interfaces عند حدود الـ API؟</span> "
+ },
+ {
+  "en": "Accept interfaces, return structs — and define the interface where it's used, not where the type lives",
+  "ar": " <span>اقبل interfaces، وأعِد structs — وعرّف الـ interface حيث يُستعمل، لا حيث يقيم الـ type</span> "
+ },
+ {
+  "en": "Return interfaces, accept structs",
+  "ar": " <span>أعِد interfaces، واقبل structs</span> "
+ },
+ {
+  "en": "Always return `any`",
+  "ar": " <span>أعِد دائمًا `any`</span> "
+ },
+ {
+  "en": "Define one giant interface per package",
+  "ar": " <span>عرّف interface عملاقًا واحدًا لكل حزمة</span> "
+ },
+ {
+  "en": "Accepting a small interface lets callers pass anything that fits; returning a concrete type gives them its full surface. And interfaces belong to the consumer — define the minimal interface you need next to the code that uses it.",
+  "ar": "<span>قبول interface صغير يتيح للمستدعين تمرير أيّ شيء يلائم؛ وإعادة type عياني تمنحهم سطحه الكامل. والـ interfaces تنتمي إلى المستهلك — عرّف الـ interface الأدنى الذي تحتاجه إلى جوار الشفرة التي تستعمله.</span>"
+ },
+ {
+  "en": "5.An interface variable holds a *nil pointer* of a concrete type. Is the interface == nil?",
+  "ar": " 5.\n<span>يحمل متغيّر interface *مؤشّرًا مساويًا nil* من type عياني. فهل الـ interface == nil؟</span> "
+ },
+ {
+  "en": "No — the interface holds a (type, value) pair, so the type is non-nil even though the value is nil",
+  "ar": " <span>لا — فالـ interface يحمل زوج (النوع، القيمة)، فالنوع غير nil رغم أن القيمة nil</span> "
+ },
+ {
+  "en": "Yes — a nil pointer makes the interface nil",
+  "ar": " <span>نعم — فالمؤشّر المساوي nil يجعل الـ interface مساويًا nil</span> "
+ },
+ {
+  "en": "Only for pointer-receiver methods",
+  "ar": " <span>فقط مع pointer-receiver methods</span> "
+ },
+ {
+  "en": "It panics on comparison",
+  "ar": " <span>يُحدث panic عند المقارنة</span> "
+ },
+ {
+  "en": "An interface is nil only when BOTH its type and value are nil. A nil *T stored in an interface gives it a concrete type, so iface != nil. This is a classic bug, especially when returning a typed nil error.",
+  "ar": "<span>لا يكون الـ interface مساويًا nil إلا حين يكون كلٌّ من نوعه وقيمته nil. فـ *T مساوٍ nil مخزّنًا في interface يمنحه type عيانيًّا، فبالتالي iface != nil. وهذه علّة كلاسيكية، خصوصًا عند إعادة typed nil error.</span>"
+ }
 ]

@@ -1,60 +1,234 @@
 [
-  "<span>✂️ تشبيه تقريبي</span>",
-  "إن كان <code>string</code> شريطًا نصيًا مختومًا للقراءة فقط، فإن حزمة <code>strings</code> هي العُدّة التي <em>تقيس وتقصّ نسخًا</em> منه — بحث، وتقسيم، واستبدال، وتشذيب — دون المساس بالأصل أبدًا. وحين تحتاج بدلًا من ذلك إلى <strong>تجميع</strong> نص، يكون <code>strings.Builder</code> هو منضدة العمل؛ وحين تمسك بايتات قابلة للتغيير من ملف أو مقبس، تكون <code>bytes</code> العُدّة نفسها لمادّة مختلفة.",
-  "حزمة strings",
-  "<code>strings</code> مجموعة مسطّحة من دوال نقيّة فوق سلاسل غير قابلة للتغيير: بحث، واختبار، وتقسيم، وتحويل. ولا تغيّر أيٌّ منها — كلٌّ يعيد قيمة جديدة أو نتيجة — لأن بايتات سلسلة Go للقراءة فقط. وتتجمّع الدوال في بضع عائلات:",
-  "<span>🧪 strings.Cut هي التقسيم-عند-الأول الحديث</span>",
-  "لِـ «قسّم زوج key=value عند أول <code>=</code>»، الجأ إلى <code>strings.Cut</code> (Go 1.18+): فـ <code>k, v, ok := strings.Cut(\"a=b=c\", \"=\")</code> يعطي <code>k=\"a\"</code>، و<code>v=\"b=c\"</code>، و<code>ok=true</code>. وهي أوضح وأسرع من <code>SplitN(..., 2)</code> مع فحوص الفهارس، والقيمة المنطقية <code>ok</code> تخبرك ما إذا كان الفاصل موجودًا أصلًا.",
-  "ابنِ، لا تدمج",
-  "الـ <code>string</code> <strong>غير قابل للتغيير</strong>، فـ <code>s += more</code> لا يستطيع تمديد السلسلة القائمة — بل عليه تخصيص سلسلة جديدة تمامًا ونسخ كل ما سبق. افعل ذلك في حلقة فتحصل على سلوك <strong>O(n²)</strong>: الإلحاق المليونيّ ينسخ سلسلة من مليون حرف. أما <code>strings.Builder</code> فيكتب في مخزن واحد ينمو هندسيًا، مُنتِجًا السلسلة النهائية مرّة واحدة — <strong>O(n)</strong>:",
-  "<span>⚠️ لا تنسخ strings.Builder</span>",
-  "يحمل الـ <code>Builder</code> شريحة داخلية؛ ونسخه (التمرير بالقيمة، إعادة الإسناد) ثم الكتابة إلى النسخة يُحدِث panic بالرسالة <em>«illegal use of non-zero Builder copied by value.»</em> مرّر دائمًا <code>*strings.Builder</code>، ولا تعد استعمال Builder بعد استدعاء <code>String()</code> إن كنت لا تزال تستعمل القديم. وينطبق الأمر نفسه على قاعدة <code>bytes.Buffer</code>: قيمته الصفرية صالحة لكن لا تنسخه.",
-  "bytes: العُدّة نفسها لـ []byte",
-  "تعكس حزمة <code>bytes</code> حزمة <code>strings</code> دالةً بدالة — <code>bytes.Contains</code>، و<code>bytes.Split</code>، و<code>bytes.TrimSpace</code>، … — لكنها تعمل على <code>[]byte</code>. استعملها كلما كنت تمسك شريحة بايتات (قراءة ملف، أو مخزن شبكة، أو جسم طلب HTTP) فلا تدفع ثمن التحويل إلى <code>string</code> والعودة. والـ <code>bytes.Buffer</code> الخاص بها هو ابن عمّ <code>strings.Builder</code> القابل للتغيير والقراءة+الكتابة — يحقّق <strong>كلًّا</strong> من <code>io.Reader</code> و<code>io.Writer</code>، مما يجعله المساحة المؤقتة العالمية للاختبارات والـ pipelines:",
-  "strconv: السلاسل ⇄ الأرقام والقيم المنطقية",
-  "تحويل <code>\"42\"</code> إلى العدد الصحيح <code>42</code> <strong>ليس</strong> كتحويل النوع <code>int('4')</code>. فتحليل النص إلى رقم محلّه <code>strconv</code>، ولأن التحليل قد يفشل على مُدخل سيّئ، تعيد دوال التحليل <code>error</code> عليك فحصه:",
-  "البايتات، والـ runes، ومنظور UTF-8",
-  "سلسلة Go شريحة للقراءة فقط من <strong>بايتات</strong>، ومصدر Go بترميز UTF-8، لذا تعمل <code>len(s)</code> و<code>s[i]</code> بالـ <em>بايتات</em>، لا بالأحرف. وأي حرف غير ASCII يشغل أكثر من بايت، وهذه أكثر مفاجأة شيوعًا في التعامل مع نصوص Go:",
-  "انظر <a href=\"/fundamentals/strings-and-runes/\">strings و runes</a> لقصة الـ rune كاملة.",
-  "متى تستعمل ماذا",
-  "<span>🐹 ابقَ في تمثيل واحد على المسارات الساخنة</span>",
-  "<code>[]byte(s)</code> و<code>string(b)</code> كلٌّ منهما <strong>يخصّص وينسخ</strong> — فالسلاسل غير قابلة للتغيير، ولا يستطيع Go مشاركة الذاكرة بأمان. تحويلٌ واحد لا شيء؛ لكن آلافًا في حلقة تظهر في التحليلات. اختر التمثيل الذي يطابق مصدر بياناتك — ابقَ في <code>[]byte</code> للإدخال/الإخراج والتحليل، و<code>string</code> لمفاتيح الخرائط والواجهات — وحوّل عند الحدّ، مرّة واحدة. وتذكّر: فهرسة <code>string</code> تعطي <strong>بايتات</strong>، لا أحرفًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — <code>strings.Builder</code> و<code>bytes.Buffer</code> كلاهما <code>io.Writer</code>.",
-  "<a href=\"/fundamentals/strings-and-runes/\">strings و runes</a> — البايتات مقابل الـ runes، وفكّ ترميز UTF-8، ومزلق الفهرسة بالتفصيل.",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يبني تسلسل JSON السلاسل بالطريقة الفعّالة نيابةً عنك.",
-  "<a href=\"/stdlib/regexp/\">regexp</a> — حين لا يكفي البحث عن سلسلة ثابتة وتحتاج إلى أنماط.",
-  "التالي: المطابقة والاستخراج بالأنماط — <a href=\"/stdlib/regexp/\">regexp</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تستعمل strings.Builder بدلًا من += لدمج سلاسل كثيرة؟</span> ",
-  " <span>السلاسل غير قابلة للتغيير، فـ += يعيد التخصيص والنسخ في كل مرّة — O(n²)؛ بينما يُنمّي Builder مخزنًا واحدًا — O(n)</span> ",
-  " <span>Builder هو الطريقة الوحيدة لوصل السلاسل</span> ",
-  " <span>+= لا يُصرَّف للسلاسل</span> ",
-  " <span>لا فرق</span> ",
-  "<span>كل += يخصّص سلسلة جديدة تمامًا وينسخ كل ما سبق. وفي حلقة يكون ذلك تربيعيًا. أما strings.Builder فيكتب في مخزن بايتات واحد ينمو ويُنتج السلسلة النهائية مرّة واحدة.</span>",
-  " 2.\n<span>متى تستعمل حزمة bytes بدلًا من strings؟</span> ",
-  " <span>حين تعمل مع []byte (بيانات قابلة للتغيير، مخازن إدخال/إخراج) لا مع string غير القابل للتغيير</span> ",
-  " <span>أبدًا — إنهما متطابقتان</span> ",
-  " <span>لـ Unicode فقط</span> ",
-  " <span>bytes أسرع لكل عمل نصّي</span> ",
-  "<span>تعكس حزمة bytes حزمة strings (Contains، Split، إلخ) لكنها تعمل على []byte. استعملها حين تمسك أصلًا شريحة بايتات — من ملف، أو قراءة شبكة، أو bytes.Buffer — لتتجنّب التحويل.</span>",
-  " 3.\n<span>ماذا يعيد strconv.Atoi(\"42\")؟</span> ",
-  " <span>العدد الصحيح 42 وخطأً بقيمة nil</span> ",
-  " <span>السلسلة \"42\"</span> ",
-  " <span>العدد الصحيح 42 فقط</span> ",
-  " <span>قيمة float64</span> ",
-  "<span>يحوّل strconv بين السلاسل والأنواع الأخرى. ويعيد Atoi القيمة (int, error) — افحص الخطأ دائمًا، لأن تحليل مُدخل المستخدم قد يفشل. وتذهب Itoa في الاتجاه الآخر.</span>",
-  " 4.\n<span>len(\"héllo\") على سلسلة UTF-8 فيها حرف واحد بعلامة تشكيل يعيد…</span> ",
-  " <span>6 — تعدّ len البايتات، و é بايتان في UTF-8</span> ",
-  " <span>5 — تعدّ len الأحرف</span> ",
-  " <span>5 — علامات التشكيل لا تُحتسب</span> ",
-  " <span>تُحدِث panic على غير ASCII</span> ",
-  "<span>len على سلسلة هو طول البايتات. وتُرمَّز 'é' كبايتين في UTF-8، فالسلسلة 6 بايتات وإن كانت 5 runes. استعمل utf8.RuneCountInString لعدد الأحرف.</span>",
-  " 5.\n<span>لماذا تعيد strings.Replace سلسلة جديدة بدلًا من التعديل في المكان؟</span> ",
-  " <span>السلاسل غير قابلة للتغيير في Go — كل تحويل يخصّص سلسلة جديدة</span> ",
-  " <span>إنها تعدّل في المكان فعلًا؛ والقيمة المُعادة للتيسير</span> ",
-  " <span>لدعم الوصول المتزامن</span> ",
-  " <span>لأن السلاسل مؤشرات</span> ",
-  "<span>سلسلة Go للقراءة فقط؛ لا تستطيع تغيير بايتاتها أبدًا. وكل تحويل في strings.* (Replace، ToUpper، Trim، …) يُنتج سلسلة جديدة. وإن احتجت التعديل في المكان، حوّل إلى []byte واستعمل حزمة bytes.</span>"
+ {
+  "en": "✂️ Analogy",
+  "ar": "<span>✂️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "If a string is a sealed, read-only ribbon of text, the strings package is the toolbox that measures and cuts copies of it — find, split, replace, trim — without ever altering the original. When you need to assemble text instead, strings.Builder is the workbench; when you’re holding mutable bytes from a file or socket, bytes is the same toolbox for a different material.",
+  "ar": "إن كان <code>string</code> شريطًا نصيًا مختومًا للقراءة فقط، فإن حزمة <code>strings</code> هي العُدّة التي <em>تقيس وتقصّ نسخًا</em> منه — بحث، وتقسيم، واستبدال، وتشذيب — دون المساس بالأصل أبدًا. وحين تحتاج بدلًا من ذلك إلى <strong>تجميع</strong> نص، يكون <code>strings.Builder</code> هو منضدة العمل؛ وحين تمسك بايتات قابلة للتغيير من ملف أو مقبس، تكون <code>bytes</code> العُدّة نفسها لمادّة مختلفة."
+ },
+ {
+  "en": "The strings package",
+  "ar": "حزمة strings"
+ },
+ {
+  "en": "strings is a flat set of pure functions over immutable strings: search, test, split, transform. None of them mutate — each returns a new value or a result — because a Go string’s bytes are read-only. The functions group into a few families:",
+  "ar": "<code>strings</code> مجموعة مسطّحة من دوال نقيّة فوق سلاسل غير قابلة للتغيير: بحث، واختبار، وتقسيم، وتحويل. ولا تغيّر أيٌّ منها — كلٌّ يعيد قيمة جديدة أو نتيجة — لأن بايتات سلسلة Go للقراءة فقط. وتتجمّع الدوال في بضع عائلات:"
+ },
+ {
+  "en": "🧪 strings.Cut is the modern split-on-first",
+  "ar": "<span>🧪 strings.Cut هي التقسيم-عند-الأول الحديث</span>"
+ },
+ {
+  "en": "For “split a key=value pair on the first =,” reach for strings.Cut (Go 1.18+): k, v, ok := strings.Cut(\"a=b=c\", \"=\") gives k=\"a\", v=\"b=c\", ok=true. It’s clearer and faster than SplitN(..., 2) plus index checks, and the ok boolean tells you whether the separator was even present.",
+  "ar": "لِـ «قسّم زوج key=value عند أول <code>=</code>»، الجأ إلى <code>strings.Cut</code> (Go 1.18+): فـ <code>k, v, ok := strings.Cut(\"a=b=c\", \"=\")</code> يعطي <code>k=\"a\"</code>، و<code>v=\"b=c\"</code>، و<code>ok=true</code>. وهي أوضح وأسرع من <code>SplitN(..., 2)</code> مع فحوص الفهارس، والقيمة المنطقية <code>ok</code> تخبرك ما إذا كان الفاصل موجودًا أصلًا."
+ },
+ {
+  "en": "Build, don’t concatenate",
+  "ar": "ابنِ، لا تدمج"
+ },
+ {
+  "en": "A string is immutable, so s += more can’t extend the existing string — it must allocate a brand-new string and copy everything so far. Do that in a loop and you get O(n²) behavior: the millionth append copies a million-character string. strings.Builder instead writes into one buffer that grows geometrically, producing the final string once — O(n):",
+  "ar": "الـ <code>string</code> <strong>غير قابل للتغيير</strong>، فـ <code>s += more</code> لا يستطيع تمديد السلسلة القائمة — بل عليه تخصيص سلسلة جديدة تمامًا ونسخ كل ما سبق. افعل ذلك في حلقة فتحصل على سلوك <strong>O(n²)</strong>: الإلحاق المليونيّ ينسخ سلسلة من مليون حرف. أما <code>strings.Builder</code> فيكتب في مخزن واحد ينمو هندسيًا، مُنتِجًا السلسلة النهائية مرّة واحدة — <strong>O(n)</strong>:"
+ },
+ {
+  "en": "⚠️ Don't copy a strings.Builder",
+  "ar": "<span>⚠️ لا تنسخ strings.Builder</span>"
+ },
+ {
+  "en": "A Builder holds an internal slice; copying it (passing by value, reassigning) and then writing to the copy panics with “illegal use of non-zero Builder copied by value.” Always pass a *strings.Builder, and never reuse a Builder after calling String() if you also keep using the old one. The same applies to bytes.Buffer’s zero-value-but-don’t-copy rule.",
+  "ar": "يحمل الـ <code>Builder</code> شريحة داخلية؛ ونسخه (التمرير بالقيمة، إعادة الإسناد) ثم الكتابة إلى النسخة يُحدِث panic بالرسالة <em>«illegal use of non-zero Builder copied by value.»</em> مرّر دائمًا <code>*strings.Builder</code>، ولا تعد استعمال Builder بعد استدعاء <code>String()</code> إن كنت لا تزال تستعمل القديم. وينطبق الأمر نفسه على قاعدة <code>bytes.Buffer</code>: قيمته الصفرية صالحة لكن لا تنسخه."
+ },
+ {
+  "en": "bytes: the same toolbox for []byte",
+  "ar": "bytes: العُدّة نفسها لـ []byte"
+ },
+ {
+  "en": "The bytes package mirrors strings function-for-function — bytes.Contains, bytes.Split, bytes.TrimSpace, … — but operates on []byte. Use it whenever you already hold a byte slice (a file read, a network buffer, the body of an HTTP request) so you don’t pay to convert to string and back. Its bytes.Buffer is the mutable, readable+writable cousin of strings.Builder — it implements both io.Reader and io.Writer, which makes it the universal scratch space for tests and pipelines:",
+  "ar": "تعكس حزمة <code>bytes</code> حزمة <code>strings</code> دالةً بدالة — <code>bytes.Contains</code>، و<code>bytes.Split</code>، و<code>bytes.TrimSpace</code>، … — لكنها تعمل على <code>[]byte</code>. استعملها كلما كنت تمسك شريحة بايتات (قراءة ملف، أو مخزن شبكة، أو جسم طلب HTTP) فلا تدفع ثمن التحويل إلى <code>string</code> والعودة. والـ <code>bytes.Buffer</code> الخاص بها هو ابن عمّ <code>strings.Builder</code> القابل للتغيير والقراءة+الكتابة — يحقّق <strong>كلًّا</strong> من <code>io.Reader</code> و<code>io.Writer</code>، مما يجعله المساحة المؤقتة العالمية للاختبارات والـ pipelines:"
+ },
+ {
+  "en": "strconv: strings ⇄ numbers and booleans",
+  "ar": "strconv: السلاسل ⇄ الأرقام والقيم المنطقية"
+ },
+ {
+  "en": "Converting \"42\" to the integer 42 is not the same as the type conversion int('4'). Text-to-number parsing lives in strconv, and because parsing can fail on bad input, the parse functions return an error you must check:",
+  "ar": "تحويل <code>\"42\"</code> إلى العدد الصحيح <code>42</code> <strong>ليس</strong> كتحويل النوع <code>int('4')</code>. فتحليل النص إلى رقم محلّه <code>strconv</code>، ولأن التحليل قد يفشل على مُدخل سيّئ، تعيد دوال التحليل <code>error</code> عليك فحصه:"
+ },
+ {
+  "en": "Bytes, runes, and the UTF-8 view",
+  "ar": "البايتات، والـ runes، ومنظور UTF-8"
+ },
+ {
+  "en": "A Go string is a read-only slice of bytes, and Go source is UTF-8, so len(s) and s[i] work in bytes, not characters. Any non-ASCII character occupies more than one byte, which is the single most common surprise in Go text handling:",
+  "ar": "سلسلة Go شريحة للقراءة فقط من <strong>بايتات</strong>، ومصدر Go بترميز UTF-8، لذا تعمل <code>len(s)</code> و<code>s[i]</code> بالـ <em>بايتات</em>، لا بالأحرف. وأي حرف غير ASCII يشغل أكثر من بايت، وهذه أكثر مفاجأة شيوعًا في التعامل مع نصوص Go:"
+ },
+ {
+  "en": "See strings & runes for the full rune story.",
+  "ar": "انظر <a href=\"/fundamentals/strings-and-runes/\">strings و runes</a> لقصة الـ rune كاملة."
+ },
+ {
+  "en": "When to use what",
+  "ar": "متى تستعمل ماذا"
+ },
+ {
+  "en": "🐹 Stay in one representation on hot paths",
+  "ar": "<span>🐹 ابقَ في تمثيل واحد على المسارات الساخنة</span>"
+ },
+ {
+  "en": "[]byte(s) and string(b) each allocate and copy — strings are immutable, so Go can’t safely share the memory. One conversion is nothing; thousands in a loop show up in profiles. Pick the representation that matches your data source — stay in []byte for I/O and parsing, string for map keys and APIs — and convert at the boundary, once. And remember: string indexing gives bytes, not characters.",
+  "ar": "<code>[]byte(s)</code> و<code>string(b)</code> كلٌّ منهما <strong>يخصّص وينسخ</strong> — فالسلاسل غير قابلة للتغيير، ولا يستطيع Go مشاركة الذاكرة بأمان. تحويلٌ واحد لا شيء؛ لكن آلافًا في حلقة تظهر في التحليلات. اختر التمثيل الذي يطابق مصدر بياناتك — ابقَ في <code>[]byte</code> للإدخال/الإخراج والتحليل، و<code>string</code> لمفاتيح الخرائط والواجهات — وحوّل عند الحدّ، مرّة واحدة. وتذكّر: فهرسة <code>string</code> تعطي <strong>بايتات</strong>، لا أحرفًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "fmt & io — strings.Builder and bytes.Buffer are both io.Writers.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — <code>strings.Builder</code> و<code>bytes.Buffer</code> كلاهما <code>io.Writer</code>."
+ },
+ {
+  "en": "strings & runes — bytes vs runes, UTF-8 decoding, and the indexing trap in depth.",
+  "ar": "<a href=\"/fundamentals/strings-and-runes/\">strings و runes</a> — البايتات مقابل الـ runes، وفكّ ترميز UTF-8، ومزلق الفهرسة بالتفصيل."
+ },
+ {
+  "en": "encoding/json — JSON marshaling builds strings the efficient way for you.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يبني تسلسل JSON السلاسل بالطريقة الفعّالة نيابةً عنك."
+ },
+ {
+  "en": "regexp — when fixed-string search isn’t enough and you need patterns.",
+  "ar": "<a href=\"/stdlib/regexp/\">regexp</a> — حين لا يكفي البحث عن سلسلة ثابتة وتحتاج إلى أنماط."
+ },
+ {
+  "en": "Next: matching and extracting with patterns — regexp.",
+  "ar": "التالي: المطابقة والاستخراج بالأنماط — <a href=\"/stdlib/regexp/\">regexp</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why use strings.Builder instead of += to concatenate many strings?",
+  "ar": " 1.\n<span>لماذا تستعمل strings.Builder بدلًا من += لدمج سلاسل كثيرة؟</span> "
+ },
+ {
+  "en": "Strings are immutable, so += reallocates and copies each time — O(n²); Builder grows one buffer — O(n)",
+  "ar": " <span>السلاسل غير قابلة للتغيير، فـ += يعيد التخصيص والنسخ في كل مرّة — O(n²)؛ بينما يُنمّي Builder مخزنًا واحدًا — O(n)</span> "
+ },
+ {
+  "en": "Builder is the only way to join strings",
+  "ar": " <span>Builder هو الطريقة الوحيدة لوصل السلاسل</span> "
+ },
+ {
+  "en": "+= doesn't compile for strings",
+  "ar": " <span>+= لا يُصرَّف للسلاسل</span> "
+ },
+ {
+  "en": "There's no difference",
+  "ar": " <span>لا فرق</span> "
+ },
+ {
+  "en": "Each += allocates a brand-new string and copies everything so far. In a loop that's quadratic. strings.Builder writes into one growing byte buffer and produces the final string once.",
+  "ar": "<span>كل += يخصّص سلسلة جديدة تمامًا وينسخ كل ما سبق. وفي حلقة يكون ذلك تربيعيًا. أما strings.Builder فيكتب في مخزن بايتات واحد ينمو ويُنتج السلسلة النهائية مرّة واحدة.</span>"
+ },
+ {
+  "en": "2.When would you use the bytes package instead of strings?",
+  "ar": " 2.\n<span>متى تستعمل حزمة bytes بدلًا من strings؟</span> "
+ },
+ {
+  "en": "When you're working with []byte (mutable data, I/O buffers) rather than immutable string",
+  "ar": " <span>حين تعمل مع []byte (بيانات قابلة للتغيير، مخازن إدخال/إخراج) لا مع string غير القابل للتغيير</span> "
+ },
+ {
+  "en": "Never — they're identical",
+  "ar": " <span>أبدًا — إنهما متطابقتان</span> "
+ },
+ {
+  "en": "Only for Unicode",
+  "ar": " <span>لـ Unicode فقط</span> "
+ },
+ {
+  "en": "bytes is faster for all string work",
+  "ar": " <span>bytes أسرع لكل عمل نصّي</span> "
+ },
+ {
+  "en": "The bytes package mirrors strings (Contains, Split, etc.) but operates on []byte. Use it when you already hold a byte slice — from a file, a network read, or a bytes.Buffer — to avoid converting.",
+  "ar": "<span>تعكس حزمة bytes حزمة strings (Contains، Split، إلخ) لكنها تعمل على []byte. استعملها حين تمسك أصلًا شريحة بايتات — من ملف، أو قراءة شبكة، أو bytes.Buffer — لتتجنّب التحويل.</span>"
+ },
+ {
+  "en": "3.What does strconv.Atoi(\"42\") return?",
+  "ar": " 3.\n<span>ماذا يعيد strconv.Atoi(\"42\")؟</span> "
+ },
+ {
+  "en": "The int 42 and a nil error",
+  "ar": " <span>العدد الصحيح 42 وخطأً بقيمة nil</span> "
+ },
+ {
+  "en": "The string \"42\"",
+  "ar": " <span>السلسلة \"42\"</span> "
+ },
+ {
+  "en": "Just the int 42",
+  "ar": " <span>العدد الصحيح 42 فقط</span> "
+ },
+ {
+  "en": "A float64",
+  "ar": " <span>قيمة float64</span> "
+ },
+ {
+  "en": "strconv converts between strings and other types. Atoi returns (int, error) — always check the error, because parsing user input can fail. Itoa goes the other way.",
+  "ar": "<span>يحوّل strconv بين السلاسل والأنواع الأخرى. ويعيد Atoi القيمة (int, error) — افحص الخطأ دائمًا، لأن تحليل مُدخل المستخدم قد يفشل. وتذهب Itoa في الاتجاه الآخر.</span>"
+ },
+ {
+  "en": "4.len(\"héllo\") on a UTF-8 string with one accented letter returns…",
+  "ar": " 4.\n<span>len(\"héllo\") على سلسلة UTF-8 فيها حرف واحد بعلامة تشكيل يعيد…</span> "
+ },
+ {
+  "en": "6 — len counts bytes, and é is two bytes in UTF-8",
+  "ar": " <span>6 — تعدّ len البايتات، و é بايتان في UTF-8</span> "
+ },
+ {
+  "en": "5 — len counts characters",
+  "ar": " <span>5 — تعدّ len الأحرف</span> "
+ },
+ {
+  "en": "5 — accents don't count",
+  "ar": " <span>5 — علامات التشكيل لا تُحتسب</span> "
+ },
+ {
+  "en": "It panics on non-ASCII",
+  "ar": " <span>تُحدِث panic على غير ASCII</span> "
+ },
+ {
+  "en": "len on a string is the byte length. 'é' encodes as two UTF-8 bytes, so the string is 6 bytes though it's 5 runes. Use utf8.RuneCountInString for the character count.",
+  "ar": "<span>len على سلسلة هو طول البايتات. وتُرمَّز 'é' كبايتين في UTF-8، فالسلسلة 6 بايتات وإن كانت 5 runes. استعمل utf8.RuneCountInString لعدد الأحرف.</span>"
+ },
+ {
+  "en": "5.Why does strings.Replace return a new string instead of modifying in place?",
+  "ar": " 5.\n<span>لماذا تعيد strings.Replace سلسلة جديدة بدلًا من التعديل في المكان؟</span> "
+ },
+ {
+  "en": "Strings are immutable in Go — every transform allocates a new string",
+  "ar": " <span>السلاسل غير قابلة للتغيير في Go — كل تحويل يخصّص سلسلة جديدة</span> "
+ },
+ {
+  "en": "It does modify in place; the return value is a convenience",
+  "ar": " <span>إنها تعدّل في المكان فعلًا؛ والقيمة المُعادة للتيسير</span> "
+ },
+ {
+  "en": "To support concurrent access",
+  "ar": " <span>لدعم الوصول المتزامن</span> "
+ },
+ {
+  "en": "Because strings are pointers",
+  "ar": " <span>لأن السلاسل مؤشرات</span> "
+ },
+ {
+  "en": "A Go string is read-only; you can never change its bytes. Every strings.* transform (Replace, ToUpper, Trim, …) produces a fresh string. If you need in-place mutation, convert to []byte and use the bytes package.",
+  "ar": "<span>سلسلة Go للقراءة فقط؛ لا تستطيع تغيير بايتاتها أبدًا. وكل تحويل في strings.* (Replace، ToUpper، Trim، …) يُنتج سلسلة جديدة. وإن احتجت التعديل في المكان، حوّل إلى []byte واستعمل حزمة bytes.</span>"
+ }
 ]

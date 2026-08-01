@@ -1,51 +1,198 @@
 [
-  "<span>🚪 تشبيه تقريبي</span>",
-  "الإغلاق السلس هو إغلاق متجر لليلة. <strong>تقفل الباب الأماميّ</strong> كي لا يدخل زبائن جدد (توقِف المُستمِع)، لكنك <strong>تدع من بالداخل يُنهون دفعهم</strong> (تصرّف الطلبات الجارية) — لا تدفعهم خارجًا في منتصف الشراء. وبمجرّد خلوّ الأرضية <strong>تطفئ الأضواء وتقفل الخزنة</strong> (تغلق قاعدة البيانات). وتمنحه موعدًا نهائيًا: إن كان أحد ما زال يتصفّح عند منتصف الليل، تُخرِجه.",
-  "من الإشارة إلى الـ context",
-  "خادم Go حديث يحوّل إشارة نظام تشغيل إلى context مُلغًى بـ <code>signal.NotifyContext</code>. تنتظر على <code>ctx.Done()</code>، ثم تبدأ إغلاقًا مرتّبًا:",
-  "صرّف بمهلة، ثم أغلِق بالترتيب",
-  "<code>Server.Shutdown(ctx)</code> يوقِف الاتصالات الجديدة وينتظر الطلبات النشطة — لكن يجب أن تحدّ الانتظار بمهلة كي لا يعلّق مُعالِج عالق العملية إلى الأبد. ثم أغلِق البقية، <strong>الأبعد خارجًا أولًا</strong>:",
-  "الترتيب هو كامل المغزى: إغلاق <code>db</code> <strong>قبل</strong> أن يعود <code>srv.Shutdown</code> سينتزع قاعدة البيانات من تحت طلبات ما زالت تُنهي. أوقِف الباب، وأخلِ الأرضية، <em>ثم</em> أطفئ الأضواء.",
-  "محاكاة تسلسل الإغلاق",
-  "تستطيع نمذجة هذه الرقصة كلها بـ context وعامل يختار (selects) على <code>ctx.Done()</code> — بلا خادم حقيقيّ، بلا إشارات، وحتميّ تمامًا. الطلبات السريعة تُصرَّف؛ والبطيء يُجهَض عند بلوغ الموعد:",
-  "<span>⚠️ ErrServerClosed طبيعيّ؛ وحُدّ التصريف دائمًا</span>",
-  "أمران يُربِكان الناس. <strong>(1)</strong> يعيد <code>ListenAndServe</code> و<code>Serve</code> القيمة <code>http.ErrServerClosed</code> بعد <code>Shutdown</code> سلس — وتلك إشارة <strong>النجاح</strong>، فافحص <code>errors.Is(err, http.ErrServerClosed)</code> ولا تعامِلها كعطل. <strong>(2)</strong> لا تستدعِ <code>Shutdown</code> أبدًا بـ context بلا موعد: فمُعالِج عالق واحد سيحجب إلى الأبد. غلّفه بـ <a href=\"/concurrency/context/\"><code>context.WithTimeout</code></a>، وبعد الموعد تقبّل أن بعض الطلبات تُقطَع — تلك هي الصفقة. شغّل كود الإشارة/الخادم الحقيقيّ محليًا؛ والملعب أعلاه ينمذج التسلسل بأمان داخل العملية.",
-  "اطّلع أيضًا",
-  "<a href=\"/concurrency/context/\">context</a> — <code>signal.NotifyContext</code> والإلغاء الذي يقود الإغلاق.",
-  "<a href=\"/web/http-server/\">خادم HTTP</a> — الـ <code>http.Server</code> الذي يصرّف <code>Shutdown</code> الخاص به الطلبات.",
-  "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — المعاملات الجارية تتراجع عند إلغاء الـ context.",
-  "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — حيث تُوصَّل الموارد التي تغلقها بالترتيب.",
-  "التالي: عُد إلى <a href=\"/web/\">نظرة الشبكات والويب</a>، أو تعمّق في الأداة وراء كل هذا — <a href=\"/concurrency/context/\">context</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الطريقة الحديثة لتحويل SIGINT/SIGTERM إلى context قابل للإلغاء؟</span> ",
-  " <span>signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) — يُلغي الـ context حين تصل إشارة</span> ",
-  " <span>افحص os.Getenv بحثًا عن راية إغلاق في حلقة</span> ",
-  " <span>time.AfterFunc لإيقاف الخادم بعد N ثانية</span> ",
-  " <span>التقط panic في main</span> ",
-  "<span>يعيد signal.NotifyContext (Go 1.16+) context يُلغى أول مرّة تُستقبَل فيها إحدى الإشارات المذكورة، إضافةً إلى دالة stop لتحرير المعالِج. تنتظر على ctx.Done()، ثم تبدأ الإغلاق — أنظف من توصيل channel إشارة خام بنفسك.</span>",
-  " 2.\n<span>ماذا يفعل http.Server.Shutdown(ctx)؟</span> ",
-  " <span>يوقِف قبول الاتصالات الجديدة وينتظر الطلبات الجارية لتنتهي، حتى موعد الـ ctx</span> ",
-  " <span>يقتل كل الاتصالات فورًا</span> ",
-  " <span>يعيد تشغيل الخادم على منفذ جديد</span> ",
-  " <span>يوقِف الخادم مؤقتًا حتى الطلب التالي</span> ",
-  "<span>يصرّف Shutdown بسلاسة: يغلق المُستمِعين فلا تُقبَل اتصالات جديدة، ثم ينتظر الطلبات النشطة لتكتمل. مرّر context.WithTimeout كي لا يتعلّق التصريف إلى الأبد — وإن مرّ الموعد، يعود Shutdown وتستطيع الإغلاق القسريّ. ولاحظ أن ListenAndServe يعيد http.ErrServerClosed، وهي الإشارة المتوقَّعة غير الخطأ.</span>",
-  " 3.\n<span>ما الترتيب الصحيح أثناء الإغلاق؟</span> ",
-  " <span>أوقِف قبول الطلبات الجديدة، صرّف الجارية، ثم أغلِق قاعدة البيانات والموارد الأخرى</span> ",
-  " <span>أغلِق قاعدة البيانات أولًا، ثم صرّف الطلبات</span> ",
-  " <span>أغلِق كل شيء في آنٍ واحد</span> ",
-  " <span>صرّف الطلبات، لكن استمرّ في قبول الجديدة حتى الموعد</span> ",
-  "<span>الترتيب يهمّ: إن أغلقت قاعدة البيانات قبل أن تنتهي الطلبات الجارية، تفشل تلك الطلبات في منتصفها. أوقِف المُستمِع (Server.Shutdown) فلا يصل عمل جديد، ودع المُعالِجات النشطة تكتمل، وعندها فقط أغلِق مجمّع قاعدة البيانات، وأفرِغ السجلّات، وحرّر الموارد الأخرى — الأبعد خارجًا أولًا، كانفكاك المكدّس.</span>",
-  " 4.\n<span>لماذا تشغّل ListenAndServe في goroutine وتحجب على &lt;-ctx.Done() في main؟</span> ",
-  " <span>يحجب ListenAndServe حتى يتوقّف الخادم؛ وتشغيله في goroutine يتيح لـ main انتظار إشارة الإغلاق ثم استدعاء Shutdown</span> ",
-  " <span>يجعل الخادم يعالج الطلبات بالتوازي</span> ",
-  " <span>الـ goroutines مطلوبة لـ TLS</span> ",
-  " <span>يتجنّب سباق بيانات</span> ",
-  "<span>لا يعود ListenAndServe حتى يُغلَق الخادم، فلو استدعاه main مباشرةً لما كان هناك مكان لانتظار الإشارة. شغّله في goroutine؛ ويحجب main على &lt;-ctx.Done() (context الإشارة)، ثم يقود الإغلاق السلس.</span>",
-  " 5.\n<span>لماذا تستدعي stop() (الإرجاع الثاني لـ NotifyContext) مباشرةً بعد وصول الإشارة؟</span> ",
-  " <span>يستعيد معالجة الإشارة الافتراضية، فيقتل Ctrl-C ثانٍ قسريًا إن تعلّق تصريف بطيء</span> ",
-  " <span>يعيد تسليح معالِج الإشارة للمرّة القادمة</span> ",
-  " <span>يُلغي الـ context ثانيةً</span> ",
-  " <span>تجميليّ بحت</span> ",
-  "<span>بعد أن تُلغي الإشارة الأولى الـ context تكون قد بدأت التصريف. واستدعاء stop() يحرّر معالِج الإشارة فيعود السلوك الافتراضيّ — أي يستطيع مشغّل نافد الصبر ضغط Ctrl-C ثانيةً للإنهاء فورًا إن طال التصريف السلس. (و defer stop() يغطّي مسار الخروج العاديّ أيضًا.)</span>"
+ {
+  "en": "🚪 Analogy",
+  "ar": "<span>🚪 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Graceful shutdown is closing a shop for the night. You lock the front door so no new customers enter (stop the listener), but you let the people already inside finish checking out (drain in-flight requests) — you don’t shove them out mid-purchase. Only once the floor is empty do you switch off the lights and lock the safe (close the database). And you give it a deadline: if someone’s still browsing at midnight, you usher them out.",
+  "ar": "الإغلاق السلس هو إغلاق متجر لليلة. <strong>تقفل الباب الأماميّ</strong> كي لا يدخل زبائن جدد (توقِف المُستمِع)، لكنك <strong>تدع من بالداخل يُنهون دفعهم</strong> (تصرّف الطلبات الجارية) — لا تدفعهم خارجًا في منتصف الشراء. وبمجرّد خلوّ الأرضية <strong>تطفئ الأضواء وتقفل الخزنة</strong> (تغلق قاعدة البيانات). وتمنحه موعدًا نهائيًا: إن كان أحد ما زال يتصفّح عند منتصف الليل، تُخرِجه."
+ },
+ {
+  "en": "Signal to context",
+  "ar": "من الإشارة إلى الـ context"
+ },
+ {
+  "en": "A modern Go server turns an OS signal into a cancelled context with signal.NotifyContext. You wait on ctx.Done(), then begin an orderly shutdown:",
+  "ar": "خادم Go حديث يحوّل إشارة نظام تشغيل إلى context مُلغًى بـ <code>signal.NotifyContext</code>. تنتظر على <code>ctx.Done()</code>، ثم تبدأ إغلاقًا مرتّبًا:"
+ },
+ {
+  "en": "Drain with a timeout, then close in order",
+  "ar": "صرّف بمهلة، ثم أغلِق بالترتيب"
+ },
+ {
+  "en": "Server.Shutdown(ctx) stops new connections and waits for active requests — but you must bound the wait with a timeout so a stuck handler can’t hang the process forever. Then close the rest, outermost-first:",
+  "ar": "<code>Server.Shutdown(ctx)</code> يوقِف الاتصالات الجديدة وينتظر الطلبات النشطة — لكن يجب أن تحدّ الانتظار بمهلة كي لا يعلّق مُعالِج عالق العملية إلى الأبد. ثم أغلِق البقية، <strong>الأبعد خارجًا أولًا</strong>:"
+ },
+ {
+  "en": "The ordering is the whole point: closing db before srv.Shutdown returns would yank the database out from under requests still finishing. Stop the door, empty the floor, then turn off the lights.",
+  "ar": "الترتيب هو كامل المغزى: إغلاق <code>db</code> <strong>قبل</strong> أن يعود <code>srv.Shutdown</code> سينتزع قاعدة البيانات من تحت طلبات ما زالت تُنهي. أوقِف الباب، وأخلِ الأرضية، <em>ثم</em> أطفئ الأضواء."
+ },
+ {
+  "en": "Simulate the shutdown sequence",
+  "ar": "محاكاة تسلسل الإغلاق"
+ },
+ {
+  "en": "You can model this whole dance with a context and a worker that selects on ctx.Done() — no real server, no signals, fully deterministic. Quick requests drain; a slow one is aborted when the deadline hits:",
+  "ar": "تستطيع نمذجة هذه الرقصة كلها بـ context وعامل يختار (selects) على <code>ctx.Done()</code> — بلا خادم حقيقيّ، بلا إشارات، وحتميّ تمامًا. الطلبات السريعة تُصرَّف؛ والبطيء يُجهَض عند بلوغ الموعد:"
+ },
+ {
+  "en": "⚠️ ErrServerClosed is normal; always bound the drain",
+  "ar": "<span>⚠️ ErrServerClosed طبيعيّ؛ وحُدّ التصريف دائمًا</span>"
+ },
+ {
+  "en": "Two things trip people up. (1) ListenAndServe and Serve return http.ErrServerClosed after a graceful Shutdown — that is the success signal, so check errors.Is(err, http.ErrServerClosed) and don’t treat it as a crash. (2) Never call Shutdown with a context that has no deadline: a single wedged handler would block forever. Wrap it in context.WithTimeout, and after the deadline accept that some requests get cut off — that’s the bargain. Run the real signal/server code locally; the Playground above models the sequence safely in-process.",
+  "ar": "أمران يُربِكان الناس. <strong>(1)</strong> يعيد <code>ListenAndServe</code> و<code>Serve</code> القيمة <code>http.ErrServerClosed</code> بعد <code>Shutdown</code> سلس — وتلك إشارة <strong>النجاح</strong>، فافحص <code>errors.Is(err, http.ErrServerClosed)</code> ولا تعامِلها كعطل. <strong>(2)</strong> لا تستدعِ <code>Shutdown</code> أبدًا بـ context بلا موعد: فمُعالِج عالق واحد سيحجب إلى الأبد. غلّفه بـ <a href=\"/concurrency/context/\"><code>context.WithTimeout</code></a>، وبعد الموعد تقبّل أن بعض الطلبات تُقطَع — تلك هي الصفقة. شغّل كود الإشارة/الخادم الحقيقيّ محليًا؛ والملعب أعلاه ينمذج التسلسل بأمان داخل العملية."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "context — signal.NotifyContext and the cancellation that drives shutdown.",
+  "ar": "<a href=\"/concurrency/context/\">context</a> — <code>signal.NotifyContext</code> والإلغاء الذي يقود الإغلاق."
+ },
+ {
+  "en": "HTTP server — the http.Server whose Shutdown drains requests.",
+  "ar": "<a href=\"/web/http-server/\">خادم HTTP</a> — الـ <code>http.Server</code> الذي يصرّف <code>Shutdown</code> الخاص به الطلبات."
+ },
+ {
+  "en": "SQL transactions — in-flight transactions roll back on context cancel.",
+  "ar": "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — المعاملات الجارية تتراجع عند إلغاء الـ context."
+ },
+ {
+  "en": "project layout & DI — where the resources you close in order are wired up.",
+  "ar": "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — حيث تُوصَّل الموارد التي تغلقها بالترتيب."
+ },
+ {
+  "en": "Next: head back to the Networking & Web overview, or dig into the tool behind all this — context.",
+  "ar": "التالي: عُد إلى <a href=\"/web/\">نظرة الشبكات والويب</a>، أو تعمّق في الأداة وراء كل هذا — <a href=\"/concurrency/context/\">context</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the modern way to turn SIGINT/SIGTERM into a cancellable context?",
+  "ar": " 1.\n<span>ما الطريقة الحديثة لتحويل SIGINT/SIGTERM إلى context قابل للإلغاء؟</span> "
+ },
+ {
+  "en": "signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) — it cancels the context when a signal arrives",
+  "ar": " <span>signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) — يُلغي الـ context حين تصل إشارة</span> "
+ },
+ {
+  "en": "Poll os.Getenv for a shutdown flag in a loop",
+  "ar": " <span>افحص os.Getenv بحثًا عن راية إغلاق في حلقة</span> "
+ },
+ {
+  "en": "time.AfterFunc to stop the server after N seconds",
+  "ar": " <span>time.AfterFunc لإيقاف الخادم بعد N ثانية</span> "
+ },
+ {
+  "en": "Catch a panic in main",
+  "ar": " <span>التقط panic في main</span> "
+ },
+ {
+  "en": "signal.NotifyContext (Go 1.16+) returns a context that is cancelled the first time one of the listed signals is received, plus a stop func to release the handler. You wait on ctx.Done(), then begin shutdown — cleaner than wiring a raw signal channel yourself.",
+  "ar": "<span>يعيد signal.NotifyContext (Go 1.16+) context يُلغى أول مرّة تُستقبَل فيها إحدى الإشارات المذكورة، إضافةً إلى دالة stop لتحرير المعالِج. تنتظر على ctx.Done()، ثم تبدأ الإغلاق — أنظف من توصيل channel إشارة خام بنفسك.</span>"
+ },
+ {
+  "en": "2.What does http.Server.Shutdown(ctx) do?",
+  "ar": " 2.\n<span>ماذا يفعل http.Server.Shutdown(ctx)؟</span> "
+ },
+ {
+  "en": "Stops accepting new connections and waits for in-flight requests to finish, up to the ctx deadline",
+  "ar": " <span>يوقِف قبول الاتصالات الجديدة وينتظر الطلبات الجارية لتنتهي، حتى موعد الـ ctx</span> "
+ },
+ {
+  "en": "Kills all connections immediately",
+  "ar": " <span>يقتل كل الاتصالات فورًا</span> "
+ },
+ {
+  "en": "Restarts the server on a new port",
+  "ar": " <span>يعيد تشغيل الخادم على منفذ جديد</span> "
+ },
+ {
+  "en": "Pauses the server until the next request",
+  "ar": " <span>يوقِف الخادم مؤقتًا حتى الطلب التالي</span> "
+ },
+ {
+  "en": "Shutdown gracefully drains: it closes the listeners so no new connections are accepted, then waits for active requests to complete. Pass a context.WithTimeout so draining can't hang forever — if the deadline passes, Shutdown returns and you can force-close. Note ListenAndServe returns http.ErrServerClosed, which is the expected, non-error signal.",
+  "ar": "<span>يصرّف Shutdown بسلاسة: يغلق المُستمِعين فلا تُقبَل اتصالات جديدة، ثم ينتظر الطلبات النشطة لتكتمل. مرّر context.WithTimeout كي لا يتعلّق التصريف إلى الأبد — وإن مرّ الموعد، يعود Shutdown وتستطيع الإغلاق القسريّ. ولاحظ أن ListenAndServe يعيد http.ErrServerClosed، وهي الإشارة المتوقَّعة غير الخطأ.</span>"
+ },
+ {
+  "en": "3.What's the correct ordering during shutdown?",
+  "ar": " 3.\n<span>ما الترتيب الصحيح أثناء الإغلاق؟</span> "
+ },
+ {
+  "en": "Stop accepting new requests, drain in-flight ones, THEN close the database and other resources",
+  "ar": " <span>أوقِف قبول الطلبات الجديدة، صرّف الجارية، ثم أغلِق قاعدة البيانات والموارد الأخرى</span> "
+ },
+ {
+  "en": "Close the database first, then drain requests",
+  "ar": " <span>أغلِق قاعدة البيانات أولًا، ثم صرّف الطلبات</span> "
+ },
+ {
+  "en": "Close everything simultaneously",
+  "ar": " <span>أغلِق كل شيء في آنٍ واحد</span> "
+ },
+ {
+  "en": "Drain requests, but keep accepting new ones until the deadline",
+  "ar": " <span>صرّف الطلبات، لكن استمرّ في قبول الجديدة حتى الموعد</span> "
+ },
+ {
+  "en": "Order matters: if you close the database before in-flight requests finish, those requests fail mid-flight. Stop the listener (Server.Shutdown) so no new work arrives, let active handlers complete, and only then close the DB pool, flush logs, and release other resources — outermost-first, like unwinding the stack.",
+  "ar": "<span>الترتيب يهمّ: إن أغلقت قاعدة البيانات قبل أن تنتهي الطلبات الجارية، تفشل تلك الطلبات في منتصفها. أوقِف المُستمِع (Server.Shutdown) فلا يصل عمل جديد، ودع المُعالِجات النشطة تكتمل، وعندها فقط أغلِق مجمّع قاعدة البيانات، وأفرِغ السجلّات، وحرّر الموارد الأخرى — الأبعد خارجًا أولًا، كانفكاك المكدّس.</span>"
+ },
+ {
+  "en": "4.Why run ListenAndServe in a goroutine and block on <-ctx.Done() in main?",
+  "ar": " 4.\n<span>لماذا تشغّل ListenAndServe في goroutine وتحجب على &lt;-ctx.Done() في main؟</span> "
+ },
+ {
+  "en": "ListenAndServe blocks until the server stops; running it in a goroutine lets main wait for the shutdown signal and then call Shutdown",
+  "ar": " <span>يحجب ListenAndServe حتى يتوقّف الخادم؛ وتشغيله في goroutine يتيح لـ main انتظار إشارة الإغلاق ثم استدعاء Shutdown</span> "
+ },
+ {
+  "en": "It makes the server handle requests in parallel",
+  "ar": " <span>يجعل الخادم يعالج الطلبات بالتوازي</span> "
+ },
+ {
+  "en": "Goroutines are required for TLS",
+  "ar": " <span>الـ goroutines مطلوبة لـ TLS</span> "
+ },
+ {
+  "en": "It avoids a data race",
+  "ar": " <span>يتجنّب سباق بيانات</span> "
+ },
+ {
+  "en": "ListenAndServe doesn't return until the server is shut down, so if main called it directly there'd be nowhere to wait for the signal. Run it in a goroutine; main blocks on <-ctx.Done() (the signal context), then drives the graceful Shutdown.",
+  "ar": "<span>لا يعود ListenAndServe حتى يُغلَق الخادم، فلو استدعاه main مباشرةً لما كان هناك مكان لانتظار الإشارة. شغّله في goroutine؛ ويحجب main على &lt;-ctx.Done() (context الإشارة)، ثم يقود الإغلاق السلس.</span>"
+ },
+ {
+  "en": "5.Why call stop() (NotifyContext's second return) right after the signal arrives?",
+  "ar": " 5.\n<span>لماذا تستدعي stop() (الإرجاع الثاني لـ NotifyContext) مباشرةً بعد وصول الإشارة؟</span> "
+ },
+ {
+  "en": "It restores default signal handling, so a second Ctrl-C force-kills if a slow drain hangs",
+  "ar": " <span>يستعيد معالجة الإشارة الافتراضية، فيقتل Ctrl-C ثانٍ قسريًا إن تعلّق تصريف بطيء</span> "
+ },
+ {
+  "en": "It re-arms the signal handler for next time",
+  "ar": " <span>يعيد تسليح معالِج الإشارة للمرّة القادمة</span> "
+ },
+ {
+  "en": "It cancels the context again",
+  "ar": " <span>يُلغي الـ context ثانيةً</span> "
+ },
+ {
+  "en": "It's purely cosmetic",
+  "ar": " <span>تجميليّ بحت</span> "
+ },
+ {
+  "en": "After the first signal cancels the context you've started draining. Calling stop() releases the signal handler so the default behavior returns — meaning an impatient operator can hit Ctrl-C again to terminate immediately if the graceful drain is taking too long. (defer stop() also covers the normal exit path.)",
+  "ar": "<span>بعد أن تُلغي الإشارة الأولى الـ context تكون قد بدأت التصريف. واستدعاء stop() يحرّر معالِج الإشارة فيعود السلوك الافتراضيّ — أي يستطيع مشغّل نافد الصبر ضغط Ctrl-C ثانيةً للإنهاء فورًا إن طال التصريف السلس. (و defer stop() يغطّي مسار الخروج العاديّ أيضًا.)</span>"
+ }
 ]

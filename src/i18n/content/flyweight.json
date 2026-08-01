@@ -1,60 +1,234 @@
 [
-  " <span>🅰️ تشبيه</span> ",
-  "محرّر نصوص يعرض مليون حرف لا يخزّن تعريف خطٍّ كاملًا لكل حرف. فكل حرف ‘a’ يتشارك كائن glyph واحدًا — الشكل والخط والقياسات — ولا يُخزَّن لكل ظهور إلا <em>موضع</em> الحرف. شيء ثقيل واحد مشترك، وشيء خفيف واحد مكرّر.",
-  "المشكلة",
-  "لديك عدد هائل من الكائنات، ومعظم كل كائن بيانات متطابقة وغير قابلة للتغيير. تخزين تلك البيانات لكل كائن يلتهم الذاكرة. يقسّم Flyweight حالة كل كائن إلى <strong>جوهرية (intrinsic)</strong> (مشتركة، غير قابلة للتغيير — تُخزَّن مرة واحدة) و<strong>خارجية (extrinsic)</strong> (خاصة بكل نسخة — تُحفظ في الخارج)، ويوزّع نسخًا مشتركة عبر factory.",
-  "البنية",
-  "Go الاصطلاحية",
-  "يخزّن factory في الذاكرة المؤقتة قيم <code>TreeType</code> المشتركة ويعيدها (interning). ألف شجرة، لكن لا يوجد سوى كائنَي <code>TreeType</code> ثقيلين. حرّر و<strong>شغّل</strong>:",
-  " <span>🐹 إنه interning + تقسيم للحالة</span> ",
-  "Flyweight في Go هو ذاكرة مؤقتة من القيم المشتركة غير القابلة للتغيير، بالإضافة إلى انضباط إبقاء البيانات الخاصة بكل نسخة (هنا <code>x, y</code>) خارج الكائن المشترك. وسلاسل Go تحمل بالفعل طابع flyweight — غير قابلة للتغيير، والسلاسل الفرعية تتشارك الذاكرة الداعمة. وإذا استُخدم الـ factory على نحوٍ متزامن، فاحرس الذاكرة المؤقتة بـ <code>sync.Mutex</code> أو استخدم <code>sync.Map</code>. (لا تخلط بين هذا و<code>sync.Pool</code> الذي <em>يعيد استخدام</em> الكائنات لتقليل التخصيصات بدلًا من <em>مشاركة</em> حالة غير قابلة للتغيير.)",
-  "في المكتبة القياسية",
-  "Go تُجري مشاركة بأسلوب flyweight في بضعة مواضع — وتقدّمها الآن مدمجة:",
-  "<strong><code>unique</code> (Go 1.23+)</strong> — <code>unique.Make(v)</code> <em>يُجمِّع (interns)</em> قيمة قابلة للمقارنة، مُعيدًا <code>Handle</code> يزيل تكرار القيم المتطابقة عبر البرنامج كله. إنه Flyweight كواجهة قياسية آمنة للتزامن — مثاليّ لتقنين سلاسل أو مفاتيح أو structs صغيرة مكرّرة كثيرًا.",
-  "<strong>السلاسل</strong> ذات طابع flyweight بطبيعتها: ثابتة، والسلسلة الفرعية تتشارك المصفوفة الداعمة للأصل بدل النسخ.",
-  "<strong><code>net/netip.Addr</code></strong> صُمِّم كقيمة صغيرة قابلة للمقارنة وللمشاركة تحديدًا لتفادي الكلفة لكل كائن في <code>net.IP</code> الأقدم (<code>[]byte</code>).",
-  "المزالق",
-  " <span>⚠️ حلّل الأداء أولًا؛ وعدم القابلية للتغيير غير قابل للتفاوض</span> ",
-  "يضيف Flyweight ذاكرة مؤقتة وطبقة من اللاتباشر — وهو لا يستحق إلا حين تهيمن الحالة المكرّرة فعلًا على الذاكرة، وهو ما ينبغي التأكد منه بـ <code>pprof</code> لا بالحدس. ويجب التعامل مع الكائن المشترك على أنه للقراءة فقط: فأيّ تغيير واحد يتسرّب إلى كل كائن يشير إليه. وإن احتجت إلى تغييرات خاصة بكل كائن، فتلك البيانات خارجية (extrinsic) ومكانها خارج الـ flyweight.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تحتفظ بعدد كبير جدًا من الكائنات التي تتشارك قدرًا كبيرًا من البيانات المتطابقة وغير القابلة للتغيير.",
-  "تكون الذاكرة هي عنق الزجاجة ويُظهر تحليل الأداء أنّ الحالة المكرّرة هي المهيمنة.",
-  "يكون الجزء المشترك كبيرًا نسبةً إلى الجزء الخاص بكل نسخة.",
-  "⛔ أعد التفكير عندما",
-  "يكون هناك القليل من الكائنات فقط، أو تكون البيانات المشتركة صغيرة — فالذاكرة المؤقتة تكلّف أكثر مما توفّر.",
-  "تكون الحالة 'المشتركة' قابلة للتغيير — فالـ flyweights يجب أن تكون غير قابلة للتغيير، وإلا حصلت على تداخلٍ شبحي.",
-  "تكون تُحسّن قبل تحليل الأداء.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الفرق بين الحالة الجوهرية (intrinsic) والخارجية (extrinsic)؟</span> ",
-  " <span>الجوهرية مشتركة وغير قابلة للتغيير (تُخزَّن مرة واحدة)؛ والخارجية خاصة بكل نسخة وتُمرَّر</span> ",
-  " <span>الجوهرية خاصة بكل نسخة؛ والخارجية مشتركة</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  " <span>الجوهرية خاصة، والخارجية عامة</span> ",
-  " <span>يقسّم Flyweight الحالة: الجزء الثقيل المتطابق (glyph، نوع شجرة) يُخزَّن مرة واحدة ويُشارَك؛ والجزء الذي يختلف لكل كائن (موضع) يُحفظ في الخارج، وغالبًا يُمرَّر كوسيط.</span> ",
-  " 2.\n<span>ماذا يُحسّن Flyweight؟</span> ",
-  " <span>الذاكرة — بتخزين البيانات المشتركة مرة واحدة بدلًا من تخزينها لكل كائن</span> ",
-  " <span>التنبؤ بتفرّع المعالج</span> ",
-  " <span>زمن استجابة الشبكة</span> ",
-  " <span>ترتيب الإدخال/الإخراج على القرص</span> ",
-  " <span>يقايض قليلًا من اللاتباشر بتوفير كبير في الذاكرة حين تحمل ملايين الكائنات لولا ذلك نسخةً لكلٍّ منها من البيانات نفسها الكبيرة وغير القابلة للتغيير.</span> ",
-  " 3.\n<span>لماذا يجب أن تكون الـ flyweights غير قابلة للتغيير؟</span> ",
-  " <span>لأنها مشتركة — فتغيير واحدة سيؤثّر بصمت في كل كائن يشير إليها</span> ",
-  " <span>لأن Go تفرض ذلك</span> ",
-  " <span>لجعلها أسرع</span> ",
-  " <span>ليس عليها أن تكون كذلك</span> ",
-  " <span>يُشار إلى الـ flyweight من كائنات كثيرة في آنٍ واحد. ولو كانت قابلة للتغيير، لأدّى تغييرها لأجل واحد إلى تغييرها للجميع — لذا يجب أن تكون الحالة الجوهرية المشتركة للقراءة فقط.</span> ",
-  " 4.\n<span>كيف يختلف Flyweight عن sync.Pool؟</span> ",
-  " <span>Flyweight يشارك نسخةً ثابتة واحدة بين مراجع حيّة كثيرة؛ وsync.Pool يعيد تدوير كائنات قصيرة العمر لقطع التخصيصات (مستخدِم واحد في كل مرّة)</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  " <span>sync.Pool يشارك حالة ثابتة</span> ",
-  " <span>Flyweight يتعلّق بالـ goroutines</span> ",
-  " <span>Flyweight = كائنات كثيرة تشير إلى القيمة المشتركة <em>نفسها</em> للقراءة فقط، بالتزامن. sync.Pool = قائمة حرّة من كائنات مؤقّتة قابلة لإعادة الاستعمال تأخذها وتُعيدها (Get/Put)، حيث لكل كائن مالك واحد في كل مرّة. مشاركة حالة ثابتة مقابل إعادة تدوير مخازن متغيّرة — حالتا استعمال متعاكستان.</span> ",
-  " 5.\n<span>الـ factory الخاصّ بـ flyweight يُصاب من goroutines كثيرة. ماذا تحتاج؟</span> ",
-  " <span>زامِن المخبأ — sync.Mutex حول الخريطة، أو sync.Map (أو حزمة unique في Go 1.23 الآمنة للتزامن)</span> ",
-  " <span>لا شيء — كتابات الخرائط آمنة للتزامن</span> ",
-  " <span>time.Sleep قبل كل بحث</span> ",
-  " <span>اجعل TreeType متغيّرًا</span> ",
-  " <span>خرائط Go غير آمنة للكتابة المتزامنة، فمخبأ factory مشترك يحتاج mutex أو sync.Map. وحزمة unique القياسية (Go 1.23) تُجري هذا التجميع بأمان نيابةً عنك.</span> "
+ {
+  "en": "🅰️ Analogy",
+  "ar": " <span>🅰️ تشبيه</span> "
+ },
+ {
+  "en": "A text editor showing a million letters doesn’t store a full font definition for each one. Every ‘a’ shares a single glyph object — shape, font, metrics — and only the position of each letter is stored per occurrence. One heavy thing shared, one light thing repeated.",
+  "ar": "محرّر نصوص يعرض مليون حرف لا يخزّن تعريف خطٍّ كاملًا لكل حرف. فكل حرف ‘a’ يتشارك كائن glyph واحدًا — الشكل والخط والقياسات — ولا يُخزَّن لكل ظهور إلا <em>موضع</em> الحرف. شيء ثقيل واحد مشترك، وشيء خفيف واحد مكرّر."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "You have a huge number of objects, and most of each object is identical, immutable data. Storing that data per object burns memory. Flyweight splits each object’s state into intrinsic (shared, immutable — stored once) and extrinsic (per-instance — kept outside), and hands out shared instances through a factory.",
+  "ar": "لديك عدد هائل من الكائنات، ومعظم كل كائن بيانات متطابقة وغير قابلة للتغيير. تخزين تلك البيانات لكل كائن يلتهم الذاكرة. يقسّم Flyweight حالة كل كائن إلى <strong>جوهرية (intrinsic)</strong> (مشتركة، غير قابلة للتغيير — تُخزَّن مرة واحدة) و<strong>خارجية (extrinsic)</strong> (خاصة بكل نسخة — تُحفظ في الخارج)، ويوزّع نسخًا مشتركة عبر factory."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "Go الاصطلاحية"
+ },
+ {
+  "en": "A factory caches and returns shared TreeType values (interning). A thousand trees, but only two heavy TreeType objects exist. Edit and Run:",
+  "ar": "يخزّن factory في الذاكرة المؤقتة قيم <code>TreeType</code> المشتركة ويعيدها (interning). ألف شجرة، لكن لا يوجد سوى كائنَي <code>TreeType</code> ثقيلين. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 It's interning + a state split",
+  "ar": " <span>🐹 إنه interning + تقسيم للحالة</span> "
+ },
+ {
+  "en": "Flyweight in Go is a cache of shared immutable values plus the discipline of keeping per-instance data (here, x, y) out of the shared object. Go’s strings are already flyweight-flavored — immutable, and substrings share backing memory. If the factory is used concurrently, guard the cache with a sync.Mutex or use sync.Map. (Don’t confuse this with sync.Pool, which reuses objects to cut allocations rather than sharing immutable state.)",
+  "ar": "Flyweight في Go هو ذاكرة مؤقتة من القيم المشتركة غير القابلة للتغيير، بالإضافة إلى انضباط إبقاء البيانات الخاصة بكل نسخة (هنا <code>x, y</code>) خارج الكائن المشترك. وسلاسل Go تحمل بالفعل طابع flyweight — غير قابلة للتغيير، والسلاسل الفرعية تتشارك الذاكرة الداعمة. وإذا استُخدم الـ factory على نحوٍ متزامن، فاحرس الذاكرة المؤقتة بـ <code>sync.Mutex</code> أو استخدم <code>sync.Map</code>. (لا تخلط بين هذا و<code>sync.Pool</code> الذي <em>يعيد استخدام</em> الكائنات لتقليل التخصيصات بدلًا من <em>مشاركة</em> حالة غير قابلة للتغيير.)"
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "Go does flyweight-style sharing in a few places — and now offers it as a built-in:",
+  "ar": "Go تُجري مشاركة بأسلوب flyweight في بضعة مواضع — وتقدّمها الآن مدمجة:"
+ },
+ {
+  "en": "unique (Go 1.23+) — unique.Make(v) interns a comparable value, returning a Handle that de-duplicates identical values across the whole program. That’s Flyweight as a standard, concurrency-safe API — perfect for canonicalizing many repeated strings, keys, or small structs.",
+  "ar": "<strong><code>unique</code> (Go 1.23+)</strong> — <code>unique.Make(v)</code> <em>يُجمِّع (interns)</em> قيمة قابلة للمقارنة، مُعيدًا <code>Handle</code> يزيل تكرار القيم المتطابقة عبر البرنامج كله. إنه Flyweight كواجهة قياسية آمنة للتزامن — مثاليّ لتقنين سلاسل أو مفاتيح أو structs صغيرة مكرّرة كثيرًا."
+ },
+ {
+  "en": "Strings are inherently flyweight-flavored: immutable, and a substring shares the original’s backing array instead of copying.",
+  "ar": "<strong>السلاسل</strong> ذات طابع flyweight بطبيعتها: ثابتة، والسلسلة الفرعية تتشارك المصفوفة الداعمة للأصل بدل النسخ."
+ },
+ {
+  "en": "net/netip.Addr was designed as a small, comparable, shareable value precisely to avoid the per-object overhead of the older net.IP ([]byte).",
+  "ar": "<strong><code>net/netip.Addr</code></strong> صُمِّم كقيمة صغيرة قابلة للمقارنة وللمشاركة تحديدًا لتفادي الكلفة لكل كائن في <code>net.IP</code> الأقدم (<code>[]byte</code>)."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Profile first; immutability is non-negotiable",
+  "ar": " <span>⚠️ حلّل الأداء أولًا؛ وعدم القابلية للتغيير غير قابل للتفاوض</span> "
+ },
+ {
+  "en": "Flyweight adds a cache and a layer of indirection — only worth it when duplicated state genuinely dominates memory, which you should confirm with pprof, not a hunch. And the shared object must be treated as read-only: a single mutation leaks into every object that points at it. If you need per-object changes, that data is extrinsic and belongs outside the flyweight.",
+  "ar": "يضيف Flyweight ذاكرة مؤقتة وطبقة من اللاتباشر — وهو لا يستحق إلا حين تهيمن الحالة المكرّرة فعلًا على الذاكرة، وهو ما ينبغي التأكد منه بـ <code>pprof</code> لا بالحدس. ويجب التعامل مع الكائن المشترك على أنه للقراءة فقط: فأيّ تغيير واحد يتسرّب إلى كل كائن يشير إليه. وإن احتجت إلى تغييرات خاصة بكل كائن، فتلك البيانات خارجية (extrinsic) ومكانها خارج الـ flyweight."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You hold a very large number of objects that share a lot of identical, immutable data.",
+  "ar": "تحتفظ بعدد كبير جدًا من الكائنات التي تتشارك قدرًا كبيرًا من البيانات المتطابقة وغير القابلة للتغيير."
+ },
+ {
+  "en": "Memory is the bottleneck and profiling shows that duplicated state dominates.",
+  "ar": "تكون الذاكرة هي عنق الزجاجة ويُظهر تحليل الأداء أنّ الحالة المكرّرة هي المهيمنة."
+ },
+ {
+  "en": "The shared part is large relative to the per-instance part.",
+  "ar": "يكون الجزء المشترك كبيرًا نسبةً إلى الجزء الخاص بكل نسخة."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير عندما"
+ },
+ {
+  "en": "There are only a few objects, or the shared data is small — the cache costs more than it saves.",
+  "ar": "يكون هناك القليل من الكائنات فقط، أو تكون البيانات المشتركة صغيرة — فالذاكرة المؤقتة تكلّف أكثر مما توفّر."
+ },
+ {
+  "en": "The 'shared' state is mutable — flyweights must be immutable, or you get spooky cross-talk.",
+  "ar": "تكون الحالة 'المشتركة' قابلة للتغيير — فالـ flyweights يجب أن تكون غير قابلة للتغيير، وإلا حصلت على تداخلٍ شبحي."
+ },
+ {
+  "en": "You're optimizing before profiling.",
+  "ar": "تكون تُحسّن قبل تحليل الأداء."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What's the difference between intrinsic and extrinsic state?",
+  "ar": " 1.\n<span>ما الفرق بين الحالة الجوهرية (intrinsic) والخارجية (extrinsic)؟</span> "
+ },
+ {
+  "en": "Intrinsic is shared and immutable (stored once); extrinsic is per-instance and passed in",
+  "ar": " <span>الجوهرية مشتركة وغير قابلة للتغيير (تُخزَّن مرة واحدة)؛ والخارجية خاصة بكل نسخة وتُمرَّر</span> "
+ },
+ {
+  "en": "Intrinsic is per-instance; extrinsic is shared",
+  "ar": " <span>الجوهرية خاصة بكل نسخة؛ والخارجية مشتركة</span> "
+ },
+ {
+  "en": "They're the same",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "Intrinsic is private, extrinsic is public",
+  "ar": " <span>الجوهرية خاصة، والخارجية عامة</span> "
+ },
+ {
+  "en": "Flyweight splits state: the heavy, identical part (a glyph, a tree type) is stored once and shared; the part that differs per object (a position) is kept outside, often passed as an argument.",
+  "ar": " <span>يقسّم Flyweight الحالة: الجزء الثقيل المتطابق (glyph، نوع شجرة) يُخزَّن مرة واحدة ويُشارَك؛ والجزء الذي يختلف لكل كائن (موضع) يُحفظ في الخارج، وغالبًا يُمرَّر كوسيط.</span> "
+ },
+ {
+  "en": "2.What does Flyweight optimize?",
+  "ar": " 2.\n<span>ماذا يُحسّن Flyweight؟</span> "
+ },
+ {
+  "en": "Memory — by storing shared data once instead of per object",
+  "ar": " <span>الذاكرة — بتخزين البيانات المشتركة مرة واحدة بدلًا من تخزينها لكل كائن</span> "
+ },
+ {
+  "en": "CPU branch prediction",
+  "ar": " <span>التنبؤ بتفرّع المعالج</span> "
+ },
+ {
+  "en": "Network latency",
+  "ar": " <span>زمن استجابة الشبكة</span> "
+ },
+ {
+  "en": "Disk I/O ordering",
+  "ar": " <span>ترتيب الإدخال/الإخراج على القرص</span> "
+ },
+ {
+  "en": "It trades a little indirection for big memory savings when millions of objects would otherwise each carry a copy of the same large immutable data.",
+  "ar": " <span>يقايض قليلًا من اللاتباشر بتوفير كبير في الذاكرة حين تحمل ملايين الكائنات لولا ذلك نسخةً لكلٍّ منها من البيانات نفسها الكبيرة وغير القابلة للتغيير.</span> "
+ },
+ {
+  "en": "3.Why must flyweights be immutable?",
+  "ar": " 3.\n<span>لماذا يجب أن تكون الـ flyweights غير قابلة للتغيير؟</span> "
+ },
+ {
+  "en": "Because they're shared — mutating one would silently affect every object that references it",
+  "ar": " <span>لأنها مشتركة — فتغيير واحدة سيؤثّر بصمت في كل كائن يشير إليها</span> "
+ },
+ {
+  "en": "Because Go requires it",
+  "ar": " <span>لأن Go تفرض ذلك</span> "
+ },
+ {
+  "en": "To make them faster",
+  "ar": " <span>لجعلها أسرع</span> "
+ },
+ {
+  "en": "They don't have to be",
+  "ar": " <span>ليس عليها أن تكون كذلك</span> "
+ },
+ {
+  "en": "A flyweight is referenced by many objects at once. If it were mutable, changing it for one would change it for all — so shared intrinsic state must be read-only.",
+  "ar": " <span>يُشار إلى الـ flyweight من كائنات كثيرة في آنٍ واحد. ولو كانت قابلة للتغيير، لأدّى تغييرها لأجل واحد إلى تغييرها للجميع — لذا يجب أن تكون الحالة الجوهرية المشتركة للقراءة فقط.</span> "
+ },
+ {
+  "en": "4.How is Flyweight different from sync.Pool?",
+  "ar": " 4.\n<span>كيف يختلف Flyweight عن sync.Pool؟</span> "
+ },
+ {
+  "en": "Flyweight shares one immutable instance among many live references; sync.Pool recycles short-lived objects to cut allocations (one user at a time)",
+  "ar": " <span>Flyweight يشارك نسخةً ثابتة واحدة بين مراجع حيّة كثيرة؛ وsync.Pool يعيد تدوير كائنات قصيرة العمر لقطع التخصيصات (مستخدِم واحد في كل مرّة)</span> "
+ },
+ {
+  "en": "They are the same",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "sync.Pool shares immutable state",
+  "ar": " <span>sync.Pool يشارك حالة ثابتة</span> "
+ },
+ {
+  "en": "Flyweight is about goroutines",
+  "ar": " <span>Flyweight يتعلّق بالـ goroutines</span> "
+ },
+ {
+  "en": "Flyweight = many objects pointing at the *same* shared, read-only value, concurrently. sync.Pool = a free-list of reusable scratch objects you Get/Put, where each object has a single owner at a time. Sharing immutable state vs recycling mutable buffers — opposite use cases.",
+  "ar": " <span>Flyweight = كائنات كثيرة تشير إلى القيمة المشتركة <em>نفسها</em> للقراءة فقط، بالتزامن. sync.Pool = قائمة حرّة من كائنات مؤقّتة قابلة لإعادة الاستعمال تأخذها وتُعيدها (Get/Put)، حيث لكل كائن مالك واحد في كل مرّة. مشاركة حالة ثابتة مقابل إعادة تدوير مخازن متغيّرة — حالتا استعمال متعاكستان.</span> "
+ },
+ {
+  "en": "5.Your flyweight factory's cache is hit from many goroutines. What do you need?",
+  "ar": " 5.\n<span>الـ factory الخاصّ بـ flyweight يُصاب من goroutines كثيرة. ماذا تحتاج؟</span> "
+ },
+ {
+  "en": "Synchronize the cache — a sync.Mutex around the map, or sync.Map (or Go 1.23's unique package, which is concurrency-safe)",
+  "ar": " <span>زامِن المخبأ — sync.Mutex حول الخريطة، أو sync.Map (أو حزمة unique في Go 1.23 الآمنة للتزامن)</span> "
+ },
+ {
+  "en": "Nothing — map writes are goroutine-safe",
+  "ar": " <span>لا شيء — كتابات الخرائط آمنة للتزامن</span> "
+ },
+ {
+  "en": "A time.Sleep before each lookup",
+  "ar": " <span>time.Sleep قبل كل بحث</span> "
+ },
+ {
+  "en": "Make the TreeType mutable",
+  "ar": " <span>اجعل TreeType متغيّرًا</span> "
+ },
+ {
+  "en": "Go maps are not safe for concurrent write, so a shared factory cache needs a mutex or sync.Map. The standard unique package (Go 1.23) does exactly this interning safely for you.",
+  "ar": " <span>خرائط Go غير آمنة للكتابة المتزامنة، فمخبأ factory مشترك يحتاج mutex أو sync.Map. وحزمة unique القياسية (Go 1.23) تُجري هذا التجميع بأمان نيابةً عنك.</span> "
+ }
 ]

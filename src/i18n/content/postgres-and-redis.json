@@ -1,51 +1,198 @@
 [
-  "<span>🗄️ تشبيه تقريبي</span>",
-  "Postgres هو <strong>خزانة ملفّاتك</strong>: كل سجلّ دائم، ومنظّم، وينجو من انقطاع الكهرباء. و Redis هو <strong>الملاحظات اللاصقة</strong> على شاشتك — فوريّة القراءة، لكنها مقصودة للزوال والانتهاء. تبقي الحقيقة في الخزانة وتلصق الأجوبة الساخنة كثيرة الطلب حيث تلمحها بنظرة.",
-  "اختيار مخزن البيانات والسائق",
-  "الجأ إلى <strong>Postgres</strong> حين تكون البيانات علائقية ويجب أن تكون دائمة ومتّسقة: المستخدمون، والطلبات، والدفاتر — أي شيء تُجري عليه <a href=\"/web/sql-transactions/\">معاملات</a>. والجأ إلى <strong>Redis</strong> حين تحتاج سرعة وانتهاءً طبيعيًا: المخابئ، والجلسات، وعدّادات تحديد المعدّل، وطوابير المهامّ الخفيفة. إنهما شريكان لا منافسان — Postgres مصدر الحقيقة، و Redis المسار السريع أمامه.",
-  "لا عميل منهما في المكتبة القياسية:",
-  "كلاهما يدير مجمّعات اتصاله داخليًا، فتبني <strong>عميلًا واحدًا</strong> عند البدء وتشاركه عبر goroutines:",
-  "Cache-aside: Redis أمام Postgres",
-  "أكثر الأنماط شيوعًا هو <strong>cache-aside</strong>: يفحص التطبيق المخبأ، ويرجع إلى قاعدة البيانات عند الإخفاق (miss)، ويملأ المخبأ للمرّة القادمة.",
-  "عند كتابة، حدّث Postgres أولًا، ثم <strong>أبطِل</strong> المفتاح المُخبَّأ (<code>rdb.Del(ctx, key)</code>) كي تعيد القراءة التالية الملء من بيانات طازجة. والـ TTL هو احتياطك: حتى لو فاتك إبطال، تنتهي المدخلة.",
-  "<span>⚠️ Redis غير دائم، والمخبأ قد يكذب</span>",
-  "عامِل Redis كـ <strong>قابل للتخلّص</strong>: فهو في الذاكرة، فقد يُسقِط إعادةُ تشغيل أو إخلاءٌ مفاتيحَ — لا تجعله نسختك الوحيدة من بيانات مهمّة أبدًا. ومزلقان يتبعان. <strong>(1)</strong> <code>redis.Nil</code> هو حارس «المفتاح غير موجود»، وهو <strong>ليس</strong> فشلًا — تفرّع عليه، لا تُصعِّده كخطأ. <strong>(2)</strong> تنحرف المخابئ عن مزامنة قاعدة البيانات؛ اضبط TTL دائمًا وأبطِل عند الكتابات، وتقبّل أن cache-aside يقايض قليلًا من التقادم بكثير من السرعة. أبقِ بيانات الاعتماد في البيئة — فالـ DSNs أعلاه عناصر نائبة، لا مضيفون حقيقيون.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/database-sql/\">database/sql</a> — الطبقة العامة التي يتّصل بها pgx.",
-  "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — كتابات ذرّية متعدّدة العبارات على Postgres.",
-  "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — احقن مجمّع pg وعميل redis في خدماتك.",
-  "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — عدّادات Redis كمُحدِّد موزَّع.",
-  "التالي: تنظيم كل هذا في مشروع يمكنك إنماؤه — <a href=\"/web/project-layout-and-di/\">تخطيط المشروع وحقن الاعتماديات</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>أي مخزن بيانات يناسب كل مهمّة: سجلّات علائقية معامِلاتية مقابل مخبأ قصير العمر؟</span> ",
-  " <span>Postgres للبيانات العلائقية/المعامِلاتية؛ و Redis للتخبئة والجلسات والطوابير وتحديد المعدّل</span> ",
-  " <span>Redis للبيانات العلائقية؛ و Postgres للتخبئة</span> ",
-  " <span>أيّهما — إنهما قابلان للتبادل</span> ",
-  " <span>Postgres لكليهما، مع Redis للنسخ الاحتياطية فقط</span> ",
-  "<span>Postgres قاعدة بيانات علائقية دائمة بمعاملات ACID وضمّ (joins) — مصدر حقيقتك. و Redis مخزن في الذاكرة مُحسَّن للوصول السريع مفتاح/قيمة بـ TTLs، مثاليّ للمخابئ والجلسات وطوابير المهامّ ومُحدِّدات المعدّل. وهما يكمّلان بعضهما لا يتنافسان.</span>",
-  " 2.\n<span>في نمط cache-aside، ماذا يحدث عند إخفاق المخبأ (MISS)؟</span> ",
-  " <span>اقرأ من Postgres، ثم اكتب القيمة في Redis بـ TTL قبل إعادتها</span> ",
-  " <span>أعِد خطأً للمُستدعي</span> ",
-  " <span>اكتب القيمة في Redis فقط، دون مسّ Postgres</span> ",
-  " <span>أبطِل المخبأ كله وأعِد المحاولة</span> ",
-  "<span>cache-aside: افحص Redis أولًا؛ عند إصابة، أعِده؛ عند إخفاق، حمّل من قاعدة البيانات، واملأ المخبأ بانتهاء، وأعِد. والـ TTL يحدّ التقادم، وعند الكتابات تحدّث Postgres ثم تُبطِل (أو تحدّث) المفتاح المُخبَّأ كي لا يخدم القرّاء بيانات قديمة.</span>",
-  " 3.\n<span>لماذا pgx و go-redis استيرادات طرف ثالث لا جزء من المكتبة القياسية؟</span> ",
-  " <span>تشحن stdlib في Go الـ database/sql كواجهة عامة لكن بلا سائقين ملموسين ولا عميل Redis — تلك تعيش في وحدات خارجية</span> ",
-  " <span>إنهما في المكتبة القياسية تحت database/redis</span> ",
-  " <span>المكتبة القياسية تمنع الوصول إلى قواعد البيانات</span> ",
-  " <span>إنهما يعملان مع cgo فقط</span> ",
-  "<span>يعرّف database/sql عقد SQL لكنه يشحن صفر سائقين — فتضيف pgx (الذي يقدّم أيضًا واجهة أصلية أغنى أبعد من database/sql) لـ Postgres. و Redis ليس SQL إطلاقًا، فلا واجهة stdlib؛ و go-redis هو العميل الفعليّ. وكلاهما اعتماديات go get عادية.</span>",
-  " 4.\n<span>أبعد من التخبئة، فيمَ يُستعمل Redis عادةً؟</span> ",
-  " <span>الجلسات، وعدّادات تحديد المعدّل (INCR + EXPIRE)، وطوابير المهامّ (lists)، و pub/sub، ولوحات الصدارة (sorted sets)</span> ",
-  " <span>التخبئة فقط — لا شيء آخر</span> ",
-  " <span>كقاعدة بيانات علائقية أساسية</span> ",
-  " <span>تخزين ملفّات كبيرة</span> ",
-  "<span>بنى Redis السريعة في الذاكرة تناسب مهامّ كثيرة: مخزن جلسات بـ TTL، وعدّادات ذرّية لتحديد المعدّل (INCR ثم EXPIRE)، وطوابير بسيطة بـ lists (LPUSH/BRPOP)، وتوزيع pub/sub، ولوحات صدارة مرتّبة بـ sorted sets. إنه مسار سريع متعدّد الاستعمالات — لكن لا يكون أبدًا النسخة الوحيدة من بيانات دائمة.</span>",
-  " 5.\n<span>عند كتابة تغيّر كيانًا مُخبَّأً، ما الذي يمنع المخبأ من خدمة بيانات قديمة؟</span> ",
-  " <span>اكتب إلى Postgres أولًا، ثم أبطِل (Del) أو حدّث المفتاح المُخبَّأ — مع الـ TTL احتياطًا إن فات إبطال</span> ",
-  " <span>لا شيء؛ يصلح المخبأ نفسه</span> ",
-  " <span>اكتب إلى Redis فقط</span> ",
-  " <span>أفرِغ المخبأ كله عند كل كتابة</span> ",
-  "<span>cache-aside عند الكتابات: حدّث مصدر الحقيقة (Postgres)، ثم Del المفتاح كي تعيد القراءة التالية الملء من بيانات طازجة (أو اكتب القيمة الجديدة عبره). والـ TTL تأمين — حتى لو فات Del، تنتهي المدخلة القديمة. وإفراغ المخبأ كله عند كل كتابة يرمي كل الفائدة.</span>"
+ {
+  "en": "🗄️ Analogy",
+  "ar": "<span>🗄️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Postgres is your filing cabinet: every record is durable, organized, and survives the power going out. Redis is the sticky notes on your monitor — instant to read, but meant to be temporary and to expire. You keep the truth in the cabinet and stick the hot, frequently-asked answers where you can grab them in a glance.",
+  "ar": "Postgres هو <strong>خزانة ملفّاتك</strong>: كل سجلّ دائم، ومنظّم، وينجو من انقطاع الكهرباء. و Redis هو <strong>الملاحظات اللاصقة</strong> على شاشتك — فوريّة القراءة، لكنها مقصودة للزوال والانتهاء. تبقي الحقيقة في الخزانة وتلصق الأجوبة الساخنة كثيرة الطلب حيث تلمحها بنظرة."
+ },
+ {
+  "en": "Choosing the datastore and the driver",
+  "ar": "اختيار مخزن البيانات والسائق"
+ },
+ {
+  "en": "Reach for Postgres when data is relational and must be durable and consistent: users, orders, ledgers — anything you’d run transactions over. Reach for Redis when you need speed and natural expiry: caches, sessions, rate-limiter counters, and lightweight job queues. They’re partners, not rivals — Postgres is the source of truth, Redis is the fast path in front of it.",
+  "ar": "الجأ إلى <strong>Postgres</strong> حين تكون البيانات علائقية ويجب أن تكون دائمة ومتّسقة: المستخدمون، والطلبات، والدفاتر — أي شيء تُجري عليه <a href=\"/web/sql-transactions/\">معاملات</a>. والجأ إلى <strong>Redis</strong> حين تحتاج سرعة وانتهاءً طبيعيًا: المخابئ، والجلسات، وعدّادات تحديد المعدّل، وطوابير المهامّ الخفيفة. إنهما شريكان لا منافسان — Postgres مصدر الحقيقة، و Redis المسار السريع أمامه."
+ },
+ {
+  "en": "Neither client is in the standard library:",
+  "ar": "لا عميل منهما في المكتبة القياسية:"
+ },
+ {
+  "en": "Both manage their own connection pools internally, so you construct one client at startup and share it across goroutines:",
+  "ar": "كلاهما يدير مجمّعات اتصاله داخليًا، فتبني <strong>عميلًا واحدًا</strong> عند البدء وتشاركه عبر goroutines:"
+ },
+ {
+  "en": "Cache-aside: Redis in front of Postgres",
+  "ar": "Cache-aside: Redis أمام Postgres"
+ },
+ {
+  "en": "The most common pattern is cache-aside: the application checks the cache, falls back to the database on a miss, and populates the cache for next time.",
+  "ar": "أكثر الأنماط شيوعًا هو <strong>cache-aside</strong>: يفحص التطبيق المخبأ، ويرجع إلى قاعدة البيانات عند الإخفاق (miss)، ويملأ المخبأ للمرّة القادمة."
+ },
+ {
+  "en": "On a write, update Postgres first, then invalidate the cached key (rdb.Del(ctx, key)) so the next read repopulates from fresh data. The TTL is your backstop: even if an invalidation is missed, the entry expires.",
+  "ar": "عند كتابة، حدّث Postgres أولًا، ثم <strong>أبطِل</strong> المفتاح المُخبَّأ (<code>rdb.Del(ctx, key)</code>) كي تعيد القراءة التالية الملء من بيانات طازجة. والـ TTL هو احتياطك: حتى لو فاتك إبطال، تنتهي المدخلة."
+ },
+ {
+  "en": "⚠️ Redis is not durable, and the cache can lie",
+  "ar": "<span>⚠️ Redis غير دائم، والمخبأ قد يكذب</span>"
+ },
+ {
+  "en": "Treat Redis as disposable: it’s in-memory, so a restart or eviction can drop keys — never make it your only copy of important data. Two traps follow. (1) redis.Nil is the sentinel for “key not found,” and it is not a failure — branch on it, don’t bubble it up as an error. (2) Caches drift out of sync with the database; always set a TTL and invalidate on writes, and accept that cache-aside trades a little staleness for a lot of speed. Keep credentials in the environment — the DSNs above are placeholders, not real hosts.",
+  "ar": "عامِل Redis كـ <strong>قابل للتخلّص</strong>: فهو في الذاكرة، فقد يُسقِط إعادةُ تشغيل أو إخلاءٌ مفاتيحَ — لا تجعله نسختك الوحيدة من بيانات مهمّة أبدًا. ومزلقان يتبعان. <strong>(1)</strong> <code>redis.Nil</code> هو حارس «المفتاح غير موجود»، وهو <strong>ليس</strong> فشلًا — تفرّع عليه، لا تُصعِّده كخطأ. <strong>(2)</strong> تنحرف المخابئ عن مزامنة قاعدة البيانات؛ اضبط TTL دائمًا وأبطِل عند الكتابات، وتقبّل أن cache-aside يقايض قليلًا من التقادم بكثير من السرعة. أبقِ بيانات الاعتماد في البيئة — فالـ DSNs أعلاه عناصر نائبة، لا مضيفون حقيقيون."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "database/sql — the generic layer pgx plugs into.",
+  "ar": "<a href=\"/web/database-sql/\">database/sql</a> — الطبقة العامة التي يتّصل بها pgx."
+ },
+ {
+  "en": "SQL transactions — atomic multi-statement writes on Postgres.",
+  "ar": "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — كتابات ذرّية متعدّدة العبارات على Postgres."
+ },
+ {
+  "en": "project layout & DI — inject the pg pool and redis client into your services.",
+  "ar": "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — احقن مجمّع pg وعميل redis في خدماتك."
+ },
+ {
+  "en": "rate limiting — Redis counters as a distributed limiter.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> — عدّادات Redis كمُحدِّد موزَّع."
+ },
+ {
+  "en": "Next: organizing all this into a project you can grow — Project Layout & Dependency Injection.",
+  "ar": "التالي: تنظيم كل هذا في مشروع يمكنك إنماؤه — <a href=\"/web/project-layout-and-di/\">تخطيط المشروع وحقن الاعتماديات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Which datastore fits each job: relational, transactional records vs. a short-lived cache?",
+  "ar": " 1.\n<span>أي مخزن بيانات يناسب كل مهمّة: سجلّات علائقية معامِلاتية مقابل مخبأ قصير العمر؟</span> "
+ },
+ {
+  "en": "Postgres for relational/transactional data; Redis for caching, sessions, queues, and rate-limiting",
+  "ar": " <span>Postgres للبيانات العلائقية/المعامِلاتية؛ و Redis للتخبئة والجلسات والطوابير وتحديد المعدّل</span> "
+ },
+ {
+  "en": "Redis for relational data; Postgres for caching",
+  "ar": " <span>Redis للبيانات العلائقية؛ و Postgres للتخبئة</span> "
+ },
+ {
+  "en": "Either one — they're interchangeable",
+  "ar": " <span>أيّهما — إنهما قابلان للتبادل</span> "
+ },
+ {
+  "en": "Postgres for both, with Redis only for backups",
+  "ar": " <span>Postgres لكليهما، مع Redis للنسخ الاحتياطية فقط</span> "
+ },
+ {
+  "en": "Postgres is a durable relational database with ACID transactions and joins — your source of truth. Redis is an in-memory store optimized for fast key/value access with TTLs, ideal for caches, sessions, job queues, and rate-limiters. They complement each other rather than compete.",
+  "ar": "<span>Postgres قاعدة بيانات علائقية دائمة بمعاملات ACID وضمّ (joins) — مصدر حقيقتك. و Redis مخزن في الذاكرة مُحسَّن للوصول السريع مفتاح/قيمة بـ TTLs، مثاليّ للمخابئ والجلسات وطوابير المهامّ ومُحدِّدات المعدّل. وهما يكمّلان بعضهما لا يتنافسان.</span>"
+ },
+ {
+  "en": "2.In the cache-aside pattern, what happens on a cache MISS?",
+  "ar": " 2.\n<span>في نمط cache-aside، ماذا يحدث عند إخفاق المخبأ (MISS)؟</span> "
+ },
+ {
+  "en": "Read from Postgres, then write the value into Redis with a TTL before returning it",
+  "ar": " <span>اقرأ من Postgres، ثم اكتب القيمة في Redis بـ TTL قبل إعادتها</span> "
+ },
+ {
+  "en": "Return an error to the caller",
+  "ar": " <span>أعِد خطأً للمُستدعي</span> "
+ },
+ {
+  "en": "Write the value to Redis only, never touching Postgres",
+  "ar": " <span>اكتب القيمة في Redis فقط، دون مسّ Postgres</span> "
+ },
+ {
+  "en": "Invalidate the entire cache and retry",
+  "ar": " <span>أبطِل المخبأ كله وأعِد المحاولة</span> "
+ },
+ {
+  "en": "Cache-aside: check Redis first; on a hit, return it; on a miss, load from the database, populate the cache with an expiry, and return. The TTL bounds staleness, and on writes you update Postgres then invalidate (or update) the cached key so readers don't serve stale data.",
+  "ar": "<span>cache-aside: افحص Redis أولًا؛ عند إصابة، أعِده؛ عند إخفاق، حمّل من قاعدة البيانات، واملأ المخبأ بانتهاء، وأعِد. والـ TTL يحدّ التقادم، وعند الكتابات تحدّث Postgres ثم تُبطِل (أو تحدّث) المفتاح المُخبَّأ كي لا يخدم القرّاء بيانات قديمة.</span>"
+ },
+ {
+  "en": "3.Why are pgx and go-redis third-party imports rather than part of the standard library?",
+  "ar": " 3.\n<span>لماذا pgx و go-redis استيرادات طرف ثالث لا جزء من المكتبة القياسية؟</span> "
+ },
+ {
+  "en": "Go's stdlib ships database/sql as a generic interface but no concrete drivers or a Redis client — those live in external modules",
+  "ar": " <span>تشحن stdlib في Go الـ database/sql كواجهة عامة لكن بلا سائقين ملموسين ولا عميل Redis — تلك تعيش في وحدات خارجية</span> "
+ },
+ {
+  "en": "They are in the standard library under database/redis",
+  "ar": " <span>إنهما في المكتبة القياسية تحت database/redis</span> "
+ },
+ {
+  "en": "The standard library forbids database access",
+  "ar": " <span>المكتبة القياسية تمنع الوصول إلى قواعد البيانات</span> "
+ },
+ {
+  "en": "They only work with cgo",
+  "ar": " <span>إنهما يعملان مع cgo فقط</span> "
+ },
+ {
+  "en": "database/sql defines the SQL contract but ships zero drivers — you add pgx (which also offers a richer native API beyond database/sql) for Postgres. Redis isn't SQL at all, so there's no stdlib interface; go-redis is the de-facto client. Both are plain go get dependencies.",
+  "ar": "<span>يعرّف database/sql عقد SQL لكنه يشحن صفر سائقين — فتضيف pgx (الذي يقدّم أيضًا واجهة أصلية أغنى أبعد من database/sql) لـ Postgres. و Redis ليس SQL إطلاقًا، فلا واجهة stdlib؛ و go-redis هو العميل الفعليّ. وكلاهما اعتماديات go get عادية.</span>"
+ },
+ {
+  "en": "4.Beyond caching, what is Redis commonly used for?",
+  "ar": " 4.\n<span>أبعد من التخبئة، فيمَ يُستعمل Redis عادةً؟</span> "
+ },
+ {
+  "en": "Sessions, rate-limiter counters (INCR + EXPIRE), job queues (lists), pub/sub, and leaderboards (sorted sets)",
+  "ar": " <span>الجلسات، وعدّادات تحديد المعدّل (INCR + EXPIRE)، وطوابير المهامّ (lists)، و pub/sub، ولوحات الصدارة (sorted sets)</span> "
+ },
+ {
+  "en": "Only caching — nothing else",
+  "ar": " <span>التخبئة فقط — لا شيء آخر</span> "
+ },
+ {
+  "en": "As the primary relational database",
+  "ar": " <span>كقاعدة بيانات علائقية أساسية</span> "
+ },
+ {
+  "en": "Storing large files",
+  "ar": " <span>تخزين ملفّات كبيرة</span> "
+ },
+ {
+  "en": "Redis's fast in-memory data structures suit many jobs: a session store with TTL, atomic counters for rate limiting (INCR then EXPIRE), simple queues with lists (LPUSH/BRPOP), pub/sub fan-out, and ranked leaderboards with sorted sets. It's a versatile fast path — just never the only copy of durable data.",
+  "ar": "<span>بنى Redis السريعة في الذاكرة تناسب مهامّ كثيرة: مخزن جلسات بـ TTL، وعدّادات ذرّية لتحديد المعدّل (INCR ثم EXPIRE)، وطوابير بسيطة بـ lists (LPUSH/BRPOP)، وتوزيع pub/sub، ولوحات صدارة مرتّبة بـ sorted sets. إنه مسار سريع متعدّد الاستعمالات — لكن لا يكون أبدًا النسخة الوحيدة من بيانات دائمة.</span>"
+ },
+ {
+  "en": "5.On a write that changes a cached entity, what keeps the cache from serving stale data?",
+  "ar": " 5.\n<span>عند كتابة تغيّر كيانًا مُخبَّأً، ما الذي يمنع المخبأ من خدمة بيانات قديمة؟</span> "
+ },
+ {
+  "en": "Write to Postgres first, then invalidate (Del) or update the cached key — with the TTL as a backstop if an invalidation is missed",
+  "ar": " <span>اكتب إلى Postgres أولًا، ثم أبطِل (Del) أو حدّث المفتاح المُخبَّأ — مع الـ TTL احتياطًا إن فات إبطال</span> "
+ },
+ {
+  "en": "Nothing; the cache fixes itself",
+  "ar": " <span>لا شيء؛ يصلح المخبأ نفسه</span> "
+ },
+ {
+  "en": "Write only to Redis",
+  "ar": " <span>اكتب إلى Redis فقط</span> "
+ },
+ {
+  "en": "Flush the entire cache on every write",
+  "ar": " <span>أفرِغ المخبأ كله عند كل كتابة</span> "
+ },
+ {
+  "en": "Cache-aside on writes: update the source of truth (Postgres), then Del the key so the next read repopulates from fresh data (or write the new value through). The TTL is insurance — even if a Del is missed, the stale entry expires. Flushing the whole cache per write throws away all the benefit.",
+  "ar": "<span>cache-aside عند الكتابات: حدّث مصدر الحقيقة (Postgres)، ثم Del المفتاح كي تعيد القراءة التالية الملء من بيانات طازجة (أو اكتب القيمة الجديدة عبره). والـ TTL تأمين — حتى لو فات Del، تنتهي المدخلة القديمة. وإفراغ المخبأ كله عند كل كتابة يرمي كل الفائدة.</span>"
+ }
 ]

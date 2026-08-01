@@ -1,78 +1,306 @@
 [
-  "<span>📦 تشبيه</span>",
-  "المتغير هو صندوق موسوم له <em>شكل</em> ثابت: صندوق <code>int</code> لا يحمل سوى الأعداد الصحيحة، وصندوق <code>string</code> لا يحمل سوى النصوص. وخلافًا لبعض اللغات، لا تترك Go أبدًا صندوقًا فارغًا وخطيرًا — فما إن تُصرّح عنه حتى يبدأ بقيمة افتراضية معقولة (الـ <strong>zero value</strong>)، فلا وجود لـ”نفايات غير مُهيّأة”. كما أن Go لا تسكب أبدًا محتوى صندوق في صندوق مختلف الشكل دون علمك: فنقل <code>int</code> إلى صندوق <code>float64</code> أمرٌ تُصرّح به <em>أنت</em> صراحةً، في كل مرة.",
-  "النموذج الذهني: الأسماء والأنواع وأين تعيش",
-  "يُبنى برنامج Go من <strong>قيم</strong>، لكل منها <strong>type</strong> ثابت طوال حياة القيمة ومعروف وقت الترجمة (compile time). والـ <strong>variable</strong> اسمٌ مرتبط بقطعة تخزين من type واحد؛ يتيح لك الاسم قراءة ذلك التخزين والكتابة فوقه. هناك فكرتان تجعلان نهج Go مميزًا، وبقية هذه الصفحة ما هي إلا نتائج لهما:",
-  "<strong>التنميط الثابت مع الاستنتاج (Static typing with inference).</strong> لكل variable type واحد بالضبط، لكنك نادرًا ما تحتاج إلى كتابته — إذ تستنتجه Go من المُهيّئ (initializer). فتحصل على أمان الأنواع الثابتة مع كثير من إيجاز اللغات الديناميكية.",
-  "<strong>لا مفاجآت.</strong> ترفض Go أن تفعل أشياء من وراء ظهرك: لا تحويلات عددية ضمنية، ولا ذاكرة غير مُهيّأة، ولا متغيرات غير مستخدمة متروكة هنا وهناك. يحوّل المترجم أصنافًا كاملة من العلل إلى أخطاء تراها فورًا.",
-  "التصريح عن القيم",
-  "ثلاث كلمات مفتاحية، تُختار بحسب السياق:",
-  "<code>var</code> هي الصيغة العامة والوحيدة التي تعمل عند <strong>package scope</strong>. أما <code>:=</code> فهو التصريح القصير الذي ستستخدمه أكثر ما تستخدمه <em>داخل الدوال</em>؛ فهو يُصرّح ويستنتج معًا، وهو خطأ نحوي خارج جسم الدالة. و<code>const</code> يربط اسمًا بقيمة وقت الترجمة لا يمكن إعادة إسنادها أبدًا.",
-  "تفصيلة دقيقة لكنها مهمة: يشترط <code>:=</code> أن يكون <strong>اسم واحد على الأقل</strong> على يساره جديدًا. هذا يتيح لك إعادة استخدامه في النمط الشائع <code>v, err :=</code> حيث يكون <code>err</code> موجودًا من قبل — فيكون <code>v</code> وحده هو المُصرَّح حديثًا، بينما <code>err</code> يُسنَد إليه فحسب.",
-  "لكل type قيمة zero value",
-  "صرّح دون إسناد فتملأ Go قيمة افتراضية مضمونة — لا <code>undefined</code> ولا ذاكرة عشوائية. لهذا نادرًا ما يحتاج كود Go إلى مُنشئات (constructors) لمجرد تفادي النفايات:",
-  "يُقصد بالـ zero value أن تكون <em>مفيدة</em>: فـ <code>bytes.Buffer</code> الصفري هو buffer فارغ جاهز للكتابة فيه، و<code>sync.Mutex</code> الصفري هو mutex غير مقفول. وتصميم الأنواع التي تكون قيمتها الصفرية قابلة للاستخدام فورًا هو من أساليب Go الاصطلاحية.",
-  "الأنواع الأساسية",
-  "استخدم <code>int</code> للأعداد والفهارس (وهو 64-bit على المنصات الحديثة لكنه <em>غير مضمون</em> أن يكون كذلك — المضمون فقط أنه 32-bit على الأقل)، و<code>float64</code> للأعداد الحقيقية، و<code>string</code> للنصوص. أما الأعداد الصحيحة ذات الحجم المحدد (<code>int32</code>، <code>uint8</code>، …) فتهمّ حين يعنيك العرض الدقيق: الصيغ الثنائية، والـ hashes، ومعالجة البايتات. و<code>byte</code> هو اسم بديل (alias) لـ <code>uint8</code> و<code>rune</code> اسم بديل لـ <code>int32</code>؛ هما النوعان ذاتهما، لكن الأسماء توثّق القصد — <code>byte</code> للبيانات الخام، و<code>rune</code> لنقطة ترميز Unicode (code point). وستلتقي بكليهما من جديد مع <a href=\"/fundamentals/strings-and-runes/\">السلاسل النصية والـ runes</a>.",
-  "السلاسل النصية <strong>غير قابلة للتغيير (immutable)</strong>: فالـ <code>string</code> منظورٌ للقراءة فقط على بايتات UTF-8، ولذا فإن <code>s[i] = 'x'</code> لا يُترجَم. و”تغيير” سلسلة نصية يُنشئ دائمًا واحدة جديدة.",
-  "الثوابت المُنمَّطة مقابل غير المُنمَّطة (Typed vs untyped constants)",
-  "هذه أكثر فكرة مفاجئة وأنفع فكرة في هذه الصفحة. الثابت المُصرَّح دون type — <code>const x = 5</code>، <code>const Pi = 3.14159</code> — هو <strong>untyped constant</strong>. فهو يحمل قيمة بدقة عشوائية و<em>نوعًا افتراضيًا (default kind)</em> (integer أو float أو rune أو string أو bool أو complex) لكن <strong>بلا type محدد</strong> حتى لحظة استخدامه. عندئذٍ يتكيّف مع ما يتطلبه السياق، ويتحقق المترجم من أنه يتسع.",
-  "لهذا يعمل <code>const Pi = 3.14159</code> الواحد في تعبير <code>float64</code> <em>وأيضًا</em> في تعبير <code>float32</code> دون تحويلات، ولهذا يكون <code>const Big = 1 &lt;&lt; 40</code> صحيحًا رغم أنه سيتجاوز سعة <code>int32</code> (overflow) — فالثابت مجرد عدد إلى أن تثبّته. أما الثابت <em>المُنمَّط</em> (<code>const x float64 = 3.14</code>) فيسلك سلوك type المتغير: فهو مقفول على <code>float64</code> ويخضع لقواعد منع التحويل الضمني ذاتها.",
-  "تحصل الثوابت غير المُنمَّطة أيضًا على <strong>دقة أعلى</strong> من أي نوع وقت تشغيل (runtime) — إذ يقيّمها المترجم بدقة عشوائية ولا يقرّبها إلا عند الإسناد إلى type محدد.",
-  "iota: التعدادات وأعلام البتات (enumerations and bit flags)",
-  "<code>iota</code> عدّاد يديره المترجم، يُعاد ضبطه إلى <strong>0</strong> في بداية كل block من نوع <code>const</code> ويتزايد بمقدار <strong>1</strong> عن كل <em>سطر</em> (كل ConstSpec) في ذلك الـ block. وهو الطريقة الاصطلاحية لبناء التعدادات. والحيلة التي تجعله قويًا أن التعبير في سطر واحد <em>يتكرّر</em> في الأسطر التي تحته إن تُركت فارغة — فكتابة الصيغة مرة واحدة تُعرّف المتتالية كلها.",
-  "بوسعك أن تفعل أكثر من مجرد العدّ بكثير: تخطّى قيمًا بالـ blank identifier <code>_</code>، وابدأ من إزاحة، واستخدم تعبيرات كاملة. وأهم نمط هو <code>1 &lt;&lt; iota</code> الذي يُسند لكل ثابت <strong>بتًا</strong> خاصًا به، فيمكن دمج الثوابت واختبارها بعمليات OR وAND البتّية (bitwise):",
-  "<code>iota</code> لا يتقدم إلا بالسطر، فلإسناد القيمة ذاتها لعدة أسماء، اضبطها كلها صراحةً على أسطر منفصلة؛ ولترك فجوة في المتتالية، ضع <code>_</code> على سطر. والتعبيرات مثل <code>1 &lt;&lt; (10 * iota)</code> (لـ KiB وMiB وGiB) استخدامٌ كلاسيكي.",
-  "التحويلات صريحة دائمًا",
-  "لن تخلط Go بين الأنواع العددية بصمت — بل تحوّل بـ <code>T(x)</code>. هذا يستبعد صنفًا من العلل يحدث فيه تحويل خاسر بالصدفة. والوجه الآخر أن عليك أن تكون واعيًا للـ <strong>overflow والاقتطاع (truncation)</strong>: فالتحويل إلى نوع أضيق يبقي البتات الدنيا فقط، وتحويل float إلى عدد صحيح يقتطع باتجاه الصفر (لا يقرّب). والتحويلات لا تُحدث panic أبدًا؛ بل تلتف أو تقتطع بصمت، فمسؤولية إبقاء القيم ضمن النطاق تقع عليك.",
-  "النطاق والتظليل والإسناد المتعدد (Scope, shadowing, and multiple assignment)",
-  "الاسم مرئي فقط داخل الـ <strong>block</strong> الذي صُرّح فيه — بين <code>{</code> و<code>}</code>، بما في ذلك الـ blocks المتداخلة. كما تُدخل عبارات init الخاصة بـ <code>if</code> و<code>for</code> و<code>switch</code> نطاقاتها الصغيرة الخاصة بها. وإعادة التصريح عن اسم في block داخلي لا تغيّر المتغير الخارجي؛ بل تُنشئ متغيرًا <em>جديدًا</em> <strong>يُظلّل (shadows)</strong> الخارجي لبقية ذلك الـ block. والتظليل (shadowing) مفيد أحيانًا لكنه مصدر متكرر للعلل، خصوصًا مع <code>err</code>.",
-  "تدعم Go أيضًا <strong>الإسناد المتعدد (multiple assignment)</strong>: إذ يُقيَّم الطرف الأيمن بالكامل قبل أن يحدث أي إسناد، مما يجعل التبديل بين القيم تافهًا ويعني أنه لا حاجة إلى متغير مؤقت.",
-  "اصطلاحات التسمية وصرامة المترجم",
-  "قاعدتان لهما أثر هائل:",
-  "<strong>حالة الأحرف الكبيرة تتحكم في التصدير.</strong> الاسم الذي يبدأ بحرف كبير (<code>Println</code>، <code>Color</code>) <strong>مُصدَّر (exported)</strong> — مرئي خارج الـ package الخاصة به. والاسم الذي يبدأ بحرف صغير خاص بالـ package. لا توجد كلمة مفتاحية <code>public</code>/<code>private</code>؛ بل إن حالة الحرف الأول <em>هي</em> مُعدِّل الوصول. وتفضّل Go الاصطلاحية الأسماء القصيرة (<code>i</code>، <code>r</code>، <code>buf</code>)، وصيغة <code>camelCase</code> (لا <code>snake_case</code> أبدًا)، وإيجازًا يطول بطول النطاق.",
-  "<strong>المتغيرات المحلية والـ imports غير المستخدمة أخطاء لا تحذيرات.</strong> فأي <em>متغير محلي</em> مُصرَّح لكن غير مستخدم، أو أي <em>import</em> غير مستخدم، يوقف الترجمة. هذا يبقي الكود نظيفًا لكنه يُعثر الوافدين الجدد في وسط إعادة الهيكلة. وصمام الأمان هو الـ blank identifier <code>_</code>: أسند إلى <code>_</code> لتتجاهل قيمة عمدًا، أو استخدم <code>import _ \"pkg\"</code> لاستيراد package لأجل آثارها الجانبية فقط. (ملاحظة: المتغيرات على <em>مستوى الـ package</em> غير المستخدمة و<em>معاملات الدالة</em> غير المستخدمة مسموح بها.)",
-  "<span>⚠️ التظليل، والتحويل الخاسر، وجدار المتغير غير المستخدم</span>",
-  "ثلاثة مزالق توقع الجميع تقريبًا:",
-  "<strong>التظليل العَرَضي.</strong> داخل <code>if</code> أو block جديد، يُصرّح <code>result, err := f()</code> عن <code>err</code> <em>جديد</em> إن لم تنتبه، فيبقى <code>err</code> الخارجي الذي قصدت ضبطه دون تغيير. ولـ <code>go vet</code> فحص للتظليل (shadow check) لهذا الأمر بالذات. وفضّل <code>=</code> على <code>:=</code> حين يكون المتغير موجودًا من قبل.",
-  "<strong>التضييق الصامت.</strong> لا يُحدث <code>uint8(someInt)</code> ولا <code>int(someFloat)</code> أي panic — بل يقتطعان. فقيمة ”تبدو سليمة” قد تلتف إلى نفايات. تحقّق من النطاقات قبل التحويل.",
-  "<strong>خطأ المتغير غير المستخدم.</strong> حذف السطر الوحيد الذي استخدم متغيرًا يكسر البناء فجأة. احذف التصريح أيضًا، أو أركن القيمة في <code>_</code>. والأمر ذاته ينطبق على الـ imports التي علّقتها (commented out).",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/control-flow/\">التحكم في التدفق</a> — حيث تظهر عبارات init الخاصة بـ <code>:=</code> والتظليل أكثر ما تظهر.",
-  "<a href=\"/fundamentals/pointers/\">المؤشرات</a> — ما معنى <code>nil</code> و<code>*T</code>، ودلالات القيمة مقابل المرجع.",
-  "<a href=\"/fundamentals/strings-and-runes/\">السلاسل النصية والـ runes</a> — الاسمان البديلان <code>byte</code>/<code>rune</code> بتعمّق، وعدم قابلية السلاسل للتغيير.",
-  "<a href=\"/fundamentals/functions/\">الدوال</a> — القيم المُرجَعة المتعددة، مصدر النمط <code>v, err :=</code>.",
-  "التالي: اتخاذ القرارات والتكرار — <a href=\"/fundamentals/control-flow/\">التحكم في التدفق</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما قيمة الـ zero value لـ string في Go؟</span> ",
-  " <span>سلسلة فارغة \"\" — وليست nil أبدًا</span> ",
-  " <span>nil</span> ",
-  " <span>مسافة \" \"</span> ",
-  " <span>غير مُعرَّفة حتى يُسنَد إليها</span> ",
-  "<span>لكل type قيمة zero value محددة جيدًا: 0 للأعداد، وfalse لـ bool، و\"\" لـ string، وnil للمؤشرات والـ slices والـ maps والـ channels والدوال والواجهات. والمتغير المُصرَّح لكن غير المُسنَد إليه ليس نفايات أبدًا.</span>",
-  " 2.\n<span>لماذا يمكن إسناد `const Big = 1 &lt;&lt; 40` إلى float64 رغم أنه يتجاوز سعة int32؟</span> ",
-  " <span>لأنه untyped constant — لا type ثابت له حتى يُستخدم، فيتكيّف مع السياق (ويُتحقَّق منه إزاءه)</span> ",
-  " <span>تَرفع Go كل الثوابت إلى int64</span> ",
-  " <span>يستطيع float64 أن يحمل أي عدد صحيح</span> ",
-  " <span>الثوابت دائمًا float</span> ",
-  "<span>تحمل الثوابت غير المُنمَّطة قيمة بدقة عشوائية ونوعًا افتراضيًا (default kind)، ولا تتخذ type محددًا إلا حيث تُستخدم. فالحرفية ذاتها قد تصير int أو float64 أو byte بحسب السياق — ويُخطئ المترجم إن لم تتسع.</span>",
-  " 3.\n<span>هل يمكنك إسناد int إلى متغير float64 مباشرة، مثل `var f float64 = myInt`؟</span> ",
-  " <span>لا — ليس في Go تحويل عددي ضمني؛ عليك كتابة float64(myInt)</span> ",
-  " <span>نعم، تحوّل Go تلقائيًا</span> ",
-  " <span>فقط إن كان الـ int يتسع في float64</span> ",
-  " <span>فقط داخل دالة</span> ",
-  "<span>لا تحوّل Go أبدًا بين الأنواع العددية المتمايزة ضمنيًا — وخلطها خطأ ترجمة. حوّل صراحةً بـ T(x). والثوابت غير المُنمَّطة هي الاستثناء الوحيد: فهي تتكيّف مع السياق.</span>",
-  " 4.\n<span>ماذا يُنتج نمط أعلام البتات `1 &lt;&lt; iota` عبر block من نوع const؟</span> ",
-  " <span>قوى متتالية للعدد اثنين (1، 2، 4، 8، …) — بتٌ واحد لكل ثابت، فيمكن دمجها بـ OR</span> ",
-  " <span>المتتالية 0، 1، 2، 3</span> ",
-  " <span>مجموعة عشوائية من الأعداد الصحيحة</span> ",
-  " <span>دائمًا 1</span> ",
-  "<span>الـ iota يساوي 0 في السطر الأول من block من نوع const ويتزايد بمقدار واحد لكل سطر، فيُنتج 1 &lt;&lt; iota القيم 1&lt;&lt;0، و1&lt;&lt;1، و1&lt;&lt;2 … وتشغل كل قيمة بتًا متمايزًا، وهو بالضبط ما تريده للأعلام القابلة للدمج.</span>",
-  " 5.\n<span>ما الذي يفعله `:=` ولا يفعله `var`؟</span> ",
-  " <span>يُصرّح ويُهيّئ في خطوة واحدة، مستنتجًا الـ type — لكن داخل دالة فقط</span> ",
-  " <span>يُصرّح عن ثابت</span> ",
-  " <span>يعمل عند مستوى الـ package أيضًا</span> ",
-  " <span>يجعل المتغير غير قابل للتغيير</span> ",
-  "<span>التصريح القصير `x := expr` يستنتج الـ type من القيمة ولا يعمل إلا داخل الدوال. وعند الـ package scope عليك استخدام `var` (أو `const`). وإن استُخدم في block داخلي، فقد يُظلّل أيضًا متغيرًا خارجيًا بالصدفة.</span>"
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه</span>"
+ },
+ {
+  "en": "A variable is a labeled box with a fixed shape: an int box only holds whole numbers, a string box only holds text. Unlike some languages, Go never leaves a box empty-and-dangerous — declare one and it starts with a sensible default (the zero value), so there’s no “uninitialized garbage.” And Go never quietly pours the contents of one box into a differently-shaped box: moving an int into a float64 box is something you spell out, every time.",
+  "ar": "المتغير هو صندوق موسوم له <em>شكل</em> ثابت: صندوق <code>int</code> لا يحمل سوى الأعداد الصحيحة، وصندوق <code>string</code> لا يحمل سوى النصوص. وخلافًا لبعض اللغات، لا تترك Go أبدًا صندوقًا فارغًا وخطيرًا — فما إن تُصرّح عنه حتى يبدأ بقيمة افتراضية معقولة (الـ <strong>zero value</strong>)، فلا وجود لـ”نفايات غير مُهيّأة”. كما أن Go لا تسكب أبدًا محتوى صندوق في صندوق مختلف الشكل دون علمك: فنقل <code>int</code> إلى صندوق <code>float64</code> أمرٌ تُصرّح به <em>أنت</em> صراحةً، في كل مرة."
+ },
+ {
+  "en": "The mental model: names, types, and where they live",
+  "ar": "النموذج الذهني: الأسماء والأنواع وأين تعيش"
+ },
+ {
+  "en": "A Go program is built from values, each of which has a type that is fixed for the life of the value and known at compile time. A variable is a name bound to a piece of storage of one type; the name lets you read and overwrite that storage. Two ideas make Go’s approach distinctive, and the rest of this page is really just their consequences:",
+  "ar": "يُبنى برنامج Go من <strong>قيم</strong>، لكل منها <strong>type</strong> ثابت طوال حياة القيمة ومعروف وقت الترجمة (compile time). والـ <strong>variable</strong> اسمٌ مرتبط بقطعة تخزين من type واحد؛ يتيح لك الاسم قراءة ذلك التخزين والكتابة فوقه. هناك فكرتان تجعلان نهج Go مميزًا، وبقية هذه الصفحة ما هي إلا نتائج لهما:"
+ },
+ {
+  "en": "Static typing with inference. Every variable has exactly one type, but you rarely have to write it down — Go infers it from the initializer. You get the safety of static types with much of the brevity of a dynamic language.",
+  "ar": "<strong>التنميط الثابت مع الاستنتاج (Static typing with inference).</strong> لكل variable type واحد بالضبط، لكنك نادرًا ما تحتاج إلى كتابته — إذ تستنتجه Go من المُهيّئ (initializer). فتحصل على أمان الأنواع الثابتة مع كثير من إيجاز اللغات الديناميكية."
+ },
+ {
+  "en": "No surprises. Go refuses to do things behind your back: no implicit numeric conversions, no uninitialized memory, no unused variables left lying around. The compiler turns whole classes of bugs into errors you see immediately.",
+  "ar": "<strong>لا مفاجآت.</strong> ترفض Go أن تفعل أشياء من وراء ظهرك: لا تحويلات عددية ضمنية، ولا ذاكرة غير مُهيّأة، ولا متغيرات غير مستخدمة متروكة هنا وهناك. يحوّل المترجم أصنافًا كاملة من العلل إلى أخطاء تراها فورًا."
+ },
+ {
+  "en": "Declaring values",
+  "ar": "التصريح عن القيم"
+ },
+ {
+  "en": "Three keywords, chosen by context:",
+  "ar": "ثلاث كلمات مفتاحية، تُختار بحسب السياق:"
+ },
+ {
+  "en": "var is the general form and the only one that works at package scope. := is the short declaration you’ll use most inside functions; it both declares and infers, and it is a syntax error outside a function body. const binds a name to a compile-time value that can never be reassigned.",
+  "ar": "<code>var</code> هي الصيغة العامة والوحيدة التي تعمل عند <strong>package scope</strong>. أما <code>:=</code> فهو التصريح القصير الذي ستستخدمه أكثر ما تستخدمه <em>داخل الدوال</em>؛ فهو يُصرّح ويستنتج معًا، وهو خطأ نحوي خارج جسم الدالة. و<code>const</code> يربط اسمًا بقيمة وقت الترجمة لا يمكن إعادة إسنادها أبدًا."
+ },
+ {
+  "en": "A subtle but important detail: := requires that at least one name on its left be new. This lets you reuse it in the common v, err := idiom where err already exists — only v is freshly declared, and err is merely assigned.",
+  "ar": "تفصيلة دقيقة لكنها مهمة: يشترط <code>:=</code> أن يكون <strong>اسم واحد على الأقل</strong> على يساره جديدًا. هذا يتيح لك إعادة استخدامه في النمط الشائع <code>v, err :=</code> حيث يكون <code>err</code> موجودًا من قبل — فيكون <code>v</code> وحده هو المُصرَّح حديثًا، بينما <code>err</code> يُسنَد إليه فحسب."
+ },
+ {
+  "en": "Every type has a zero value",
+  "ar": "لكل type قيمة zero value"
+ },
+ {
+  "en": "Declare without assigning and Go fills in a guaranteed default — no undefined, no random memory. This is why Go code rarely needs constructors just to avoid garbage:",
+  "ar": "صرّح دون إسناد فتملأ Go قيمة افتراضية مضمونة — لا <code>undefined</code> ولا ذاكرة عشوائية. لهذا نادرًا ما يحتاج كود Go إلى مُنشئات (constructors) لمجرد تفادي النفايات:"
+ },
+ {
+  "en": "The zero value is meant to be useful: a zero bytes.Buffer is an empty buffer ready to write to, a zero sync.Mutex is an unlocked mutex. Designing types whose zero value is immediately usable is idiomatic Go.",
+  "ar": "يُقصد بالـ zero value أن تكون <em>مفيدة</em>: فـ <code>bytes.Buffer</code> الصفري هو buffer فارغ جاهز للكتابة فيه، و<code>sync.Mutex</code> الصفري هو mutex غير مقفول. وتصميم الأنواع التي تكون قيمتها الصفرية قابلة للاستخدام فورًا هو من أساليب Go الاصطلاحية."
+ },
+ {
+  "en": "The basic types",
+  "ar": "الأنواع الأساسية"
+ },
+ {
+  "en": "Use int for counts and indices (it is 64-bit on modern platforms but is not guaranteed to be — only that it is at least 32 bits), float64 for real numbers, and string for text. The sized integers (int32, uint8, …) matter when you care about exact width: binary formats, hashes, byte manipulation. byte is an alias for uint8 and rune is an alias for int32; they’re the same types, but the names document intent — byte for raw data, rune for a Unicode code point. You’ll meet both again with strings & runes.",
+  "ar": "استخدم <code>int</code> للأعداد والفهارس (وهو 64-bit على المنصات الحديثة لكنه <em>غير مضمون</em> أن يكون كذلك — المضمون فقط أنه 32-bit على الأقل)، و<code>float64</code> للأعداد الحقيقية، و<code>string</code> للنصوص. أما الأعداد الصحيحة ذات الحجم المحدد (<code>int32</code>، <code>uint8</code>، …) فتهمّ حين يعنيك العرض الدقيق: الصيغ الثنائية، والـ hashes، ومعالجة البايتات. و<code>byte</code> هو اسم بديل (alias) لـ <code>uint8</code> و<code>rune</code> اسم بديل لـ <code>int32</code>؛ هما النوعان ذاتهما، لكن الأسماء توثّق القصد — <code>byte</code> للبيانات الخام، و<code>rune</code> لنقطة ترميز Unicode (code point). وستلتقي بكليهما من جديد مع <a href=\"/fundamentals/strings-and-runes/\">السلاسل النصية والـ runes</a>."
+ },
+ {
+  "en": "Strings are immutable: a string is a read-only view of UTF-8 bytes, so s[i] = 'x' does not compile. “Changing” a string always makes a new one.",
+  "ar": "السلاسل النصية <strong>غير قابلة للتغيير (immutable)</strong>: فالـ <code>string</code> منظورٌ للقراءة فقط على بايتات UTF-8، ولذا فإن <code>s[i] = 'x'</code> لا يُترجَم. و”تغيير” سلسلة نصية يُنشئ دائمًا واحدة جديدة."
+ },
+ {
+  "en": "Typed vs untyped constants",
+  "ar": "الثوابت المُنمَّطة مقابل غير المُنمَّطة (Typed vs untyped constants)"
+ },
+ {
+  "en": "This is the single most surprising and most useful idea on this page. A constant declared without a type — const x = 5, const Pi = 3.14159 — is an untyped constant. It carries an arbitrary-precision value and a default kind (integer, float, rune, string, bool, complex) but no concrete type until the moment it is used. At that point it adapts to whatever the context needs, and the compiler checks that it fits.",
+  "ar": "هذه أكثر فكرة مفاجئة وأنفع فكرة في هذه الصفحة. الثابت المُصرَّح دون type — <code>const x = 5</code>، <code>const Pi = 3.14159</code> — هو <strong>untyped constant</strong>. فهو يحمل قيمة بدقة عشوائية و<em>نوعًا افتراضيًا (default kind)</em> (integer أو float أو rune أو string أو bool أو complex) لكن <strong>بلا type محدد</strong> حتى لحظة استخدامه. عندئذٍ يتكيّف مع ما يتطلبه السياق، ويتحقق المترجم من أنه يتسع."
+ },
+ {
+  "en": "This is why a single const Pi = 3.14159 works in a float64 expression and a float32 one without conversions, and why const Big = 1 << 40 is fine even though it would overflow an int32 — the constant is just a number until you pin it down. A typed constant (const x float64 = 3.14) behaves like a variable’s type: it is locked to float64 and obeys the same no-implicit-conversion rules.",
+  "ar": "لهذا يعمل <code>const Pi = 3.14159</code> الواحد في تعبير <code>float64</code> <em>وأيضًا</em> في تعبير <code>float32</code> دون تحويلات، ولهذا يكون <code>const Big = 1 &lt;&lt; 40</code> صحيحًا رغم أنه سيتجاوز سعة <code>int32</code> (overflow) — فالثابت مجرد عدد إلى أن تثبّته. أما الثابت <em>المُنمَّط</em> (<code>const x float64 = 3.14</code>) فيسلك سلوك type المتغير: فهو مقفول على <code>float64</code> ويخضع لقواعد منع التحويل الضمني ذاتها."
+ },
+ {
+  "en": "Untyped constants also get higher precision than any runtime type — the compiler evaluates them with arbitrary precision and only rounds when assigning to a concrete type.",
+  "ar": "تحصل الثوابت غير المُنمَّطة أيضًا على <strong>دقة أعلى</strong> من أي نوع وقت تشغيل (runtime) — إذ يقيّمها المترجم بدقة عشوائية ولا يقرّبها إلا عند الإسناد إلى type محدد."
+ },
+ {
+  "en": "iota: enumerations and bit flags",
+  "ar": "iota: التعدادات وأعلام البتات (enumerations and bit flags)"
+ },
+ {
+  "en": "iota is a compiler-managed counter that resets to 0 at the start of every const block and increments by 1 for each line (each ConstSpec) in that block. It’s the idiomatic way to build enumerations. The trick that makes it powerful is that the expression on one line is repeated on the lines below it if they’re left blank — so writing the formula once defines the whole sequence.",
+  "ar": "<code>iota</code> عدّاد يديره المترجم، يُعاد ضبطه إلى <strong>0</strong> في بداية كل block من نوع <code>const</code> ويتزايد بمقدار <strong>1</strong> عن كل <em>سطر</em> (كل ConstSpec) في ذلك الـ block. وهو الطريقة الاصطلاحية لبناء التعدادات. والحيلة التي تجعله قويًا أن التعبير في سطر واحد <em>يتكرّر</em> في الأسطر التي تحته إن تُركت فارغة — فكتابة الصيغة مرة واحدة تُعرّف المتتالية كلها."
+ },
+ {
+  "en": "You can do far more than count: skip values with the blank identifier _, start at an offset, and use full expressions. The most important pattern is 1 << iota, which assigns each constant its own bit, so the constants can be combined and tested with bitwise OR and AND:",
+  "ar": "بوسعك أن تفعل أكثر من مجرد العدّ بكثير: تخطّى قيمًا بالـ blank identifier <code>_</code>، وابدأ من إزاحة، واستخدم تعبيرات كاملة. وأهم نمط هو <code>1 &lt;&lt; iota</code> الذي يُسند لكل ثابت <strong>بتًا</strong> خاصًا به، فيمكن دمج الثوابت واختبارها بعمليات OR وAND البتّية (bitwise):"
+ },
+ {
+  "en": "iota only advances by line, so to assign several names the same value, set them all explicitly on separate lines; to leave a gap in the sequence, put _ on a line. Expressions like 1 << (10 * iota) (for KiB, MiB, GiB) are a classic use.",
+  "ar": "<code>iota</code> لا يتقدم إلا بالسطر، فلإسناد القيمة ذاتها لعدة أسماء، اضبطها كلها صراحةً على أسطر منفصلة؛ ولترك فجوة في المتتالية، ضع <code>_</code> على سطر. والتعبيرات مثل <code>1 &lt;&lt; (10 * iota)</code> (لـ KiB وMiB وGiB) استخدامٌ كلاسيكي."
+ },
+ {
+  "en": "Conversions are always explicit",
+  "ar": "التحويلات صريحة دائمًا"
+ },
+ {
+  "en": "Go won’t silently mix numeric types — you convert with T(x). This rules out a category of bugs where a lossy conversion happens by accident. The flip side is that you must be aware of overflow and truncation: converting to a narrower type keeps only the low bits, and converting a float to an integer truncates toward zero (it does not round). Conversions never panic; they wrap or truncate silently, so the responsibility to keep values in range is yours.",
+  "ar": "لن تخلط Go بين الأنواع العددية بصمت — بل تحوّل بـ <code>T(x)</code>. هذا يستبعد صنفًا من العلل يحدث فيه تحويل خاسر بالصدفة. والوجه الآخر أن عليك أن تكون واعيًا للـ <strong>overflow والاقتطاع (truncation)</strong>: فالتحويل إلى نوع أضيق يبقي البتات الدنيا فقط، وتحويل float إلى عدد صحيح يقتطع باتجاه الصفر (لا يقرّب). والتحويلات لا تُحدث panic أبدًا؛ بل تلتف أو تقتطع بصمت، فمسؤولية إبقاء القيم ضمن النطاق تقع عليك."
+ },
+ {
+  "en": "Scope, shadowing, and multiple assignment",
+  "ar": "النطاق والتظليل والإسناد المتعدد (Scope, shadowing, and multiple assignment)"
+ },
+ {
+  "en": "A name is visible only within the block where it’s declared — between the { and }, including nested blocks. if, for, and switch init statements introduce their own little scopes too. Re-declaring a name in an inner block doesn’t change the outer variable; it creates a new one that shadows the outer for the rest of that block. Shadowing is occasionally useful but is a frequent source of bugs, especially with err.",
+  "ar": "الاسم مرئي فقط داخل الـ <strong>block</strong> الذي صُرّح فيه — بين <code>{</code> و<code>}</code>، بما في ذلك الـ blocks المتداخلة. كما تُدخل عبارات init الخاصة بـ <code>if</code> و<code>for</code> و<code>switch</code> نطاقاتها الصغيرة الخاصة بها. وإعادة التصريح عن اسم في block داخلي لا تغيّر المتغير الخارجي؛ بل تُنشئ متغيرًا <em>جديدًا</em> <strong>يُظلّل (shadows)</strong> الخارجي لبقية ذلك الـ block. والتظليل (shadowing) مفيد أحيانًا لكنه مصدر متكرر للعلل، خصوصًا مع <code>err</code>."
+ },
+ {
+  "en": "Go also supports multiple assignment: the right-hand side is fully evaluated before any assignment happens, which makes swaps trivial and means there’s no temporary variable needed.",
+  "ar": "تدعم Go أيضًا <strong>الإسناد المتعدد (multiple assignment)</strong>: إذ يُقيَّم الطرف الأيمن بالكامل قبل أن يحدث أي إسناد، مما يجعل التبديل بين القيم تافهًا ويعني أنه لا حاجة إلى متغير مؤقت."
+ },
+ {
+  "en": "Naming conventions and the compiler’s strictness",
+  "ar": "اصطلاحات التسمية وصرامة المترجم"
+ },
+ {
+  "en": "Two rules with outsized impact:",
+  "ar": "قاعدتان لهما أثر هائل:"
+ },
+ {
+  "en": "Capitalization controls export. A name starting with an uppercase letter (Println, Color) is exported — visible outside its package. A lowercase name is package-private. There is no public/private keyword; the case of the first letter is the access modifier. Idiomatic Go favors short names (i, r, buf), camelCase (never snake_case), and brevity that grows with scope.",
+  "ar": "<strong>حالة الأحرف الكبيرة تتحكم في التصدير.</strong> الاسم الذي يبدأ بحرف كبير (<code>Println</code>، <code>Color</code>) <strong>مُصدَّر (exported)</strong> — مرئي خارج الـ package الخاصة به. والاسم الذي يبدأ بحرف صغير خاص بالـ package. لا توجد كلمة مفتاحية <code>public</code>/<code>private</code>؛ بل إن حالة الحرف الأول <em>هي</em> مُعدِّل الوصول. وتفضّل Go الاصطلاحية الأسماء القصيرة (<code>i</code>، <code>r</code>، <code>buf</code>)، وصيغة <code>camelCase</code> (لا <code>snake_case</code> أبدًا)، وإيجازًا يطول بطول النطاق."
+ },
+ {
+  "en": "Unused locals and imports are errors, not warnings. A declared-but-unused local variable or an unused import stops compilation. This keeps code clean but trips up newcomers mid-refactor. The escape valve is the blank identifier _: assign to _ to deliberately discard a value, or import _ \"pkg\" to import a package only for its side effects. (Note: unused package-level variables and unused function parameters are allowed.)",
+  "ar": "<strong>المتغيرات المحلية والـ imports غير المستخدمة أخطاء لا تحذيرات.</strong> فأي <em>متغير محلي</em> مُصرَّح لكن غير مستخدم، أو أي <em>import</em> غير مستخدم، يوقف الترجمة. هذا يبقي الكود نظيفًا لكنه يُعثر الوافدين الجدد في وسط إعادة الهيكلة. وصمام الأمان هو الـ blank identifier <code>_</code>: أسند إلى <code>_</code> لتتجاهل قيمة عمدًا، أو استخدم <code>import _ \"pkg\"</code> لاستيراد package لأجل آثارها الجانبية فقط. (ملاحظة: المتغيرات على <em>مستوى الـ package</em> غير المستخدمة و<em>معاملات الدالة</em> غير المستخدمة مسموح بها.)"
+ },
+ {
+  "en": "⚠️ Shadowing, lossy conversion, and the unused-variable wall",
+  "ar": "<span>⚠️ التظليل، والتحويل الخاسر، وجدار المتغير غير المستخدم</span>"
+ },
+ {
+  "en": "Three traps that catch nearly everyone:",
+  "ar": "ثلاثة مزالق توقع الجميع تقريبًا:"
+ },
+ {
+  "en": "Accidental shadowing. Inside an if or a new block, result, err := f() declares a new err if you’re not careful, and the outer err you meant to set stays unchanged. go vet has a shadow check for exactly this. Prefer = over := when the variable already exists.",
+  "ar": "<strong>التظليل العَرَضي.</strong> داخل <code>if</code> أو block جديد، يُصرّح <code>result, err := f()</code> عن <code>err</code> <em>جديد</em> إن لم تنتبه، فيبقى <code>err</code> الخارجي الذي قصدت ضبطه دون تغيير. ولـ <code>go vet</code> فحص للتظليل (shadow check) لهذا الأمر بالذات. وفضّل <code>=</code> على <code>:=</code> حين يكون المتغير موجودًا من قبل."
+ },
+ {
+  "en": "Silent narrowing. uint8(someInt) and int(someFloat) never panic — they truncate. A value that “looks fine” can wrap to garbage. Validate ranges before converting.",
+  "ar": "<strong>التضييق الصامت.</strong> لا يُحدث <code>uint8(someInt)</code> ولا <code>int(someFloat)</code> أي panic — بل يقتطعان. فقيمة ”تبدو سليمة” قد تلتف إلى نفايات. تحقّق من النطاقات قبل التحويل."
+ },
+ {
+  "en": "The unused-variable error. Deleting the one line that used a variable suddenly breaks the build. Delete the declaration too, or park the value in _. The same goes for imports you commented out.",
+  "ar": "<strong>خطأ المتغير غير المستخدم.</strong> حذف السطر الوحيد الذي استخدم متغيرًا يكسر البناء فجأة. احذف التصريح أيضًا، أو أركن القيمة في <code>_</code>. والأمر ذاته ينطبق على الـ imports التي علّقتها (commented out)."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Control flow — where := init statements and shadowing show up most.",
+  "ar": "<a href=\"/fundamentals/control-flow/\">التحكم في التدفق</a> — حيث تظهر عبارات init الخاصة بـ <code>:=</code> والتظليل أكثر ما تظهر."
+ },
+ {
+  "en": "Pointers — what nil and *T mean, and value vs reference semantics.",
+  "ar": "<a href=\"/fundamentals/pointers/\">المؤشرات</a> — ما معنى <code>nil</code> و<code>*T</code>، ودلالات القيمة مقابل المرجع."
+ },
+ {
+  "en": "Strings & runes — the byte/rune aliases in depth and string immutability.",
+  "ar": "<a href=\"/fundamentals/strings-and-runes/\">السلاسل النصية والـ runes</a> — الاسمان البديلان <code>byte</code>/<code>rune</code> بتعمّق، وعدم قابلية السلاسل للتغيير."
+ },
+ {
+  "en": "Functions — multiple return values, the source of the v, err := idiom.",
+  "ar": "<a href=\"/fundamentals/functions/\">الدوال</a> — القيم المُرجَعة المتعددة، مصدر النمط <code>v, err :=</code>."
+ },
+ {
+  "en": "Next: making decisions and looping — control flow.",
+  "ar": "التالي: اتخاذ القرارات والتكرار — <a href=\"/fundamentals/control-flow/\">التحكم في التدفق</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the zero value of a string in Go?",
+  "ar": " 1.\n<span>ما قيمة الـ zero value لـ string في Go؟</span> "
+ },
+ {
+  "en": "An empty string \"\" — never nil",
+  "ar": " <span>سلسلة فارغة \"\" — وليست nil أبدًا</span> "
+ },
+ {
+  "en": "nil",
+  "ar": " <span>nil</span> "
+ },
+ {
+  "en": "A space \" \"",
+  "ar": " <span>مسافة \" \"</span> "
+ },
+ {
+  "en": "It's undefined until assigned",
+  "ar": " <span>غير مُعرَّفة حتى يُسنَد إليها</span> "
+ },
+ {
+  "en": "Every type has a well-defined zero value: 0 for numbers, false for bool, \"\" for string, and nil for pointers, slices, maps, channels, functions and interfaces. A declared-but-unassigned variable is never garbage.",
+  "ar": "<span>لكل type قيمة zero value محددة جيدًا: 0 للأعداد، وfalse لـ bool، و\"\" لـ string، وnil للمؤشرات والـ slices والـ maps والـ channels والدوال والواجهات. والمتغير المُصرَّح لكن غير المُسنَد إليه ليس نفايات أبدًا.</span>"
+ },
+ {
+  "en": "2.Why can `const Big = 1 << 40` be assigned to a float64 even though it overflows int32?",
+  "ar": " 2.\n<span>لماذا يمكن إسناد `const Big = 1 &lt;&lt; 40` إلى float64 رغم أنه يتجاوز سعة int32؟</span> "
+ },
+ {
+  "en": "It's an untyped constant — it has no fixed type until it's used, and it adapts to (and is checked against) the context",
+  "ar": " <span>لأنه untyped constant — لا type ثابت له حتى يُستخدم، فيتكيّف مع السياق (ويُتحقَّق منه إزاءه)</span> "
+ },
+ {
+  "en": "Go promotes all constants to int64",
+  "ar": " <span>تَرفع Go كل الثوابت إلى int64</span> "
+ },
+ {
+  "en": "float64 can hold any integer",
+  "ar": " <span>يستطيع float64 أن يحمل أي عدد صحيح</span> "
+ },
+ {
+  "en": "Constants are always float",
+  "ar": " <span>الثوابت دائمًا float</span> "
+ },
+ {
+  "en": "Untyped constants carry an arbitrary-precision value and a default kind, taking on a concrete type only where they're used. The same literal can become an int, a float64, or a byte depending on context — and the compiler errors if it does not fit.",
+  "ar": "<span>تحمل الثوابت غير المُنمَّطة قيمة بدقة عشوائية ونوعًا افتراضيًا (default kind)، ولا تتخذ type محددًا إلا حيث تُستخدم. فالحرفية ذاتها قد تصير int أو float64 أو byte بحسب السياق — ويُخطئ المترجم إن لم تتسع.</span>"
+ },
+ {
+  "en": "3.Can you assign an int to a float64 variable directly, like `var f float64 = myInt`?",
+  "ar": " 3.\n<span>هل يمكنك إسناد int إلى متغير float64 مباشرة، مثل `var f float64 = myInt`؟</span> "
+ },
+ {
+  "en": "No — Go has no implicit numeric conversion; you must write float64(myInt)",
+  "ar": " <span>لا — ليس في Go تحويل عددي ضمني؛ عليك كتابة float64(myInt)</span> "
+ },
+ {
+  "en": "Yes, Go converts automatically",
+  "ar": " <span>نعم، تحوّل Go تلقائيًا</span> "
+ },
+ {
+  "en": "Only if the int fits in a float64",
+  "ar": " <span>فقط إن كان الـ int يتسع في float64</span> "
+ },
+ {
+  "en": "Only inside a function",
+  "ar": " <span>فقط داخل دالة</span> "
+ },
+ {
+  "en": "Go never converts between distinct numeric types implicitly — mixing them is a compile error. Convert explicitly with T(x). Untyped constants are the one exception: they adapt to context.",
+  "ar": "<span>لا تحوّل Go أبدًا بين الأنواع العددية المتمايزة ضمنيًا — وخلطها خطأ ترجمة. حوّل صراحةً بـ T(x). والثوابت غير المُنمَّطة هي الاستثناء الوحيد: فهي تتكيّف مع السياق.</span>"
+ },
+ {
+  "en": "4.What does the bit-flag pattern `1 << iota` produce across a const block?",
+  "ar": " 4.\n<span>ماذا يُنتج نمط أعلام البتات `1 &lt;&lt; iota` عبر block من نوع const؟</span> "
+ },
+ {
+  "en": "Successive powers of two (1, 2, 4, 8, …) — one bit per constant, so they can be OR-combined",
+  "ar": " <span>قوى متتالية للعدد اثنين (1، 2، 4، 8، …) — بتٌ واحد لكل ثابت، فيمكن دمجها بـ OR</span> "
+ },
+ {
+  "en": "The sequence 0, 1, 2, 3",
+  "ar": " <span>المتتالية 0، 1، 2، 3</span> "
+ },
+ {
+  "en": "A random set of integers",
+  "ar": " <span>مجموعة عشوائية من الأعداد الصحيحة</span> "
+ },
+ {
+  "en": "Always 1",
+  "ar": " <span>دائمًا 1</span> "
+ },
+ {
+  "en": "iota is 0 on the first line of a const block and increments by one per line, so 1 << iota yields 1<<0, 1<<1, 1<<2 … Each value occupies a distinct bit, which is exactly what you want for combinable flags.",
+  "ar": "<span>الـ iota يساوي 0 في السطر الأول من block من نوع const ويتزايد بمقدار واحد لكل سطر، فيُنتج 1 &lt;&lt; iota القيم 1&lt;&lt;0، و1&lt;&lt;1، و1&lt;&lt;2 … وتشغل كل قيمة بتًا متمايزًا، وهو بالضبط ما تريده للأعلام القابلة للدمج.</span>"
+ },
+ {
+  "en": "5.What does `:=` do that `var` doesn't?",
+  "ar": " 5.\n<span>ما الذي يفعله `:=` ولا يفعله `var`؟</span> "
+ },
+ {
+  "en": "Declares and initializes in one step, inferring the type — but only inside a function",
+  "ar": " <span>يُصرّح ويُهيّئ في خطوة واحدة، مستنتجًا الـ type — لكن داخل دالة فقط</span> "
+ },
+ {
+  "en": "Declares a constant",
+  "ar": " <span>يُصرّح عن ثابت</span> "
+ },
+ {
+  "en": "Works at package level too",
+  "ar": " <span>يعمل عند مستوى الـ package أيضًا</span> "
+ },
+ {
+  "en": "Makes the variable immutable",
+  "ar": " <span>يجعل المتغير غير قابل للتغيير</span> "
+ },
+ {
+  "en": "Short declaration `x := expr` infers the type from the value and only works inside functions. At package scope you must use `var` (or `const`). Used in an inner block, it can also accidentally shadow an outer variable.",
+  "ar": "<span>التصريح القصير `x := expr` يستنتج الـ type من القيمة ولا يعمل إلا داخل الدوال. وعند الـ package scope عليك استخدام `var` (أو `const`). وإن استُخدم في block داخلي، فقد يُظلّل أيضًا متغيرًا خارجيًا بالصدفة.</span>"
+ }
 ]

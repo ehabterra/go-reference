@@ -1,84 +1,330 @@
 [
-  "<span>📦 تشبيه تقريبي</span>",
-  "اللغات الأخرى تُطلق الخطأ مثل جرس إنذار حريق — يقاطع كل شيء، وعلى أحدهم أعلى في سلسلة الاستدعاءات أن يلتقطه. أما Go فتُعيد إليك الخطأ مثل إيصال طرد: قيمة عادية تُرجَع جنبًا إلى جنب مع النتيجة. تنظر إلى الإيصال فورًا (<code>if err != nil</code>) وتقرّر ما تفعله — تُصلحه، أو تضيف ملاحظة وتمرّره، أو تحفظه جانبًا. لا شيء يمرّ من أمامك دون أن تراه، والمسار الذي يسلكه الخطأ هو المسار العادي ذاته الذي يقرؤه كودك فعلًا.",
-  "الخطأ مجرد قيمة",
-  "الـ <code>error</code> واجهة (interface) أحادية الميثود من المكتبة القياسية — وهذا هو التعريف بأكمله:",
-  "أي نوع له ميثود <code>Error() string</code> <em>هو</em> error؛ والتحقّق من ذلك <a href=\"/fundamentals/interfaces/\">ضمني</a>، مثل كل واجهة أخرى. لا يوجد نوع استثناء، ولا <code>throw</code>، ولا stack unwinding. الخطأ قيمة يمكنك تخزينها في متغيّر، ووضعها في slice، ومقارنتها، ولفّها (wrap)، و — قبل كل شيء — <strong>إرجاعها</strong>. وبحسب العُرف تُرجِع الدالة خطأها <strong>أخيرًا</strong>، ويتحقق منه المُستدعي فورًا، قبل استخدام أي نتيجة أخرى:",
-  "هذه هي فلسفة <strong>الأخطاء قِيَم</strong> (errors-are-values). ولأن الخطأ بيانات، يمكنك أن تفعل به أشياء البيانات: تتفرّع بناءً عليه، وتجمعه، وتحوّله، وتُلحقه بـ struct. والثمن هو الإطناب الشهير — كتلة <code>if err != nil</code> المتكرّرة على امتداد الدالة — لكن المكسب أن كل مسار فشل ظاهر في الكود المصدري. لا يوجد تدفّق تحكّم ثانٍ خفيّ، كما تُنشئ الاستثناءات واحدًا.",
-  "النموذج الذهني",
-  "تخيّل كل استدعاء قابل للفشل وكأنه يُرجِع رباعيًا صغيرًا من خانتين: <code>(result, err)</code>. خانة واحدة بالضبط هي ذات معنى. والعقد هو <em>تحقّق من <code>err</code> أولًا</em> — فإن كان غير nil، عامِل <code>result</code> كقمامة (وهو عادةً القيمة الصفرية). وكل انضباط التعامل مع الأخطاء في Go ليس إلا إجراء ذلك التحقّق، واختيار واحدة من أربع استجابات عند كل مستوى:",
-  "معظم التعامل مع الأخطاء هو اختيار الصفّ الصحيح.",
-  "الـ Sentinels: أخطاء يمكنك التعرّف عليها",
-  "أنشئ أخطاء بسيطة بـ <code>errors.New</code> أو <code>fmt.Errorf</code>. وقيمة خطأ على مستوى الحزمة يُقصَد بها أن تكون إشارة معروفة قابلة للمقارنة تُسمّى <strong>sentinel</strong>:",
-  "يختبرها المُستدعون بالهوية. والـ sentinels هي الطريقة التي تكشف بها المكتبة القياسية النتائج «المتوقَّعة» التي قد تتفرّع بناءً عليها — <code>io.EOF</code>، و<code>sql.ErrNoRows</code>، و<code>os.ErrNotExist</code>. والمصيدة: الـ sentinel يُطابَق بالـ <em>قيمة</em>، فما إن تلفّه (القسم التالي) حتى يتوقّف <code>==</code> العادي عن العمل — فتحتاج إلى <code>errors.Is</code>.",
-  "اللفّ (Wrapping) وسلسلة الخطأ",
-  "حين تمرّر خطأً إلى أعلى، تريد عادةً أن تضيف سياقًا <em>دون</em> أن تتخلّص من الأصل. والمُحدِّد <code>%w</code> في <code>fmt.Errorf</code> <strong>يلفّه</strong> (wrap)، مُنتِجًا خطأً جديدًا تُقرَأ رسالته كتعليق، ويُرجِع <code>Unwrap()</code> خاصّته الأصل. الفّ عند كل مستوى تبنِ <strong>سلسلة</strong> (chain) — قائمة مترابطة أحادية من الأخطاء، أحدثها في الرأس — يمكنك فحصها لاحقًا:",
-  "مساعدتان تجوبان تلك السلسلة فلا تضطر أبدًا إلى عمل unwrap يدويًا:",
-  "<code>errors.Is(err, target)</code> — هل الـ sentinel <code>target</code> موجود في أيّ موضع من السلسلة؟ (مطابقة بالهوية)",
-  "<code>errors.As(err, &amp;target)</code> — يجد أول خطأ من <strong>نوع</strong> معيّن، ويُسنِده إلى <code>target</code>، كي تتمكّن من قراءة حقوله.",
-  "تحت الغطاء: ماذا يبني %w فعلًا",
-  "الـ <code>fmt.Errorf</code> مع مُحدِّد <code>%w</code> يُرجِع <code>*fmt.wrapError</code> خاصًّا — struct يحمل الرسالة المنسّقة <em>و</em> الخطأ الملفوف، مع ميثود <code>Unwrap() error</code> يُرجِعه. والـ <code>errors.Is</code> والـ <code>errors.As</code> حلقتان صغيرتان: تبدآن عند <code>err</code>، وتتحقّقان منه، ثم تستدعيان <code>Unwrap</code> للنزول خطوة، مكرّرتين ذلك حتى تتطابقا أو تبلغا خطأً بلا <code>Unwrap</code> (قاع السلسلة). فـ «السلسلة» ليست إلا قائمة مترابطة يُوصَل إليها عبر <code>Unwrap</code>. وتحسينان يجعلان المطابقة أذكى من <code>==</code> الساذجة:",
-  "إن نفّذ خطأٌ في السلسلة الميثود <code>Is(target error) bool</code>، استدعاه <code>errors.Is</code> — مُتيحًا لنوعٍ أن يُعلِن نفسه «مساويًا» لـ sentinel بقواعد مخصّصة.",
-  "وإن نفّذ <code>As(any) bool</code>، فوّض إليه <code>errors.As</code>. نادرًا ما تحتاج إلى أيٍّ منهما، لكنهما يفسّران لماذا <code>Is</code>/<code>As</code> أقدر من المقارنات التي تحلّ محلّها.",
-  "أنواع الأخطاء المخصّصة: أخطاء تحمل بيانات",
-  "حين يحتاج الخطأ إلى حمل <strong>بيانات مُهيكَلة</strong> — اسم حقل، أو رمز حالة، أو مسار، أو القيمة المُخالِفة — عرِّف نوعًا بميثود <code>Error()</code>. حينئذٍ يستطيع <code>errors.As</code> أن يستخرج القيمة الملموسة كي يقرأ المُستدعون حقولها، وهو شيء لا يستطيعه الـ sentinel أبدًا:",
-  "<span>🐹 مستقبِل مؤشّر أم مستقبِل قيمة لـ Error()؟</span>",
-  "العُرف هو <strong>مستقبِل مؤشّر (pointer receiver)</strong> (<code>func (e *MyError) Error() string</code>)، كي تقارن وتُطابق بالهوية وتُطابق النوع الهدف في <code>errors.As</code> بـ <code>var t *MyError</code>. ويعمل مستقبِل القيمة أيضًا، لكن عندئذٍ يستوفي <code>*MyError</code> <em>و</em> <code>MyError</code> كلاهما <code>error</code>، وهي طريقة سهلة لإرباك <code>errors.As</code>. اختَر صيغة المؤشّر والتزِم بها. انظر <a href=\"/fundamentals/methods/\">الميثودات</a> لقواعد المستقبِل وراء هذا.",
-  "اللفّ داخل نوع مخصّص بـ Unwrap",
-  "يستطيع النوع المخصّص <em>بنفسه</em> أن يلفّ سببًا — وهو مفيد حين تريد حقولًا مُهيكَلة <em>و</em> سلسلة معًا. امنحه ميثود <code>Unwrap() error</code> فيندرج مباشرةً ضمن <code>errors.Is</code>/<code>As</code>:",
-  "ضمّ أخطاء متعدّدة",
-  "الـ <code>errors.Join</code> (المُضاف في Go 1.20) يحزم عدّة أخطاء في قيمة واحدة يسرد <code>Error()</code> خاصّتها كلًّا منها في سطره. ويُرجِع <code>Unwrap() []error</code> خاصّتها الـ slice، فيظل <code>errors.Is</code> / <code>errors.As</code> يُطابقان <em>أيًّا</em> من الأخطاء المضمومة. هذه هي الطريقة الاصطلاحية لـ <strong>تجميع</strong> حالات الفشل — تحقّق من كل حقل وأبلِغ عنها جميعًا دفعةً واحدة، بدلًا من التوقّف عند الأول:",
-  "الـ <code>errors.Join</code> يتجاوز الوسائط nil ويُرجِع <code>nil</code> إن كانت كل وسيطة nil — فنمط «اجمع في slice ثم Join» يُنتج طبيعيًا لا خطأ عند النجاح. ويمكنك أيضًا لفّ عدّة أخطاء دفعةً واحدة بعدّة مُحدِّدات <code>%w</code> في <code>fmt.Errorf</code> واحدة (<code>fmt.Errorf(\"a: %w, b: %w\", e1, e2)</code>)، وهو ما يبني سلسلة أخطاء متعدّدة بالطريقة ذاتها.",
-  "مساعدات الأخطاء القياسية في لمحة",
-  "قاعدة إرشادية: <strong><code>Is</code> لقيمة معروفة، و<code>As</code> لنوع معروف، و<code>Join</code> للكثير، و<code>%w</code> لتغذيتها جميعًا.</strong>",
-  "التصميم بالأخطاء",
-  "<strong>الفّ لتضيف سياقًا، لا لتزخرف.</strong> اللفّة الجيدة تُسمّي العملية وأيّ مُعرِّف: <code>fmt.Errorf(\"fetch user %d: %w\", id, err)</code>. واللفّات السيّئة مجرّد تكرار («error: %w») وتنفخ الرسالة.",
-  "<strong>لا تُفرِط في اللفّ.</strong> إضافة طبقة عند <em>كل</em> دالة تُنتج رسائل مثل <code>a: b: c: d: e: not found</code>. الفّ حيث تعبر حدًّا ذا معنى (حافة حزمة، أو استدعاء خارجي)، وأرجِع الخطأ كما هو فيما بين ذلك.",
-  "<strong>صدِّر الـ sentinels ووثّقها.</strong> إن كان يُتوقَّع من المُستدعين أن يتفرّعوا بناءً على شرط، فامنحهم <code>var ErrFoo</code> ليُطابقوه بـ <code>errors.Is</code> — فذلك جزء من واجهة الـ API خاصّتك.",
-  "<strong>قرِّر مَن يتولّى المعالجة.</strong> ينبغي لكود المكتبة عادةً أن <em>يُرجِع</em> الأخطاء (ملفوفة) ويدع المُستدعي يقرّر؛ والكود في المستوى الأعلى فقط (مُعالِج طلب، أو <code>main</code>) هو ما ينبغي أن يُسجّل أو يخرج. ومعالجة خطأ <em>و</em> إرجاعه أيضًا تميل إلى التسجيل المزدوج.",
-  "<strong>الفّ بـ <code>%w</code> فقط حين ينبغي للمُستدعين أن يُطابقوا من خلاله.</strong> إن كان الخطأ إعلاميًّا محضًا ولا تريده أن يكون جزءًا من مطابقة <code>errors.Is</code> لأيّ مُستدعٍ، فاستخدم <code>%v</code> لتسطيحه إلى نصّ. فالـ <code>%w</code> يجعل القيمة الملفوفة جزءًا من سطح الـ API خاصّتك.",
-  "<span>🧪 الأخطاء أيضًا منفذ اختبار</span>",
-  "لأن <code>errors.Is</code>/<code>As</code> يُطابقان على القِيَم والأنواع، فإن الاختبارات تتحقّق من <em>النتائج</em>، لا من سلاسل الرسائل: <code>if !errors.Is(err, ErrNotFound) { t.Fatal(...) }</code>. وذلك يصمد أمام إعادة صياغة الرسائل وإضافة طبقات اللفّ، حيث يكون <code>strings.Contains(err.Error(), \"...\")</code> هشًّا. طابِق بالـ sentinel أو بالنوع، لا بالسلسلة الجزئية أبدًا.",
-  "المصيدة: الفّ بـ %w، وقارِن بـ Is",
-  "<span>⚠️ بمجرد اللفّ يصبح == خطأً (false) — والـ nil المُنمَّط ليس خطأ nil</span>",
-  "مصيدتان توقِعان الجميع تقريبًا:",
-  "ثم <a href=\"/fundamentals/interfaces/#the-nil-interface-trap\">مصيدة الـ nil المُنمَّط</a>: دالة تُصرِّح <code>var e *MyError</code>، وتتركه nil، و<code>return e</code> بوصفه <code>error</code> تُرجِع واجهة <strong>غير nil</strong>، لأن الواجهة تحمل نوعًا حتى مع قيمة nil. فيرى المُستدعون عندئذٍ فشلًا على مسار النجاح. <strong>الإصلاح:</strong> صرِّح المُرجَع بوصفه واجهة <code>error</code> و<code>return nil</code> صراحةً عند النجاح — ولا تُرجِع أبدًا نوع مؤشّر ملموس للخطأ.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/interfaces/\">الواجهات</a> — الـ <code>error</code> مجرّد واجهة أحادية الميثود؛ ومصيدة الـ nil المُنمَّط تسكن هنا أيضًا.",
-  "<a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> — ما يفعله <code>errors.As</code> تحت الغطاء حين يُطابق نوعًا.",
-  "<a href=\"/fundamentals/functions/\">الدوال</a> — قِيَم الإرجاع المتعدّدة وعُرف <code>(result, err)</code>.",
-  "<a href=\"/concurrency/error-handling/\">التزامن: التعامل مع الأخطاء</a> — جمع الأخطاء ونشرها عبر الـ goroutines.",
-  "التالي: ماذا تفعل حين لا يكون الخطأ قيمة <em>قابلة للاسترداد</em> — <a href=\"/fundamentals/panic-recover/\">panic وrecover وdefer</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو الـ `error` في Go؟</span> ",
-  " <span>واجهة بميثود واحد، `Error() string` — وأي نوع يُنفّذها هو error</span> ",
-  " <span>صنف استثناء مدمج عليك التقاطه</span> ",
-  " <span>كلمة مفتاحية خاصة مثل `throw`</span> ",
-  " <span>دائمًا `*string`</span> ",
-  "<span>الـ `error` مجرّد واجهة: `interface { Error() string }`. الأخطاء قِيَم عادية، تُرجَع بحسب العُرف أخيرًا، ويتحقق المُستدعي `if err != nil`. لا استثناءات، ولا stack unwinding — الخطأ قيمة مثل أي قيمة أخرى.</span>",
-  " 2.\n<span>ما الذي يفعله `fmt.Errorf(\"load: %w\", err)` ولا يفعله `%v`؟</span> ",
-  " <span>يلفّ `err` كي يظل بإمكان `errors.Is` / `errors.As` إيجاده عبر السلسلة</span> ",
-  " <span>يطبع الخطأ بالأحمر</span> ",
-  " <span>يُسبّب panic إن كان err يساوي nil</span> ",
-  " <span>لا شيء — `%w` و`%v` متطابقان</span> ",
-  "<span>المُحدِّد `%w` يلفّ الخطأ الأصلي، مُبقيًا إيّاه قابلًا للوصول عبر Unwrap. ثم يجوب `errors.Is` و`errors.As` كل طبقة من السلسلة. أما `%v` فيُنسّق النصّ فقط، قاطعًا الرابط بالقيمة الأصلية.</span>",
-  " 3.\n<span>متى تستخدم `errors.As` بدلًا من `errors.Is`؟</span> ",
-  " <span>حين تحتاج إلى قيمة الخطأ الملموسة نفسها (لقراءة حقولها)، لا مجرد المطابقة بالهوية</span> ",
-  " <span>أبدًا — فهما قابلان للتبادل</span> ",
-  " <span>فقط لأخطاء الـ sentinel المُنشأة بـ errors.New</span> ",
-  " <span>فقط داخل دالة مؤجّلة (deferred)</span> ",
-  "<span>الـ `errors.Is(err, target)` يسأل «هل قيمة الـ sentinel هذه موجودة في أيّ موضع من السلسلة؟». والـ `errors.As(err, &amp;target)` يجد أول خطأ يُطابق *نوعًا*، ويُسنِده إلى target، ويُتيح لك قراءة حقوله.</span>",
-  " 4.\n<span>بعد `err := fmt.Errorf(\"open: %w\", ErrNotFound)`، ما قيمة `err == ErrNotFound`؟</span> ",
-  " <span>false — فاللفّ يُنتج قيمة خطأ جديدة مختلفة؛ عليك استخدام errors.Is</span> ",
-  " <span>true — فـ %w يُبقيها القيمة ذاتها</span> ",
-  " <span>يُسبّب panic</span> ",
-  " <span>true فقط إن تطابقت الرسالة</span> ",
-  "<span>بمجرد اللفّ، يصبح `err` خطأً متمايزًا من نوع `*fmt.wrapError` يحمل ErrNotFound بداخله. والـ `==` يقارن القيمتين الخارجيتين ويكون false. أما `errors.Is(err, ErrNotFound)` فيفكّ السلسلة ويُرجِع true.</span>",
-  " 5.\n<span>ما الذي يجب أن يوفّره نوع الخطأ المخصّص كي يستطيع `errors.Is` رؤية الخطأ الذي يلفّه؟</span> ",
-  " <span>ميثود `Unwrap() error` يُرجِع السبب الملفوف</span> ",
-  " <span>لا شيء — فـ Is يقرأ الحقول الخاصة تلقائيًا</span> ",
-  " <span>حقل `Is(error) bool`</span> ",
-  " <span>استدعاء errors.Join في بانيه</span> ",
-  "<span>الـ `errors.Is`/`As` يجوبان السلسلة باستدعاء `Unwrap` مرارًا. والنوع المخصّص الذي يحمل خطأً داخليًا يجب أن يكشف `Unwrap() error` (أو `Unwrap() []error` للمتعدّد) كي يبلغه المُطابِقان تحته. والـ `fmt.Errorf(\"...: %w\", err)` يضيف لك ذلك الميثود تلقائيًا.</span>"
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Other languages throw an error like a fire alarm — it interrupts everything and someone up the call stack has to catch it. Go hands the error back like a package receipt: an ordinary value returned alongside the result. You look at the receipt right away (if err != nil) and decide what to do — fix it, add a note and pass it on, or file it away. Nothing flies past you unseen, and the path an error takes is just the ordinary path your code already reads.",
+  "ar": "اللغات الأخرى تُطلق الخطأ مثل جرس إنذار حريق — يقاطع كل شيء، وعلى أحدهم أعلى في سلسلة الاستدعاءات أن يلتقطه. أما Go فتُعيد إليك الخطأ مثل إيصال طرد: قيمة عادية تُرجَع جنبًا إلى جنب مع النتيجة. تنظر إلى الإيصال فورًا (<code>if err != nil</code>) وتقرّر ما تفعله — تُصلحه، أو تضيف ملاحظة وتمرّره، أو تحفظه جانبًا. لا شيء يمرّ من أمامك دون أن تراه، والمسار الذي يسلكه الخطأ هو المسار العادي ذاته الذي يقرؤه كودك فعلًا."
+ },
+ {
+  "en": "error is just a value",
+  "ar": "الخطأ مجرد قيمة"
+ },
+ {
+  "en": "error is a one-method interface from the standard library — that is the entire definition:",
+  "ar": "الـ <code>error</code> واجهة (interface) أحادية الميثود من المكتبة القياسية — وهذا هو التعريف بأكمله:"
+ },
+ {
+  "en": "Any type with an Error() string method is an error; satisfaction is implicit, like every other interface. There is no exception type, no throw, no stack unwinding. An error is a value you can store in a variable, put in a slice, compare, wrap, and — above all — return. By convention a function returns its error last, and the caller checks it immediately, before using any other result:",
+  "ar": "أي نوع له ميثود <code>Error() string</code> <em>هو</em> error؛ والتحقّق من ذلك <a href=\"/fundamentals/interfaces/\">ضمني</a>، مثل كل واجهة أخرى. لا يوجد نوع استثناء، ولا <code>throw</code>، ولا stack unwinding. الخطأ قيمة يمكنك تخزينها في متغيّر، ووضعها في slice، ومقارنتها، ولفّها (wrap)، و — قبل كل شيء — <strong>إرجاعها</strong>. وبحسب العُرف تُرجِع الدالة خطأها <strong>أخيرًا</strong>، ويتحقق منه المُستدعي فورًا، قبل استخدام أي نتيجة أخرى:"
+ },
+ {
+  "en": "This is the errors-are-values philosophy. Because an error is data, you can do data things with it: branch on it, collect it, transform it, attach it to a struct. The cost is the famous verbosity — the if err != nil block repeated down a function — but the payoff is that every failure path is visible in the source. There is no invisible second control flow, the way exceptions create one.",
+  "ar": "هذه هي فلسفة <strong>الأخطاء قِيَم</strong> (errors-are-values). ولأن الخطأ بيانات، يمكنك أن تفعل به أشياء البيانات: تتفرّع بناءً عليه، وتجمعه، وتحوّله، وتُلحقه بـ struct. والثمن هو الإطناب الشهير — كتلة <code>if err != nil</code> المتكرّرة على امتداد الدالة — لكن المكسب أن كل مسار فشل ظاهر في الكود المصدري. لا يوجد تدفّق تحكّم ثانٍ خفيّ، كما تُنشئ الاستثناءات واحدًا."
+ },
+ {
+  "en": "The mental model",
+  "ar": "النموذج الذهني"
+ },
+ {
+  "en": "Think of every fallible call as returning a small two-slot tuple: (result, err). Exactly one slot is meaningful. The contract is check err first — if it is non-nil, treat result as garbage (it is usually the zero value). The whole discipline of Go error handling is just making that check, and choosing, at each level, one of four responses:",
+  "ar": "تخيّل كل استدعاء قابل للفشل وكأنه يُرجِع رباعيًا صغيرًا من خانتين: <code>(result, err)</code>. خانة واحدة بالضبط هي ذات معنى. والعقد هو <em>تحقّق من <code>err</code> أولًا</em> — فإن كان غير nil، عامِل <code>result</code> كقمامة (وهو عادةً القيمة الصفرية). وكل انضباط التعامل مع الأخطاء في Go ليس إلا إجراء ذلك التحقّق، واختيار واحدة من أربع استجابات عند كل مستوى:"
+ },
+ {
+  "en": "Most of error handling is picking the right row.",
+  "ar": "معظم التعامل مع الأخطاء هو اختيار الصفّ الصحيح."
+ },
+ {
+  "en": "Sentinels: errors you can recognize",
+  "ar": "الـ Sentinels: أخطاء يمكنك التعرّف عليها"
+ },
+ {
+  "en": "Create simple errors with errors.New or fmt.Errorf. A package-level error value meant to be a known, comparable signal is called a sentinel:",
+  "ar": "أنشئ أخطاء بسيطة بـ <code>errors.New</code> أو <code>fmt.Errorf</code>. وقيمة خطأ على مستوى الحزمة يُقصَد بها أن تكون إشارة معروفة قابلة للمقارنة تُسمّى <strong>sentinel</strong>:"
+ },
+ {
+  "en": "Callers test for it by identity. Sentinels are how the standard library exposes “expected” outcomes you might branch on — io.EOF, sql.ErrNoRows, os.ErrNotExist. The catch: a sentinel is matched by value, so the moment you wrap it (next section) a plain == no longer works — you need errors.Is.",
+  "ar": "يختبرها المُستدعون بالهوية. والـ sentinels هي الطريقة التي تكشف بها المكتبة القياسية النتائج «المتوقَّعة» التي قد تتفرّع بناءً عليها — <code>io.EOF</code>، و<code>sql.ErrNoRows</code>، و<code>os.ErrNotExist</code>. والمصيدة: الـ sentinel يُطابَق بالـ <em>قيمة</em>، فما إن تلفّه (القسم التالي) حتى يتوقّف <code>==</code> العادي عن العمل — فتحتاج إلى <code>errors.Is</code>."
+ },
+ {
+  "en": "Wrapping and the error chain",
+  "ar": "اللفّ (Wrapping) وسلسلة الخطأ"
+ },
+ {
+  "en": "When you pass an error up, you usually want to add context without discarding the original. The %w verb in fmt.Errorf wraps it, producing a new error whose message reads as an annotation and whose Unwrap() returns the original. Wrap at each level and you build a chain — a singly linked list of errors, newest at the head — that you can inspect later:",
+  "ar": "حين تمرّر خطأً إلى أعلى، تريد عادةً أن تضيف سياقًا <em>دون</em> أن تتخلّص من الأصل. والمُحدِّد <code>%w</code> في <code>fmt.Errorf</code> <strong>يلفّه</strong> (wrap)، مُنتِجًا خطأً جديدًا تُقرَأ رسالته كتعليق، ويُرجِع <code>Unwrap()</code> خاصّته الأصل. الفّ عند كل مستوى تبنِ <strong>سلسلة</strong> (chain) — قائمة مترابطة أحادية من الأخطاء، أحدثها في الرأس — يمكنك فحصها لاحقًا:"
+ },
+ {
+  "en": "Two helpers walk that chain so you never have to unwrap by hand:",
+  "ar": "مساعدتان تجوبان تلك السلسلة فلا تضطر أبدًا إلى عمل unwrap يدويًا:"
+ },
+ {
+  "en": "errors.Is(err, target) — is the sentinel target anywhere in the chain? (identity match)",
+  "ar": "<code>errors.Is(err, target)</code> — هل الـ sentinel <code>target</code> موجود في أيّ موضع من السلسلة؟ (مطابقة بالهوية)"
+ },
+ {
+  "en": "errors.As(err, &target) — find the first error of a given type, assign it to target, so you can read its fields.",
+  "ar": "<code>errors.As(err, &amp;target)</code> — يجد أول خطأ من <strong>نوع</strong> معيّن، ويُسنِده إلى <code>target</code>، كي تتمكّن من قراءة حقوله."
+ },
+ {
+  "en": "Under the hood: what %w actually builds",
+  "ar": "تحت الغطاء: ماذا يبني %w فعلًا"
+ },
+ {
+  "en": "fmt.Errorf with a %w verb returns a private *fmt.wrapError — a struct holding the formatted message and the wrapped error, with an Unwrap() error method that returns it. errors.Is and errors.As are tiny loops: start at err, check it, then call Unwrap to step down, repeating until they match or reach an error with no Unwrap (the bottom of the chain). So “the chain” is nothing more than a linked list reached through Unwrap. Two refinements make matching smarter than naive ==:",
+  "ar": "الـ <code>fmt.Errorf</code> مع مُحدِّد <code>%w</code> يُرجِع <code>*fmt.wrapError</code> خاصًّا — struct يحمل الرسالة المنسّقة <em>و</em> الخطأ الملفوف، مع ميثود <code>Unwrap() error</code> يُرجِعه. والـ <code>errors.Is</code> والـ <code>errors.As</code> حلقتان صغيرتان: تبدآن عند <code>err</code>، وتتحقّقان منه، ثم تستدعيان <code>Unwrap</code> للنزول خطوة، مكرّرتين ذلك حتى تتطابقا أو تبلغا خطأً بلا <code>Unwrap</code> (قاع السلسلة). فـ «السلسلة» ليست إلا قائمة مترابطة يُوصَل إليها عبر <code>Unwrap</code>. وتحسينان يجعلان المطابقة أذكى من <code>==</code> الساذجة:"
+ },
+ {
+  "en": "If an error in the chain implements Is(target error) bool, errors.Is calls it — letting a type declare itself “equal” to a sentinel under custom rules.",
+  "ar": "إن نفّذ خطأٌ في السلسلة الميثود <code>Is(target error) bool</code>، استدعاه <code>errors.Is</code> — مُتيحًا لنوعٍ أن يُعلِن نفسه «مساويًا» لـ sentinel بقواعد مخصّصة."
+ },
+ {
+  "en": "If it implements As(any) bool, errors.As defers to that. You rarely need either, but they explain why Is/As are more capable than the comparisons they replace.",
+  "ar": "وإن نفّذ <code>As(any) bool</code>، فوّض إليه <code>errors.As</code>. نادرًا ما تحتاج إلى أيٍّ منهما، لكنهما يفسّران لماذا <code>Is</code>/<code>As</code> أقدر من المقارنات التي تحلّ محلّها."
+ },
+ {
+  "en": "Custom error types: errors that carry data",
+  "ar": "أنواع الأخطاء المخصّصة: أخطاء تحمل بيانات"
+ },
+ {
+  "en": "When an error needs to carry structured data — a field name, a status code, a path, the offending value — define a type with an Error() method. Then errors.As can pull the concrete value back out so callers read its fields, something a sentinel can never do:",
+  "ar": "حين يحتاج الخطأ إلى حمل <strong>بيانات مُهيكَلة</strong> — اسم حقل، أو رمز حالة، أو مسار، أو القيمة المُخالِفة — عرِّف نوعًا بميثود <code>Error()</code>. حينئذٍ يستطيع <code>errors.As</code> أن يستخرج القيمة الملموسة كي يقرأ المُستدعون حقولها، وهو شيء لا يستطيعه الـ sentinel أبدًا:"
+ },
+ {
+  "en": "🐹 Pointer or value receiver for Error()?",
+  "ar": "<span>🐹 مستقبِل مؤشّر أم مستقبِل قيمة لـ Error()؟</span>"
+ },
+ {
+  "en": "Convention is a pointer receiver (func (e *MyError) Error() string), so you compare and match by identity and match the target type in errors.As with var t *MyError. A value receiver works too, but then *MyError and MyError both satisfy error, which is an easy way to confuse errors.As. Pick the pointer form and stay consistent. See methods for the receiver rules behind this.",
+  "ar": "العُرف هو <strong>مستقبِل مؤشّر (pointer receiver)</strong> (<code>func (e *MyError) Error() string</code>)، كي تقارن وتُطابق بالهوية وتُطابق النوع الهدف في <code>errors.As</code> بـ <code>var t *MyError</code>. ويعمل مستقبِل القيمة أيضًا، لكن عندئذٍ يستوفي <code>*MyError</code> <em>و</em> <code>MyError</code> كلاهما <code>error</code>، وهي طريقة سهلة لإرباك <code>errors.As</code>. اختَر صيغة المؤشّر والتزِم بها. انظر <a href=\"/fundamentals/methods/\">الميثودات</a> لقواعد المستقبِل وراء هذا."
+ },
+ {
+  "en": "Wrapping inside a custom type with Unwrap",
+  "ar": "اللفّ داخل نوع مخصّص بـ Unwrap"
+ },
+ {
+  "en": "A custom type can itself wrap a cause — useful when you want both structured fields and a chain. Give it an Unwrap() error method and it slots straight into errors.Is/As:",
+  "ar": "يستطيع النوع المخصّص <em>بنفسه</em> أن يلفّ سببًا — وهو مفيد حين تريد حقولًا مُهيكَلة <em>و</em> سلسلة معًا. امنحه ميثود <code>Unwrap() error</code> فيندرج مباشرةً ضمن <code>errors.Is</code>/<code>As</code>:"
+ },
+ {
+  "en": "Joining multiple errors",
+  "ar": "ضمّ أخطاء متعدّدة"
+ },
+ {
+  "en": "errors.Join (added in Go 1.20) bundles several errors into one value whose Error() lists each on its own line. Its Unwrap() []error returns the slice, so errors.Is / errors.As still match against any of the joined errors. This is the idiomatic way to accumulate failures — validate every field and report them all at once, rather than stopping at the first:",
+  "ar": "الـ <code>errors.Join</code> (المُضاف في Go 1.20) يحزم عدّة أخطاء في قيمة واحدة يسرد <code>Error()</code> خاصّتها كلًّا منها في سطره. ويُرجِع <code>Unwrap() []error</code> خاصّتها الـ slice، فيظل <code>errors.Is</code> / <code>errors.As</code> يُطابقان <em>أيًّا</em> من الأخطاء المضمومة. هذه هي الطريقة الاصطلاحية لـ <strong>تجميع</strong> حالات الفشل — تحقّق من كل حقل وأبلِغ عنها جميعًا دفعةً واحدة، بدلًا من التوقّف عند الأول:"
+ },
+ {
+  "en": "errors.Join skips nil arguments and returns nil if every argument is nil — so the “collect into a slice, then Join” pattern naturally yields no error on success. You can also wrap several errors at once with multiple %w verbs in a single fmt.Errorf (fmt.Errorf(\"a: %w, b: %w\", e1, e2)), which builds a multi-error chain the same way.",
+  "ar": "الـ <code>errors.Join</code> يتجاوز الوسائط nil ويُرجِع <code>nil</code> إن كانت كل وسيطة nil — فنمط «اجمع في slice ثم Join» يُنتج طبيعيًا لا خطأ عند النجاح. ويمكنك أيضًا لفّ عدّة أخطاء دفعةً واحدة بعدّة مُحدِّدات <code>%w</code> في <code>fmt.Errorf</code> واحدة (<code>fmt.Errorf(\"a: %w, b: %w\", e1, e2)</code>)، وهو ما يبني سلسلة أخطاء متعدّدة بالطريقة ذاتها."
+ },
+ {
+  "en": "The standard error helpers at a glance",
+  "ar": "مساعدات الأخطاء القياسية في لمحة"
+ },
+ {
+  "en": "Rule of thumb: Is for a known value, As for a known type, Join for many, %w to feed them all.",
+  "ar": "قاعدة إرشادية: <strong><code>Is</code> لقيمة معروفة، و<code>As</code> لنوع معروف، و<code>Join</code> للكثير، و<code>%w</code> لتغذيتها جميعًا.</strong>"
+ },
+ {
+  "en": "Designing with errors",
+  "ar": "التصميم بالأخطاء"
+ },
+ {
+  "en": "Wrap to add context, not to decorate. A good wrap names the operation and any identifier: fmt.Errorf(\"fetch user %d: %w\", id, err). Bad wraps just repeat (“error: %w”) and bloat the message.",
+  "ar": "<strong>الفّ لتضيف سياقًا، لا لتزخرف.</strong> اللفّة الجيدة تُسمّي العملية وأيّ مُعرِّف: <code>fmt.Errorf(\"fetch user %d: %w\", id, err)</code>. واللفّات السيّئة مجرّد تكرار («error: %w») وتنفخ الرسالة."
+ },
+ {
+  "en": "Don’t over-wrap. Adding a layer at every function produces messages like a: b: c: d: e: not found. Wrap where you cross a meaningful boundary (a package edge, an external call), and return as-is in between.",
+  "ar": "<strong>لا تُفرِط في اللفّ.</strong> إضافة طبقة عند <em>كل</em> دالة تُنتج رسائل مثل <code>a: b: c: d: e: not found</code>. الفّ حيث تعبر حدًّا ذا معنى (حافة حزمة، أو استدعاء خارجي)، وأرجِع الخطأ كما هو فيما بين ذلك."
+ },
+ {
+  "en": "Export sentinels and document them. If callers are expected to branch on a condition, give them a var ErrFoo to match with errors.Is — that is part of your API.",
+  "ar": "<strong>صدِّر الـ sentinels ووثّقها.</strong> إن كان يُتوقَّع من المُستدعين أن يتفرّعوا بناءً على شرط، فامنحهم <code>var ErrFoo</code> ليُطابقوه بـ <code>errors.Is</code> — فذلك جزء من واجهة الـ API خاصّتك."
+ },
+ {
+  "en": "Decide who handles. Library code should usually return errors (wrapped) and let the caller decide; only top-level code (a request handler, main) should log or exit. Handling an error and also returning it tends to double-log.",
+  "ar": "<strong>قرِّر مَن يتولّى المعالجة.</strong> ينبغي لكود المكتبة عادةً أن <em>يُرجِع</em> الأخطاء (ملفوفة) ويدع المُستدعي يقرّر؛ والكود في المستوى الأعلى فقط (مُعالِج طلب، أو <code>main</code>) هو ما ينبغي أن يُسجّل أو يخرج. ومعالجة خطأ <em>و</em> إرجاعه أيضًا تميل إلى التسجيل المزدوج."
+ },
+ {
+  "en": "Only wrap with %w when callers should match through it. If an error is purely informational and you do not want it to be part of any caller’s errors.Is matching, use %v to flatten it to text. %w makes the wrapped value part of your API surface.",
+  "ar": "<strong>الفّ بـ <code>%w</code> فقط حين ينبغي للمُستدعين أن يُطابقوا من خلاله.</strong> إن كان الخطأ إعلاميًّا محضًا ولا تريده أن يكون جزءًا من مطابقة <code>errors.Is</code> لأيّ مُستدعٍ، فاستخدم <code>%v</code> لتسطيحه إلى نصّ. فالـ <code>%w</code> يجعل القيمة الملفوفة جزءًا من سطح الـ API خاصّتك."
+ },
+ {
+  "en": "🧪 Errors are a test seam too",
+  "ar": "<span>🧪 الأخطاء أيضًا منفذ اختبار</span>"
+ },
+ {
+  "en": "Because errors.Is/As match on values and types, tests assert on outcomes, not message strings: if !errors.Is(err, ErrNotFound) { t.Fatal(...) }. That survives reworded messages and added wrap layers, where strings.Contains(err.Error(), \"...\") would be brittle. Match by sentinel or type, never by substring.",
+  "ar": "لأن <code>errors.Is</code>/<code>As</code> يُطابقان على القِيَم والأنواع، فإن الاختبارات تتحقّق من <em>النتائج</em>، لا من سلاسل الرسائل: <code>if !errors.Is(err, ErrNotFound) { t.Fatal(...) }</code>. وذلك يصمد أمام إعادة صياغة الرسائل وإضافة طبقات اللفّ، حيث يكون <code>strings.Contains(err.Error(), \"...\")</code> هشًّا. طابِق بالـ sentinel أو بالنوع، لا بالسلسلة الجزئية أبدًا."
+ },
+ {
+  "en": "The gotcha: wrap with %w, compare with Is",
+  "ar": "المصيدة: الفّ بـ %w، وقارِن بـ Is"
+ },
+ {
+  "en": "⚠️ Once wrapped, == is false — and a typed nil is not a nil error",
+  "ar": "<span>⚠️ بمجرد اللفّ يصبح == خطأً (false) — والـ nil المُنمَّط ليس خطأ nil</span>"
+ },
+ {
+  "en": "Two traps catch nearly everyone:",
+  "ar": "مصيدتان توقِعان الجميع تقريبًا:"
+ },
+ {
+  "en": "And the typed-nil trap: a function that declares var e *MyError, leaves it nil, and return e as error returns a non-nil interface, because the interface holds a type even with a nil value. Callers then see a failure on the success path. Fix: declare the return as the error interface and return nil explicitly on success — never return a concrete pointer type for the error.",
+  "ar": "ثم <a href=\"/fundamentals/interfaces/#the-nil-interface-trap\">مصيدة الـ nil المُنمَّط</a>: دالة تُصرِّح <code>var e *MyError</code>، وتتركه nil، و<code>return e</code> بوصفه <code>error</code> تُرجِع واجهة <strong>غير nil</strong>، لأن الواجهة تحمل نوعًا حتى مع قيمة nil. فيرى المُستدعون عندئذٍ فشلًا على مسار النجاح. <strong>الإصلاح:</strong> صرِّح المُرجَع بوصفه واجهة <code>error</code> و<code>return nil</code> صراحةً عند النجاح — ولا تُرجِع أبدًا نوع مؤشّر ملموس للخطأ."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Interfaces — error is just a one-method interface; the typed-nil trap lives here too.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">الواجهات</a> — الـ <code>error</code> مجرّد واجهة أحادية الميثود؛ ومصيدة الـ nil المُنمَّط تسكن هنا أيضًا."
+ },
+ {
+  "en": "Type assertions — what errors.As does under the hood when it matches a type.",
+  "ar": "<a href=\"/fundamentals/type-assertions/\">تأكيدات النوع</a> — ما يفعله <code>errors.As</code> تحت الغطاء حين يُطابق نوعًا."
+ },
+ {
+  "en": "Functions — multiple return values and the (result, err) convention.",
+  "ar": "<a href=\"/fundamentals/functions/\">الدوال</a> — قِيَم الإرجاع المتعدّدة وعُرف <code>(result, err)</code>."
+ },
+ {
+  "en": "Concurrency: error handling — collecting and propagating errors across goroutines.",
+  "ar": "<a href=\"/concurrency/error-handling/\">التزامن: التعامل مع الأخطاء</a> — جمع الأخطاء ونشرها عبر الـ goroutines."
+ },
+ {
+  "en": "Next: what to do when an error isn’t a recoverable value — panic, recover & defer.",
+  "ar": "التالي: ماذا تفعل حين لا يكون الخطأ قيمة <em>قابلة للاسترداد</em> — <a href=\"/fundamentals/panic-recover/\">panic وrecover وdefer</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is an `error` in Go?",
+  "ar": " 1.\n<span>ما هو الـ `error` في Go؟</span> "
+ },
+ {
+  "en": "An interface with one method, `Error() string` — any type that implements it is an error",
+  "ar": " <span>واجهة بميثود واحد، `Error() string` — وأي نوع يُنفّذها هو error</span> "
+ },
+ {
+  "en": "A built-in exception class you must catch",
+  "ar": " <span>صنف استثناء مدمج عليك التقاطه</span> "
+ },
+ {
+  "en": "A special keyword like `throw`",
+  "ar": " <span>كلمة مفتاحية خاصة مثل `throw`</span> "
+ },
+ {
+  "en": "Always a `*string`",
+  "ar": " <span>دائمًا `*string`</span> "
+ },
+ {
+  "en": "`error` is just an interface: `interface { Error() string }`. Errors are ordinary values, returned by convention last, and the caller checks `if err != nil`. No exceptions, no stack unwinding — an error is a value like any other.",
+  "ar": "<span>الـ `error` مجرّد واجهة: `interface { Error() string }`. الأخطاء قِيَم عادية، تُرجَع بحسب العُرف أخيرًا، ويتحقق المُستدعي `if err != nil`. لا استثناءات، ولا stack unwinding — الخطأ قيمة مثل أي قيمة أخرى.</span>"
+ },
+ {
+  "en": "2.What does `fmt.Errorf(\"load: %w\", err)` do that `%v` would not?",
+  "ar": " 2.\n<span>ما الذي يفعله `fmt.Errorf(\"load: %w\", err)` ولا يفعله `%v`؟</span> "
+ },
+ {
+  "en": "It wraps `err` so `errors.Is` / `errors.As` can still find it through the chain",
+  "ar": " <span>يلفّ `err` كي يظل بإمكان `errors.Is` / `errors.As` إيجاده عبر السلسلة</span> "
+ },
+ {
+  "en": "It prints the error in red",
+  "ar": " <span>يطبع الخطأ بالأحمر</span> "
+ },
+ {
+  "en": "It panics if err is nil",
+  "ar": " <span>يُسبّب panic إن كان err يساوي nil</span> "
+ },
+ {
+  "en": "Nothing — `%w` and `%v` are identical",
+  "ar": " <span>لا شيء — `%w` و`%v` متطابقان</span> "
+ },
+ {
+  "en": "The `%w` verb wraps the original error, keeping it reachable via Unwrap. `errors.Is` and `errors.As` then walk each layer of the chain. `%v` only formats the text, severing the link to the original value.",
+  "ar": "<span>المُحدِّد `%w` يلفّ الخطأ الأصلي، مُبقيًا إيّاه قابلًا للوصول عبر Unwrap. ثم يجوب `errors.Is` و`errors.As` كل طبقة من السلسلة. أما `%v` فيُنسّق النصّ فقط، قاطعًا الرابط بالقيمة الأصلية.</span>"
+ },
+ {
+  "en": "3.When do you use `errors.As` instead of `errors.Is`?",
+  "ar": " 3.\n<span>متى تستخدم `errors.As` بدلًا من `errors.Is`؟</span> "
+ },
+ {
+  "en": "When you need the concrete error value itself (to read its fields), not just to match identity",
+  "ar": " <span>حين تحتاج إلى قيمة الخطأ الملموسة نفسها (لقراءة حقولها)، لا مجرد المطابقة بالهوية</span> "
+ },
+ {
+  "en": "Never — they are interchangeable",
+  "ar": " <span>أبدًا — فهما قابلان للتبادل</span> "
+ },
+ {
+  "en": "Only for sentinel errors created with errors.New",
+  "ar": " <span>فقط لأخطاء الـ sentinel المُنشأة بـ errors.New</span> "
+ },
+ {
+  "en": "Only inside a deferred function",
+  "ar": " <span>فقط داخل دالة مؤجّلة (deferred)</span> "
+ },
+ {
+  "en": "`errors.Is(err, target)` asks 'is this sentinel value anywhere in the chain?'. `errors.As(err, &target)` finds the first error matching a *type*, assigns it to target, and lets you read its fields.",
+  "ar": "<span>الـ `errors.Is(err, target)` يسأل «هل قيمة الـ sentinel هذه موجودة في أيّ موضع من السلسلة؟». والـ `errors.As(err, &amp;target)` يجد أول خطأ يُطابق *نوعًا*، ويُسنِده إلى target، ويُتيح لك قراءة حقوله.</span>"
+ },
+ {
+  "en": "4.After `err := fmt.Errorf(\"open: %w\", ErrNotFound)`, what is `err == ErrNotFound`?",
+  "ar": " 4.\n<span>بعد `err := fmt.Errorf(\"open: %w\", ErrNotFound)`، ما قيمة `err == ErrNotFound`؟</span> "
+ },
+ {
+  "en": "false — wrapping produces a new, different error value; you must use errors.Is",
+  "ar": " <span>false — فاللفّ يُنتج قيمة خطأ جديدة مختلفة؛ عليك استخدام errors.Is</span> "
+ },
+ {
+  "en": "true — %w keeps it the same value",
+  "ar": " <span>true — فـ %w يُبقيها القيمة ذاتها</span> "
+ },
+ {
+  "en": "It panics",
+  "ar": " <span>يُسبّب panic</span> "
+ },
+ {
+  "en": "true only if the message matches",
+  "ar": " <span>true فقط إن تطابقت الرسالة</span> "
+ },
+ {
+  "en": "Once wrapped, `err` is a distinct `*fmt.wrapError` holding ErrNotFound inside. `==` compares the outer values and is false. `errors.Is(err, ErrNotFound)` unwraps the chain and returns true.",
+  "ar": "<span>بمجرد اللفّ، يصبح `err` خطأً متمايزًا من نوع `*fmt.wrapError` يحمل ErrNotFound بداخله. والـ `==` يقارن القيمتين الخارجيتين ويكون false. أما `errors.Is(err, ErrNotFound)` فيفكّ السلسلة ويُرجِع true.</span>"
+ },
+ {
+  "en": "5.What must a custom error type provide so that `errors.Is` can see the error it wraps?",
+  "ar": " 5.\n<span>ما الذي يجب أن يوفّره نوع الخطأ المخصّص كي يستطيع `errors.Is` رؤية الخطأ الذي يلفّه؟</span> "
+ },
+ {
+  "en": "An `Unwrap() error` method returning the wrapped cause",
+  "ar": " <span>ميثود `Unwrap() error` يُرجِع السبب الملفوف</span> "
+ },
+ {
+  "en": "Nothing — Is reads private fields automatically",
+  "ar": " <span>لا شيء — فـ Is يقرأ الحقول الخاصة تلقائيًا</span> "
+ },
+ {
+  "en": "An `Is(error) bool` field",
+  "ar": " <span>حقل `Is(error) bool`</span> "
+ },
+ {
+  "en": "A call to errors.Join in its constructor",
+  "ar": " <span>استدعاء errors.Join في بانيه</span> "
+ },
+ {
+  "en": "`errors.Is`/`As` walk the chain by repeatedly calling `Unwrap`. A custom type that holds an inner error must expose `Unwrap() error` (or `Unwrap() []error` for multiple) for the matchers to reach beneath it. `fmt.Errorf(\"...: %w\", err)` adds that method for you automatically.",
+  "ar": "<span>الـ `errors.Is`/`As` يجوبان السلسلة باستدعاء `Unwrap` مرارًا. والنوع المخصّص الذي يحمل خطأً داخليًا يجب أن يكشف `Unwrap() error` (أو `Unwrap() []error` للمتعدّد) كي يبلغه المُطابِقان تحته. والـ `fmt.Errorf(\"...: %w\", err)` يضيف لك ذلك الميثود تلقائيًا.</span>"
+ }
 ]

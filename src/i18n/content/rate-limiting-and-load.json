@@ -1,58 +1,226 @@
 [
-  "<span>🛟 تشبيه</span>",
-  "قارب نجاة يسع اثني عشر. ومع ثلاثين شخصًا في الماء، الغريزة الإنسانية الظاهرة ترك الجميع يتسلّقون — ثم يغرق القارب و<em>الجميع</em> يغرق. وإسقاط الحِمل هو القرار الصعب الصحيح: خُذ اثني عشر، أبقِهم أحياءً، وأشِر لمزيد من القوارب. قبول حِمل لا تستطيع حمله لا يساعد الزائدين؛ بل يُغرِق من كان بإمكانك إنقاذهم. وخدمة تجاوزت السعة هي ذلك القارب — إسقاط الفائض هو كيف تُبقي أحدًا طافيًا.",
-  "ثلاث أدوات مترابطة",
-  "<strong>تحديد المعدّل</strong> — <em>سياسة</em>: كل عميل يحصل على N طلب/ثانية، مفروضة دائمًا (<a href=\"/concurrency/rate-limiting/\">دلو الرموز</a>). يضمن الإنصاف ويحميك من أي عميل واحد.",
-  "<strong>إسقاط الحِمل</strong> — <em>حفظ ذاتيّ</em>: حين يكون الخادم عند السعة <em>الآن</em>، ارفض الفائض (429/503 سريع) بناءً على إشارات حيّة (عدد قيد التنفيذ، كُمون، عمق طابور).",
-  "<strong>الضغط العكسيّ</strong> — <em>إشارة للأعلى</em>: أخبِر المنتِجين بالإبطاء بدل تخزين عمل غير مقيَّد.",
-  "شاهِده: إسقاط حِمل بحدّ قبول",
-  "هذا يعمل هنا — سيمافور يحدّ العمل المتزامن؛ والطلبات فوق الحدّ <strong>تُسقَط</strong> فورًا بدل التكدّس. المُخرَج حتميّ:",
-  "الطلبات الفائضة تحصل على رفض سريع (429/503 للعميل) بدل الاصطفاف حتى تنتهي مهلة كل شيء. والمقبولة تبقى ضمن السعة وتنجح — <strong>التوافر الجزئيّ يتفوّق على الانهيار الكلّيّ</strong>.",
-  "أسقِط مبكرًا، تدهور برشاقة",
-  "مبدآن يجعلان الإسقاط فعّالًا:",
-  "<strong>ارفض مبكرًا.</strong> أسقِط عند القبول (الحافة)، <em>قبل</em> أن يستهلك طلب اتصال قاعدة بيانات واستدعاءات تابعة — وإلا أهدرت الموارد نفسها التي تحميها. واجعل الرفض نفسه رخيصًا.",
-  "<strong>تدهور برشاقة.</strong> لا تُفشِل كل شيء بالتساوي؛ أسقِط العمل <em>غير الحرِج</em> أولًا. اخدِم <a href=\"/cloud/caching-with-redis/\">ذاكرة تخبئة</a> قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع حيًّا، أسقِط المهام الخلفية منخفضة الأولوية قبل المواجهة للمستخدم. يحصل المستخدم على خدمة مُقلَّصة-لكن-عاملة.",
-  "في Go، <strong>channel مقيَّد ضغط عكسيّ طبيعيّ</strong> — channel مهام ممتلئ يحجب المنتِج، خانقًا الـ <a href=\"/patterns/pipeline/\">pipeline</a> كله بدل تخزين غير مقيَّد.",
-  "<span>🐹 اجمع حدود-لكل-عميل مع إسقاط عالميّ</span>",
-  "الإعداد المتين يستخدم المحورين: <strong>حُدّ المعدّل لكل عميل</strong> (دلو رموز مُفتاح بمفتاح واجهة/IP) كي لا يكون مستدعٍ واحد غير منصف، <em>و</em><strong>أسقِط عالميًّا</strong> حين يتجاوز الحِمل الكلّيّ السعة كي لا تُغرِقك قفزة مشروعة عبر عملاء كثيرين. عبّر عن السعة بـ <a href=\"/concurrency/rate-limiting/\">سيمافور/مجمع عمال</a> مقيَّد، اضبط سقفًا صارمًا للطلبات قيد التنفيذ، أعِد <code>429</code> مع <code>Retry-After</code> كي يتراجع العملاء حسنو السلوك، وصنّف الطلبات بالأولوية كي يُسقِط التدهور الأقلّ أهميةً أولًا. انظر <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> لآليّتَي دلو الرموز والسيمافور.",
-  "<span>⚠️ الطوابير غير المقيَّدة تحوّل الإثقال إلى انهيار</span>",
-  "غريزة 'فقط اصطفّ الطلبات الزائدة' هي كيف يصير الإثقال كارثةً. طابور غير مقيَّد تحت إثقال مستمرّ ينمو بلا حدّ — يصعد الكُمون حتى يكون كل طلب مُصطَفّ قد انتهت مهلته بحلول وقت خدمته (تفعل كل العمل بلا فائدة)، تمتلئ الذاكرة، وتموت العملية. هذا انهيار الازدحام. <strong>قيّد كل طابور</strong>، وحين يمتلئ، أسقِط (ارفض) بدل القبول — فشل سريع يستطيع العميل إعادة محاولته يتفوّق على فشل بطيء يُسقِط الخدمة كلها. الطابور ماصّ صدمات، لا تخزين لانهائيّ؛ وبعد حدّه، الجواب الآمن الوحيد 'لا'.",
-  "اطّلع أيضًا",
-  "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — دِلاء الرموز والسيمافورات بعمق.",
-  "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — المهلات وقواطع الدارة إلى جانب الإسقاط.",
-  "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — الضغط العكسيّ والطوابير المقيَّدة في المراسلة.",
-  "<a href=\"/patterns/pipeline/\">Pipeline (الأنماط)</a> — channels مقيَّدة كضغط عكسيّ طبيعيّ.",
-  "التالي: إبقاء البيانات متّسقة عبر الخدمات دون معاملة عالمية — <a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين تحديد المعدّل وإسقاط الحِمل؟</span> ",
-  " <span>تحديد المعدّل يحدّ معدّل طلبات العميل (سياسة: 100/ثانية لكلٍّ)؛ وإسقاط الحِمل يُسقِط الطلبات حين يكون الخادم مُثقَلًا الآن (حماية ذاتية بناءً على السعة الحالية)</span> ",
-  " <span>إنهما الآلية نفسها</span> ",
-  " <span>إسقاط الحِمل يسرّع الطلبات</span> ",
-  " <span>تحديد المعدّل ينطبق على قواعد البيانات فقط</span> ",
-  " <span>تحديد المعدّل سياسة استباقية — 'كل عميل يحصل على N طلب/ثانية' — مفروضة بصرف النظر عن الحِمل الحاليّ (دلو الرموز). وإسقاط الحِمل حفظ ذاتيّ تفاعليّ — 'أنا عند السعة، فارفض الفائض الآن' — بناءً على إشارات لحظية (عدد قيد التنفيذ، عمق طابور، كُمون). تستخدم كليهما: حُدّ المعدّل لكل عميل للإنصاف، وأسقِط الحِمل عالميًّا للنجاة من قفزة تتسلّل عبر الحدود.</span> ",
-  " 2.\n<span>لماذا إسقاط (رفض) بعض الطلبات أفضل من قبولها كلها تحت الإثقال؟</span> ",
-  " <span>قبول أكثر مما تستطيع معالجته يجعل كل طلب بطيئًا/فاشلًا (انهيار)؛ وإسقاط الفائض يُبقي الطلبات التي تقبلها سريعة وناجحة — التوافر الجزئيّ يتفوّق على الفشل الكلّيّ</span> ",
-  " <span>الإسقاط يجعل الخادم أسرع دائمًا</span> ",
-  " <span>الطلبات المرفوضة لم تحدث أبدًا</span> ",
-  " <span>ليس أفضل؛ اقبل كل شيء دائمًا</span> ",
-  " <span>بعد سعة خادم، قبول عمل أكثر لا يُنجِز عملًا أكثر — تنمو الطوابير، ينفجر الكُمون، تمتلئ الذاكرة، وفي النهاية تنتهي مهلة كل شيء أو تموت العملية (انهيار ازدحام). وإسقاط الفائض (429/503 سريع) يُبقي الطلبات المقبولة ضمن السعة وناجحة. خدمة 80% جيدًا يتفوّق على خدمة 100% بسوء يجعلها كلها تفشل.</span> ",
-  " 3.\n<span>ما الضغط العكسيّ؟</span> ",
-  " <span>إشارة تتدفّق للأعلى تخبر المنتِجين بالإبطاء لأن ما تحتهم عند السعة — بدل تخزين عمل غير مقيَّد بصمت</span> ",
-  " <span>دفع طلبات أكثر للأسفل أسرع</span> ",
-  " <span>إعادة تشغيل الخادم تحت الحِمل</span> ",
-  " <span>نوع من فهارس قواعد البيانات</span> ",
-  " <span>الضغط العكسيّ ينشر 'أبطئ' من مكوّن مُثقَل عائدًا لمُستدعِيه، فيخنق النظام ككلّ بدل أن تخزّن مرحلة واحدة بلا حدّ حتى تنفجر. في Go، channel مقيَّد ضغط عكسيّ طبيعيّ (channel ممتلئ يحجب المُرسِل)؛ وعند حدّ واجهة برمجية إنه 429 مع Retry-After؛ وفي المراسلة إنه طوابير مقيَّدة وإشارات تأخّر مستهلِك. والعكس — التخزين غير المقيَّد — يؤخّر الانهيار ويُسوِّئه فقط.</span> ",
-  " 4.\n<span>ماذا يعني التدهور الرشيق تحت الإثقال؟</span> ",
-  " <span>إسقاط العمل غير الحرِج أولًا وخدمة تجربة مُقلَّصة-لكن-وظيفية (نتائج مُخبَّأة/جزئية، إضافات معطّلة) بدل إفشال كل شيء بالتساوي</span> ",
-  " <span>إغلاق الخدمة كلها</span> ",
-  " <span>إعادة أخطاء لكل طلب</span> ",
-  " <span>تجاهل الإثقال</span> ",
-  " <span>التدهور الرشيق يرتّب الأولويات: حين تُثقَل، احمِ الوظيفة الأساسية بإسقاط أو تبسيط العمل غير الجوهريّ — اخدِم ذاكرة تخبئة قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع عاملًا، أسقِط المهام الخلفية منخفضة الأولوية أولًا. يحصل المستخدم على خدمة مُدهورة لكن عاملة بدل انقطاع موحّد. ويتطلّب تصنيف الطلبات بالأهمية مقدّمًا.</span> ",
-  " 5.\n<span>أين ينبغي أن ترفض الحِمل الفائض — مبكرًا أم عميقًا في المكدّس؟</span> ",
-  " <span>مبكرًا قدر الإمكان (عند الحافة/القبول) — رفض طلب بعد أن استهلك معالجًا واتصال قاعدة بيانات واستدعاءات تابعة يهدر الموارد نفسها التي تحاول حمايتها</span> ",
-  " <span>عميقًا قدر الإمكان، بعد فعل معظم العمل</span> ",
-  " <span>لا يهمّ أين</span> ",
-  " <span>في قاعدة البيانات فقط</span> ",
-  " <span>الإسقاط برخص عند القبول (429/503 سريع قبل تخصيص موارد مكلِفة) يحمي السعة؛ والإسقاط بعد أن أخذ الطلب اتصال قاعدة بيانات وأجرى استدعاءات تابعة يهدر بالضبط ما هو نادر وقد يُسقِط الخدمة. لذا افرِض الحدود والتحكّم بالقبول عند الحافة، افشل سريعًا، واجعل الرفض نفسه رخيصًا.</span> "
+ {
+  "en": "🛟 Analogy",
+  "ar": "<span>🛟 تشبيه</span>"
+ },
+ {
+  "en": "A lifeboat holds twelve. With thirty people in the water, the humane-sounding instinct is to let everyone climb in — and then the boat swamps and everyone drowns. Load shedding is the hard, correct call: take twelve, keep them alive, and signal for more boats. Accepting load you can’t carry doesn’t help the extra people; it sinks the ones you could have saved. A service past capacity is that lifeboat — shedding excess is how you keep anyone afloat.",
+  "ar": "قارب نجاة يسع اثني عشر. ومع ثلاثين شخصًا في الماء، الغريزة الإنسانية الظاهرة ترك الجميع يتسلّقون — ثم يغرق القارب و<em>الجميع</em> يغرق. وإسقاط الحِمل هو القرار الصعب الصحيح: خُذ اثني عشر، أبقِهم أحياءً، وأشِر لمزيد من القوارب. قبول حِمل لا تستطيع حمله لا يساعد الزائدين؛ بل يُغرِق من كان بإمكانك إنقاذهم. وخدمة تجاوزت السعة هي ذلك القارب — إسقاط الفائض هو كيف تُبقي أحدًا طافيًا."
+ },
+ {
+  "en": "Three related tools",
+  "ar": "ثلاث أدوات مترابطة"
+ },
+ {
+  "en": "Rate limiting — a policy: each client gets N requests/sec, enforced always (the token bucket). Ensures fairness and protects you from any one client.",
+  "ar": "<strong>تحديد المعدّل</strong> — <em>سياسة</em>: كل عميل يحصل على N طلب/ثانية، مفروضة دائمًا (<a href=\"/concurrency/rate-limiting/\">دلو الرموز</a>). يضمن الإنصاف ويحميك من أي عميل واحد."
+ },
+ {
+  "en": "Load shedding — self-preservation: when the server is at capacity right now, reject excess (fast 429/503) based on live signals (in-flight count, latency, queue depth).",
+  "ar": "<strong>إسقاط الحِمل</strong> — <em>حفظ ذاتيّ</em>: حين يكون الخادم عند السعة <em>الآن</em>، ارفض الفائض (429/503 سريع) بناءً على إشارات حيّة (عدد قيد التنفيذ، كُمون، عمق طابور)."
+ },
+ {
+  "en": "Backpressure — a signal upstream: tell producers to slow down rather than buffering unbounded work.",
+  "ar": "<strong>الضغط العكسيّ</strong> — <em>إشارة للأعلى</em>: أخبِر المنتِجين بالإبطاء بدل تخزين عمل غير مقيَّد."
+ },
+ {
+  "en": "See it: load shedding with an admission limit",
+  "ar": "شاهِده: إسقاط حِمل بحدّ قبول"
+ },
+ {
+  "en": "This runs here — a semaphore caps concurrent work; requests over the limit are shed immediately instead of piling up. Output is deterministic:",
+  "ar": "هذا يعمل هنا — سيمافور يحدّ العمل المتزامن؛ والطلبات فوق الحدّ <strong>تُسقَط</strong> فورًا بدل التكدّس. المُخرَج حتميّ:"
+ },
+ {
+  "en": "Excess requests get a fast rejection (a 429/503 to the client) rather than queueing until everything times out. The accepted ones stay within capacity and succeed — partial availability beats total collapse.",
+  "ar": "الطلبات الفائضة تحصل على رفض سريع (429/503 للعميل) بدل الاصطفاف حتى تنتهي مهلة كل شيء. والمقبولة تبقى ضمن السعة وتنجح — <strong>التوافر الجزئيّ يتفوّق على الانهيار الكلّيّ</strong>."
+ },
+ {
+  "en": "Shed early, degrade gracefully",
+  "ar": "أسقِط مبكرًا، تدهور برشاقة"
+ },
+ {
+  "en": "Two principles make shedding effective:",
+  "ar": "مبدآن يجعلان الإسقاط فعّالًا:"
+ },
+ {
+  "en": "Reject early. Shed at admission (the edge), before a request consumes a DB connection and downstream calls — otherwise you waste the very resources you’re protecting. Make the rejection itself cheap.",
+  "ar": "<strong>ارفض مبكرًا.</strong> أسقِط عند القبول (الحافة)، <em>قبل</em> أن يستهلك طلب اتصال قاعدة بيانات واستدعاءات تابعة — وإلا أهدرت الموارد نفسها التي تحميها. واجعل الرفض نفسه رخيصًا."
+ },
+ {
+  "en": "Degrade gracefully. Don’t fail everything equally; shed non-critical work first. Serve a stale cache instead of recomputing, skip recommendations to keep checkout alive, drop low-priority background jobs before user-facing ones. The user gets a reduced-but-working service.",
+  "ar": "<strong>تدهور برشاقة.</strong> لا تُفشِل كل شيء بالتساوي؛ أسقِط العمل <em>غير الحرِج</em> أولًا. اخدِم <a href=\"/cloud/caching-with-redis/\">ذاكرة تخبئة</a> قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع حيًّا، أسقِط المهام الخلفية منخفضة الأولوية قبل المواجهة للمستخدم. يحصل المستخدم على خدمة مُقلَّصة-لكن-عاملة."
+ },
+ {
+  "en": "In Go, a bounded channel is natural backpressure — a full jobs channel blocks the producer, throttling the whole pipeline instead of buffering unboundedly.",
+  "ar": "في Go، <strong>channel مقيَّد ضغط عكسيّ طبيعيّ</strong> — channel مهام ممتلئ يحجب المنتِج، خانقًا الـ <a href=\"/patterns/pipeline/\">pipeline</a> كله بدل تخزين غير مقيَّد."
+ },
+ {
+  "en": "🐹 Combine per-client limits with global shedding",
+  "ar": "<span>🐹 اجمع حدود-لكل-عميل مع إسقاط عالميّ</span>"
+ },
+ {
+  "en": "The robust setup uses both axes: rate-limit per client (a token bucket keyed by API key/IP) so no single caller is unfair, and shed globally when total load exceeds capacity so a legitimate surge across many clients can’t sink you. Express capacity with a bounded semaphore/worker pool, set a hard cap on in-flight requests, return 429 with Retry-After so well-behaved clients back off, and classify requests by priority so degradation sheds the least-important work first. See rate limiting for the token-bucket and semaphore mechanics.",
+  "ar": "الإعداد المتين يستخدم المحورين: <strong>حُدّ المعدّل لكل عميل</strong> (دلو رموز مُفتاح بمفتاح واجهة/IP) كي لا يكون مستدعٍ واحد غير منصف، <em>و</em><strong>أسقِط عالميًّا</strong> حين يتجاوز الحِمل الكلّيّ السعة كي لا تُغرِقك قفزة مشروعة عبر عملاء كثيرين. عبّر عن السعة بـ <a href=\"/concurrency/rate-limiting/\">سيمافور/مجمع عمال</a> مقيَّد، اضبط سقفًا صارمًا للطلبات قيد التنفيذ، أعِد <code>429</code> مع <code>Retry-After</code> كي يتراجع العملاء حسنو السلوك، وصنّف الطلبات بالأولوية كي يُسقِط التدهور الأقلّ أهميةً أولًا. انظر <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> لآليّتَي دلو الرموز والسيمافور."
+ },
+ {
+  "en": "⚠️ Unbounded queues turn overload into collapse",
+  "ar": "<span>⚠️ الطوابير غير المقيَّدة تحوّل الإثقال إلى انهيار</span>"
+ },
+ {
+  "en": "The instinct to ‘just queue the extra requests’ is how overload becomes catastrophe. An unbounded queue under sustained overload grows without limit — latency climbs until every queued request has already timed out by the time it’s served (you do all the work for nothing), memory fills, and the process dies. This is congestion collapse. Bound every queue, and when it’s full, shed (reject) rather than accept — a fast failure the client can retry beats a slow failure that takes the whole service down. A queue is a shock absorber, not infinite storage; past its bound, the only safe answer is ‘no’.",
+  "ar": "غريزة 'فقط اصطفّ الطلبات الزائدة' هي كيف يصير الإثقال كارثةً. طابور غير مقيَّد تحت إثقال مستمرّ ينمو بلا حدّ — يصعد الكُمون حتى يكون كل طلب مُصطَفّ قد انتهت مهلته بحلول وقت خدمته (تفعل كل العمل بلا فائدة)، تمتلئ الذاكرة، وتموت العملية. هذا انهيار الازدحام. <strong>قيّد كل طابور</strong>، وحين يمتلئ، أسقِط (ارفض) بدل القبول — فشل سريع يستطيع العميل إعادة محاولته يتفوّق على فشل بطيء يُسقِط الخدمة كلها. الطابور ماصّ صدمات، لا تخزين لانهائيّ؛ وبعد حدّه، الجواب الآمن الوحيد 'لا'."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Rate limiting (concurrency) — token buckets and semaphores in depth.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — دِلاء الرموز والسيمافورات بعمق."
+ },
+ {
+  "en": "Resilience patterns — timeouts and circuit breakers alongside shedding.",
+  "ar": "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — المهلات وقواطع الدارة إلى جانب الإسقاط."
+ },
+ {
+  "en": "Message queues — backpressure and bounded queues in messaging.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — الضغط العكسيّ والطوابير المقيَّدة في المراسلة."
+ },
+ {
+  "en": "Pipeline (patterns) — bounded channels as natural backpressure.",
+  "ar": "<a href=\"/patterns/pipeline/\">Pipeline (الأنماط)</a> — channels مقيَّدة كضغط عكسيّ طبيعيّ."
+ },
+ {
+  "en": "Next: keeping data consistent across services without a global transaction — distributed transactions.",
+  "ar": "التالي: إبقاء البيانات متّسقة عبر الخدمات دون معاملة عالمية — <a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between rate limiting and load shedding?",
+  "ar": " 1.\n<span>ما الفرق بين تحديد المعدّل وإسقاط الحِمل؟</span> "
+ },
+ {
+  "en": "Rate limiting caps a client's request RATE (a policy: 100/sec each); load shedding drops requests when the server is OVERLOADED right now (self-protection based on current capacity)",
+  "ar": " <span>تحديد المعدّل يحدّ معدّل طلبات العميل (سياسة: 100/ثانية لكلٍّ)؛ وإسقاط الحِمل يُسقِط الطلبات حين يكون الخادم مُثقَلًا الآن (حماية ذاتية بناءً على السعة الحالية)</span> "
+ },
+ {
+  "en": "They are the same mechanism",
+  "ar": " <span>إنهما الآلية نفسها</span> "
+ },
+ {
+  "en": "Load shedding speeds up requests",
+  "ar": " <span>إسقاط الحِمل يسرّع الطلبات</span> "
+ },
+ {
+  "en": "Rate limiting only applies to databases",
+  "ar": " <span>تحديد المعدّل ينطبق على قواعد البيانات فقط</span> "
+ },
+ {
+  "en": "Rate limiting is a proactive policy — 'each client gets N req/sec' — enforced regardless of current load (the token bucket). Load shedding is reactive self-preservation — 'I'm at capacity, so reject excess now' — based on real-time signals (in-flight count, queue depth, latency). You use both: rate-limit per client for fairness, and shed load globally to survive a surge that slips past the limits.",
+  "ar": " <span>تحديد المعدّل سياسة استباقية — 'كل عميل يحصل على N طلب/ثانية' — مفروضة بصرف النظر عن الحِمل الحاليّ (دلو الرموز). وإسقاط الحِمل حفظ ذاتيّ تفاعليّ — 'أنا عند السعة، فارفض الفائض الآن' — بناءً على إشارات لحظية (عدد قيد التنفيذ، عمق طابور، كُمون). تستخدم كليهما: حُدّ المعدّل لكل عميل للإنصاف، وأسقِط الحِمل عالميًّا للنجاة من قفزة تتسلّل عبر الحدود.</span> "
+ },
+ {
+  "en": "2.Why is shedding (rejecting) some requests better than accepting all of them under overload?",
+  "ar": " 2.\n<span>لماذا إسقاط (رفض) بعض الطلبات أفضل من قبولها كلها تحت الإثقال؟</span> "
+ },
+ {
+  "en": "Accepting more than you can handle makes EVERY request slow/fail (collapse); shedding excess keeps the requests you do accept fast and successful — partial availability beats total failure",
+  "ar": " <span>قبول أكثر مما تستطيع معالجته يجعل كل طلب بطيئًا/فاشلًا (انهيار)؛ وإسقاط الفائض يُبقي الطلبات التي تقبلها سريعة وناجحة — التوافر الجزئيّ يتفوّق على الفشل الكلّيّ</span> "
+ },
+ {
+  "en": "Shedding makes the server faster permanently",
+  "ar": " <span>الإسقاط يجعل الخادم أسرع دائمًا</span> "
+ },
+ {
+  "en": "Rejected requests never happened",
+  "ar": " <span>الطلبات المرفوضة لم تحدث أبدًا</span> "
+ },
+ {
+  "en": "It's not better; always accept everything",
+  "ar": " <span>ليس أفضل؛ اقبل كل شيء دائمًا</span> "
+ },
+ {
+  "en": "Past a server's capacity, accepting more work doesn't do more work — queues grow, latency explodes, memory fills, and eventually everything times out or the process dies (congestion collapse). Shedding the excess (fast 429/503) keeps the accepted requests within capacity and succeeding. Serving 80% well beats serving 100% so badly that all of it fails.",
+  "ar": " <span>بعد سعة خادم، قبول عمل أكثر لا يُنجِز عملًا أكثر — تنمو الطوابير، ينفجر الكُمون، تمتلئ الذاكرة، وفي النهاية تنتهي مهلة كل شيء أو تموت العملية (انهيار ازدحام). وإسقاط الفائض (429/503 سريع) يُبقي الطلبات المقبولة ضمن السعة وناجحة. خدمة 80% جيدًا يتفوّق على خدمة 100% بسوء يجعلها كلها تفشل.</span> "
+ },
+ {
+  "en": "3.What is backpressure?",
+  "ar": " 3.\n<span>ما الضغط العكسيّ؟</span> "
+ },
+ {
+  "en": "A signal that flows UPSTREAM telling producers to slow down because a downstream is at capacity — instead of silently buffering unbounded work",
+  "ar": " <span>إشارة تتدفّق للأعلى تخبر المنتِجين بالإبطاء لأن ما تحتهم عند السعة — بدل تخزين عمل غير مقيَّد بصمت</span> "
+ },
+ {
+  "en": "Pushing more requests downstream faster",
+  "ar": " <span>دفع طلبات أكثر للأسفل أسرع</span> "
+ },
+ {
+  "en": "Restarting the server under load",
+  "ar": " <span>إعادة تشغيل الخادم تحت الحِمل</span> "
+ },
+ {
+  "en": "A type of database index",
+  "ar": " <span>نوع من فهارس قواعد البيانات</span> "
+ },
+ {
+  "en": "Backpressure propagates 'slow down' from an overloaded component back to its callers, so the system as a whole throttles instead of one stage buffering unboundedly until it bursts. In Go a bounded channel is natural backpressure (a full channel blocks the sender); at an API boundary it's a 429 with Retry-After; in messaging it's bounded queues and consumer lag signals. The opposite — unbounded buffering — just delays and worsens the collapse.",
+  "ar": " <span>الضغط العكسيّ ينشر 'أبطئ' من مكوّن مُثقَل عائدًا لمُستدعِيه، فيخنق النظام ككلّ بدل أن تخزّن مرحلة واحدة بلا حدّ حتى تنفجر. في Go، channel مقيَّد ضغط عكسيّ طبيعيّ (channel ممتلئ يحجب المُرسِل)؛ وعند حدّ واجهة برمجية إنه 429 مع Retry-After؛ وفي المراسلة إنه طوابير مقيَّدة وإشارات تأخّر مستهلِك. والعكس — التخزين غير المقيَّد — يؤخّر الانهيار ويُسوِّئه فقط.</span> "
+ },
+ {
+  "en": "4.What does graceful degradation mean under overload?",
+  "ar": " 4.\n<span>ماذا يعني التدهور الرشيق تحت الإثقال؟</span> "
+ },
+ {
+  "en": "Shedding non-critical work first and serving a reduced-but-functional experience (cached/partial results, disabled extras) rather than failing everything equally",
+  "ar": " <span>إسقاط العمل غير الحرِج أولًا وخدمة تجربة مُقلَّصة-لكن-وظيفية (نتائج مُخبَّأة/جزئية، إضافات معطّلة) بدل إفشال كل شيء بالتساوي</span> "
+ },
+ {
+  "en": "Shutting the whole service down",
+  "ar": " <span>إغلاق الخدمة كلها</span> "
+ },
+ {
+  "en": "Returning errors for every request",
+  "ar": " <span>إعادة أخطاء لكل طلب</span> "
+ },
+ {
+  "en": "Ignoring the overload",
+  "ar": " <span>تجاهل الإثقال</span> "
+ },
+ {
+  "en": "Graceful degradation prioritizes: when overloaded, protect core functionality by shedding or simplifying non-essential work — serve stale cache instead of recomputing, skip recommendations to keep checkout working, drop low-priority background jobs first. The user gets a degraded but working service instead of a uniform outage. It requires classifying requests by importance ahead of time.",
+  "ar": " <span>التدهور الرشيق يرتّب الأولويات: حين تُثقَل، احمِ الوظيفة الأساسية بإسقاط أو تبسيط العمل غير الجوهريّ — اخدِم ذاكرة تخبئة قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع عاملًا، أسقِط المهام الخلفية منخفضة الأولوية أولًا. يحصل المستخدم على خدمة مُدهورة لكن عاملة بدل انقطاع موحّد. ويتطلّب تصنيف الطلبات بالأهمية مقدّمًا.</span> "
+ },
+ {
+  "en": "5.Where should you reject excess load — early or deep in the stack?",
+  "ar": " 5.\n<span>أين ينبغي أن ترفض الحِمل الفائض — مبكرًا أم عميقًا في المكدّس؟</span> "
+ },
+ {
+  "en": "As EARLY as possible (at the edge/admission) — rejecting a request after it's consumed CPU, a DB connection, and downstream calls wastes the very resources you're trying to protect",
+  "ar": " <span>مبكرًا قدر الإمكان (عند الحافة/القبول) — رفض طلب بعد أن استهلك معالجًا واتصال قاعدة بيانات واستدعاءات تابعة يهدر الموارد نفسها التي تحاول حمايتها</span> "
+ },
+ {
+  "en": "As deep as possible, after doing most of the work",
+  "ar": " <span>عميقًا قدر الإمكان، بعد فعل معظم العمل</span> "
+ },
+ {
+  "en": "It doesn't matter where",
+  "ar": " <span>لا يهمّ أين</span> "
+ },
+ {
+  "en": "Only in the database",
+  "ar": " <span>في قاعدة البيانات فقط</span> "
+ },
+ {
+  "en": "Shedding cheaply at admission (a fast 429/503 before allocating expensive resources) protects capacity; shedding after the request has already taken a DB connection and made downstream calls wastes exactly what's scarce and can still topple the service. So enforce limits and admission control at the edge, fail fast, and make the rejection itself cheap.",
+  "ar": " <span>الإسقاط برخص عند القبول (429/503 سريع قبل تخصيص موارد مكلِفة) يحمي السعة؛ والإسقاط بعد أن أخذ الطلب اتصال قاعدة بيانات وأجرى استدعاءات تابعة يهدر بالضبط ما هو نادر وقد يُسقِط الخدمة. لذا افرِض الحدود والتحكّم بالقبول عند الحافة، افشل سريعًا، واجعل الرفض نفسه رخيصًا.</span> "
+ }
 ]

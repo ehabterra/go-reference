@@ -1,59 +1,230 @@
 [
-  "<span>🔐 تشبيه</span>",
-  "التعمية المتناظرة صندوق قفل بمفتاح واحد يقفل ويفتح معًا. من يحمل المفتاح يقرأ ويكتب؛ والبقية يرون صندوقًا مختومًا فقط. و<strong>التعمية المُوثَّقة</strong> تضيف ختمًا يكشف العبث: إن خدش أحدٌ الصندوق في الطريق، عرف المستلِم فورًا ورفض فتحه — بدل تسليم رسالة مُغيَّرة بمكر. استخدم دائمًا الصندوق بالختم.",
-  "اجعل AEAD افتراضك",
-  "القاعدة الأولى للتعمية المتناظرة الحديثة: استخدم <strong>التعمية المُوثَّقة بالبيانات المرتبطة (AEAD)</strong>. في Go يعني ذلك <strong>AES-GCM</strong> (أو ChaCha20-Poly1305). AEAD يعطيك شيئين معًا:",
-  "<strong>السرّية</strong> — النصّ الأصليّ مخفيّ.",
-  "<strong>السلامة/الأصالة</strong> — ختم مدمج يكشف <em>أي</em> عبث؛ و<code>Open</code> يعيد خطأً بدل مُخرَج فاسد.",
-  "الأوضاع العادية (CBC، CTR) تعطي السرّية فقط — يستطيع مهاجم قلب بتّات دون كشف. اجعل AEAD افتراضك فتتجنّب فئة هجمات كاملة.",
-  "شاهِده: جولة AES-256-GCM ذهابًا وإيابًا وكشف العبث",
-  "هذا يعمل هنا. يُعمّي، ويفُكّ التعمية عائدًا للأصل، ثم يقلب بايت تعمية واحدًا ليثبت أن GCM <strong>يكشف العبث</strong> ويرفض فكّ التعمية. المُخرَج قيم منطقية، فهو حتميّ رغم المفتاح والـ nonce العشوائيَّين:",
-  "تلك <code>tamper detected: true</code> هي قيمة AEAD كلها — قلب بتّة يتحوّل إلى خطأ نظيف، لا فساد صامت. الوسيط الأخير <code>nil</code> هو <strong>البيانات المرتبطة</strong>: سياق إضافيّ (ترويسة، معرّف مستخدم) مُوثَّق لكن غير مُعمّى، يربط التعمية بمكانها.",
-  "القاعدتان اللتان تُبقيان AES-GCM آمنًا",
-  "<strong>1. يجب أن يكون الـ nonce فريدًا لكل مفتاح — إلى الأبد.</strong> الـ nonce «عدد يُستخدَم مرّة». لا حاجة لسرّيته (خزّنه مع التعمية)، لكن إعادة استخدام واحد تحت المفتاح نفسه كارثيّ لـ GCM: يسرّب XOR للنصّين وقد يكشف مفتاح المصادقة. استخدم <code>crypto/rand</code> لـ nonce عشوائيّ 12 بايت لكل رسالة، أو عدّادًا <em>تضمن</em> ألّا يتكرّر أبدًا.",
-  "<strong>2. يجب أن يأتي المفتاح من مصدر آمن.</strong> <code>crypto/rand</code> للمفاتيح العشوائية؛ وKDF بطيئة (<code>argon2id</code>) عند الاشتقاق من كلمة مرور؛ وHKDF عند الاشتقاق من سرّ عالي العشوائية. لا <code>math/rand</code> أبدًا، ولا ثابت مثبّت أبدًا.",
-  "المتناظرة مقابل غير المتناظرة",
-  "التعمية المتناظرة (AES) <strong>سريعة</strong> لكنها تحتاج أن يتشارك الطرفان المفتاح أصلًا — وهو الجزء الصعب. أما <strong>غير المتناظرة</strong> (RSA، ECDSA، X25519) فتستخدم زوج مفاتيح عامّ/خاصّ لحلّ تبادل المفاتيح والتواقيع، لكنها بطيئة للبيانات الكثيفة. والأنظمة الحقيقية تجمعهما: <a href=\"/security/tls-and-pki/\">TLS</a> يستخدم غير المتناظرة في المصافحة للاتفاق على مفتاح جلسة متناظر، ثم يعمّي الحركة بـ AES-GCM السريع. نادرًا ما تطبّق هذا بنفسك — تستخدم TLS — لكن معرفة الانقسام تفسّر لماذا لكل بروتوكول طور «مصافحة» ثم «بيانات».",
-  "<span>🐹 لا تصمّم مخططك الخاصّ — استخدم وصفة AEAD</span>",
-  "الجزء الخطير في التعمية ليس الخوارزمية، بل <em>تجميعها</em>. الوصفة الآمنة في Go صغيرة وثابتة: <code>aes.NewCipher</code> ← <code>cipher.NewGCM</code> ← مفتاح عشوائيّ من <code>crypto/rand</code>، وnonce عشوائيّ لكل رسالة، و<code>Seal</code>/<code>Open</code>، وخزّن nonce+التعمية معًا. ولأي شيء أعلى مستوى (تعمية ملفّات، رسائل بين خدمات)، فضّل مكتبة مُدقَّقة كـ <a href=\"https://github.com/FiloSottile/age\">age</a> أو NaCl/secretbox (<code>golang.org/x/crypto/nacl/secretbox</code>) تخبز الوصفة بداخلها. صنع أوضاعك أو حشوك أو MAC-ثم-تعمية الخاصّ هو كيف تُشحَن علل دقيقة قاتلة.",
-  "<span>⚠️ التعمية ليست سلامة، وECB ليست تعمية</span>",
-  "خطآن قاتلان. أولًا، وضع غير مُوثَّق (CBC/CTR) يخفي البيانات لكنه يتيح للمهاجم <em>تغييرها</em> دون كشف — اقرنه بـ HMAC، أو استخدم AEAD فحسب. ثانيًا، <strong>وضع ECB</strong> يعمّي الكتل المتطابقة إلى تعمية متطابقة، فتتسرّب الأنماط مباشرة (عمِّ صورة وستظل تراها — «بطريق ECB» الشهير). مكتبة Go القياسية تجعل ECB صعبًا عمدًا لسبب. إن رأيت يومًا <code>NewECBEncrypter</code> في قاعدة كود، عامِله كثغرة.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — كيف تُمهِّد غير المتناظرة لجلسة متناظرة.",
-  "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — النظير الأحاديّ.",
-  "<a href=\"/security/attacking-weak-crypto/\">مهاجمة التعمية الضعيفة</a> — إعادة استخدام الـ nonce، وECB، والمفاتيح المثبّتة في الواقع.",
-  "<a href=\"/security/why-go-for-security/\">لماذا Go للأمن</a> — جولة في مكتبة crypto/* القياسية.",
-  "التالي: كيف يُمهِّد الإنترنت الثقة بين الغرباء — <a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا تعطيك 'التعمية المُوثَّقة' (AEAD) ولا تعطيه التعمية العادية؟</span> ",
-  " <span>السرّية والسلامة معًا — تكشف أي عبث بالتعمية وترفض فكّها، بدل إعادة هراء</span> ",
-  " <span>مفتاح أطول</span> ",
-  " <span>فكّ تعمية أسرع</span> ",
-  " <span>القدرة على تخطّي الـ nonce</span> ",
-  " <span>AEAD (مثل AES-GCM، ChaCha20-Poly1305) يجمع التعمية مع ختم مصادقة مدمج. إن قلب مهاجم بتّة في التعمية، يعيد Open() خطأً بدل إنتاج نصّ أصليّ فاسد بصمت. والأوضاع العادية (CBC، CTR) توفّر السرّية فقط — يستطيع مهاجم العبث دون كشف، ولهذا ينبغي أن تجعل AEAD افتراضك.</span> ",
-  " 2.\n<span>ما هو الـ nonce، وما القاعدة الوحيدة غير القابلة للكسر بشأنه؟</span> ",
-  " <span>عدد يُستخدَم مرّة — يجب أن يكون فريدًا لكل تعمية تحت المفتاح نفسه؛ إعادة استخدام nonce مع GCM قد تسرّب المفتاح/النصّ كارثيًّا</span> ",
-  " <span>سرّ يجب إخفاؤه كالمفتاح</span> ",
-  " <span>قيمة يجب أن تكون نفسها كل مرّة كي يعمل فكّ التعمية</span> ",
-  " <span>ملح لكلمة المرور</span> ",
-  " <span>الـ nonce ('عدد يُستخدَم مرّة') يضمن أن تعمية النصّ نفسه مرّتين تعطي تعمية مختلفة. لا يحتاج أن يكون سرّيًّا (يُخزَّن/يُرسَل بجوار التعمية)، لكن يجب أن يكون فريدًا لكل مفتاح. إعادة استخدام nonce في GCM تكسر المصادقة وقد تكشف XOR للنصّ بل حتى مفتاح المصادقة — فشل كارثيّ.</span> ",
-  " 3.\n<span>لماذا يجب ألّا تستخدم AES في وضع ECB أبدًا؟</span> ",
-  " <span>ECB يعمّي كتل النصّ المتطابقة إلى كتل تعمية متطابقة، فتتسرّب البِنية/الأنماط مباشرة («بطريق ECB» الشهير)</span> ",
-  " <span>ECB بطيء جدًّا</span> ",
-  " <span>ECB يتطلّب مفتاح 4096 بت</span> ",
-  " <span>ECB يعمل على النصّ فقط، لا الثنائيّ</span> ",
-  " <span>ECB يعمّي كل كتلة باستقلال بلا تسلسل، فتنتج الكتل المتطابقة كتل مُخرَج متطابقة. عمِّ صورة نقطية وستظل مرئية في التعمية («بطريق ECB»). يسرّب الأنماط ويتيح هجمات خلط الكتل. مكتبة Go القياسية تجعل ECB صعب الاستخدام عمدًا؛ الجأ إلى AEAD بدلًا منه.</span> ",
-  " 4.\n<span>من أين ينبغي أن يأتي مفتاح AES؟</span> ",
-  " <span>مصدر آمن تعمويًّا — crypto/rand للمفاتيح العشوائية، أو KDF سليمة (argon2/HKDF) عند الاشتقاق من كلمة مرور/سرّ</span> ",
-  " <span>math/rand مبذور بالوقت الحاليّ</span> ",
-  " <span>ثابت مثبّت في المصدر</span> ",
-  " <span>أول 32 بايت من النصّ الأصليّ</span> ",
-  " <span>يجب أن تكون المفاتيح غير قابلة للتنبّؤ: استخدم crypto/rand للمفاتيح العشوائية، أو اشتقّ من كلمة مرور بـ KDF بطيئة (argon2id) أو من سرّ عالي العشوائية بـ HKDF. لا تستخدم math/rand أبدًا (قابل للتنبّؤ)، ولا تثبّت مفاتيح في المصدر أبدًا (تنتهي في git والملفّ الثنائيّ)، ولا تشتقّ مفتاحًا بمجرّد تجزئة قيمة منخفضة العشوائية.</span> ",
-  " 5.\n<span>المتناظرة مقابل غير المتناظرة — متى تستخدم أيّهما؟</span> ",
-  " <span>المتناظرة (مفتاح مشترك واحد) سريعة وتُستخدَم للبيانات الكثيفة؛ وغير المتناظرة (زوج مفاتيح) تحلّ تبادل المفاتيح والتواقيع. والأنظمة الحقيقية تستخدم غير المتناظرة لتأسيس مفتاح متناظر</span> ",
-  " <span>غير المتناظرة أفضل دائمًا، فلا تستخدم المتناظرة أبدًا</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  " <span>المتناظرة تعمّي النصّ فقط</span> ",
-  " <span>التعمية المتناظرة (AES) سريعة لكنها تحتاج أن يتشارك الطرفان المفتاح السرّيّ. وغير المتناظرة (RSA/ECDSA) تستخدم زوج مفاتيح عامّ/خاصّ — رائعة لتبادل مفتاح أو توقيع، لكنها بطيئة للبيانات الكثيفة. لذا يستخدم TLS غير المتناظرة في المصافحة للاتفاق على مفتاح جلسة متناظر، ثم يعمّي الحركة الفعلية بـ AES-GCM السريع.</span> "
+ {
+  "en": "🔐 Analogy",
+  "ar": "<span>🔐 تشبيه</span>"
+ },
+ {
+  "en": "Symmetric encryption is a lockbox with one key that both locks and unlocks. Whoever holds the key can read and write; everyone else sees only a sealed box. Authenticated encryption adds a tamper-evident seal: if anyone scratches at the box in transit, the recipient knows instantly and refuses to open it — rather than handing over a subtly altered message. Always use the box with the seal.",
+  "ar": "التعمية المتناظرة صندوق قفل بمفتاح واحد يقفل ويفتح معًا. من يحمل المفتاح يقرأ ويكتب؛ والبقية يرون صندوقًا مختومًا فقط. و<strong>التعمية المُوثَّقة</strong> تضيف ختمًا يكشف العبث: إن خدش أحدٌ الصندوق في الطريق، عرف المستلِم فورًا ورفض فتحه — بدل تسليم رسالة مُغيَّرة بمكر. استخدم دائمًا الصندوق بالختم."
+ },
+ {
+  "en": "Default to AEAD",
+  "ar": "اجعل AEAD افتراضك"
+ },
+ {
+  "en": "The first rule of modern symmetric crypto: use authenticated encryption with associated data (AEAD). In Go that means AES-GCM (or ChaCha20-Poly1305). AEAD gives you two things at once:",
+  "ar": "القاعدة الأولى للتعمية المتناظرة الحديثة: استخدم <strong>التعمية المُوثَّقة بالبيانات المرتبطة (AEAD)</strong>. في Go يعني ذلك <strong>AES-GCM</strong> (أو ChaCha20-Poly1305). AEAD يعطيك شيئين معًا:"
+ },
+ {
+  "en": "Confidentiality — the plaintext is hidden.",
+  "ar": "<strong>السرّية</strong> — النصّ الأصليّ مخفيّ."
+ },
+ {
+  "en": "Integrity/authenticity — a built-in tag detects any tampering; Open returns an error instead of corrupted output.",
+  "ar": "<strong>السلامة/الأصالة</strong> — ختم مدمج يكشف <em>أي</em> عبث؛ و<code>Open</code> يعيد خطأً بدل مُخرَج فاسد."
+ },
+ {
+  "en": "Plain modes (CBC, CTR) give only confidentiality — an attacker can flip bits undetectably. Default to AEAD and you sidestep an entire class of attacks.",
+  "ar": "الأوضاع العادية (CBC، CTR) تعطي السرّية فقط — يستطيع مهاجم قلب بتّات دون كشف. اجعل AEAD افتراضك فتتجنّب فئة هجمات كاملة."
+ },
+ {
+  "en": "See it: AES-256-GCM round trip and tamper detection",
+  "ar": "شاهِده: جولة AES-256-GCM ذهابًا وإيابًا وكشف العبث"
+ },
+ {
+  "en": "This runs here. It encrypts, decrypts back to the original, then flips one ciphertext byte to prove GCM detects tampering and refuses to decrypt. The output is booleans, so it’s deterministic despite the random key and nonce:",
+  "ar": "هذا يعمل هنا. يُعمّي، ويفُكّ التعمية عائدًا للأصل، ثم يقلب بايت تعمية واحدًا ليثبت أن GCM <strong>يكشف العبث</strong> ويرفض فكّ التعمية. المُخرَج قيم منطقية، فهو حتميّ رغم المفتاح والـ nonce العشوائيَّين:"
+ },
+ {
+  "en": "That tamper detected: true is the whole value of AEAD — a bit-flip turns into a clean error, not silent corruption. The nil last argument is associated data: extra context (a header, a user ID) that’s authenticated but not encrypted, binding the ciphertext to where it belongs.",
+  "ar": "تلك <code>tamper detected: true</code> هي قيمة AEAD كلها — قلب بتّة يتحوّل إلى خطأ نظيف، لا فساد صامت. الوسيط الأخير <code>nil</code> هو <strong>البيانات المرتبطة</strong>: سياق إضافيّ (ترويسة، معرّف مستخدم) مُوثَّق لكن غير مُعمّى، يربط التعمية بمكانها."
+ },
+ {
+  "en": "The two rules that keep AES-GCM safe",
+  "ar": "القاعدتان اللتان تُبقيان AES-GCM آمنًا"
+ },
+ {
+  "en": "1. The nonce must be unique per key — forever. A nonce is “number used once.” It need not be secret (store it with the ciphertext), but reusing one under the same key is catastrophic for GCM: it leaks the XOR of the two plaintexts and can expose the authentication key. Use crypto/rand for a random 12-byte nonce per message, or a counter you can guarantee never repeats.",
+  "ar": "<strong>1. يجب أن يكون الـ nonce فريدًا لكل مفتاح — إلى الأبد.</strong> الـ nonce «عدد يُستخدَم مرّة». لا حاجة لسرّيته (خزّنه مع التعمية)، لكن إعادة استخدام واحد تحت المفتاح نفسه كارثيّ لـ GCM: يسرّب XOR للنصّين وقد يكشف مفتاح المصادقة. استخدم <code>crypto/rand</code> لـ nonce عشوائيّ 12 بايت لكل رسالة، أو عدّادًا <em>تضمن</em> ألّا يتكرّر أبدًا."
+ },
+ {
+  "en": "2. The key must come from a secure source. crypto/rand for random keys; a slow KDF (argon2id) when deriving from a password; HKDF when deriving from a high-entropy secret. Never math/rand, never a hardcoded constant.",
+  "ar": "<strong>2. يجب أن يأتي المفتاح من مصدر آمن.</strong> <code>crypto/rand</code> للمفاتيح العشوائية؛ وKDF بطيئة (<code>argon2id</code>) عند الاشتقاق من كلمة مرور؛ وHKDF عند الاشتقاق من سرّ عالي العشوائية. لا <code>math/rand</code> أبدًا، ولا ثابت مثبّت أبدًا."
+ },
+ {
+  "en": "Symmetric vs asymmetric",
+  "ar": "المتناظرة مقابل غير المتناظرة"
+ },
+ {
+  "en": "Symmetric crypto (AES) is fast but needs both parties to already share the key — which is the hard part. Asymmetric crypto (RSA, ECDSA, X25519) uses a public/private key pair to solve key exchange and signatures, but it’s slow for bulk data. Real systems combine them: TLS uses asymmetric crypto in the handshake to agree on a symmetric session key, then encrypts traffic with fast AES-GCM. You rarely implement this yourself — you use TLS — but knowing the split explains why every protocol has a “handshake” then a “data” phase.",
+  "ar": "التعمية المتناظرة (AES) <strong>سريعة</strong> لكنها تحتاج أن يتشارك الطرفان المفتاح أصلًا — وهو الجزء الصعب. أما <strong>غير المتناظرة</strong> (RSA، ECDSA، X25519) فتستخدم زوج مفاتيح عامّ/خاصّ لحلّ تبادل المفاتيح والتواقيع، لكنها بطيئة للبيانات الكثيفة. والأنظمة الحقيقية تجمعهما: <a href=\"/security/tls-and-pki/\">TLS</a> يستخدم غير المتناظرة في المصافحة للاتفاق على مفتاح جلسة متناظر، ثم يعمّي الحركة بـ AES-GCM السريع. نادرًا ما تطبّق هذا بنفسك — تستخدم TLS — لكن معرفة الانقسام تفسّر لماذا لكل بروتوكول طور «مصافحة» ثم «بيانات»."
+ },
+ {
+  "en": "🐹 Don't design your own scheme — use the AEAD recipe",
+  "ar": "<span>🐹 لا تصمّم مخططك الخاصّ — استخدم وصفة AEAD</span>"
+ },
+ {
+  "en": "The dangerous part of crypto isn’t the algorithm, it’s assembling it. The safe recipe in Go is small and fixed: aes.NewCipher → cipher.NewGCM → random key from crypto/rand, random nonce per message, Seal/Open, and store nonce+ciphertext together. For anything higher-level (encrypting files, messages between services), prefer a vetted library like age or NaCl/secretbox (golang.org/x/crypto/nacl/secretbox) that bakes the recipe in. Rolling your own modes, padding, or MAC-then-encrypt is how subtle, fatal bugs get shipped.",
+  "ar": "الجزء الخطير في التعمية ليس الخوارزمية، بل <em>تجميعها</em>. الوصفة الآمنة في Go صغيرة وثابتة: <code>aes.NewCipher</code> ← <code>cipher.NewGCM</code> ← مفتاح عشوائيّ من <code>crypto/rand</code>، وnonce عشوائيّ لكل رسالة، و<code>Seal</code>/<code>Open</code>، وخزّن nonce+التعمية معًا. ولأي شيء أعلى مستوى (تعمية ملفّات، رسائل بين خدمات)، فضّل مكتبة مُدقَّقة كـ <a href=\"https://github.com/FiloSottile/age\">age</a> أو NaCl/secretbox (<code>golang.org/x/crypto/nacl/secretbox</code>) تخبز الوصفة بداخلها. صنع أوضاعك أو حشوك أو MAC-ثم-تعمية الخاصّ هو كيف تُشحَن علل دقيقة قاتلة."
+ },
+ {
+  "en": "⚠️ Encryption is not integrity, and ECB is not encryption",
+  "ar": "<span>⚠️ التعمية ليست سلامة، وECB ليست تعمية</span>"
+ },
+ {
+  "en": "Two deadly mistakes. First, a non-authenticated mode (CBC/CTR) hides data but lets an attacker change it undetectably — pair it with an HMAC, or just use AEAD. Second, ECB mode encrypts identical blocks to identical ciphertext, so patterns leak straight through (encrypt an image and you still see it — the infamous “ECB penguin”). Go’s stdlib makes ECB deliberately awkward for a reason. If you ever see NewECBEncrypter in a codebase, treat it as a vulnerability.",
+  "ar": "خطآن قاتلان. أولًا، وضع غير مُوثَّق (CBC/CTR) يخفي البيانات لكنه يتيح للمهاجم <em>تغييرها</em> دون كشف — اقرنه بـ HMAC، أو استخدم AEAD فحسب. ثانيًا، <strong>وضع ECB</strong> يعمّي الكتل المتطابقة إلى تعمية متطابقة، فتتسرّب الأنماط مباشرة (عمِّ صورة وستظل تراها — «بطريق ECB» الشهير). مكتبة Go القياسية تجعل ECB صعبًا عمدًا لسبب. إن رأيت يومًا <code>NewECBEncrypter</code> في قاعدة كود، عامِله كثغرة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "TLS & PKI — how asymmetric crypto bootstraps a symmetric session.",
+  "ar": "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — كيف تُمهِّد غير المتناظرة لجلسة متناظرة."
+ },
+ {
+  "en": "Hashing & passwords — the one-way counterpart.",
+  "ar": "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — النظير الأحاديّ."
+ },
+ {
+  "en": "Attacking weak crypto — nonce reuse, ECB, and hardcoded keys in the wild.",
+  "ar": "<a href=\"/security/attacking-weak-crypto/\">مهاجمة التعمية الضعيفة</a> — إعادة استخدام الـ nonce، وECB، والمفاتيح المثبّتة في الواقع."
+ },
+ {
+  "en": "Why Go for security — the crypto/* standard library tour.",
+  "ar": "<a href=\"/security/why-go-for-security/\">لماذا Go للأمن</a> — جولة في مكتبة crypto/* القياسية."
+ },
+ {
+  "en": "Next: how the internet bootstraps trust between strangers — TLS & PKI.",
+  "ar": "التالي: كيف يُمهِّد الإنترنت الثقة بين الغرباء — <a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does 'authenticated encryption' (AEAD) give you that plain encryption does not?",
+  "ar": " 1.\n<span>ماذا تعطيك 'التعمية المُوثَّقة' (AEAD) ولا تعطيه التعمية العادية؟</span> "
+ },
+ {
+  "en": "Both confidentiality AND integrity — it detects any tampering with the ciphertext and refuses to decrypt, instead of returning garbage",
+  "ar": " <span>السرّية والسلامة معًا — تكشف أي عبث بالتعمية وترفض فكّها، بدل إعادة هراء</span> "
+ },
+ {
+  "en": "A longer key",
+  "ar": " <span>مفتاح أطول</span> "
+ },
+ {
+  "en": "Faster decryption",
+  "ar": " <span>فكّ تعمية أسرع</span> "
+ },
+ {
+  "en": "The ability to skip the nonce",
+  "ar": " <span>القدرة على تخطّي الـ nonce</span> "
+ },
+ {
+  "en": "AEAD (e.g. AES-GCM, ChaCha20-Poly1305) combines encryption with a built-in authentication tag. If an attacker flips a bit in the ciphertext, Open() returns an error instead of silently producing corrupted plaintext. Plain modes (CBC, CTR) provide only confidentiality — an attacker can tamper undetectably, which is why you should default to AEAD.",
+  "ar": " <span>AEAD (مثل AES-GCM، ChaCha20-Poly1305) يجمع التعمية مع ختم مصادقة مدمج. إن قلب مهاجم بتّة في التعمية، يعيد Open() خطأً بدل إنتاج نصّ أصليّ فاسد بصمت. والأوضاع العادية (CBC، CTR) توفّر السرّية فقط — يستطيع مهاجم العبث دون كشف، ولهذا ينبغي أن تجعل AEAD افتراضك.</span> "
+ },
+ {
+  "en": "2.What is a nonce, and what is the one unbreakable rule about it?",
+  "ar": " 2.\n<span>ما هو الـ nonce، وما القاعدة الوحيدة غير القابلة للكسر بشأنه؟</span> "
+ },
+ {
+  "en": "A number used once — it must be UNIQUE for every encryption under the same key; reusing a nonce with GCM can catastrophically leak the key/plaintext",
+  "ar": " <span>عدد يُستخدَم مرّة — يجب أن يكون فريدًا لكل تعمية تحت المفتاح نفسه؛ إعادة استخدام nonce مع GCM قد تسرّب المفتاح/النصّ كارثيًّا</span> "
+ },
+ {
+  "en": "A secret you must keep hidden like the key",
+  "ar": " <span>سرّ يجب إخفاؤه كالمفتاح</span> "
+ },
+ {
+  "en": "A value that must be the same every time for decryption to work",
+  "ar": " <span>قيمة يجب أن تكون نفسها كل مرّة كي يعمل فكّ التعمية</span> "
+ },
+ {
+  "en": "A salt for the password",
+  "ar": " <span>ملح لكلمة المرور</span> "
+ },
+ {
+  "en": "A nonce ('number used once') ensures encrypting the same plaintext twice yields different ciphertext. It does NOT need to be secret (it's stored/sent alongside the ciphertext), but it MUST be unique per key. Reusing a GCM nonce breaks authentication and can expose the plaintext XOR and even the authentication key — a catastrophic failure.",
+  "ar": " <span>الـ nonce ('عدد يُستخدَم مرّة') يضمن أن تعمية النصّ نفسه مرّتين تعطي تعمية مختلفة. لا يحتاج أن يكون سرّيًّا (يُخزَّن/يُرسَل بجوار التعمية)، لكن يجب أن يكون فريدًا لكل مفتاح. إعادة استخدام nonce في GCM تكسر المصادقة وقد تكشف XOR للنصّ بل حتى مفتاح المصادقة — فشل كارثيّ.</span> "
+ },
+ {
+  "en": "3.Why must you never use AES in ECB mode?",
+  "ar": " 3.\n<span>لماذا يجب ألّا تستخدم AES في وضع ECB أبدًا؟</span> "
+ },
+ {
+  "en": "ECB encrypts identical plaintext blocks to identical ciphertext blocks, so structure/patterns leak straight through (the famous 'ECB penguin')",
+  "ar": " <span>ECB يعمّي كتل النصّ المتطابقة إلى كتل تعمية متطابقة، فتتسرّب البِنية/الأنماط مباشرة («بطريق ECB» الشهير)</span> "
+ },
+ {
+  "en": "ECB is too slow",
+  "ar": " <span>ECB بطيء جدًّا</span> "
+ },
+ {
+  "en": "ECB requires a 4096-bit key",
+  "ar": " <span>ECB يتطلّب مفتاح 4096 بت</span> "
+ },
+ {
+  "en": "ECB only works on text, not binary",
+  "ar": " <span>ECB يعمل على النصّ فقط، لا الثنائيّ</span> "
+ },
+ {
+  "en": "ECB encrypts each block independently with no chaining, so equal input blocks produce equal output blocks. Encrypt a bitmap and the image is still visible in the ciphertext (the 'ECB penguin'). It leaks patterns and enables block-shuffling attacks. Go's stdlib deliberately makes ECB awkward to use; reach for AEAD instead.",
+  "ar": " <span>ECB يعمّي كل كتلة باستقلال بلا تسلسل، فتنتج الكتل المتطابقة كتل مُخرَج متطابقة. عمِّ صورة نقطية وستظل مرئية في التعمية («بطريق ECB»). يسرّب الأنماط ويتيح هجمات خلط الكتل. مكتبة Go القياسية تجعل ECB صعب الاستخدام عمدًا؛ الجأ إلى AEAD بدلًا منه.</span> "
+ },
+ {
+  "en": "4.Where should the AES key come from?",
+  "ar": " 4.\n<span>من أين ينبغي أن يأتي مفتاح AES؟</span> "
+ },
+ {
+  "en": "A cryptographically secure source — crypto/rand for random keys, or a proper KDF (argon2/HKDF) when deriving from a password/secret",
+  "ar": " <span>مصدر آمن تعمويًّا — crypto/rand للمفاتيح العشوائية، أو KDF سليمة (argon2/HKDF) عند الاشتقاق من كلمة مرور/سرّ</span> "
+ },
+ {
+  "en": "math/rand seeded with the current time",
+  "ar": " <span>math/rand مبذور بالوقت الحاليّ</span> "
+ },
+ {
+  "en": "A hardcoded constant in the source",
+  "ar": " <span>ثابت مثبّت في المصدر</span> "
+ },
+ {
+  "en": "The first 32 bytes of the plaintext",
+  "ar": " <span>أول 32 بايت من النصّ الأصليّ</span> "
+ },
+ {
+  "en": "Keys must be unpredictable: use crypto/rand for random keys, or derive from a password with a slow KDF (argon2id) or from a high-entropy secret with HKDF. Never use math/rand (predictable), never hardcode keys in source (they end up in git and the binary), and never derive a key by simply hashing a low-entropy value.",
+  "ar": " <span>يجب أن تكون المفاتيح غير قابلة للتنبّؤ: استخدم crypto/rand للمفاتيح العشوائية، أو اشتقّ من كلمة مرور بـ KDF بطيئة (argon2id) أو من سرّ عالي العشوائية بـ HKDF. لا تستخدم math/rand أبدًا (قابل للتنبّؤ)، ولا تثبّت مفاتيح في المصدر أبدًا (تنتهي في git والملفّ الثنائيّ)، ولا تشتقّ مفتاحًا بمجرّد تجزئة قيمة منخفضة العشوائية.</span> "
+ },
+ {
+  "en": "5.Symmetric vs asymmetric encryption — when do you use which?",
+  "ar": " 5.\n<span>المتناظرة مقابل غير المتناظرة — متى تستخدم أيّهما؟</span> "
+ },
+ {
+  "en": "Symmetric (one shared key) is fast and used for bulk data; asymmetric (key pair) solves key exchange and signatures. Real systems use asymmetric to establish a symmetric key",
+  "ar": " <span>المتناظرة (مفتاح مشترك واحد) سريعة وتُستخدَم للبيانات الكثيفة؛ وغير المتناظرة (زوج مفاتيح) تحلّ تبادل المفاتيح والتواقيع. والأنظمة الحقيقية تستخدم غير المتناظرة لتأسيس مفتاح متناظر</span> "
+ },
+ {
+  "en": "Asymmetric is always better, so never use symmetric",
+  "ar": " <span>غير المتناظرة أفضل دائمًا، فلا تستخدم المتناظرة أبدًا</span> "
+ },
+ {
+  "en": "They are the same thing",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "Symmetric can only encrypt text",
+  "ar": " <span>المتناظرة تعمّي النصّ فقط</span> "
+ },
+ {
+  "en": "Symmetric crypto (AES) is fast but needs both sides to share the secret key. Asymmetric crypto (RSA/ECDSA) uses a public/private key pair — great for exchanging a key or signing, but slow for bulk data. So TLS uses asymmetric crypto in the handshake to agree on a symmetric session key, then encrypts the actual traffic with fast AES-GCM.",
+  "ar": " <span>التعمية المتناظرة (AES) سريعة لكنها تحتاج أن يتشارك الطرفان المفتاح السرّيّ. وغير المتناظرة (RSA/ECDSA) تستخدم زوج مفاتيح عامّ/خاصّ — رائعة لتبادل مفتاح أو توقيع، لكنها بطيئة للبيانات الكثيفة. لذا يستخدم TLS غير المتناظرة في المصافحة للاتفاق على مفتاح جلسة متناظر، ثم يعمّي الحركة الفعلية بـ AES-GCM السريع.</span> "
+ }
 ]

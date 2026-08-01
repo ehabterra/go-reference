@@ -1,71 +1,278 @@
 [
-  " <span>🏃 تشبيه</span> ",
-  "سباق تتابع: قد لا يبدأ العدّاء الثاني حتى تصبح العصا في يده. العصا هي <strong>التزامن (synchronization)</strong> — وتمريرها هو ما يضمن «لقد انتهيت، وهذه هي الحالة». فبدون تمرير عصا، لا يملك العدّاء التالي أي وعد بشأن المكان الذي وصل إليه الأول. وفي Go، تُعدّ channels والأقفال (locks) هي العصا <em>نفسها</em>. لا عصا، لا ضمان — حتى لو تصادف أن اصطفّ العدّاؤون بشكل صحيح هذه المرة.",
-  "ما هو نموذج الذاكرة (memory model)",
-  "يجيب نموذج ذاكرة Go على سؤال واحد بالضبط: <strong>متى يُضمَن أن قراءة في goroutine ما ترى كتابة معيّنة من أخرى؟</strong> والجواب هو علاقة <strong>الحدوث-قبل (happens-before)</strong>. إذا حدث الحدث A قبل الحدث B، فإن B مضمون أن يلاحظ كل ما فعله A. وإذا لم يكن هناك <em>أي</em> حافة حدوث-قبل بين كتابة في goroutine وقراءة في أخرى، فلديك <a href=\"/concurrency/race-conditions/\">سباق بيانات (data race)</a> والنتيجة <strong>سلوك غير معرّف (undefined behavior)</strong> — ليست «على الأرجح القيمة القديمة»، ولا «أحياناً خاطئة»، بل لا ضمان على الإطلاق.",
-  "النموذج الذهني الجدير بالحمل: تخيّل كل goroutine وكأنها تعمل على معالجها الخاص بذاكرة تخبئة (cache) خاصة، حرّة في إعادة ترتيب تعليماتها وحرّة في <em>ألا</em> تنشر كتاباتها لأي أحد. والعملية المتزامِنة — إرسال على channel، فكّ قفل mutex، تخزين ذرّي (atomic store) — هي <em>الشيء الوحيد</em> الذي يجبر كتابة على أن تصبح مرئية لـ goroutine أخرى، ويفرض ترتيباً بينهما. وكل ما عداها غير مرئي عبر حدود الـ goroutine افتراضياً.",
-  "داخل goroutine واحدة: ترتيب البرنامج (program order)",
-  "داخل goroutine واحدة، تبدو القراءات والكتابات وكأنها تحدث بـ <strong>ترتيب البرنامج</strong>. قد يعيد المترجِم والمعالج ترتيب التعليمات سعياً للسرعة، لكن أبداً بطريقة يمكن لتلك الـ goroutine نفسها كشفها — فـ <code>a = 1; b = 2</code> دائماً <em>يبدو</em> أن <code>a</code> ضُبط أولاً من داخل تلك الـ goroutine. لكن الفخ: هذا الضمان محلي. فقد ترى goroutine أخرى تراقب <code>a</code> و<code>b</code> الكتابتين تحطّان بـ <em>أي</em> ترتيب، لأن ترتيب البرنامج لا يقول شيئاً عمّا تلاحظه الـ goroutines <em>الأخرى</em>. تلك الفجوة هي السبب الكامل لوجود نموذج الذاكرة.",
-  "الحواف التي تعبر الـ goroutines",
-  "هذه هي العمليات التي تُنشئ الحدوث-قبل <em>بين</em> الـ goroutines. احفظ هذا الجدول — فهو العقد كله:",
-  "شيئان يجب استيعابهما. أولاً، <strong><code>time.Sleep</code> وترتيب الجدولة و«انطلاق الـ goroutines متقاربةً» لا تُنشئ <em>شيئاً</em></strong> — التوقيت ليس تزامناً. ثانياً، تعليمة <code>go</code> أحادية الاتجاه: بدء goroutine يرتّب كتابات الأب السابقة <em>قبل</em> تشغيل الابن، لكن <em>خروج</em> الـ goroutine لا يُنشئ شيئاً بمفرده — تحتاج channel أو <code>WaitGroup</code> أو ضمّاً (join) لتعرف أن الابن انتهى.",
-  "البرهان: العصا هي الـ channel",
-  "هنا تضمن حافة الإغلاق-قبل-الاستقبال أن المستقبِل يرى الكتابة إلى <code>msg</code>. إنها <strong>دائماً</strong> «hello»، وليست أبداً السلسلة الفارغة — فالإغلاق في G1 يحدث قبل الاستقبال في <code>main</code>، والكتابة تسبق الإغلاق في ترتيب البرنامج، فبالتعدّي تكون الكتابة مرئية بعد الاستقبال. <strong>شغّله</strong>:",
-  "النسخة المتسابِقة — لا تكتب هذا أبداً",
-  "احذف الـ channel واقرأ <code>msg</code> مباشرةً، فيكون لديك سباق بيانات نموذجي:",
-  "لا توجد حافة حدوث-قبل بين الكتابة والقراءة، لذا فأي نتيجة مسموحة. قد يطبع <code>hello</code> مليون مرة على حاسوبك المحمول و<code>\"\"</code> مرة واحدة في الإنتاج. الـ channel في النسخة العاملة ليس زينة — بل هو التزامن الذي <em>يجعل الكتابة مرئية</em>.",
-  "عصا ثانية: الـ mutex",
-  "ليست channels العصا الوحيدة. يُنشئ <code>sync.Mutex</code> النوع نفسه من الحافة: فـ <code>Unlock</code> رقم n يحدث قبل عودة <code>Lock</code> رقم (n+1)، فأي شيء كتبته وأنت تحمل القفل يكون مرئياً للـ goroutine التالية التي تكتسبه. هذا العدّاد <strong>دائماً 1000</strong>، بلا سباق، لأن كل زيادة مُسيَّجة بقفل/فكّ قفل:",
-  "تعمل حافتا حدوث-قبل معاً هنا: يرتّب الـ mutex الزيادات بعضها مقابل بعض، ويضمن <code>WaitGroup</code> أن <code>main</code> يرى القيمة النهائية بعد عودة <code>Wait()</code>. أسقط الـ mutex فتصبح الحلقة نفسها سباقاً يطبع رقماً ما <em>أقل</em> من 1000 — تحديثات ضائعة من قراءة-تعديل-كتابة متزامنة.",
-  "كيف يتركّب الحدوث-قبل",
-  "الحدوث-قبل <strong>ترتيب جزئي (partial order)</strong>: فهو متعدٍّ (A→B وB→C يعطي A→C) لكنه ليس كلياً — فكثير من أزواج الأحداث ليس بينها <em>أي</em> ترتيب، وتلك بالضبط هي الحالة الخطِرة. والمخططان أعلاه هما حقاً سلسلة تعدٍّ واحدة: <code>كتابة msg</code> → <code>close(done)</code> (ترتيب البرنامج في G1) → <code>الاستقبال</code> (حافة الـ channel) → <code>قراءة msg</code> (ترتيب البرنامج في G2). يمنحك التزامن الحلقة الوسطى؛ ويوفّر ترتيب البرنامج داخل كل goroutine الطرفين. لهذا فإن «انشر بياناتك <em>ثم</em> أشِر» هي الوصفة العالمية: نفّذ كل كتاباتك، <em>ثم</em> نفّذ العملية المتزامِنة، فيكون القارئ الذي يلاحظ الإشارة ملاحِظاً للكتابات أيضاً.",
-  "الدواخل: لماذا يتآمر معالجك ومترجِمك ضدك",
-  "النموذج مجرّد عمداً، لكن أسباب وجوبه ملموسة. للمعالج الحديث ذاكرات تخبئة وعازِلات تخزين (store buffers) لكل نواة؛ فقد تبقى كتابة من النواة A في عازِل تخزينها، غير مرئية للنواة B، حتى يطردها سياج ذاكرة (memory fence). وبشكل منفصل، يعيد كلٌّ من <strong>المترجِم</strong> و<strong>المعالج</strong> ترتيب التعليمات المستقلة لإخفاء الكُمون — وليس لدى Go <strong>كلمة مفتاحية <code>volatile</code></strong> للانسحاب من ذلك. تترجَم العملية المتزامِنة إلى سياج ذاكرة (أو تعليمة مقفولة) يؤدي مهمتين دفعةً واحدة: يمنع إعادة الترتيب عبر تلك النقطة <em>و</em>يجبر الكتابات المعزولة على أن تصبح مرئية عالمياً. هذا هو المعنى على مستوى الآلة لـ «يُنشئ حافة حدوث-قبل». ويُجهِّز كاشف السباق (<code>-race</code>) كل وصول إلى الذاكرة ويراقب وصولين إلى العنوان نفسه دون حافة بينهما — فيجد سباقات حقيقية، لكن فقط على مسارات الكود التي تمارسها اختباراتك فعلاً، فالتشغيلة النظيفة دليل لا برهان.",
-  "حالات حدّية جديرة بالمعرفة",
-  "<strong>صُيغت الذرّيات (atomics) رسمياً في Go 1.19.</strong> قبل ذلك لم يُعرّف المواصفات سلوك الحدوث-قبل لها؛ ومنذ 1.19 صار زوج تخزين-إطلاق/تحميل-اكتساب (release-store/acquire-load) على أنواع <code>sync/atomic</code> حافةً سليمة — لكن الوصول العادي (غير الذرّي) للمتغير نفسه من goroutine أخرى لا يزال سباقاً.",
-  "<strong>channels المخزّنة (buffered) لا تزال تتزامن، لكن بمَرونة.</strong> تفصل السعة الإرسال عن الاستقبال في <em>الزمن</em>، لكن الاستقبال رقم k لا يزال يحدث قبل اكتمال الإرسال رقم (k+C) — مفيد لتقييد منتِج دون فقدان الرؤية.",
-  "<strong><code>sync.Once</code> يضمن أن التهيئة مرئية</strong>، لا مجرد أن <code>f</code> عملت مرة واحدة: كل مستدعٍ لـ <code>Do</code> يعود مضمونٌ أن يرى الكتابات التي أجراها <code>f</code>. لهذا هو البِنية الأولية النموذجية للتهيئة الكسولة (lazy-init).",
-  "<strong>عملية على channel ذي القيمة nil تحجب إلى الأبد</strong> ولا توفّر حافة — فهي لا تكتمل أبداً، لذا لا يمكنها مزامنة أي شيء.",
-  "<strong>المُنهيات (Finalizers) و<code>runtime.Gosched()</code> ليست تزامناً.</strong> التنازل عن المجدوِل يغيّر <em>التوقيت</em>، لا <em>الرؤية</em> أبداً؛ والاعتماد عليه هو نفس خلل <code>time.Sleep</code>.",
-  "<strong>القفل المزدوج الفحص (double-checked locking) دون ذرّيات معطوب في Go.</strong> قراءة راية خارج القفل لـ«المسار السريع» تجاوزاً له هو سباق؛ استخدم <code>sync.Once</code> أو تحميلاً ذرّياً بدلاً من ذلك.",
-  "القاعدة العملية",
-  " <span>⚠️ «عمِل» ليست «صحيح»</span> ",
-  "قد يُنتج الكود المتسابِق الجواب الصحيح مليون مرة ثم يفشل في الإنتاج على معالج مختلف، أو على آلة أكثر انشغالاً، أو بعد ترقية مترجِم، أو ببساطة تحت الحِمل. ليس لدى Go <strong>أي <code>volatile</code></strong>، ولا يمكنك التفكير منطقياً للوصول إلى الرؤية بـ <code>time.Sleep</code> أو <code>runtime.Gosched</code> أو ترتيب جُمَل ذكي. الضمانات <em>الوحيدة</em> هي حواف الحدوث-قبل في الجدول أعلاه. إن لم تستطع الإشارة إلى الحافة المحددة التي ترتّب كتابة قبل قراءة، فلديك خلل — حتى لو لم يعضّ بعد.",
-  " <span>🐹 نادراً ما تستشهد بنموذج الذاكرة — بل تطيعه</span> ",
-  "عملياً، لا تفكّر في الحدوث-قبل يدوياً؛ بل تلجأ إلى <a href=\"/concurrency/channels/\">channel</a> أو بِنية <a href=\"/concurrency/sync-package/\"><code>sync</code></a> أو <a href=\"/concurrency/atomic/\">ذرّية</a> — كلٌّ منها <em>هو</em> حافة حدوث-قبل — وتشغّل <code>go test -race</code>. والشعار، مباشرةً من مؤلّفي Go: <strong>«لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.»</strong> والنتيجة المنطقية: حين <em>يجب</em> أن تشارك الذاكرة، فزامِنها، ودع كاشف السباق يفحصك. نموذج الذاكرة هو <em>السبب</em> الكامن وراء كل بِنية تزامن أولية.",
-  "انظر أيضاً",
-  "كل بِنية أولية في هذا الموقع هي مثال ملموس على حافة حدوث-قبل: <a href=\"/concurrency/channels/\">channels</a> (الإرسال/الاستقبال والإغلاق)، و<a href=\"/concurrency/sync-package/\">حزمة <code>sync</code></a> (Mutex وWaitGroup وOnce)، و<a href=\"/concurrency/atomic/\"><code>sync/atomic</code></a> (الإطلاق/الاكتساب). والنمط الفاشل الذي يُلغيه النموذج بالتعريف هو <a href=\"/concurrency/race-conditions/\">سباق البيانات</a>؛ ووقت التشغيل الذي يجدوِل هذه الـ goroutines هو <a href=\"/concurrency/scheduler/\">المجدوِل</a>، ويعتمد <a href=\"/concurrency/context/\"><code>context</code></a> على إغلاق channel كحافته المتزامِنة.",
-  "التالي: البِنى الأولية التي <em>هي</em> هذه الحواف — channels المخزّنة وغير المخزّنة <a href=\"/concurrency/channels/\">channels</a> وكيف يتزامن الإغلاق.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>ماذا تضمن علاقة «الحدوث-قبل»؟</span> ",
-  " <span>أن القراءة مضمونة أن تلاحظ نتيجة كتابة سابقة</span> ",
-  " <span>أن الكود يعمل أسرع</span> ",
-  " <span>أن الـ goroutines تعمل بترتيب إنشائها</span> ",
-  " <span>أن جامع المهملات (GC) لن يعمل</span> ",
-  " <span>إذا حدثت الكتابة W قبل القراءة R، فإن R مضمونة أن ترى نتيجة W. وبدون حافة كهذه، لا ضمان على الإطلاق — قد ترى القراءة قيمة قديمة.</span> ",
-  " 2.\n<span>أي مما يلي يُنشئ حافة حدوث-قبل بين الـ goroutines؟</span> ",
-  " <span>إرسال على channel يحدث قبل اكتمال الاستقبال المقابل</span> ",
-  " <span>time.Sleep في goroutine واحدة</span> ",
-  " <span>انطلاق كلتا الـ goroutines متقاربتين</span> ",
-  " <span>الطباعة إلى stdout</span> ",
-  " <span>الإرسال/الاستقبال على channel، وUnlock/Lock للـ mutex، وsync.Once.Do، وWaitGroup، والذرّيات كلها تُنشئ حواف حدوث-قبل. أما التوقيت وSleep فلا يُنشئان شيئاً.</span> ",
-  " 3.\n<span>برنامجك غير المتزامِن «يعمل على آلتك». ماذا يثبت ذلك؟</span> ",
-  " <span>لا شيء — بدون حافة حدوث-قبل يكون السلوك غير معرّف وقد ينكسر في مكان آخر</span> ",
-  " <span>أنه صحيح</span> ",
-  " <span>أن كاشف السباق مخطئ</span> ",
-  " <span>أنك لا تحتاج تزامناً</span> ",
-  " <span>قد يتصادف أن يُنتج سباق البيانات الجواب الصحيح اليوم والخاطئ غداً، على معالج آخر، أو تحت الحِمل. حافة الحدوث-قبل وحدها تجعل الرؤية مضمونة.</span> ",
-  " 4.\n<span>ما هو «سباق البيانات» في Go بالضبط؟</span> ",
-  " <span>تصل goroutineان إلى الموقع نفسه بالتزامن، وتكتب إحداهما على الأقل، ولا شيء يزامنهما</span> ",
-  " <span>أي وقت تعمل فيه goroutineان في الوقت نفسه</span> ",
-  " <span>goroutineان تقرآن المتغير نفسه</span> ",
-  " <span>جمود (deadlock) بين mutexين</span> ",
-  " <span>الشروط الثلاثة كلها مطلوبة: الذاكرة نفسها، والتزامن (لا حافة حدوث-قبل ترتّبهما)، وكتابة واحدة على الأقل. قراءتان متزامنتان لا بأس بهما؛ أما قراءة مع كتابة دون تزامن فهي سلوك غير معرّف.</span> ",
-  " 5.\n<span>لماذا لا تُعدّ حلقة دوران بسيطة `for !done {}` على bool مشترك طريقة صالحة لانتظار goroutine أخرى؟</span> ",
-  " <span>بدون عملية متزامِنة لا توجد حافة حدوث-قبل، لذا قد لا تلاحظ الحلقة الكتابة إلى done أبداً</span> ",
-  " <span>حلقات الدوران دائماً خطأ ترجمة في Go</span> ",
-  " <span>لأن time.Sleep مطلوب داخل كل حلقة</span> ",
-  " <span>لأن bool ليس آمناً للقراءة</span> ",
-  " <span>إنه سباق بيانات: goroutine تكتب done، والأخرى تقرؤه، ولا شيء يزامنهما. قد يرفع المترجِم القراءة خارج الحلقة أو قد لا يرى المعالج القيمة الجديدة أبداً. استخدم channel أو بِنية sync أو ذرّية — كلٌّ منها حافة حدوث-قبل.</span> "
+ {
+  "en": "🏃 Analogy",
+  "ar": " <span>🏃 تشبيه</span> "
+ },
+ {
+  "en": "A relay race: the second runner may not start until the baton is in hand. The baton is synchronization — passing it is what guarantees “I’m done, and here’s the state.” Without passing a baton, the next runner has no promise about where the first one got to. In Go, channels and locks are the baton. No baton, no guarantee — even if the runners happen to line up correctly this once.",
+  "ar": "سباق تتابع: قد لا يبدأ العدّاء الثاني حتى تصبح العصا في يده. العصا هي <strong>التزامن (synchronization)</strong> — وتمريرها هو ما يضمن «لقد انتهيت، وهذه هي الحالة». فبدون تمرير عصا، لا يملك العدّاء التالي أي وعد بشأن المكان الذي وصل إليه الأول. وفي Go، تُعدّ channels والأقفال (locks) هي العصا <em>نفسها</em>. لا عصا، لا ضمان — حتى لو تصادف أن اصطفّ العدّاؤون بشكل صحيح هذه المرة."
+ },
+ {
+  "en": "What the memory model is",
+  "ar": "ما هو نموذج الذاكرة (memory model)"
+ },
+ {
+  "en": "The Go memory model answers exactly one question: when is a read in one goroutine guaranteed to see a particular write from another? The answer is the happens-before relation. If event A happens-before event B, then B is guaranteed to observe everything A did. If there is no happens-before edge between a write in one goroutine and a read in another, you have a data race and the result is undefined behavior — not “probably the old value,” not “occasionally wrong,” but no guarantee whatsoever.",
+  "ar": "يجيب نموذج ذاكرة Go على سؤال واحد بالضبط: <strong>متى يُضمَن أن قراءة في goroutine ما ترى كتابة معيّنة من أخرى؟</strong> والجواب هو علاقة <strong>الحدوث-قبل (happens-before)</strong>. إذا حدث الحدث A قبل الحدث B، فإن B مضمون أن يلاحظ كل ما فعله A. وإذا لم يكن هناك <em>أي</em> حافة حدوث-قبل بين كتابة في goroutine وقراءة في أخرى، فلديك <a href=\"/concurrency/race-conditions/\">سباق بيانات (data race)</a> والنتيجة <strong>سلوك غير معرّف (undefined behavior)</strong> — ليست «على الأرجح القيمة القديمة»، ولا «أحياناً خاطئة»، بل لا ضمان على الإطلاق."
+ },
+ {
+  "en": "The mental model worth carrying: think of each goroutine as running on its own CPU with its own private cache, free to reorder its own instructions and free to not publish its writes to anyone else. A synchronizing operation — a channel send, a mutex unlock, an atomic store — is the only thing that forces a write to become visible to another goroutine, and forces an ordering between them. Everything else is invisible across the goroutine boundary by default.",
+  "ar": "النموذج الذهني الجدير بالحمل: تخيّل كل goroutine وكأنها تعمل على معالجها الخاص بذاكرة تخبئة (cache) خاصة، حرّة في إعادة ترتيب تعليماتها وحرّة في <em>ألا</em> تنشر كتاباتها لأي أحد. والعملية المتزامِنة — إرسال على channel، فكّ قفل mutex، تخزين ذرّي (atomic store) — هي <em>الشيء الوحيد</em> الذي يجبر كتابة على أن تصبح مرئية لـ goroutine أخرى، ويفرض ترتيباً بينهما. وكل ما عداها غير مرئي عبر حدود الـ goroutine افتراضياً."
+ },
+ {
+  "en": "Within one goroutine: program order",
+  "ar": "داخل goroutine واحدة: ترتيب البرنامج (program order)"
+ },
+ {
+  "en": "Inside a single goroutine, reads and writes appear to happen in program order. The compiler and CPU may reorder instructions for speed, but never in a way that goroutine itself could detect — a = 1; b = 2 always looks like a was set first from inside that goroutine. The catch: this guarantee is local. Another goroutine watching a and b may see the writes land in either order, because program order says nothing about what other goroutines observe. That gap is the entire reason the memory model exists.",
+  "ar": "داخل goroutine واحدة، تبدو القراءات والكتابات وكأنها تحدث بـ <strong>ترتيب البرنامج</strong>. قد يعيد المترجِم والمعالج ترتيب التعليمات سعياً للسرعة، لكن أبداً بطريقة يمكن لتلك الـ goroutine نفسها كشفها — فـ <code>a = 1; b = 2</code> دائماً <em>يبدو</em> أن <code>a</code> ضُبط أولاً من داخل تلك الـ goroutine. لكن الفخ: هذا الضمان محلي. فقد ترى goroutine أخرى تراقب <code>a</code> و<code>b</code> الكتابتين تحطّان بـ <em>أي</em> ترتيب، لأن ترتيب البرنامج لا يقول شيئاً عمّا تلاحظه الـ goroutines <em>الأخرى</em>. تلك الفجوة هي السبب الكامل لوجود نموذج الذاكرة."
+ },
+ {
+  "en": "The edges that cross goroutines",
+  "ar": "الحواف التي تعبر الـ goroutines"
+ },
+ {
+  "en": "These are the operations that establish happens-before between goroutines. Memorize this table — it is the whole contract:",
+  "ar": "هذه هي العمليات التي تُنشئ الحدوث-قبل <em>بين</em> الـ goroutines. احفظ هذا الجدول — فهو العقد كله:"
+ },
+ {
+  "en": "Two things to internalize. First, time.Sleep, scheduling order, and “the goroutines started close together” create nothing — timing is not synchronization. Second, the go statement is one-directional: starting a goroutine orders the parent’s prior writes before the child runs, but goroutine exit establishes nothing on its own — you need a channel, WaitGroup, or join to learn the child finished.",
+  "ar": "شيئان يجب استيعابهما. أولاً، <strong><code>time.Sleep</code> وترتيب الجدولة و«انطلاق الـ goroutines متقاربةً» لا تُنشئ <em>شيئاً</em></strong> — التوقيت ليس تزامناً. ثانياً، تعليمة <code>go</code> أحادية الاتجاه: بدء goroutine يرتّب كتابات الأب السابقة <em>قبل</em> تشغيل الابن، لكن <em>خروج</em> الـ goroutine لا يُنشئ شيئاً بمفرده — تحتاج channel أو <code>WaitGroup</code> أو ضمّاً (join) لتعرف أن الابن انتهى."
+ },
+ {
+  "en": "Proof: the baton is the channel",
+  "ar": "البرهان: العصا هي الـ channel"
+ },
+ {
+  "en": "Here the close-before-receive edge guarantees the receiver sees the write to msg. It is always “hello”, never the empty string — the close in G1 happens-before the receive in main, and the write precedes the close in program order, so by transitivity the write is visible after the receive. Run it:",
+  "ar": "هنا تضمن حافة الإغلاق-قبل-الاستقبال أن المستقبِل يرى الكتابة إلى <code>msg</code>. إنها <strong>دائماً</strong> «hello»، وليست أبداً السلسلة الفارغة — فالإغلاق في G1 يحدث قبل الاستقبال في <code>main</code>، والكتابة تسبق الإغلاق في ترتيب البرنامج، فبالتعدّي تكون الكتابة مرئية بعد الاستقبال. <strong>شغّله</strong>:"
+ },
+ {
+  "en": "The racy version — never write this",
+  "ar": "النسخة المتسابِقة — لا تكتب هذا أبداً"
+ },
+ {
+  "en": "Delete the channel and read msg directly, and you have a textbook data race:",
+  "ar": "احذف الـ channel واقرأ <code>msg</code> مباشرةً، فيكون لديك سباق بيانات نموذجي:"
+ },
+ {
+  "en": "There is no happens-before edge between the write and the read, so any outcome is permitted. It might print hello a million times on your laptop and \"\" once in production. The channel in the working version isn’t decoration — it is the synchronization that makes the write visible.",
+  "ar": "لا توجد حافة حدوث-قبل بين الكتابة والقراءة، لذا فأي نتيجة مسموحة. قد يطبع <code>hello</code> مليون مرة على حاسوبك المحمول و<code>\"\"</code> مرة واحدة في الإنتاج. الـ channel في النسخة العاملة ليس زينة — بل هو التزامن الذي <em>يجعل الكتابة مرئية</em>."
+ },
+ {
+  "en": "A second baton: the mutex",
+  "ar": "عصا ثانية: الـ mutex"
+ },
+ {
+  "en": "Channels aren’t the only baton. A sync.Mutex establishes the same kind of edge: the nth Unlock happens-before the (n+1)th Lock returns, so whatever you wrote while holding the lock is visible to the next goroutine that acquires it. This counter is always 1000, with no race, because every increment is fenced by lock/unlock:",
+  "ar": "ليست channels العصا الوحيدة. يُنشئ <code>sync.Mutex</code> النوع نفسه من الحافة: فـ <code>Unlock</code> رقم n يحدث قبل عودة <code>Lock</code> رقم (n+1)، فأي شيء كتبته وأنت تحمل القفل يكون مرئياً للـ goroutine التالية التي تكتسبه. هذا العدّاد <strong>دائماً 1000</strong>، بلا سباق، لأن كل زيادة مُسيَّجة بقفل/فكّ قفل:"
+ },
+ {
+  "en": "Two happens-before edges work together here: the mutex orders the increments against each other, and the WaitGroup guarantees main sees the final value after Wait() returns. Drop the mutex and the same loop becomes a race that prints some number below 1000 — lost updates from concurrent read-modify-write.",
+  "ar": "تعمل حافتا حدوث-قبل معاً هنا: يرتّب الـ mutex الزيادات بعضها مقابل بعض، ويضمن <code>WaitGroup</code> أن <code>main</code> يرى القيمة النهائية بعد عودة <code>Wait()</code>. أسقط الـ mutex فتصبح الحلقة نفسها سباقاً يطبع رقماً ما <em>أقل</em> من 1000 — تحديثات ضائعة من قراءة-تعديل-كتابة متزامنة."
+ },
+ {
+  "en": "How happens-before composes",
+  "ar": "كيف يتركّب الحدوث-قبل"
+ },
+ {
+  "en": "Happens-before is a partial order: it is transitive (A→B and B→C gives A→C) but not total — many pairs of events have no ordering at all, and that’s exactly the dangerous case. The two diagrams above are really one transitive chain: write msg → close(done) (program order in G1) → receive (the channel edge) → read msg (program order in G2). Synchronization gives you the middle link; program order within each goroutine supplies the ends. This is why “publish your data, then signal” is the universal recipe: do all your writes, then perform the synchronizing operation, so a reader that observes the signal also observes the writes.",
+  "ar": "الحدوث-قبل <strong>ترتيب جزئي (partial order)</strong>: فهو متعدٍّ (A→B وB→C يعطي A→C) لكنه ليس كلياً — فكثير من أزواج الأحداث ليس بينها <em>أي</em> ترتيب، وتلك بالضبط هي الحالة الخطِرة. والمخططان أعلاه هما حقاً سلسلة تعدٍّ واحدة: <code>كتابة msg</code> → <code>close(done)</code> (ترتيب البرنامج في G1) → <code>الاستقبال</code> (حافة الـ channel) → <code>قراءة msg</code> (ترتيب البرنامج في G2). يمنحك التزامن الحلقة الوسطى؛ ويوفّر ترتيب البرنامج داخل كل goroutine الطرفين. لهذا فإن «انشر بياناتك <em>ثم</em> أشِر» هي الوصفة العالمية: نفّذ كل كتاباتك، <em>ثم</em> نفّذ العملية المتزامِنة، فيكون القارئ الذي يلاحظ الإشارة ملاحِظاً للكتابات أيضاً."
+ },
+ {
+  "en": "Internals: why your CPU and compiler conspire against you",
+  "ar": "الدواخل: لماذا يتآمر معالجك ومترجِمك ضدك"
+ },
+ {
+  "en": "The model is abstract on purpose, but the reasons it must exist are concrete. A modern CPU has per-core store buffers and caches; a write by core A may sit in A’s store buffer, invisible to core B, until a memory fence flushes it. Separately, both the compiler and the CPU reorder independent instructions to hide latency — Go has no volatile keyword to opt out. A synchronizing operation compiles down to a memory fence (or a locked instruction) that does two jobs at once: it prevents reordering across that point and forces buffered writes to become globally visible. That is the machine-level meaning of “establishes a happens-before edge.” The race detector (-race) instruments every memory access and watches for two accesses to the same address with no edge between them — it finds real races, but only on code paths your test actually exercises, so a clean run is evidence, not proof.",
+  "ar": "النموذج مجرّد عمداً، لكن أسباب وجوبه ملموسة. للمعالج الحديث ذاكرات تخبئة وعازِلات تخزين (store buffers) لكل نواة؛ فقد تبقى كتابة من النواة A في عازِل تخزينها، غير مرئية للنواة B، حتى يطردها سياج ذاكرة (memory fence). وبشكل منفصل، يعيد كلٌّ من <strong>المترجِم</strong> و<strong>المعالج</strong> ترتيب التعليمات المستقلة لإخفاء الكُمون — وليس لدى Go <strong>كلمة مفتاحية <code>volatile</code></strong> للانسحاب من ذلك. تترجَم العملية المتزامِنة إلى سياج ذاكرة (أو تعليمة مقفولة) يؤدي مهمتين دفعةً واحدة: يمنع إعادة الترتيب عبر تلك النقطة <em>و</em>يجبر الكتابات المعزولة على أن تصبح مرئية عالمياً. هذا هو المعنى على مستوى الآلة لـ «يُنشئ حافة حدوث-قبل». ويُجهِّز كاشف السباق (<code>-race</code>) كل وصول إلى الذاكرة ويراقب وصولين إلى العنوان نفسه دون حافة بينهما — فيجد سباقات حقيقية، لكن فقط على مسارات الكود التي تمارسها اختباراتك فعلاً، فالتشغيلة النظيفة دليل لا برهان."
+ },
+ {
+  "en": "Edge cases worth knowing",
+  "ar": "حالات حدّية جديرة بالمعرفة"
+ },
+ {
+  "en": "Atomics were formalized in Go 1.19. Before that, the spec didn’t define their happens-before behavior; since 1.19 a release-store/acquire-load pair on sync/atomic types is a proper edge — but plain (non-atomic) access to the same variable from another goroutine is still a race.",
+  "ar": "<strong>صُيغت الذرّيات (atomics) رسمياً في Go 1.19.</strong> قبل ذلك لم يُعرّف المواصفات سلوك الحدوث-قبل لها؛ ومنذ 1.19 صار زوج تخزين-إطلاق/تحميل-اكتساب (release-store/acquire-load) على أنواع <code>sync/atomic</code> حافةً سليمة — لكن الوصول العادي (غير الذرّي) للمتغير نفسه من goroutine أخرى لا يزال سباقاً."
+ },
+ {
+  "en": "Buffered channels still synchronize, just with slack. Capacity decouples send and receive in time, but the kth receive still happens-before the (k+C)th send completes — useful for bounding a producer without losing visibility.",
+  "ar": "<strong>channels المخزّنة (buffered) لا تزال تتزامن، لكن بمَرونة.</strong> تفصل السعة الإرسال عن الاستقبال في <em>الزمن</em>، لكن الاستقبال رقم k لا يزال يحدث قبل اكتمال الإرسال رقم (k+C) — مفيد لتقييد منتِج دون فقدان الرؤية."
+ },
+ {
+  "en": "sync.Once guarantees the initialization is visible, not merely that f ran once: every Do caller that returns is guaranteed to see the writes f made. This is why it’s the canonical lazy-init primitive.",
+  "ar": "<strong><code>sync.Once</code> يضمن أن التهيئة مرئية</strong>، لا مجرد أن <code>f</code> عملت مرة واحدة: كل مستدعٍ لـ <code>Do</code> يعود مضمونٌ أن يرى الكتابات التي أجراها <code>f</code>. لهذا هو البِنية الأولية النموذجية للتهيئة الكسولة (lazy-init)."
+ },
+ {
+  "en": "A nil-channel operation blocks forever and provides no edge — it never completes, so it can’t synchronize anything.",
+  "ar": "<strong>عملية على channel ذي القيمة nil تحجب إلى الأبد</strong> ولا توفّر حافة — فهي لا تكتمل أبداً، لذا لا يمكنها مزامنة أي شيء."
+ },
+ {
+  "en": "Finalizers and runtime.Gosched() are not synchronization. Yielding the scheduler changes timing, never visibility; relying on it is the same bug as time.Sleep.",
+  "ar": "<strong>المُنهيات (Finalizers) و<code>runtime.Gosched()</code> ليست تزامناً.</strong> التنازل عن المجدوِل يغيّر <em>التوقيت</em>، لا <em>الرؤية</em> أبداً؛ والاعتماد عليه هو نفس خلل <code>time.Sleep</code>."
+ },
+ {
+  "en": "Double-checked locking without atomics is broken in Go. Reading a flag outside the lock to “fast-path” past it is a race; use sync.Once or an atomic load instead.",
+  "ar": "<strong>القفل المزدوج الفحص (double-checked locking) دون ذرّيات معطوب في Go.</strong> قراءة راية خارج القفل لـ«المسار السريع» تجاوزاً له هو سباق؛ استخدم <code>sync.Once</code> أو تحميلاً ذرّياً بدلاً من ذلك."
+ },
+ {
+  "en": "The practical rule",
+  "ar": "القاعدة العملية"
+ },
+ {
+  "en": "⚠️ 'It worked' is not 'it's correct'",
+  "ar": " <span>⚠️ «عمِل» ليست «صحيح»</span> "
+ },
+ {
+  "en": "Racy code can produce the right answer a million times and then fail in production on a different CPU, a busier machine, after a compiler upgrade, or simply under load. Go has no volatile, and you cannot reason your way to visibility with time.Sleep, runtime.Gosched, or clever statement ordering. The only guarantees are the happens-before edges in the table above. If you can’t point at the specific edge that orders a write before a read, you have a bug — even if it hasn’t bitten yet.",
+  "ar": "قد يُنتج الكود المتسابِق الجواب الصحيح مليون مرة ثم يفشل في الإنتاج على معالج مختلف، أو على آلة أكثر انشغالاً، أو بعد ترقية مترجِم، أو ببساطة تحت الحِمل. ليس لدى Go <strong>أي <code>volatile</code></strong>، ولا يمكنك التفكير منطقياً للوصول إلى الرؤية بـ <code>time.Sleep</code> أو <code>runtime.Gosched</code> أو ترتيب جُمَل ذكي. الضمانات <em>الوحيدة</em> هي حواف الحدوث-قبل في الجدول أعلاه. إن لم تستطع الإشارة إلى الحافة المحددة التي ترتّب كتابة قبل قراءة، فلديك خلل — حتى لو لم يعضّ بعد."
+ },
+ {
+  "en": "🐹 You rarely cite the memory model — you obey it",
+  "ar": " <span>🐹 نادراً ما تستشهد بنموذج الذاكرة — بل تطيعه</span> "
+ },
+ {
+  "en": "In practice you don’t reason about happens-before by hand; you reach for a channel, a sync primitive, or an atomic — each of which is a happens-before edge — and you run go test -race. The slogan, straight from Go’s authors: “Don’t communicate by sharing memory; share memory by communicating.” And the corollary: when you must share memory, synchronize it, and let the race detector check you. The memory model is the why beneath every concurrency primitive.",
+  "ar": "عملياً، لا تفكّر في الحدوث-قبل يدوياً؛ بل تلجأ إلى <a href=\"/concurrency/channels/\">channel</a> أو بِنية <a href=\"/concurrency/sync-package/\"><code>sync</code></a> أو <a href=\"/concurrency/atomic/\">ذرّية</a> — كلٌّ منها <em>هو</em> حافة حدوث-قبل — وتشغّل <code>go test -race</code>. والشعار، مباشرةً من مؤلّفي Go: <strong>«لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.»</strong> والنتيجة المنطقية: حين <em>يجب</em> أن تشارك الذاكرة، فزامِنها، ودع كاشف السباق يفحصك. نموذج الذاكرة هو <em>السبب</em> الكامن وراء كل بِنية تزامن أولية."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضاً"
+ },
+ {
+  "en": "Every primitive in this site is a concrete instance of a happens-before edge: channels (send/receive and close), the sync package (Mutex, WaitGroup, Once), and sync/atomic (release/acquire). The failure mode the model defines away is the data race; the runtime that schedules these goroutines is the scheduler, and context relies on a channel close as its synchronizing edge.",
+  "ar": "كل بِنية أولية في هذا الموقع هي مثال ملموس على حافة حدوث-قبل: <a href=\"/concurrency/channels/\">channels</a> (الإرسال/الاستقبال والإغلاق)، و<a href=\"/concurrency/sync-package/\">حزمة <code>sync</code></a> (Mutex وWaitGroup وOnce)، و<a href=\"/concurrency/atomic/\"><code>sync/atomic</code></a> (الإطلاق/الاكتساب). والنمط الفاشل الذي يُلغيه النموذج بالتعريف هو <a href=\"/concurrency/race-conditions/\">سباق البيانات</a>؛ ووقت التشغيل الذي يجدوِل هذه الـ goroutines هو <a href=\"/concurrency/scheduler/\">المجدوِل</a>، ويعتمد <a href=\"/concurrency/context/\"><code>context</code></a> على إغلاق channel كحافته المتزامِنة."
+ },
+ {
+  "en": "Next: the primitives that are these edges — buffered and unbuffered channels and how close synchronizes.",
+  "ar": "التالي: البِنى الأولية التي <em>هي</em> هذه الحواف — channels المخزّنة وغير المخزّنة <a href=\"/concurrency/channels/\">channels</a> وكيف يتزامن الإغلاق."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.What does a 'happens-before' relationship guarantee?",
+  "ar": " 1.\n<span>ماذا تضمن علاقة «الحدوث-قبل»؟</span> "
+ },
+ {
+  "en": "That a read is guaranteed to observe the result of an earlier write",
+  "ar": " <span>أن القراءة مضمونة أن تلاحظ نتيجة كتابة سابقة</span> "
+ },
+ {
+  "en": "That code runs faster",
+  "ar": " <span>أن الكود يعمل أسرع</span> "
+ },
+ {
+  "en": "That goroutines run in order of creation",
+  "ar": " <span>أن الـ goroutines تعمل بترتيب إنشائها</span> "
+ },
+ {
+  "en": "That the GC won't run",
+  "ar": " <span>أن جامع المهملات (GC) لن يعمل</span> "
+ },
+ {
+  "en": "If write W happens-before read R, then R is guaranteed to see W's result. Without such an edge, there's no guarantee at all — the read may see a stale value.",
+  "ar": " <span>إذا حدثت الكتابة W قبل القراءة R، فإن R مضمونة أن ترى نتيجة W. وبدون حافة كهذه، لا ضمان على الإطلاق — قد ترى القراءة قيمة قديمة.</span> "
+ },
+ {
+  "en": "2.Which establishes a happens-before edge between goroutines?",
+  "ar": " 2.\n<span>أي مما يلي يُنشئ حافة حدوث-قبل بين الـ goroutines؟</span> "
+ },
+ {
+  "en": "A channel send happens-before the corresponding receive completes",
+  "ar": " <span>إرسال على channel يحدث قبل اكتمال الاستقبال المقابل</span> "
+ },
+ {
+  "en": "time.Sleep in one goroutine",
+  "ar": " <span>time.Sleep في goroutine واحدة</span> "
+ },
+ {
+  "en": "Both goroutines being started close together",
+  "ar": " <span>انطلاق كلتا الـ goroutines متقاربتين</span> "
+ },
+ {
+  "en": "Printing to stdout",
+  "ar": " <span>الطباعة إلى stdout</span> "
+ },
+ {
+  "en": "Channel send/receive, mutex Unlock/Lock, sync.Once.Do, WaitGroup, and atomics all create happens-before edges. Timing and Sleep create nothing.",
+  "ar": " <span>الإرسال/الاستقبال على channel، وUnlock/Lock للـ mutex، وsync.Once.Do، وWaitGroup، والذرّيات كلها تُنشئ حواف حدوث-قبل. أما التوقيت وSleep فلا يُنشئان شيئاً.</span> "
+ },
+ {
+  "en": "3.Your unsynchronized program 'works on your machine'. What does that prove?",
+  "ar": " 3.\n<span>برنامجك غير المتزامِن «يعمل على آلتك». ماذا يثبت ذلك؟</span> "
+ },
+ {
+  "en": "Nothing — without a happens-before edge the behavior is undefined and may break elsewhere",
+  "ar": " <span>لا شيء — بدون حافة حدوث-قبل يكون السلوك غير معرّف وقد ينكسر في مكان آخر</span> "
+ },
+ {
+  "en": "That it is correct",
+  "ar": " <span>أنه صحيح</span> "
+ },
+ {
+  "en": "That the race detector is wrong",
+  "ar": " <span>أن كاشف السباق مخطئ</span> "
+ },
+ {
+  "en": "That you don't need synchronization",
+  "ar": " <span>أنك لا تحتاج تزامناً</span> "
+ },
+ {
+  "en": "A data race can happen to produce the right answer today and the wrong one tomorrow, on another CPU, or under load. Only a happens-before edge makes visibility guaranteed.",
+  "ar": " <span>قد يتصادف أن يُنتج سباق البيانات الجواب الصحيح اليوم والخاطئ غداً، على معالج آخر، أو تحت الحِمل. حافة الحدوث-قبل وحدها تجعل الرؤية مضمونة.</span> "
+ },
+ {
+  "en": "4.What precisely is a 'data race' in Go?",
+  "ar": " 4.\n<span>ما هو «سباق البيانات» في Go بالضبط؟</span> "
+ },
+ {
+  "en": "Two goroutines access the same location concurrently, at least one writes, and nothing synchronizes them",
+  "ar": " <span>تصل اثنتان من الـ goroutines إلى الموقع نفسه بالتزامن، وتكتب إحداهما على الأقل، ولا شيء يزامنهما</span> "
+ },
+ {
+  "en": "Any time two goroutines run at the same time",
+  "ar": " <span>أي وقت تعمل فيه اثنتان من الـ goroutines في الوقت نفسه</span> "
+ },
+ {
+  "en": "Two goroutines reading the same variable",
+  "ar": " <span>اثنتان من الـ goroutines تقرآن المتغير نفسه</span> "
+ },
+ {
+  "en": "A deadlock between two mutexes",
+  "ar": " <span>جمود (deadlock) بين اثنين من الـ mutexes</span> "
+ },
+ {
+  "en": "All three conditions are required: same memory, concurrent (no happens-before edge ordering them), and at least one write. Two concurrent reads are fine; a read plus a write with no synchronization is undefined behavior.",
+  "ar": " <span>الشروط الثلاثة كلها مطلوبة: الذاكرة نفسها، والتزامن (لا حافة حدوث-قبل ترتّبهما)، وكتابة واحدة على الأقل. قراءتان متزامنتان لا بأس بهما؛ أما قراءة مع كتابة دون تزامن فهي سلوك غير معرّف.</span> "
+ },
+ {
+  "en": "5.Why isn't a plain `for !done {}` spin-loop on a shared bool a valid way to wait for another goroutine?",
+  "ar": " 5.\n<span>لماذا لا تُعدّ حلقة دوران بسيطة `for !done {}` على bool مشترك طريقة صالحة لانتظار goroutine أخرى؟</span> "
+ },
+ {
+  "en": "Without a synchronizing operation there's no happens-before edge, so the loop may never observe the write to done",
+  "ar": " <span>بدون عملية متزامِنة لا توجد حافة حدوث-قبل، لذا قد لا تلاحظ الحلقة الكتابة إلى done أبداً</span> "
+ },
+ {
+  "en": "Spin loops are always a compile error in Go",
+  "ar": " <span>حلقات الدوران دائماً خطأ ترجمة في Go</span> "
+ },
+ {
+  "en": "Because time.Sleep is required inside every loop",
+  "ar": " <span>لأن time.Sleep مطلوب داخل كل حلقة</span> "
+ },
+ {
+  "en": "Because bool isn't safe to read",
+  "ar": " <span>لأن bool ليس آمناً للقراءة</span> "
+ },
+ {
+  "en": "It's a data race: one goroutine writes done, the other reads it, nothing synchronizes them. The compiler may hoist the read out of the loop or the CPU may never see the new value. Use a channel, a sync primitive, or an atomic — each is a happens-before edge.",
+  "ar": " <span>إنه سباق بيانات: goroutine تكتب done، والأخرى تقرؤه، ولا شيء يزامنهما. قد يرفع المترجِم القراءة خارج الحلقة أو قد لا يرى المعالج القيمة الجديدة أبداً. استخدم channel أو بِنية sync أو ذرّية — كلٌّ منها حافة حدوث-قبل.</span> "
+ }
 ]

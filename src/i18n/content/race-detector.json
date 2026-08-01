@@ -1,59 +1,230 @@
 [
-  "<span>🚦 تشبيه تقريبي</span>",
-  "سباق البيانات <strong>سيّارتان تدخلان تقاطعًا بلا إشارة في آنٍ واحد</strong> — أحيانًا تعبران بسلام، وأحيانًا تتصادمان، ولا تستطيع التنبّؤ بأيّهما. وراية <code>-race</code> كاميرا مرور تسجّل كل عبور وتشير إلى اللحظة التي يتعارض فيها مساران بلا إشارة بينهما. لا تستطيع التقاط تصادم على طريق لم تسلكه سيّارة — لكن كل تصادم تراه حقيقيّ.",
-  "ما هو سباق البيانات",
-  "ثلاثة شروط، كلها في آنٍ واحد، تصنع <strong>سباق بيانات</strong>:",
-  "تصل goroutine‑تان أو أكثر إلى <strong>الموضع</strong> نفسه من الذاكرة،",
-  "أحد الوصولين على الأقل <strong>كتابة</strong>،",
-  "ولا <strong>مزامنة</strong> ترتّبها (لا mutex، ولا channel، ولا happens-before آخر).",
-  "يُعلِن نموذج ذاكرة Go أن النتيجة <strong>سلوك غير معرَّف</strong> — ليس مجرّد ترتيب مفاجئ، بل ربما قيمة ممزّقة أو خردة. وإليك المُخالِف النموذجيّ: عدّاد يُزاد من goroutines كثيرة بلا قفل.",
-  "يشغّل الملعب هذا <strong>دون</strong> الإشارة إلى السباق — بل يطبع غالبًا رقمًا دون 1000 إذ تدوس التحديثات بعضها. ولكي <em>ترى</em> السباق مُشخَّصًا، شغّله محليًا بـ <code>-race</code> (القسم التالي). والنسخة القابلة للتشغيل المشروحة بالكامل في <a href=\"/concurrency/race-conditions/\">سباقات البيانات</a>.",
-  "الكشف بـ -race",
-  "أضِف <code>-race</code> إلى <code>run</code> أو <code>test</code> أو <code>build</code>؛ فيُجهِّز المُصرِّف كل وصول إلى الذاكرة ويراقب الـ runtime التعارضات:",
-  "يسمّي تقرير السباق <strong>كلتا</strong> الـ goroutines، والعناوين المتعارضة، والمكدّسات:",
-  "اقرأه من الأعلى للأسفل: <strong>العنوان نفسه</strong> (<code>0x00c0000b4010</code>) تكتبه goroutine 8 وتقرؤه goroutine 7 بلا شيء يرتّبهما. ويشير الملف:السطر مباشرةً إلى <code>counter++</code>. وحالة الخروج 66 تُفشِل البناء، فيحمرّ CI.",
-  "إصلاح السباق",
-  "أضِف مزامنة كي لا تتداخل الوصولات. ويُسلسِل <strong>الـ mutex</strong> القراءة-التعديل-الكتابة:",
-  "لعدّاد بحت، <code>sync/atomic</code> أخفّ وبلا قفل:",
-  "أو اتّبع شعار Go — <em>لا تتواصل بمشاركة الذاكرة؛ بل شارك الذاكرة بالتواصل</em> — ووجّه التحديثات عبر <strong>channel</strong> فتملك goroutine واحدة الحالة. انظر <a href=\"/concurrency/sync-package/\">حزمة sync</a> للـ mutexes و<code>WaitGroup</code> و<code>Once</code>. وبعد أي إصلاح، أعِد تشغيل <code>go test -race</code> للتأكّد من زوال التحذير.",
-  "<span>🐹 غياب التحذير ليس إثباتًا للأمان</span>",
-  "<code>-race</code> يُبلِغ فقط بالسباقات التي <strong>يرصدها فعلًا</strong> على المسارات التي تمارسها تشغيلة — لا إيجابيات كاذبة لديه، لكن كثير من السلبيات <em>الكاذبة</em>. وتشغيلة <code>go test -race</code> نظيفة تعني «لم يُرَ سباق هذه التشغيلة»، لا «خالٍ من السباقات للأبد». عظّم التغطية: شغّله عبر مجموعتك كلها، بتزامن واقعيّ و<code>-count</code> لتكرار الاختبارات المتقلّبة. ولا تشحن قط ملفًّا تنفيذيًا بـ <code>-race</code> إلى الإنتاج — فالتباطؤ 2-20× وتضخّم الذاكرة للاختبار، لا للخدمة.",
-  "اطّلع أيضًا",
-  "<a href=\"/concurrency/race-conditions/\">سباقات البيانات</a> — العرض الحيّ القابل للتشغيل وكل إصلاح بالتفصيل.",
-  "<a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a> — قواعد happens-before التي ينتهكها السباق.",
-  "<a href=\"/concurrency/sync-package/\">حزمة sync</a> و<a href=\"/concurrency/atomic/\">atomic</a> — المزامنة التي تزيل السباق.",
-  "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a> — أداة <code>go test</code> الأخرى.",
-  "التالي: شاهد العرض الحيّ القابل للتشغيل للسباق وإصلاحاته في <a href=\"/concurrency/race-conditions/\">سباقات البيانات</a>، أو عُد إلى <a href=\"/stdlib/\">فهرس المكتبة القياسية</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما سباق البيانات بالضبط؟</span> ",
-  " <span>تصل goroutine‑تان إلى الذاكرة نفسها بتزامن، إحداهما على الأقل تكتب، بلا مزامنة</span> ",
-  " <span>goroutine‑تان تنتهيان بترتيب غير متوقَّع</span> ",
-  " <span>goroutine لا تنتهي أبدًا</span> ",
-  " <span>استعمال goroutines أكثر من أنوية المعالج</span> ",
-  "<span>يحتاج سباق البيانات ثلاثة أشياء في آنٍ: وصول متزامن إلى الموضع نفسه، أحدها على الأقل كتابة، ولا مزامنة happens-before بينها. والنتيجة سلوك غير معرَّف — ليس مجرّد ترتيب خاطئ، بل قيم تالفة أو ممزّقة.</span>",
-  " 2.\n<span>كيف تجد راية `-race` السباقات؟</span> ",
-  " <span>تُجهِّز الوصولات إلى الذاكرة وقت البناء وتراقبها وقت التشغيل، مُبلِغةً بأي تعارض غير متزامِن ترصده فعلًا</span> ",
-  " <span>تُثبِت ساكنًا خلوّ البرنامج من السباقات قبل التشغيل</span> ",
-  " <span>تشغّل البرنامج مرّتين وتقارن المُخرَج</span> ",
-  " <span>تضيف قفلًا عامًّا حول كل متغيّر</span> ",
-  "<span>`-race` كاشف ديناميكيّ: يُجهِّز المُصرِّف عمليات التحميل والتخزين، ويتتبّع الـ runtime علاقات happens-before. ويُبلِغ بالسباقات التي *يشهدها* في تلك التشغيلة — فيجد السباقات الحقيقية، لكن فقط على مسارات الكود التي تمارسها التشغيلة. لا إيجابيات كاذبة؛ وسلبيات كاذبة ممكنة.</span>",
-  " 3.\n<span>لماذا تشغّل `-race` في CI لا في الإنتاج؟</span> ",
-  " <span>التجهيز يُبطئ البرنامج نحو 2-20× ويُنمّي الذاكرة، وهذا مقبول للاختبارات لا لخدمة الزيارات</span> ",
-  " <span>يغيّر سلوك البرنامج، فتكون نتائج الإنتاج خاطئة</span> ",
-  " <span>يعمل فقط على نظام تشغيل CI</span> ",
-  " <span>لا يمكن تصريف بنى الإنتاج بـ -race</span> ",
-  "<span>يضيف الكاشف مسكًا للدفاتر ثقيلًا: نحو 2-20× أبطأ وأضعاف الذاكرة. وذلك العبء مقبول في الاختبارات (`go test -race`) حيث تريد التغطية، لكنه غير مقبول لإنتاجية الإنتاج. شغّله في CI مقابل مجموعة اختباراتك بدلًا من ذلك.</span>",
-  " 4.\n<span>لعدّاد مشترك بسيط، ما أخفّ إصلاح للسباق؟</span> ",
-  " <span>sync/atomic (مثل atomic.Int64.Add) — بلا قفل لقيمة واحدة؛ والـ mutex للحالة المركّبة</span> ",
-  " <span>أضِف time.Sleep بين الزيادات</span> ",
-  " <span>اجعل المتغيّر عامًّا</span> ",
-  " <span>شغّل بـ -race في الإنتاج</span> ",
-  "<span>العدّاد الواحد هو بالضبط ما من أجله sync/atomic — فـ atomic.Int64.Add(1) قراءة-تعديل-كتابة بلا قفل. والجأ إلى sync.Mutex حين يجب أن تتغيّر عدّة حقول معًا، أو channel لمنح goroutine واحدة الملكية. و time.Sleep ليس مزامنة أبدًا.</span>",
-  " 5.\n<span>أي أوامر go تقبل راية -race؟</span> ",
-  " <span>go run و go test و go build و go install — تُجهِّز الملفّ التنفيذي وقت البناء</span> ",
-  " <span>go test فقط</span> ",
-  " <span>go vet فقط</span> ",
-  " <span>لا شيء؛ -race أداة منفصلة</span> ",
-  "<span>-race راية تجهيز وقت البناء، فأي أمر يصرّف يقبلها: go run -race، و go test -race (الشائع)، و go build -race، و go install -race. ثم يكشف الملفّ التنفيذي المُجهَّز السباقات وهو يعمل.</span>"
+ {
+  "en": "🚦 Analogy",
+  "ar": "<span>🚦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A data race is two cars entering an unsignaled intersection at once — sometimes they pass cleanly, sometimes they crash, and you can’t predict which. The -race flag is a traffic camera that records every crossing and flags the moment two paths conflict without a signal between them. It can’t catch a crash on a road no car drove — but every collision it sees is real.",
+  "ar": "سباق البيانات <strong>سيّارتان تدخلان تقاطعًا بلا إشارة في آنٍ واحد</strong> — أحيانًا تعبران بسلام، وأحيانًا تتصادمان، ولا تستطيع التنبّؤ بأيّهما. وراية <code>-race</code> كاميرا مرور تسجّل كل عبور وتشير إلى اللحظة التي يتعارض فيها مساران بلا إشارة بينهما. لا تستطيع التقاط تصادم على طريق لم تسلكه سيّارة — لكن كل تصادم تراه حقيقيّ."
+ },
+ {
+  "en": "What a data race is",
+  "ar": "ما هو سباق البيانات"
+ },
+ {
+  "en": "Three conditions, all at the same time, make a data race:",
+  "ar": "ثلاثة شروط، كلها في آنٍ واحد، تصنع <strong>سباق بيانات</strong>:"
+ },
+ {
+  "en": "Two or more goroutines access the same memory location,",
+  "ar": "تصل goroutine‑تان أو أكثر إلى <strong>الموضع</strong> نفسه من الذاكرة،"
+ },
+ {
+  "en": "at least one access is a write, and",
+  "ar": "أحد الوصولين على الأقل <strong>كتابة</strong>،"
+ },
+ {
+  "en": "there’s no synchronization ordering them (no mutex, channel, or other happens-before).",
+  "ar": "ولا <strong>مزامنة</strong> ترتّبها (لا mutex، ولا channel، ولا happens-before آخر)."
+ },
+ {
+  "en": "The Go memory model declares the result undefined behavior — not just a surprising order, but possibly a torn or garbage value. Here is the canonical offender: a counter incremented from many goroutines without a lock.",
+  "ar": "يُعلِن نموذج ذاكرة Go أن النتيجة <strong>سلوك غير معرَّف</strong> — ليس مجرّد ترتيب مفاجئ، بل ربما قيمة ممزّقة أو خردة. وإليك المُخالِف النموذجيّ: عدّاد يُزاد من goroutines كثيرة بلا قفل."
+ },
+ {
+  "en": "The playground runs this without flagging the race — it just often prints a number below 1000 as updates clobber each other. To actually see the race diagnosed, run it locally with -race (next section). The runnable, fully explained version lives at race conditions.",
+  "ar": "يشغّل الملعب هذا <strong>دون</strong> الإشارة إلى السباق — بل يطبع غالبًا رقمًا دون 1000 إذ تدوس التحديثات بعضها. ولكي <em>ترى</em> السباق مُشخَّصًا، شغّله محليًا بـ <code>-race</code> (القسم التالي). والنسخة القابلة للتشغيل المشروحة بالكامل في <a href=\"/concurrency/race-conditions/\">سباقات البيانات</a>."
+ },
+ {
+  "en": "Detecting with -race",
+  "ar": "الكشف بـ -race"
+ },
+ {
+  "en": "Add -race to run, test, or build; the compiler instruments every memory access and the runtime watches for conflicts:",
+  "ar": "أضِف <code>-race</code> إلى <code>run</code> أو <code>test</code> أو <code>build</code>؛ فيُجهِّز المُصرِّف كل وصول إلى الذاكرة ويراقب الـ runtime التعارضات:"
+ },
+ {
+  "en": "A race report names both goroutines, the conflicting addresses, and the stacks:",
+  "ar": "يسمّي تقرير السباق <strong>كلتا</strong> الـ goroutines، والعناوين المتعارضة، والمكدّسات:"
+ },
+ {
+  "en": "Read it top-down: the same address (0x00c0000b4010) is written by goroutine 8 and read by goroutine 7 with nothing ordering them. The file:line points straight at counter++. Exit status 66 fails the build, so CI goes red.",
+  "ar": "اقرأه من الأعلى للأسفل: <strong>العنوان نفسه</strong> (<code>0x00c0000b4010</code>) تكتبه goroutine 8 وتقرؤه goroutine 7 بلا شيء يرتّبهما. ويشير الملف:السطر مباشرةً إلى <code>counter++</code>. وحالة الخروج 66 تُفشِل البناء، فيحمرّ CI."
+ },
+ {
+  "en": "Fixing the race",
+  "ar": "إصلاح السباق"
+ },
+ {
+  "en": "Add synchronization so the accesses can’t overlap. A mutex serializes the read-modify-write:",
+  "ar": "أضِف مزامنة كي لا تتداخل الوصولات. ويُسلسِل <strong>الـ mutex</strong> القراءة-التعديل-الكتابة:"
+ },
+ {
+  "en": "For a pure counter, sync/atomic is lighter and lock-free:",
+  "ar": "لعدّاد بحت، <code>sync/atomic</code> أخفّ وبلا قفل:"
+ },
+ {
+  "en": "Or follow Go’s motto — don’t communicate by sharing memory; share memory by communicating — and funnel updates through a channel so one goroutine owns the state. See the sync package for mutexes, WaitGroup, and Once. After any fix, re-run go test -race to confirm the warning is gone.",
+  "ar": "أو اتّبع شعار Go — <em>لا تتواصل بمشاركة الذاكرة؛ بل شارك الذاكرة بالتواصل</em> — ووجّه التحديثات عبر <strong>channel</strong> فتملك goroutine واحدة الحالة. انظر <a href=\"/concurrency/sync-package/\">حزمة sync</a> للـ mutexes و<code>WaitGroup</code> و<code>Once</code>. وبعد أي إصلاح، أعِد تشغيل <code>go test -race</code> للتأكّد من زوال التحذير."
+ },
+ {
+  "en": "🐹 No warning is not a proof of safety",
+  "ar": "<span>🐹 غياب التحذير ليس إثباتًا للأمان</span>"
+ },
+ {
+  "en": "-race only reports races it actually observes on the paths a run exercises — it has no false positives, but plenty of false negatives. A clean go test -race means “no race seen this run,” not “race-free forever.” Maximize coverage: run it across your whole suite, with realistic concurrency and -count to repeat flaky tests. And never ship a -race binary to production — the 2-20x slowdown and memory blowup are for testing, not serving.",
+  "ar": "<code>-race</code> يُبلِغ فقط بالسباقات التي <strong>يرصدها فعلًا</strong> على المسارات التي تمارسها تشغيلة — لا إيجابيات كاذبة لديه، لكن كثير من السلبيات <em>الكاذبة</em>. وتشغيلة <code>go test -race</code> نظيفة تعني «لم يُرَ سباق هذه التشغيلة»، لا «خالٍ من السباقات للأبد». عظّم التغطية: شغّله عبر مجموعتك كلها، بتزامن واقعيّ و<code>-count</code> لتكرار الاختبارات المتقلّبة. ولا تشحن قط ملفًّا تنفيذيًا بـ <code>-race</code> إلى الإنتاج — فالتباطؤ 2-20× وتضخّم الذاكرة للاختبار، لا للخدمة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "race conditions — the live, runnable demo and every fix in depth.",
+  "ar": "<a href=\"/concurrency/race-conditions/\">سباقات البيانات</a> — العرض الحيّ القابل للتشغيل وكل إصلاح بالتفصيل."
+ },
+ {
+  "en": "the memory model — the happens-before rules a race violates.",
+  "ar": "<a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a> — قواعد happens-before التي ينتهكها السباق."
+ },
+ {
+  "en": "the sync package and atomic — the synchronization that removes a race.",
+  "ar": "<a href=\"/concurrency/sync-package/\">حزمة sync</a> و<a href=\"/concurrency/atomic/\">atomic</a> — المزامنة التي تزيل السباق."
+ },
+ {
+  "en": "profiling with pprof — the other go test instrument.",
+  "ar": "<a href=\"/stdlib/profiling-pprof/\">التحليل بـ pprof</a> — أداة <code>go test</code> الأخرى."
+ },
+ {
+  "en": "Next: see the live, runnable race demo and its fixes in race conditions, or head back to the standard library index.",
+  "ar": "التالي: شاهد العرض الحيّ القابل للتشغيل للسباق وإصلاحاته في <a href=\"/concurrency/race-conditions/\">سباقات البيانات</a>، أو عُد إلى <a href=\"/stdlib/\">فهرس المكتبة القياسية</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What exactly is a data race?",
+  "ar": " 1.\n<span>ما سباق البيانات بالضبط؟</span> "
+ },
+ {
+  "en": "Two goroutines access the same memory concurrently, at least one writes, with no synchronization",
+  "ar": " <span>تصل goroutine‑تان إلى الذاكرة نفسها بتزامن، إحداهما على الأقل تكتب، بلا مزامنة</span> "
+ },
+ {
+  "en": "Two goroutines finishing in an unexpected order",
+  "ar": " <span>goroutine‑تان تنتهيان بترتيب غير متوقَّع</span> "
+ },
+ {
+  "en": "A goroutine that never terminates",
+  "ar": " <span>goroutine لا تنتهي أبدًا</span> "
+ },
+ {
+  "en": "Using more goroutines than CPU cores",
+  "ar": " <span>استعمال goroutines أكثر من أنوية المعالج</span> "
+ },
+ {
+  "en": "A data race needs three things at once: concurrent access to the same location, at least one of them a write, and no happens-before synchronization between them. The result is undefined behavior — not merely a wrong order, but corrupted or torn values.",
+  "ar": "<span>يحتاج سباق البيانات ثلاثة أشياء في آنٍ: وصول متزامن إلى الموضع نفسه، أحدها على الأقل كتابة، ولا مزامنة happens-before بينها. والنتيجة سلوك غير معرَّف — ليس مجرّد ترتيب خاطئ، بل قيم تالفة أو ممزّقة.</span>"
+ },
+ {
+  "en": "2.How does the `-race` flag find races?",
+  "ar": " 2.\n<span>كيف تجد راية `-race` السباقات؟</span> "
+ },
+ {
+  "en": "It instruments memory accesses at build time and watches them at runtime, reporting any unsynchronized conflict it actually observes",
+  "ar": " <span>تُجهِّز الوصولات إلى الذاكرة وقت البناء وتراقبها وقت التشغيل، مُبلِغةً بأي تعارض غير متزامِن ترصده فعلًا</span> "
+ },
+ {
+  "en": "It statically proves the program race-free before running",
+  "ar": " <span>تُثبِت ساكنًا خلوّ البرنامج من السباقات قبل التشغيل</span> "
+ },
+ {
+  "en": "It runs the program twice and diffs the output",
+  "ar": " <span>تشغّل البرنامج مرّتين وتقارن المُخرَج</span> "
+ },
+ {
+  "en": "It adds a global lock around every variable",
+  "ar": " <span>تضيف قفلًا عامًّا حول كل متغيّر</span> "
+ },
+ {
+  "en": "`-race` is a dynamic detector: the compiler instruments loads and stores, and a runtime tracks happens-before relationships. It reports races it *witnesses* during that run — so it finds real races, but only on code paths the run exercises. No false positives; possible false negatives.",
+  "ar": "<span>`-race` كاشف ديناميكيّ: يُجهِّز المُصرِّف عمليات التحميل والتخزين، ويتتبّع الـ runtime علاقات happens-before. ويُبلِغ بالسباقات التي *يشهدها* في تلك التشغيلة — فيجد السباقات الحقيقية، لكن فقط على مسارات الكود التي تمارسها التشغيلة. لا إيجابيات كاذبة؛ وسلبيات كاذبة ممكنة.</span>"
+ },
+ {
+  "en": "3.Why run `-race` in CI but not in production?",
+  "ar": " 3.\n<span>لماذا تشغّل `-race` في CI لا في الإنتاج؟</span> "
+ },
+ {
+  "en": "Instrumentation slows the program ~2-20x and grows memory, which is fine for tests but not for serving traffic",
+  "ar": " <span>التجهيز يُبطئ البرنامج نحو 2-20× ويُنمّي الذاكرة، وهذا مقبول للاختبارات لا لخدمة الزيارات</span> "
+ },
+ {
+  "en": "It changes program behavior, so prod results would be wrong",
+  "ar": " <span>يغيّر سلوك البرنامج، فتكون نتائج الإنتاج خاطئة</span> "
+ },
+ {
+  "en": "It only works on the CI operating system",
+  "ar": " <span>يعمل فقط على نظام تشغيل CI</span> "
+ },
+ {
+  "en": "Production builds can't be compiled with -race",
+  "ar": " <span>لا يمكن تصريف بنى الإنتاج بـ -race</span> "
+ },
+ {
+  "en": "The detector adds heavy bookkeeping: roughly 2-20x slower and several times the memory. That overhead is acceptable in tests (`go test -race`) where you want coverage, but unacceptable for production throughput. Run it in CI against your test suite instead.",
+  "ar": "<span>يضيف الكاشف مسكًا للدفاتر ثقيلًا: نحو 2-20× أبطأ وأضعاف الذاكرة. وذلك العبء مقبول في الاختبارات (`go test -race`) حيث تريد التغطية، لكنه غير مقبول لإنتاجية الإنتاج. شغّله في CI مقابل مجموعة اختباراتك بدلًا من ذلك.</span>"
+ },
+ {
+  "en": "4.For a simple shared counter, what's the lightest fix for the race?",
+  "ar": " 4.\n<span>لعدّاد مشترك بسيط، ما أخفّ إصلاح للسباق؟</span> "
+ },
+ {
+  "en": "sync/atomic (e.g. atomic.Int64.Add) — lock-free for a single value; a mutex is for compound state",
+  "ar": " <span>sync/atomic (مثل atomic.Int64.Add) — بلا قفل لقيمة واحدة؛ والـ mutex للحالة المركّبة</span> "
+ },
+ {
+  "en": "Add a time.Sleep between increments",
+  "ar": " <span>أضِف time.Sleep بين الزيادات</span> "
+ },
+ {
+  "en": "Make the variable global",
+  "ar": " <span>اجعل المتغيّر عامًّا</span> "
+ },
+ {
+  "en": "Run with -race in production",
+  "ar": " <span>شغّل بـ -race في الإنتاج</span> "
+ },
+ {
+  "en": "A single counter is exactly what sync/atomic is for — atomic.Int64.Add(1) is a lock-free read-modify-write. Reach for sync.Mutex when several fields must change together, or a channel to give one goroutine ownership. time.Sleep is never synchronization.",
+  "ar": "<span>العدّاد الواحد هو بالضبط ما من أجله sync/atomic — فـ atomic.Int64.Add(1) قراءة-تعديل-كتابة بلا قفل. والجأ إلى sync.Mutex حين يجب أن تتغيّر عدّة حقول معًا، أو channel لمنح goroutine واحدة الملكية. و time.Sleep ليس مزامنة أبدًا.</span>"
+ },
+ {
+  "en": "5.Which go commands accept the -race flag?",
+  "ar": " 5.\n<span>أي أوامر go تقبل راية -race؟</span> "
+ },
+ {
+  "en": "go run, go test, go build, and go install — it instruments the binary at build time",
+  "ar": " <span>go run و go test و go build و go install — تُجهِّز الملفّ التنفيذي وقت البناء</span> "
+ },
+ {
+  "en": "only go test",
+  "ar": " <span>go test فقط</span> "
+ },
+ {
+  "en": "only go vet",
+  "ar": " <span>go vet فقط</span> "
+ },
+ {
+  "en": "none; -race is a separate tool",
+  "ar": " <span>لا شيء؛ -race أداة منفصلة</span> "
+ },
+ {
+  "en": "-race is a build-time instrumentation flag, so any command that compiles accepts it: go run -race, go test -race (the common one), go build -race, go install -race. The instrumented binary then detects races as it runs.",
+  "ar": "<span>-race راية تجهيز وقت البناء، فأي أمر يصرّف يقبلها: go run -race، و go test -race (الشائع)، و go build -race، و go install -race. ثم يكشف الملفّ التنفيذي المُجهَّز السباقات وهو يعمل.</span>"
+ }
 ]

@@ -1,55 +1,214 @@
 [
-  "<span>⏰ تشبيه تقريبي</span>",
-  "نوعان من «أيقظني». الأول <strong>منبّه</strong>: يرنّ كل صباح على الفترة نفسها، حدث شيء أو لم يحدث — وذلك ticker يُجري عملًا دوريًّا. والآخر <strong>جرس باب</strong>: يبقى صامتًا حتى يصل شيء فعلًا، ثم يُخطِر فورًا — وذلك نظام التشغيل يخبرك أن ملفًّا تغيّر، عبر fsnotify. والاستطلاع («افحص الباب كل ثانية») يعمل لكنه يهدر الجهد؛ وجرس الباب (إخطارات النواة) أرخص وأسرع معًا. وبرمجيّات الأنظمة الجيّدة تستعمل المنبّه للأعمال الروتينية والجرس للتفاعل مع التغيّر.",
-  "العمل الدوريّ: الـ tickers",
-  "لـ «افعل شيئًا كل N»، استعمل <strong><code>time.Ticker</code></strong> وانتظر عليه بـ select إلى جانب الإلغاء كي تُغلَق الحلقة بنظافة. هذا يعمل في أي مكان:",
-  "شكل <code>select { case &lt;-ticker.C ... case &lt;-ctx.Done() ... }</code> هو الحلقة الدورية النموذجية: تُجري عملًا عند كل نبضة <strong>و</strong>تخرج لحظة إلغاء الـ context (<a href=\"/systems/signals/\">إشارة</a>، موعد نهائيّ، إغلاق). وحلقة <code>for { time.Sleep(d) }</code> لا تستطيع الجزء الثاني.",
-  "لتأخير لمرّة واحدة استعمل <code>time.NewTimer</code> / <code>time.After</code>؛ ولجداول تقويمية على نمط cron (<code>0 3 * * *</code>)، الجأ إلى مجدوِل داخل العملية كـ <code>github.com/robfig/cron</code>.",
-  "التفاعل مع التغيّر: fsnotify",
-  "استطلاع مجلّد (<code>ReadDir</code> في حلقة) مُهدِر ومتأخّر. ويستطيع نظام التشغيل أن <em>يدفع</em> إليك أحداث التغيّر عبر واجهته الأصلية — <code>inotify</code> على Linux، و<code>kqueue</code> على BSD/macOS، و<code>ReadDirectoryChangesW</code> على Windows — و<strong><code>github.com/fsnotify/fsnotify</code></strong> يغلّف الثلاثة خلف قناة واحدة:",
-  "هكذا تُجري الأدوات <strong>إعادة تحميل الإعداد الحيّ</strong>، وإعادات بناء الأصول الساخنة، ومُشغّلات الاختبار بوضع المراقبة.",
-  "تدوير السجلّات",
-  "ملفّ سجلّ daemon طويل العمر ينمو إلى الأبد. و<strong>التدوير</strong> يحدّه: حين يتجاوز الملفّ حجمًا (أو على جدول)، أعِد تسميته جانبًا (<code>app.log</code> → <code>app.log.1</code>)، وافتح <code>app.log</code> جديدًا، واحذف الأجيال القديمة. ومكتبات كـ <code>gopkg.in/natefinch/lumberjack.v2</code> تطبّق هذا كـ <code>io.Writer</code> توجّه إليه مسجّلك:",
-  "<span>🐹 أبقِ الجدولة داخل العملية</span>",
-  "جزء كبير من سبب ملاءمة Go للبنية التحتية أن ملفًّا ثنائيًّا سكونيًّا واحدًا يستطيع امتلاك مؤقّتاته ومراقِبيه وتدويره <em>الخاصّ</em> — بلا <code>cron</code> نظام، ولا <code>logrotate</code> خارجيّ، ولا أجزاء متحرّكة إضافية لنشرها. الـ tickers + <code>select</code>-على-<code>ctx</code>، وfsnotify للتغيّر، و<code>io.Writer</code> مُدوِّر للسجلّات، تتيح لخدمة Go واحدة الجدولة والتفاعل كليًّا بمفردها. وذلك الاكتفاء الذاتيّ هو بالضبط الخاصّية التي تجعل ملفّات Go الثنائية سهلة الشحن والتشغيل.",
-  "<span>⚠️ أوقِف الـ tickers؛ وارتِد مراقِبيك (debounce)</span>",
-  "<strong>دائمًا <code>defer ticker.Stop()</code></strong> — ticker غير موقوف يسرّب مؤقّت runtime وقد يثبّت goroutine إلى الأبد. <strong>fsnotify ثرثار</strong> — «حفظٌ» واحد في محرّر غالبًا يُطلق أحداث Write/Create/Rename عدّة (والمحرّرات تكتب عبر ملفّ-مؤقّت-وإعادة-تسمية، فقد ترى الملفّ <em>المؤقّت</em>)، فـ <strong>ارتِد (debounce)</strong>: انتظر برهةً بعد آخر حدث قبل التصرّف، وأعِد <code>Add</code> المراقبة على المجلّدات لأن بعض المحرّرات تستبدل الملفّات. ومراقبة مجلّد ليست تعاودية — أضِف المجلّدات الفرعية بنفسك (أو استعمل مساعِدًا يمشي الشجرة).",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/signals/\">الإشارات</a> — الطريقة الأخرى التي تتفاعل بها البرامج مع العالم الخارجيّ.",
-  "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — تشغيل أمر على جدول.",
-  "<a href=\"/stdlib/time/\">time (المكتبة القياسية)</a> — المؤقّتات والـ tickers والمُدد بتعمّق.",
-  "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — إيقاف الحلقة الدورية.",
-  "التالي: أبسط طريقة تتحدّث بها عمليّتان — <a href=\"/systems/pipes/\">الأنابيب</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين time.Timer وtime.Ticker؟</span> ",
-  " <span>الـ Timer يُطلِق مرّة بعد مدّة؛ والـ Ticker يُطلِق مرارًا على فترة</span> ",
-  " <span>الـ Ticker يُطلِق مرّة؛ والـ Timer يكرّر</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>الـ Timers للساعات، والـ Tickers للثواني</span> ",
-  " <span>time.NewTimer(d) يرسل قيمة واحدة على قناته بعد d. وtime.NewTicker(d) يرسل عند كل نبضة d حتى تُوقِفه. استعمل Timer لتأخير/مهلة لمرّة واحدة، وTicker للعمل الدوريّ (استطلع كل 30 ثانية).</span> ",
-  " 2.\n<span>لماذا يجب أن تستدعي Stop() على Ticker؟</span> ",
-  " <span>الـ Ticker يُبقي مؤقّت runtime أساسيًّا حيًّا؛ وعدم إيقافه يسرّب موارد (والـ goroutine إن كان محجوبًا على القناة)</span> ",
-  " <span>Stop() اختياريّ ولا يفعل شيئًا</span> ",
-  " <span>لجعله يُطلِق أسرع</span> ",
-  " <span>يعيد ضبط العدّ</span> ",
-  " <span>time.NewTicker يخصّص مؤقّت runtime يظلّ يُطلِق. و`defer ticker.Stop()` يحرّره؛ وإلا بقي طوال عمر البرنامج، وأي goroutine يجوب قناته قد لا يخرج أبدًا — تسريب كلاسيكيّ.</span> ",
-  " 3.\n<span>كيف تراقب مجلّدًا لتغيّرات الملفّات (إنشاء/تعديل/حذف) بكفاءة؟</span> ",
-  " <span>fsnotify — يستعمل واجهة الإخطار الأصلية لنظام التشغيل (inotify/kqueue/ReadDirectoryChangesW) لتسليم الأحداث، بدل الاستطلاع</span> ",
-  " <span>استطلِع المجلّد بـ ReadDir في حلقة ضيّقة</span> ",
-  " <span>أعِد حساب hash كل ملفّ كل ثانية</span> ",
-  " <span>لا تستطيع مراقبة التغيّرات في Go</span> ",
-  " <span>github.com/fsnotify/fsnotify يغلّف آليّة إخطار نواة كل نظام تشغيل (inotify في Linux، kqueue في BSD/macOS، ReadDirectoryChangesW في Windows) فتحصل على أحداث Create/Write/Remove/Rename مدفوعةً إلى قناة — أرخص وأنسب توقيتًا من الاستطلاع.</span> ",
-  " 4.\n<span>للعمل الدوريّ الذي يجب أن يحترم الإلغاء، ما الحلقة الاصطلاحية؟</span> ",
-  " <span>for { select { case &lt;-ticker.C: doWork(); case &lt;-ctx.Done(): return } }</span> ",
-  " <span>for { time.Sleep(d); doWork() }</span> ",
-  " <span>دالة تعاودية بلا خروج</span> ",
-  " <span>go doWork() في حلقة لا نهائية</span> ",
-  " <span>انتظر بـ select على كلٍّ من الـ ticker وctx.Done() كي تُجري الحلقة عملًا دوريًّا وتخرج فورًا عند الإلغاء/الإغلاق. وحلقة time.Sleep المجرّدة لا يمكن إلغاؤها في وسط النوم وتتجاهل إشارات الإغلاق.</span> ",
-  " 5.\n<span>ما أبسط نهج متين للوظائف المجدوَلة (على نمط cron) في خدمة Go؟</span> ",
-  " <span>حلقة مدفوعة بـ ticker للفترات البسيطة، أو مكتبة كـ robfig/cron لجداول على نمط crontab — داخل العملية، بلا cron خارجيّ</span> ",
-  " <span>استدعِ crontab النظام للخارج لكل شيء</span> ",
-  " <span>time.Sleep بإزاحات مُثبَّتة</span> ",
-  " <span>goroutines تنتظر بانشغال على time.Now()</span> ",
-  " <span>لـ 'كل N دقيقة'، تكفي حلقة ticker. ولجداول تقويمية حقيقية ('0 3 * * *' = 3 صباحًا يوميًّا)، مجدوِل داخل العملية كـ robfig/cron يحلّل تعبيرات cron ويُشغّل الوظائف على goroutines — مُبقيًا الجدولة داخل ملفّك الثنائيّ الواحد بدل الاعتماد على cron النظام.</span> "
+ {
+  "en": "⏰ Analogy",
+  "ar": "<span>⏰ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Two kinds of “wake me up.” One is an alarm clock: ring every morning at the same interval, whether or not anything happened — that’s a ticker doing periodic work. The other is a doorbell: stay quiet until something actually arrives, then notify instantly — that’s the OS telling you a file changed, via fsnotify. Polling (“check the door every second”) works but wastes effort; the doorbell (kernel notifications) is both cheaper and faster. Good system software uses the alarm for routine chores and the doorbell for reacting to change.",
+  "ar": "نوعان من «أيقظني». الأول <strong>منبّه</strong>: يرنّ كل صباح على الفترة نفسها، حدث شيء أو لم يحدث — وذلك ticker يُجري عملًا دوريًّا. والآخر <strong>جرس باب</strong>: يبقى صامتًا حتى يصل شيء فعلًا، ثم يُخطِر فورًا — وذلك نظام التشغيل يخبرك أن ملفًّا تغيّر، عبر fsnotify. والاستطلاع («افحص الباب كل ثانية») يعمل لكنه يهدر الجهد؛ وجرس الباب (إخطارات النواة) أرخص وأسرع معًا. وبرمجيّات الأنظمة الجيّدة تستعمل المنبّه للأعمال الروتينية والجرس للتفاعل مع التغيّر."
+ },
+ {
+  "en": "Periodic work: tickers",
+  "ar": "العمل الدوريّ: الـ tickers"
+ },
+ {
+  "en": "For “do something every N”, use a time.Ticker and select on it alongside cancellation so the loop shuts down cleanly. This runs anywhere:",
+  "ar": "لـ «افعل شيئًا كل N»، استعمل <strong><code>time.Ticker</code></strong> وانتظر عليه بـ select إلى جانب الإلغاء كي تُغلَق الحلقة بنظافة. هذا يعمل في أي مكان:"
+ },
+ {
+  "en": "The select { case <-ticker.C ... case <-ctx.Done() ... } shape is the canonical periodic loop: it does work on each tick and exits the instant the context is cancelled (a signal, a deadline, a shutdown). A for { time.Sleep(d) } loop can’t do the second part.",
+  "ar": "شكل <code>select { case &lt;-ticker.C ... case &lt;-ctx.Done() ... }</code> هو الحلقة الدورية النموذجية: تُجري عملًا عند كل نبضة <strong>و</strong>تخرج لحظة إلغاء الـ context (<a href=\"/systems/signals/\">إشارة</a>، موعد نهائيّ، إغلاق). وحلقة <code>for { time.Sleep(d) }</code> لا تستطيع الجزء الثاني."
+ },
+ {
+  "en": "For a one-shot delay use time.NewTimer / time.After; for cron-style calendar schedules (0 3 * * *), reach for an in-process scheduler like github.com/robfig/cron.",
+  "ar": "لتأخير لمرّة واحدة استعمل <code>time.NewTimer</code> / <code>time.After</code>؛ ولجداول تقويمية على نمط cron (<code>0 3 * * *</code>)، الجأ إلى مجدوِل داخل العملية كـ <code>github.com/robfig/cron</code>."
+ },
+ {
+  "en": "Reacting to change: fsnotify",
+  "ar": "التفاعل مع التغيّر: fsnotify"
+ },
+ {
+  "en": "Polling a directory (ReadDir in a loop) is wasteful and laggy. The OS can push you change events through its native API — inotify on Linux, kqueue on BSD/macOS, ReadDirectoryChangesW on Windows — and github.com/fsnotify/fsnotify wraps all three behind one channel:",
+  "ar": "استطلاع مجلّد (<code>ReadDir</code> في حلقة) مُهدِر ومتأخّر. ويستطيع نظام التشغيل أن <em>يدفع</em> إليك أحداث التغيّر عبر واجهته الأصلية — <code>inotify</code> على Linux، و<code>kqueue</code> على BSD/macOS، و<code>ReadDirectoryChangesW</code> على Windows — و<strong><code>github.com/fsnotify/fsnotify</code></strong> يغلّف الثلاثة خلف قناة واحدة:"
+ },
+ {
+  "en": "This is how tools do live config reload, hot asset rebuilds, and watch-mode test runners.",
+  "ar": "هكذا تُجري الأدوات <strong>إعادة تحميل الإعداد الحيّ</strong>، وإعادات بناء الأصول الساخنة، ومُشغّلات الاختبار بوضع المراقبة."
+ },
+ {
+  "en": "Log rotation",
+  "ar": "تدوير السجلّات"
+ },
+ {
+  "en": "A long-running daemon’s log file grows forever. Rotation caps it: when the file passes a size (or on a schedule), rename it aside (app.log → app.log.1), open a fresh app.log, and delete old generations. Libraries like gopkg.in/natefinch/lumberjack.v2 implement this as an io.Writer you point your logger at:",
+  "ar": "ملفّ سجلّ daemon طويل العمر ينمو إلى الأبد. و<strong>التدوير</strong> يحدّه: حين يتجاوز الملفّ حجمًا (أو على جدول)، أعِد تسميته جانبًا (<code>app.log</code> → <code>app.log.1</code>)، وافتح <code>app.log</code> جديدًا، واحذف الأجيال القديمة. ومكتبات كـ <code>gopkg.in/natefinch/lumberjack.v2</code> تطبّق هذا كـ <code>io.Writer</code> توجّه إليه مسجّلك:"
+ },
+ {
+  "en": "🐹 Keep scheduling in-process",
+  "ar": "<span>🐹 أبقِ الجدولة داخل العملية</span>"
+ },
+ {
+  "en": "A big part of why Go suits infrastructure is that one static binary can own its own timers, watchers, and rotation — no system cron, no external logrotate, no extra moving parts to deploy. Tickers + select-on-ctx, fsnotify for change, and a rotating io.Writer for logs let a single Go service schedule and react entirely on its own. That self-containment is exactly the property that makes Go binaries easy to ship and operate.",
+  "ar": "جزء كبير من سبب ملاءمة Go للبنية التحتية أن ملفًّا ثنائيًّا سكونيًّا واحدًا يستطيع امتلاك مؤقّتاته ومراقِبيه وتدويره <em>الخاصّ</em> — بلا <code>cron</code> نظام، ولا <code>logrotate</code> خارجيّ، ولا أجزاء متحرّكة إضافية لنشرها. الـ tickers + <code>select</code>-على-<code>ctx</code>، وfsnotify للتغيّر، و<code>io.Writer</code> مُدوِّر للسجلّات، تتيح لخدمة Go واحدة الجدولة والتفاعل كليًّا بمفردها. وذلك الاكتفاء الذاتيّ هو بالضبط الخاصّية التي تجعل ملفّات Go الثنائية سهلة الشحن والتشغيل."
+ },
+ {
+  "en": "⚠️ Stop your tickers; debounce your watchers",
+  "ar": "<span>⚠️ أوقِف الـ tickers؛ وارتِد مراقِبيك (debounce)</span>"
+ },
+ {
+  "en": "Always defer ticker.Stop() — an unstopped ticker leaks a runtime timer and can pin a goroutine forever. fsnotify is chatty — a single “save” in an editor often fires multiple Write/Create/Rename events (and editors write via temp-file-rename, so you may see the temp file), so debounce: wait a beat after the last event before acting, and re-Add watches on directories since some editors replace files. And watching a directory is not recursive — add subdirectories yourself (or use a helper that walks the tree).",
+  "ar": "<strong>دائمًا <code>defer ticker.Stop()</code></strong> — ticker غير موقوف يسرّب مؤقّت runtime وقد يثبّت goroutine إلى الأبد. <strong>fsnotify ثرثار</strong> — «حفظٌ» واحد في محرّر غالبًا يُطلق أحداث Write/Create/Rename عدّة (والمحرّرات تكتب عبر ملفّ-مؤقّت-وإعادة-تسمية، فقد ترى الملفّ <em>المؤقّت</em>)، فـ <strong>ارتِد (debounce)</strong>: انتظر برهةً بعد آخر حدث قبل التصرّف، وأعِد <code>Add</code> المراقبة على المجلّدات لأن بعض المحرّرات تستبدل الملفّات. ومراقبة مجلّد ليست تعاودية — أضِف المجلّدات الفرعية بنفسك (أو استعمل مساعِدًا يمشي الشجرة)."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "signals — the other way programs react to the outside world.",
+  "ar": "<a href=\"/systems/signals/\">الإشارات</a> — الطريقة الأخرى التي تتفاعل بها البرامج مع العالم الخارجيّ."
+ },
+ {
+  "en": "processes & exec — running a command on a schedule.",
+  "ar": "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — تشغيل أمر على جدول."
+ },
+ {
+  "en": "time (stdlib) — timers, tickers, durations in depth.",
+  "ar": "<a href=\"/stdlib/time/\">time (المكتبة القياسية)</a> — المؤقّتات والـ tickers والمُدد بتعمّق."
+ },
+ {
+  "en": "context & cancellation (patterns) — stopping the periodic loop.",
+  "ar": "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — إيقاف الحلقة الدورية."
+ },
+ {
+  "en": "Next: the simplest way two processes talk — pipes.",
+  "ar": "التالي: أبسط طريقة تتحدّث بها عمليّتان — <a href=\"/systems/pipes/\">الأنابيب</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between time.Timer and time.Ticker?",
+  "ar": " 1.\n<span>ما الفرق بين time.Timer وtime.Ticker؟</span> "
+ },
+ {
+  "en": "A Timer fires once after a duration; a Ticker fires repeatedly at an interval",
+  "ar": " <span>الـ Timer يُطلِق مرّة بعد مدّة؛ والـ Ticker يُطلِق مرارًا على فترة</span> "
+ },
+ {
+  "en": "A Ticker fires once; a Timer repeats",
+  "ar": " <span>الـ Ticker يُطلِق مرّة؛ والـ Timer يكرّر</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Timers are for hours, Tickers for seconds",
+  "ar": " <span>الـ Timers للساعات، والـ Tickers للثواني</span> "
+ },
+ {
+  "en": "time.NewTimer(d) sends one value on its channel after d. time.NewTicker(d) sends on every tick of d until you Stop it. Use a Timer for a one-shot delay/timeout, a Ticker for periodic work (poll every 30s).",
+  "ar": " <span>time.NewTimer(d) يرسل قيمة واحدة على قناته بعد d. وtime.NewTicker(d) يرسل عند كل نبضة d حتى تُوقِفه. استعمل Timer لتأخير/مهلة لمرّة واحدة، وTicker للعمل الدوريّ (استطلع كل 30 ثانية).</span> "
+ },
+ {
+  "en": "2.Why must you call Stop() on a Ticker?",
+  "ar": " 2.\n<span>لماذا يجب أن تستدعي Stop() على Ticker؟</span> "
+ },
+ {
+  "en": "A Ticker keeps an underlying runtime timer alive; not stopping it leaks resources (and the goroutine if it's blocked on the channel)",
+  "ar": " <span>الـ Ticker يُبقي مؤقّت runtime أساسيًّا حيًّا؛ وعدم إيقافه يسرّب موارد (والـ goroutine إن كان محجوبًا على القناة)</span> "
+ },
+ {
+  "en": "Stop() is optional and does nothing",
+  "ar": " <span>Stop() اختياريّ ولا يفعل شيئًا</span> "
+ },
+ {
+  "en": "To make it fire faster",
+  "ar": " <span>لجعله يُطلِق أسرع</span> "
+ },
+ {
+  "en": "It resets the count",
+  "ar": " <span>يعيد ضبط العدّ</span> "
+ },
+ {
+  "en": "time.NewTicker allocates a runtime timer that keeps firing. `defer ticker.Stop()` releases it; otherwise it lingers for the program's life, and any goroutine ranging its channel may never exit — a classic leak.",
+  "ar": " <span>time.NewTicker يخصّص مؤقّت runtime يظلّ يُطلِق. و`defer ticker.Stop()` يحرّره؛ وإلا بقي طوال عمر البرنامج، وأي goroutine يجوب قناته قد لا يخرج أبدًا — تسريب كلاسيكيّ.</span> "
+ },
+ {
+  "en": "3.How do you watch a directory for file changes (created/modified/deleted) efficiently?",
+  "ar": " 3.\n<span>كيف تراقب مجلّدًا لتغيّرات الملفّات (إنشاء/تعديل/حذف) بكفاءة؟</span> "
+ },
+ {
+  "en": "fsnotify — it uses the OS's native notification API (inotify/kqueue/ReadDirectoryChangesW) to deliver events, instead of polling",
+  "ar": " <span>fsnotify — يستعمل واجهة الإخطار الأصلية لنظام التشغيل (inotify/kqueue/ReadDirectoryChangesW) لتسليم الأحداث، بدل الاستطلاع</span> "
+ },
+ {
+  "en": "Poll the directory with ReadDir in a tight loop",
+  "ar": " <span>استطلِع المجلّد بـ ReadDir في حلقة ضيّقة</span> "
+ },
+ {
+  "en": "Re-hash every file every second",
+  "ar": " <span>أعِد حساب hash كل ملفّ كل ثانية</span> "
+ },
+ {
+  "en": "You can't watch for changes in Go",
+  "ar": " <span>لا تستطيع مراقبة التغيّرات في Go</span> "
+ },
+ {
+  "en": "github.com/fsnotify/fsnotify wraps each OS's kernel notification mechanism (Linux inotify, BSD/macOS kqueue, Windows ReadDirectoryChangesW) so you get Create/Write/Remove/Rename events pushed to a channel — far cheaper and timelier than polling.",
+  "ar": " <span>github.com/fsnotify/fsnotify يغلّف آليّة إخطار نواة كل نظام تشغيل (inotify في Linux، kqueue في BSD/macOS، ReadDirectoryChangesW في Windows) فتحصل على أحداث Create/Write/Remove/Rename مدفوعةً إلى قناة — أرخص وأنسب توقيتًا من الاستطلاع.</span> "
+ },
+ {
+  "en": "4.For periodic work that must respect cancellation, what's the idiomatic loop?",
+  "ar": " 4.\n<span>للعمل الدوريّ الذي يجب أن يحترم الإلغاء، ما الحلقة الاصطلاحية؟</span> "
+ },
+ {
+  "en": "for { select { case <-ticker.C: doWork(); case <-ctx.Done(): return } }",
+  "ar": " <span>for { select { case &lt;-ticker.C: doWork(); case &lt;-ctx.Done(): return } }</span> "
+ },
+ {
+  "en": "for { time.Sleep(d); doWork() }",
+  "ar": " <span>for { time.Sleep(d); doWork() }</span> "
+ },
+ {
+  "en": "A recursive function with no exit",
+  "ar": " <span>دالة تعاودية بلا خروج</span> "
+ },
+ {
+  "en": "go doWork() in an infinite loop",
+  "ar": " <span>go doWork() في حلقة لا نهائية</span> "
+ },
+ {
+  "en": "Select on both the ticker and ctx.Done() so the loop does periodic work AND exits promptly on cancellation/shutdown. A bare time.Sleep loop can't be cancelled mid-sleep and ignores shutdown signals.",
+  "ar": " <span>انتظر بـ select على كلٍّ من الـ ticker وctx.Done() كي تُجري الحلقة عملًا دوريًّا وتخرج فورًا عند الإلغاء/الإغلاق. وحلقة time.Sleep المجرّدة لا يمكن إلغاؤها في وسط النوم وتتجاهل إشارات الإغلاق.</span> "
+ },
+ {
+  "en": "5.What's the simplest robust approach to scheduled jobs (cron-like) in a Go service?",
+  "ar": " 5.\n<span>ما أبسط نهج متين للوظائف المجدوَلة (على نمط cron) في خدمة Go؟</span> "
+ },
+ {
+  "en": "A ticker-driven loop for simple intervals, or a library like robfig/cron for crontab-style schedules — in-process, no external cron needed",
+  "ar": " <span>حلقة مدفوعة بـ ticker للفترات البسيطة، أو مكتبة كـ robfig/cron لجداول على نمط crontab — داخل العملية، بلا cron خارجيّ</span> "
+ },
+ {
+  "en": "Shell out to the system crontab for everything",
+  "ar": " <span>استدعِ crontab النظام للخارج لكل شيء</span> "
+ },
+ {
+  "en": "time.Sleep with hard-coded offsets",
+  "ar": " <span>time.Sleep بإزاحات مُثبَّتة</span> "
+ },
+ {
+  "en": "Goroutines that busy-wait on time.Now()",
+  "ar": " <span>goroutines تنتظر بانشغال على time.Now()</span> "
+ },
+ {
+  "en": "For 'every N minutes', a ticker loop is enough. For real calendar schedules ('0 3 * * *' = 3am daily), an in-process scheduler like robfig/cron parses cron expressions and runs jobs on goroutines — keeping scheduling inside your single binary rather than depending on system cron.",
+  "ar": " <span>لـ 'كل N دقيقة'، تكفي حلقة ticker. ولجداول تقويمية حقيقية ('0 3 * * *' = 3 صباحًا يوميًّا)، مجدوِل داخل العملية كـ robfig/cron يحلّل تعبيرات cron ويُشغّل الوظائف على goroutines — مُبقيًا الجدولة داخل ملفّك الثنائيّ الواحد بدل الاعتماد على cron النظام.</span> "
+ }
 ]

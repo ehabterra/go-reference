@@ -1,65 +1,254 @@
 [
-  "<span>🗄️ تشبيه تقريبي</span>",
-  "حزمة <code>os</code> هي <strong>البوّابة بين برنامجك والآلة</strong>. فـ <code>os.ReadFile</code> أخذ مستند كامل عن الرفّ دفعةً واحدة؛ و<code>os.Open</code> يسلّمك <em>إشارة مرجعية</em> (<code>*os.File</code>) لتقرأ صفحةً صفحة. و<code>os.Args</code> و<code>os.Getenv</code> و<code>os.Stdin/Stdout/Stderr</code> فتحات البوّابة الأخرى — إلى سطر الأوامر، والبيئة، والطرفية.",
-  "الملفّات الكاملة مقابل البثّ",
-  "للملفّات الصغيرة، اقرأ أو اكتب كل شيء في استدعاء واحد. يعيد <code>os.ReadFile</code> قيمة <code>[]byte</code>؛ ويأخذ <code>os.WriteFile</code> البايتات مع وضع <strong>صلاحيات</strong> (<code>0644</code> = المالك قراءة/كتابة، والبقية قراءة):",
-  "حين يكون الملف كبيرًا — أو تعالجه سطرًا سطرًا — لا تحمّله كلّه. يعيد <code>os.Open</code> قيمة <code>*os.File</code> (وهي <code>io.Reader</code>)؛ استعمل دائمًا <code>defer f.Close()</code> لتحرير المقبض حتى عند العودة المبكرة. غلّفه بـ <code>bufio.Scanner</code> للسير فيه سطرًا سطرًا:",
-  "ينمط <code>bufio.Scanner</code> نفسه يقرأ من <strong>أي</strong> <code>io.Reader</code> — ملف، أو <code>os.Stdin</code>، أو <code>strings.Reader</code>. وهنا يمسح قارئًا في الذاكرة ليكون المُخرَج حتميًا تمامًا:",
-  "<span>🐹 أخطاء Scanner تختبئ في النهاية</span>",
-  "يعيد <code>scanner.Scan()</code> القيمة <code>false</code> عند نهاية الملف <strong>وأيضًا</strong> عند خطأ قراءة — وتبدو الحلقة متطابقة في الحالتين. بعد الحلقة، افحص دائمًا <code>scanner.Err()</code>؛ وإلا يكون الفشل الصامت (أنبوب مقطوع، سطر طويل جدًا) غير مرئيّ. كما يحدّ <code>bufio.Scanner</code> افتراضيًا الأسطر بـ 64 كيلوبايت؛ وللأسطر الأطول استدعِ <code>scanner.Buffer(...)</code>.",
-  "رايات الفتح وبتّات الصلاحيات",
-  "تغطّي <code>os.ReadFile</code>/<code>WriteFile</code> الحالات الشائعة، لكن <strong><code>os.OpenFile</code></strong> هي لوحة التحكّم الكاملة: قناع بتّات من الرايات مع وضع صلاحيات. وتُدمَج الرايات بـ OR — <code>O_CREATE</code> (الإنشاء إن غاب)، و<code>O_WRONLY</code>/<code>O_RDWR</code>، و<code>O_APPEND</code> (الكتابة في النهاية)، و<code>O_TRUNC</code> (التفريغ أولًا)، و<code>O_EXCL</code> (الفشل إن وُجد). والإلحاق بملف سجلّ هو المثال النموذجي:",
-  "وضع الصلاحيات ثُماني Unix: <code>0644</code> هو <code>rw-r--r--</code>، و<code>0600</code> يبقي سرًّا للمالك فقط، و<code>0755</code> لملف تنفيذي أو مجلّد. (على Windows يُحترَم بتّ كتابة المالك فقط.)",
-  "المجلّدات ومعلومات الملفّ",
-  "يعيد <code>os.Stat</code> قيمة <code>fs.FileInfo</code> — الحجم، والوضع، ووقت التعديل، و<code>IsDir</code>. والملف المفقود يعطي خطأً تطابقه بـ <code>errors.Is(err, os.ErrNotExist)</code> (الاصطلاحيّ لـ «هل هو موجود؟»). ويصنع <code>os.MkdirAll</code> شجرة مجلّدات، ويسرد <code>os.ReadDir</code> مدخلات مجلّد:",
-  "للسير في شجرة كاملة تعاوديًا، استعمل <strong><code>filepath.WalkDir(root, fn)</code></strong> — يزور كل ملف ومجلّد فرعي، مستدعيًا دالتك بالمسار والمدخل. وهو البديل الأكفأ (Go 1.16+) لـ <code>filepath.Walk</code> الأقدم.",
-  "المسارات المحمولة بـ filepath",
-  "لا تبنِ المسارات قط بلصق السلاسل بـ <code>\"/\"</code> — فذلك يتعطّل على Windows. تتولّى حزمة <code>path/filepath</code> الفاصل الصحيح لنظام التشغيل وتعطيك أجزاء المسار:",
-  "بوّابة os",
-  "أبعد من الملفّات، <code>os</code> هي كيف يصل البرنامج إلى بيئته ويتحكّم في عمليته:",
-  "<strong><code>os.Args</code></strong> — وسائط سطر الأوامر (<code>os.Args[0]</code> هو اسم البرنامج)؛ حلّلها بـ <a href=\"/stdlib/cli-with-flag/\"><code>flag</code></a>.",
-  "<strong><code>os.Getenv(\"KEY\")</code></strong> / <strong><code>os.Setenv</code></strong> / <strong><code>os.LookupEnv</code></strong> — متغيّرات البيئة (يعيد <code>LookupEnv</code> قيمة منطقية <code>ok</code> فتميّز غير المضبوط من الفارغ).",
-  "<strong><code>os.Stdin</code> / <code>os.Stdout</code> / <code>os.Stderr</code></strong> — التدفّقات القياسية الثلاثة، كلٌّ <code>*os.File</code> (فهي <code>io.Reader</code>/<code>io.Writer</code>). ولهذا يكتب <code>fmt.Fprintln(os.Stderr, …)</code> الأخطاء في مكانها الصحيح.",
-  "<strong><code>os.Exit(code)</code></strong> — الخروج فورًا برمز حالة. <strong>لا يشغّل الدوال المؤجَّلة</strong> — احفظه لـ <code>main</code>، بعد التنظيف.",
-  "مرجع",
-  "<span>⚠️ أغلق دائمًا، وافحص الأخطاء، ولا تتجاوز defers بـ os.Exit</span>",
-  "ثلاث عادات. <strong>(1)</strong> <code>defer f.Close()</code> لحظة فتح الملف — فالواصف المُسرَّب يستنزف حدّ نظام التشغيل في النهاية. <strong>(2)</strong> افحص الخطأ في <em>كل</em> استدعاء ملف، بما فيها <code>Close()</code> على ملف كتبت فيه (كتابة مؤجَّلة-ثم-مخزَّنة قد تفشل عند الإغلاق). <strong>(3)</strong> يتخطّى <code>os.Exit</code> و<code>log.Fatal</code> الدوال المؤجَّلة، فلا يجري التنظيف أبدًا — استدعِهما من <code>main</code> فقط بعد أن تؤدّي defers عملها، لا في عمق كود المكتبة أبدًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — <code>*os.File</code> و<code>os.Stdout</code> ورفاقها جميعها <code>io.Reader</code>/<code>io.Writer</code>.",
-  "<a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a> — حوّل <code>os.Args</code> إلى خيارات بأنواع.",
-  "<a href=\"/stdlib/os-exec/\">os/exec</a> — شغّل برامج خارجية وصِل stdin/stdout الخاص بها.",
-  "<a href=\"/fundamentals/errors/\">errors</a> — <code>errors.Is(err, os.ErrNotExist)</code> وأخطاء الحارس (sentinel).",
-  "التالي: حوّل <code>os.Args</code> إلى خيارات حقيقية — <a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>متى ينبغي اللجوء إلى os.Open / bufio.Scanner بدلًا من os.ReadFile؟</span> ",
-  " <span>حين يكون الملف كبيرًا أو تحتاجه سطرًا سطرًا فقط — فالبثّ يتجنّب تحميله كلّه في الذاكرة</span> ",
-  " <span>os.ReadFile يعمل فقط على ملفّات أقل من 1 كيلوبايت</span> ",
-  " <span>دائمًا — os.ReadFile مهجور</span> ",
-  " <span>أبدًا؛ os.Open لا يستطيع قراءة الملفّات النصية</span> ",
-  "<span>يبتلع os.ReadFile الملف كلّه في []byte — بسيط ومناسب للملفّات الصغيرة. أما للملفّات الكبيرة، أو حين تعالج المُدخل سطرًا في كل مرّة، فيعطيك os.Open ملفًّا *os.File بثّيًا يقرؤه bufio.Scanner تدريجيًا.</span>",
-  " 2.\n<span>لماذا تستعمل filepath.Join(dir, name) بدلًا من dir + \"/\" + name؟</span> ",
-  " <span>يستعمل filepath.Join الفاصل الصحيح لنظام التشغيل وينظّف المسار، فيعمل الكود نفسه على Windows وUnix</span> ",
-  " <span>دمج السلاسل لا يُصرَّف للمسارات</span> ",
-  " <span>Join أسرع</span> ",
-  " <span>لا فرق</span> ",
-  "<span>تثبيت \"/\" يتعطّل على Windows (الذي يستعمل الشرطات المائلة العكسية) ويترك فواصل مكرّرة أو لاحقة. ويختار filepath.Join الفاصل الصحيح للمنصّة ويُسوّي النتيجة.</span>",
-  " 3.\n<span>ما هو *os.File، النوع الذي يعيده os.Open و os.Create؟</span> ",
-  " <span>نوع ملموس يحقّق io.Reader و io.Writer، فيتّصل بـ io.Copy و bufio و fmt.Fprintf</span> ",
-  " <span>واجهة عليك تحقيقها بنفسك</span> ",
-  " <span>سلسلة تحمل محتويات الملفّ</span> ",
-  " <span>خريطة بايتات مُفهرَسة بالإزاحة</span> ",
-  "<span>يحقّق *os.File الواجهتين io.Reader و io.Writer (وغيرهما). ولهذا يعمل os.Stdout مع fmt.Fprintf ويُبثّ أي ملف مفتوح عبر io.Copy — فهو مجرّد Reader/Writer آخر.</span>",
-  " 4.\n<span>للإلحاق بملف (وإنشائه إن غاب)، أي رايات os.OpenFile تدمج؟</span> ",
-  " <span>os.O_CREATE | os.O_WRONLY | os.O_APPEND</span> ",
-  " <span>os.O_RDONLY</span> ",
-  " <span>os.O_CREATE فقط</span> ",
-  " <span>os.O_TRUNC | os.O_RDONLY</span> ",
-  "<span>تأخذ OpenFile قناع بتّات من الرايات مع وضع صلاحيات. فـ O_CREATE ينشئه إن غاب، و O_WRONLY يفتح للكتابة، و O_APPEND يقفز إلى النهاية قبل كل كتابة. أما O_TRUNC فيُفرِّغ ملفًّا قائمًا بدلًا من ذلك.</span>",
-  " 5.\n<span>كيف تتحقق من وجود ملف / تحصل على حجمه ووضعه؟</span> ",
-  " <span>يعيد os.Stat قيمة FileInfo (Size، Mode، IsDir، ModTime)؛ و errors.Is(err, os.ErrNotExist) يخبرك أنه غائب</span> ",
-  " <span>os.Exists(path)</span> ",
-  " <span>لا سبيل دون فتحه</span> ",
-  " <span>filepath.Base يُبلِغ بالحجم</span> ",
-  "<span>يعيد os.Stat(path) قيمة fs.FileInfo فيها Size() و Mode() و IsDir() و ModTime(). وإن كان الملف مفقودًا تحصل على خطأ تطابقه errors.Is(err, os.ErrNotExist) — فحص الوجود الاصطلاحيّ.</span>"
+ {
+  "en": "🗄️ Analogy",
+  "ar": "<span>🗄️ تشبيه تقريبي</span>"
+ },
+ {
+  "en": "The os package is the doorway between your program and the machine. os.ReadFile is grabbing a whole document off the shelf at once; os.Open hands you a bookmark (*os.File) so you can read page by page. os.Args, os.Getenv, and os.Stdin/Stdout/Stderr are the doorway’s other openings — to the command line, the environment, and the terminal.",
+  "ar": "حزمة <code>os</code> هي <strong>البوّابة بين برنامجك والآلة</strong>. فـ <code>os.ReadFile</code> أخذ مستند كامل عن الرفّ دفعةً واحدة؛ و<code>os.Open</code> يسلّمك <em>إشارة مرجعية</em> (<code>*os.File</code>) لتقرأ صفحةً صفحة. و<code>os.Args</code> و<code>os.Getenv</code> و<code>os.Stdin/Stdout/Stderr</code> فتحات البوّابة الأخرى — إلى سطر الأوامر، والبيئة، والطرفية."
+ },
+ {
+  "en": "Whole files vs. streaming",
+  "ar": "الملفّات الكاملة مقابل البثّ"
+ },
+ {
+  "en": "For small files, read or write everything in one call. os.ReadFile returns a []byte; os.WriteFile takes the bytes plus a permission mode (0644 = owner read/write, everyone else read):",
+  "ar": "للملفّات الصغيرة، اقرأ أو اكتب كل شيء في استدعاء واحد. يعيد <code>os.ReadFile</code> قيمة <code>[]byte</code>؛ ويأخذ <code>os.WriteFile</code> البايتات مع وضع <strong>صلاحيات</strong> (<code>0644</code> = المالك قراءة/كتابة، والبقية قراءة):"
+ },
+ {
+  "en": "When a file is large — or you process it one line at a time — don’t load it all. os.Open returns an *os.File (an io.Reader); always defer f.Close() so the handle is released even on an early return. Wrap it in a bufio.Scanner to walk it line by line:",
+  "ar": "حين يكون الملف كبيرًا — أو تعالجه سطرًا سطرًا — لا تحمّله كلّه. يعيد <code>os.Open</code> قيمة <code>*os.File</code> (وهي <code>io.Reader</code>)؛ استعمل دائمًا <code>defer f.Close()</code> لتحرير المقبض حتى عند العودة المبكرة. غلّفه بـ <code>bufio.Scanner</code> للسير فيه سطرًا سطرًا:"
+ },
+ {
+  "en": "The same bufio.Scanner pattern reads from any io.Reader — a file, os.Stdin, or a strings.Reader. Here it scans an in-memory reader so the output is fully deterministic:",
+  "ar": "ينمط <code>bufio.Scanner</code> نفسه يقرأ من <strong>أي</strong> <code>io.Reader</code> — ملف، أو <code>os.Stdin</code>، أو <code>strings.Reader</code>. وهنا يمسح قارئًا في الذاكرة ليكون المُخرَج حتميًا تمامًا:"
+ },
+ {
+  "en": "🐹 Scanner errors hide at the end",
+  "ar": "<span>🐹 أخطاء Scanner تختبئ في النهاية</span>"
+ },
+ {
+  "en": "scanner.Scan() returns false both at end-of-file and on a read error — the loop looks identical either way. After the loop, always check scanner.Err(); a silent failure (a broken pipe, a too-long line) is otherwise invisible. By default bufio.Scanner also caps lines at 64KB; for longer lines call scanner.Buffer(...).",
+  "ar": "يعيد <code>scanner.Scan()</code> القيمة <code>false</code> عند نهاية الملف <strong>وأيضًا</strong> عند خطأ قراءة — وتبدو الحلقة متطابقة في الحالتين. بعد الحلقة، افحص دائمًا <code>scanner.Err()</code>؛ وإلا يكون الفشل الصامت (أنبوب مقطوع، سطر طويل جدًا) غير مرئيّ. كما يحدّ <code>bufio.Scanner</code> افتراضيًا الأسطر بـ 64 كيلوبايت؛ وللأسطر الأطول استدعِ <code>scanner.Buffer(...)</code>."
+ },
+ {
+  "en": "Open flags and permission bits",
+  "ar": "رايات الفتح وبتّات الصلاحيات"
+ },
+ {
+  "en": "os.ReadFile/WriteFile cover the common cases, but os.OpenFile is the full control panel: a bitmask of flags plus a permission mode. The flags are OR-ed together — O_CREATE (make if missing), O_WRONLY/O_RDWR, O_APPEND (write at the end), O_TRUNC (empty first), O_EXCL (fail if it exists). Appending to a log file is the canonical example:",
+  "ar": "تغطّي <code>os.ReadFile</code>/<code>WriteFile</code> الحالات الشائعة، لكن <strong><code>os.OpenFile</code></strong> هي لوحة التحكّم الكاملة: قناع بتّات من الرايات مع وضع صلاحيات. وتُدمَج الرايات بـ OR — <code>O_CREATE</code> (الإنشاء إن غاب)، و<code>O_WRONLY</code>/<code>O_RDWR</code>، و<code>O_APPEND</code> (الكتابة في النهاية)، و<code>O_TRUNC</code> (التفريغ أولًا)، و<code>O_EXCL</code> (الفشل إن وُجد). والإلحاق بملف سجلّ هو المثال النموذجي:"
+ },
+ {
+  "en": "The permission mode is a Unix octal: 0644 is rw-r--r--, 0600 keeps a secret owner-only, 0755 is an executable or directory. (On Windows only the owner-write bit is honored.)",
+  "ar": "وضع الصلاحيات ثُماني Unix: <code>0644</code> هو <code>rw-r--r--</code>، و<code>0600</code> يبقي سرًّا للمالك فقط، و<code>0755</code> لملف تنفيذي أو مجلّد. (على Windows يُحترَم بتّ كتابة المالك فقط.)"
+ },
+ {
+  "en": "Directories and file info",
+  "ar": "المجلّدات ومعلومات الملفّ"
+ },
+ {
+  "en": "os.Stat returns an fs.FileInfo — size, mode, modified time, and IsDir. A missing file yields an error you match with errors.Is(err, os.ErrNotExist) (the idiomatic “does it exist?”). os.MkdirAll makes a directory tree, and os.ReadDir lists a directory’s entries:",
+  "ar": "يعيد <code>os.Stat</code> قيمة <code>fs.FileInfo</code> — الحجم، والوضع، ووقت التعديل، و<code>IsDir</code>. والملف المفقود يعطي خطأً تطابقه بـ <code>errors.Is(err, os.ErrNotExist)</code> (الاصطلاحيّ لـ «هل هو موجود؟»). ويصنع <code>os.MkdirAll</code> شجرة مجلّدات، ويسرد <code>os.ReadDir</code> مدخلات مجلّد:"
+ },
+ {
+  "en": "To walk a whole tree recursively, use filepath.WalkDir(root, fn) — it visits every file and subdirectory, calling your function with the path and entry. It’s the efficient (Go 1.16+) replacement for the older filepath.Walk.",
+  "ar": "للسير في شجرة كاملة تعاوديًا، استعمل <strong><code>filepath.WalkDir(root, fn)</code></strong> — يزور كل ملف ومجلّد فرعي، مستدعيًا دالتك بالمسار والمدخل. وهو البديل الأكفأ (Go 1.16+) لـ <code>filepath.Walk</code> الأقدم."
+ },
+ {
+  "en": "Portable paths with filepath",
+  "ar": "المسارات المحمولة بـ filepath"
+ },
+ {
+  "en": "Never build paths by gluing strings with \"/\" — that breaks on Windows. The path/filepath package handles the OS-correct separator and gives you the pieces of a path:",
+  "ar": "لا تبنِ المسارات قط بلصق السلاسل بـ <code>\"/\"</code> — فذلك يتعطّل على Windows. تتولّى حزمة <code>path/filepath</code> الفاصل الصحيح لنظام التشغيل وتعطيك أجزاء المسار:"
+ },
+ {
+  "en": "The os doorway",
+  "ar": "بوّابة os"
+ },
+ {
+  "en": "Beyond files, os is how a program reaches its environment and controls its own process:",
+  "ar": "أبعد من الملفّات، <code>os</code> هي كيف يصل البرنامج إلى بيئته ويتحكّم في عمليته:"
+ },
+ {
+  "en": "os.Args — the command-line arguments (os.Args[0] is the program name); parse them with flag.",
+  "ar": "<strong><code>os.Args</code></strong> — وسائط سطر الأوامر (<code>os.Args[0]</code> هو اسم البرنامج)؛ حلّلها بـ <a href=\"/stdlib/cli-with-flag/\"><code>flag</code></a>."
+ },
+ {
+  "en": "os.Getenv(\"KEY\") / os.Setenv / os.LookupEnv — environment variables (LookupEnv returns an ok bool so you can tell unset from empty).",
+  "ar": "<strong><code>os.Getenv(\"KEY\")</code></strong> / <strong><code>os.Setenv</code></strong> / <strong><code>os.LookupEnv</code></strong> — متغيّرات البيئة (يعيد <code>LookupEnv</code> قيمة منطقية <code>ok</code> فتميّز غير المضبوط من الفارغ)."
+ },
+ {
+  "en": "os.Stdin / os.Stdout / os.Stderr — the three standard streams, each an *os.File (so an io.Reader/io.Writer). That’s why fmt.Fprintln(os.Stderr, …) writes errors to the right place.",
+  "ar": "<strong><code>os.Stdin</code> / <code>os.Stdout</code> / <code>os.Stderr</code></strong> — التدفّقات القياسية الثلاثة، كلٌّ <code>*os.File</code> (فهي <code>io.Reader</code>/<code>io.Writer</code>). ولهذا يكتب <code>fmt.Fprintln(os.Stderr, …)</code> الأخطاء في مكانها الصحيح."
+ },
+ {
+  "en": "os.Exit(code) — exit immediately with a status code. It does not run deferred functions — reserve it for main, after cleanup.",
+  "ar": "<strong><code>os.Exit(code)</code></strong> — الخروج فورًا برمز حالة. <strong>لا يشغّل الدوال المؤجَّلة</strong> — احفظه لـ <code>main</code>، بعد التنظيف."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Always close, check errors, and don't os.Exit past your defers",
+  "ar": "<span>⚠️ أغلق دائمًا، وافحص الأخطاء، ولا تتجاوز defers بـ os.Exit</span>"
+ },
+ {
+  "en": "Three habits. (1) defer f.Close() the moment you open a file — a leaked descriptor eventually exhausts the OS limit. (2) Check the error on every file call, including Close() on a file you wrote (a deferred-then-buffered write can fail at close). (3) os.Exit and log.Fatal skip deferred functions, so cleanup never runs — call them only from main after your defers have done their work, never deep inside library code.",
+  "ar": "ثلاث عادات. <strong>(1)</strong> <code>defer f.Close()</code> لحظة فتح الملف — فالواصف المُسرَّب يستنزف حدّ نظام التشغيل في النهاية. <strong>(2)</strong> افحص الخطأ في <em>كل</em> استدعاء ملف، بما فيها <code>Close()</code> على ملف كتبت فيه (كتابة مؤجَّلة-ثم-مخزَّنة قد تفشل عند الإغلاق). <strong>(3)</strong> يتخطّى <code>os.Exit</code> و<code>log.Fatal</code> الدوال المؤجَّلة، فلا يجري التنظيف أبدًا — استدعِهما من <code>main</code> فقط بعد أن تؤدّي defers عملها، لا في عمق كود المكتبة أبدًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "fmt & io — *os.File, os.Stdout, and friends are all io.Reader/io.Writer.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt و io</a> — <code>*os.File</code> و<code>os.Stdout</code> ورفاقها جميعها <code>io.Reader</code>/<code>io.Writer</code>."
+ },
+ {
+  "en": "CLI Tools with flag — turn os.Args into typed options.",
+  "ar": "<a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a> — حوّل <code>os.Args</code> إلى خيارات بأنواع."
+ },
+ {
+  "en": "os/exec — run external programs and wire up their stdin/stdout.",
+  "ar": "<a href=\"/stdlib/os-exec/\">os/exec</a> — شغّل برامج خارجية وصِل stdin/stdout الخاص بها."
+ },
+ {
+  "en": "errors — errors.Is(err, os.ErrNotExist) and sentinel errors.",
+  "ar": "<a href=\"/fundamentals/errors/\">errors</a> — <code>errors.Is(err, os.ErrNotExist)</code> وأخطاء الحارس (sentinel)."
+ },
+ {
+  "en": "Next: turn os.Args into real options — CLI Tools with flag.",
+  "ar": "التالي: حوّل <code>os.Args</code> إلى خيارات حقيقية — <a href=\"/stdlib/cli-with-flag/\">أدوات سطر الأوامر بـ flag</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.When should you reach for os.Open / bufio.Scanner instead of os.ReadFile?",
+  "ar": " 1.\n<span>متى ينبغي اللجوء إلى os.Open / bufio.Scanner بدلًا من os.ReadFile؟</span> "
+ },
+ {
+  "en": "When the file is large or you only need it line-by-line — streaming avoids loading it all into memory",
+  "ar": " <span>حين يكون الملف كبيرًا أو تحتاجه سطرًا سطرًا فقط — فالبثّ يتجنّب تحميله كلّه في الذاكرة</span> "
+ },
+ {
+  "en": "os.ReadFile only works on files under 1KB",
+  "ar": " <span>os.ReadFile يعمل فقط على ملفّات أقل من 1 كيلوبايت</span> "
+ },
+ {
+  "en": "Always — os.ReadFile is deprecated",
+  "ar": " <span>دائمًا — os.ReadFile مهجور</span> "
+ },
+ {
+  "en": "Never; os.Open can't read text files",
+  "ar": " <span>أبدًا؛ os.Open لا يستطيع قراءة الملفّات النصية</span> "
+ },
+ {
+  "en": "os.ReadFile slurps the whole file into a []byte — simple and fine for small files. For large files, or when you process input a line at a time, os.Open gives you a streaming *os.File that bufio.Scanner reads incrementally.",
+  "ar": "<span>يبتلع os.ReadFile الملف كلّه في []byte — بسيط ومناسب للملفّات الصغيرة. أما للملفّات الكبيرة، أو حين تعالج المُدخل سطرًا في كل مرّة، فيعطيك os.Open ملفًّا *os.File بثّيًا يقرؤه bufio.Scanner تدريجيًا.</span>"
+ },
+ {
+  "en": "2.Why use filepath.Join(dir, name) instead of dir + \"/\" + name?",
+  "ar": " 2.\n<span>لماذا تستعمل filepath.Join(dir, name) بدلًا من dir + \"/\" + name؟</span> "
+ },
+ {
+  "en": "filepath.Join uses the OS-correct separator and cleans the path, so the same code works on Windows and Unix",
+  "ar": " <span>يستعمل filepath.Join الفاصل الصحيح لنظام التشغيل وينظّف المسار، فيعمل الكود نفسه على Windows وUnix</span> "
+ },
+ {
+  "en": "String concatenation doesn't compile for paths",
+  "ar": " <span>دمج السلاسل لا يُصرَّف للمسارات</span> "
+ },
+ {
+  "en": "Join is faster",
+  "ar": " <span>Join أسرع</span> "
+ },
+ {
+  "en": "There is no difference",
+  "ar": " <span>لا فرق</span> "
+ },
+ {
+  "en": "Hard-coding \"/\" breaks on Windows (which uses backslashes) and leaves doubled or trailing separators. filepath.Join picks the right separator for the platform and normalizes the result.",
+  "ar": "<span>تثبيت \"/\" يتعطّل على Windows (الذي يستعمل الشرطات المائلة العكسية) ويترك فواصل مكرّرة أو لاحقة. ويختار filepath.Join الفاصل الصحيح للمنصّة ويُسوّي النتيجة.</span>"
+ },
+ {
+  "en": "3.What is *os.File, the type returned by os.Open and os.Create?",
+  "ar": " 3.\n<span>ما هو *os.File، النوع الذي يعيده os.Open و os.Create؟</span> "
+ },
+ {
+  "en": "A concrete type that implements io.Reader and io.Writer, so it plugs into io.Copy, bufio, and fmt.Fprintf",
+  "ar": " <span>نوع ملموس يحقّق io.Reader و io.Writer، فيتّصل بـ io.Copy و bufio و fmt.Fprintf</span> "
+ },
+ {
+  "en": "An interface you must implement yourself",
+  "ar": " <span>واجهة عليك تحقيقها بنفسك</span> "
+ },
+ {
+  "en": "A string holding the file's contents",
+  "ar": " <span>سلسلة تحمل محتويات الملفّ</span> "
+ },
+ {
+  "en": "A map of bytes keyed by offset",
+  "ar": " <span>خريطة بايتات مُفهرَسة بالإزاحة</span> "
+ },
+ {
+  "en": "*os.File satisfies io.Reader and io.Writer (among others). That's why os.Stdout works with fmt.Fprintf and why any open file streams through io.Copy — it's just another Reader/Writer.",
+  "ar": "<span>يحقّق *os.File الواجهتين io.Reader و io.Writer (وغيرهما). ولهذا يعمل os.Stdout مع fmt.Fprintf ويُبثّ أي ملف مفتوح عبر io.Copy — فهو مجرّد Reader/Writer آخر.</span>"
+ },
+ {
+  "en": "4.To append to a file (creating it if absent), which os.OpenFile flags do you combine?",
+  "ar": " 4.\n<span>للإلحاق بملف (وإنشائه إن غاب)، أي رايات os.OpenFile تدمج؟</span> "
+ },
+ {
+  "en": "os.O_CREATE | os.O_WRONLY | os.O_APPEND",
+  "ar": " <span>os.O_CREATE | os.O_WRONLY | os.O_APPEND</span> "
+ },
+ {
+  "en": "os.O_RDONLY",
+  "ar": " <span>os.O_RDONLY</span> "
+ },
+ {
+  "en": "os.O_CREATE only",
+  "ar": " <span>os.O_CREATE فقط</span> "
+ },
+ {
+  "en": "os.O_TRUNC | os.O_RDONLY",
+  "ar": " <span>os.O_TRUNC | os.O_RDONLY</span> "
+ },
+ {
+  "en": "OpenFile takes a bitmask of flags plus a permission mode. O_CREATE makes it if missing, O_WRONLY opens for writing, O_APPEND seeks to the end before each write. O_TRUNC would instead empty an existing file.",
+  "ar": "<span>تأخذ OpenFile قناع بتّات من الرايات مع وضع صلاحيات. فـ O_CREATE ينشئه إن غاب، و O_WRONLY يفتح للكتابة، و O_APPEND يقفز إلى النهاية قبل كل كتابة. أما O_TRUNC فيُفرِّغ ملفًّا قائمًا بدلًا من ذلك.</span>"
+ },
+ {
+  "en": "5.How do you check whether a file exists / get its size and mode?",
+  "ar": " 5.\n<span>كيف تتحقق من وجود ملف / تحصل على حجمه ووضعه؟</span> "
+ },
+ {
+  "en": "os.Stat returns a FileInfo (Size, Mode, IsDir, ModTime); errors.Is(err, os.ErrNotExist) tells you it's absent",
+  "ar": " <span>يعيد os.Stat قيمة FileInfo (Size، Mode، IsDir، ModTime)؛ و errors.Is(err, os.ErrNotExist) يخبرك أنه غائب</span> "
+ },
+ {
+  "en": "os.Exists(path)",
+  "ar": " <span>os.Exists(path)</span> "
+ },
+ {
+  "en": "There's no way without opening it",
+  "ar": " <span>لا سبيل دون فتحه</span> "
+ },
+ {
+  "en": "filepath.Base reports the size",
+  "ar": " <span>filepath.Base يُبلِغ بالحجم</span> "
+ },
+ {
+  "en": "os.Stat(path) returns an fs.FileInfo with Size(), Mode(), IsDir(), ModTime(). If the file is missing you get an error that errors.Is(err, os.ErrNotExist) matches — the idiomatic existence check.",
+  "ar": "<span>يعيد os.Stat(path) قيمة fs.FileInfo فيها Size() و Mode() و IsDir() و ModTime(). وإن كان الملف مفقودًا تحصل على خطأ تطابقه errors.Is(err, os.ErrNotExist) — فحص الوجود الاصطلاحيّ.</span>"
+ }
 ]

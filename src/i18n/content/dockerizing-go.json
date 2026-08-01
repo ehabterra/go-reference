@@ -1,56 +1,218 @@
 [
-  "<span>📦 تشبيه</span>",
-  "شحن خدمة Go في صورة Linux كاملة كإرسال مفكّ براغي داخل صندوق عُدّة محشوّ داخل حاوية شحن — ثقيل، وبطيء، ومليء بأشياء قد يستخدمها لصّ. أما البناء متعدّد المراحل فيُخرِج المفكّ ويُرسله وحده: الملفّ الثنائيّ السكونيّ الواحد في صندوق شبه فارغ. أصغر إرسالًا، ولا شيء إضافيّ يُسرَق، ويؤدّي مهمةً واحدة بالضبط. والملفّات الثنائية السكونية في Go تجعل هذا التبسيط تافهًا بطريقة قلّ أن تضاهيها لغات أخرى.",
-  "ما هو Docker فعلًا",
-  "<strong>الحاوية (container)</strong> تغلّف تطبيقك مع كل ما يحتاجه للعمل — الملفّ الثنائيّ، والملفّات، وطبقة نظام تشغيل صغرى — في <strong>صورة (image)</strong> واحدة تعمل بشكل متطابق على أي آلة بها وقت تشغيل حاويات. و<strong>Docker</strong> الأداة القياسية لبنائها وتشغيلها؛ تصف الصورة في <strong><code>Dockerfile</code></strong> (وصفة خطوات)، تشغّل <code>docker build</code> لإنتاج الصورة، تدفعها إلى <strong>سجلّ (registry)</strong>، وKubernetes (أو <code>docker run</code>) يجلبها ويشغّلها. جديد عليها؟ فكّر فيها كـ«<code>go build</code> يغلّف أيضًا نظام التشغيل حول ملفّك الثنائيّ». ولتعلّم Docker وKubernetes نفسيهما (وهما موضوعان كاملان خارج هذه الصفحة المركّزة على Go)، انظر وثائق <a href=\"https://docs.docker.com/get-started/\" target=\"_blank\" rel=\"noopener\">Docker</a> و<a href=\"https://kubernetes.io/docs/home/\" target=\"_blank\" rel=\"noopener\">Kubernetes</a> الرسمية.",
-  "البناء متعدّد المراحل",
-  "النمط القياسيّ: ترجِم في مرحلة باني ثقيلة، ثم انسخ الملفّ الثنائيّ وحده إلى صورة نهائية صغرى.",
-  "رتّب <code>COPY go.mod</code>/<code>go mod download</code> <em>قبل</em> <code>COPY . .</code> كي تُخبَّأ تنزيلات الاعتماديات عبر البناءات. وأضِف <code>.dockerignore</code> (<code>.git</code>، <code>*_test.go</code>، الأعمال المحلية) كي يبقى سياق البناء صغيرًا.",
-  "scratch مقابل distroless",
-  "فخّان كلاسيكيّان «يعمل محليًّا، ينكسر في الحاوية» كلاهما من كون scratch فارغًا: <strong>ملفّ مربوط بـ cgo</strong> لن يعمل (اضبط <code>CGO_ENABLED=0</code>)، و<strong>استدعاءات HTTPS تفشل</strong> بأخطاء x509 ما لم تكن شهادات CA حاضرة (distroless يضمّنها؛ ولـ scratch، <code>COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/</code>).",
-  "شاهِده: اقرأ معلومات البناء المُضمَّنة",
-  "تختم Go تلقائيًّا معلومات نظام التحكّم بالإصدارات والوحدة في الملفّ الثنائيّ — قابلة للقراءة وقت التشغيل، مثالية لنقطة <code>/version</code> تُبلِغ بالضبط أي بناء يشغّله pod. هذا يعمل هنا:",
-  "اكشف <code>version</code> على <code>/version</code>، وسِم الصورة بنفس SHA الالتزام (لا تعتمد على <code>:latest</code> في الإنتاج أبدًا)، فيستطيع pod مُسيء التصرّف إخبارك بأي التزام تتراجع إليه بالضبط.",
-  "<span>🐹 الصور الصغيرة مكسب أمان وسرعة</span>",
-  "صورة Go من نوع distroless غالبًا <strong>10–20 ميغابايت</strong> مقابل ~1 غيغابايت لصورة <code>FROM golang</code> ساذجة تشحن السلسلة كلها ومصدرك. الصور الأصغر تُجلَب أسرع (توسّع ونشر أسرع)، ولها مساحة هجوم أصغر بشكل هائل (بلا شِلّ، بلا مدير حِزَم، بلا ثغرات CVE في أدوات لا تستخدمها)، وتقترن بـ <a href=\"/security/supply-chain-security/\">فحص سلسلة التوريد</a> لأثر مُحكَم قابل للتدقيق. والملفّ الثنائيّ السكونيّ هو ما يجعل هذا التبسيط ممكنًا — اتّكئ عليه.",
-  "<span>⚠️ لا شِلّ يعني أنك تنقّح بشكل مختلف</span>",
-  "الوجه الآخر لـ distroless/scratch: لا <code>sh</code>، فـ <code>kubectl exec -it pod -- sh</code> يفشل، ولا تستطيع التجوّل داخل حاوية عاملة. ذلك متعمَّد (ولا يستطيع مهاجم ذلك أيضًا)، لكنه يغيّر سير عملك: نقّح عبر <strong>السجلّات والمقاييس والتتبّعات</strong> (عنقود <a href=\"/cloud/structured-logging-in-prod/\">الرصد</a>)، واستخدم حاويات <code>kubectl debug</code> العابرة لإرفاق صورة عُدّة، وأضِف نقطة <code>/healthz</code>/<code>/debug</code> للتطبيق نفسه. ابنِ الملفّ الثنائيّ كي يشرح نفسه، لأنك لا تستطيع الدخول بشِلّ لتسأل.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/why-cloud-native/\">لماذا Go السحابية الأصلية</a> — لماذا يهمّ الملفّ الثنائيّ السكونيّ هنا.",
-  "<a href=\"/cloud/kubernetes-basics/\">أساسيّات Kubernetes</a> — تشغيل الصورة التي بنيتها للتوّ.",
-  "<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — فحص الصورة وتوقيعها.",
-  "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go (المكتبة القياسية)</a> — رايات البناء والتصريف العابر.",
-  "التالي: تشغيل الصورة في عنقود — <a href=\"/cloud/kubernetes-basics/\">أساسيّات Kubernetes</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تستخدم Dockerfile متعدّد المراحل لخدمة Go؟</span> ",
-  " <span>ابنِ الملفّ الثنائيّ في صورة سلسلة-أدوات-Go كاملة، ثم انسخ الملفّ الثنائيّ وحده إلى صورة تشغيل صغيرة — فلا تحوي الصورة النهائية مترجِمًا أو مصدرًا أو اعتماديات بناء</span> ",
-  " <span>يجعل البناء أسرع فقط</span> ",
-  " <span>مطلوب لتشغيل go build</span> ",
-  " <span>يعمّي الملفّ الثنائيّ</span> ",
-  " <span>البناء متعدّد المراحل يستخدم مرحلة باني ثقيلة (صورة golang بالسلسلة) ومرحلة نهائية صغرى تنسخ الملفّ الثنائيّ المُصرَّف وحده. الصورة المشحونة لا تحوي شيئًا من أدوات البناء أو المصدر — أصغر (عشرات الميغابايت مقابل ~1 غيغابايت)، وأسرع جلبًا، ومساحة هجوم أصغر بكثير.</span> ",
-  " 2.\n<span>ماذا تعطيك صورة أساس 'scratch' أو 'distroless'؟</span> ",
-  " <span>صورة شبه فارغة بلا شِلّ أو مدير حِزَم أو أدوات نظام تشغيل — حجم ومساحة هجوم أدنى، مثالية لملفّ Go ثنائيّ سكونيّ</span> ",
-  " <span>معالج أسرع</span> ",
-  " <span>HTTPS تلقائيّ</span> ",
-  " <span>بيئة Ubuntu كاملة</span> ",
-  " <span>scratch فارغة حرفيًّا؛ وdistroless تضيف فقط شهادات CA وبيانات منطقة زمنية و(اختياريًّا) مستخدمًا غير-root لكن لا تزال بلا شِلّ أو مدير حِزَم. ملفّ Go السكونيّ لا يحتاج شيئًا آخر تقريبًا، فتُنتج هذه الأُسُس صورًا صغيرة بمساحة هجوم صغيرة — ولا-شِلّ يعني أن مهاجمًا حصل على تنفيذ كود لا يستطيع السقوط إلى bash.</span> ",
-  " 3.\n<span>ما الذي يجب أن يتحقّق كي يعمل ملفّ Go الثنائيّ على صورة scratch؟</span> ",
-  " <span>يجب أن يكون مربوطًا سكونيًّا (CGO_ENABLED=0)، ويجب إضافة شهادات CA إن أجرى استدعاءات TLS</span> ",
-  " <span>لا شيء خاصّ؛ أي ملفّ Go ثنائيّ يعمل</span> ",
-  " <span>يجب ترجمته داخل صورة scratch</span> ",
-  " <span>يجب أن يضمّ نسخة من bash</span> ",
-  " <span>scratch بلا libc، فالملفّ الثنائيّ يجب أن يكون سكونيًّا — اضبط CGO_ENABLED=0 (cgo سيربط libc ديناميكيًّا ويفشل). وهي أيضًا بلا حزمة CA، فاستدعاءات HTTPS تفشل بأخطاء x509 ما لم تنسخ /etc/ssl/certs (أو تستخدم distroless التي تضمّنها). هذان الفخّان يفسّران معظم مشاكل 'يعمل محليًّا، ينكسر في scratch'.</span> ",
-  " 4.\n<span>لماذا تشغّل الحاوية كمستخدم غير-root؟</span> ",
-  " <span>أقلّ امتياز — إن اختُرِقت العملية، يحدّ مستخدم غير-root ما يستطيع المهاجم فعله، وكثير من العناقيد ترفض حاويات root</span> ",
-  " <span>حاويات root تعمل أبطأ</span> ",
-  " <span>غير-root مطلوب لفتح المنفذ 80</span> ",
-  " <span>يقلّل حجم الصورة</span> ",
-  " <span>دفاع في العمق: عملية root مُخترَقة تستطيع ضررًا أكبر بكثير (محاولات هروب، الكتابة في أي مكان يُركَّب فيه مجلّد). اضبط USER إلى UID غير-root؛ والعناقيد المُقوّاة تفرض runAsNonRoot وترفض بدء حاويات root. واربط بمنفذ &gt;1024 لأن غير-root لا يستطيع ربط المنافذ المُمتازة (أو استخدم setcap / خدمة تربطه).</span> ",
-  " 5.\n<span>كيف تختم إصدارًا في الصورة للتتبّع؟</span> ",
-  " <span>مرّره وقت البناء بـ -ldflags '-X main.version=...' (أو اقرأه من runtime/debug.ReadBuildInfo / ختم VCS) وسِم الصورة بالقيمة نفسها</span> ",
-  " <span>ثبّت سلسلة إصدار ولا تغيّرها أبدًا</span> ",
-  " <span>الإصدارات لا يمكن تضمينها في ملفّات Go الثنائية</span> ",
-  " <span>استخدم طابع وقت إنشاء الصورة كالمُعرِّف الوحيد</span> ",
-  " <span>ابنِ بـ -ldflags=\"-X main.version=$GIT_SHA\" لخبز متغيّر إصدار، أو اعتمد على ختم VCS التلقائيّ في debug.ReadBuildInfo. اكشفه على نقطة /version وسِم الصورة بالمثل (لا :latest فقط). فيستطيع pod عامل إخبارك بأي التزام هو بالضبط — أساسيّ للتنقيح والتراجع.</span> "
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه</span>"
+ },
+ {
+  "en": "Shipping a Go service in a full Linux image is mailing a screwdriver inside a packed toolbox inside a shipping container — heavy, slow, and full of things a thief could use. A multi-stage build unpacks the screwdriver and mails just that: the single static binary in a near-empty box. Smaller to send, nothing extra to steal, and it does exactly one job. Go’s static binaries make this minimalism trivial in a way few other languages can match.",
+  "ar": "شحن خدمة Go في صورة Linux كاملة كإرسال مفكّ براغي داخل صندوق عُدّة محشوّ داخل حاوية شحن — ثقيل، وبطيء، ومليء بأشياء قد يستخدمها لصّ. أما البناء متعدّد المراحل فيُخرِج المفكّ ويُرسله وحده: الملفّ الثنائيّ السكونيّ الواحد في صندوق شبه فارغ. أصغر إرسالًا، ولا شيء إضافيّ يُسرَق، ويؤدّي مهمةً واحدة بالضبط. والملفّات الثنائية السكونية في Go تجعل هذا التبسيط تافهًا بطريقة قلّ أن تضاهيها لغات أخرى."
+ },
+ {
+  "en": "What Docker actually is",
+  "ar": "ما هو Docker فعلًا"
+ },
+ {
+  "en": "A container packages your application together with everything it needs to run — the binary, files, and a minimal OS userland — into one image that runs identically on any machine with a container runtime. Docker is the standard tool for building and running them; you describe the image in a Dockerfile (a recipe of steps), run docker build to produce the image, push it to a registry, and Kubernetes (or docker run) pulls and runs it. New to it? Think “a go build that also packages the OS around your binary.” To learn Docker and Kubernetes themselves (they’re whole topics beyond this Go-focused page), see the official Docker and Kubernetes docs.",
+  "ar": "<strong>الحاوية (container)</strong> تغلّف تطبيقك مع كل ما يحتاجه للعمل — الملفّ الثنائيّ، والملفّات، وطبقة نظام تشغيل صغرى — في <strong>صورة (image)</strong> واحدة تعمل بشكل متطابق على أي آلة بها وقت تشغيل حاويات. و<strong>Docker</strong> الأداة القياسية لبنائها وتشغيلها؛ تصف الصورة في <strong><code>Dockerfile</code></strong> (وصفة خطوات)، تشغّل <code>docker build</code> لإنتاج الصورة، تدفعها إلى <strong>سجلّ (registry)</strong>، وKubernetes (أو <code>docker run</code>) يجلبها ويشغّلها. جديد عليها؟ فكّر فيها كـ«<code>go build</code> يغلّف أيضًا نظام التشغيل حول ملفّك الثنائيّ». ولتعلّم Docker وKubernetes نفسيهما (وهما موضوعان كاملان خارج هذه الصفحة المركّزة على Go)، انظر وثائق <a href=\"https://docs.docker.com/get-started/\" target=\"_blank\" rel=\"noopener\">Docker</a> و<a href=\"https://kubernetes.io/docs/home/\" target=\"_blank\" rel=\"noopener\">Kubernetes</a> الرسمية."
+ },
+ {
+  "en": "The multi-stage build",
+  "ar": "البناء متعدّد المراحل"
+ },
+ {
+  "en": "The standard pattern: compile in a heavy builder stage, then copy only the binary into a minimal final image.",
+  "ar": "النمط القياسيّ: ترجِم في مرحلة باني ثقيلة، ثم انسخ الملفّ الثنائيّ وحده إلى صورة نهائية صغرى."
+ },
+ {
+  "en": "Order the COPY go.mod/go mod download before COPY . . so dependency downloads cache across builds. Add a .dockerignore (.git, *_test.go, local artifacts) so the build context stays small.",
+  "ar": "رتّب <code>COPY go.mod</code>/<code>go mod download</code> <em>قبل</em> <code>COPY . .</code> كي تُخبَّأ تنزيلات الاعتماديات عبر البناءات. وأضِف <code>.dockerignore</code> (<code>.git</code>، <code>*_test.go</code>، الأعمال المحلية) كي يبقى سياق البناء صغيرًا."
+ },
+ {
+  "en": "scratch vs distroless",
+  "ar": "scratch مقابل distroless"
+ },
+ {
+  "en": "Two classic “works locally, breaks in the container” traps both come from scratch being empty: a cgo-linked binary won’t run (set CGO_ENABLED=0), and HTTPS calls fail with x509 errors unless CA certs are present (distroless includes them; for scratch, COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/).",
+  "ar": "فخّان كلاسيكيّان «يعمل محليًّا، ينكسر في الحاوية» كلاهما من كون scratch فارغًا: <strong>ملفّ مربوط بـ cgo</strong> لن يعمل (اضبط <code>CGO_ENABLED=0</code>)، و<strong>استدعاءات HTTPS تفشل</strong> بأخطاء x509 ما لم تكن شهادات CA حاضرة (distroless يضمّنها؛ ولـ scratch، <code>COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/</code>)."
+ },
+ {
+  "en": "See it: read the embedded build info",
+  "ar": "شاهِده: اقرأ معلومات البناء المُضمَّنة"
+ },
+ {
+  "en": "Go automatically stamps VCS and module info into the binary — readable at runtime, perfect for a /version endpoint that reports exactly which build a pod is running. This runs here:",
+  "ar": "تختم Go تلقائيًّا معلومات نظام التحكّم بالإصدارات والوحدة في الملفّ الثنائيّ — قابلة للقراءة وقت التشغيل، مثالية لنقطة <code>/version</code> تُبلِغ بالضبط أي بناء يشغّله pod. هذا يعمل هنا:"
+ },
+ {
+  "en": "Expose version on /version, tag the image with the same commit SHA (never rely on :latest in production), and a misbehaving pod can tell you exactly which commit to roll back.",
+  "ar": "اكشف <code>version</code> على <code>/version</code>، وسِم الصورة بنفس SHA الالتزام (لا تعتمد على <code>:latest</code> في الإنتاج أبدًا)، فيستطيع pod مُسيء التصرّف إخبارك بأي التزام تتراجع إليه بالضبط."
+ },
+ {
+  "en": "🐹 Small images are a security and speed win",
+  "ar": "<span>🐹 الصور الصغيرة مكسب أمان وسرعة</span>"
+ },
+ {
+  "en": "A distroless Go image is often 10–20 MB versus ~1 GB for a naive FROM golang image that ships the whole toolchain and your source. Smaller images pull faster (quicker scaling and deploys), have a dramatically smaller attack surface (no shell, no package manager, no CVEs in utilities you never use), and pair with supply-chain scanning for a tight, auditable artifact. The static binary is what makes this minimalism possible — lean into it.",
+  "ar": "صورة Go من نوع distroless غالبًا <strong>10–20 ميغابايت</strong> مقابل ~1 غيغابايت لصورة <code>FROM golang</code> ساذجة تشحن السلسلة كلها ومصدرك. الصور الأصغر تُجلَب أسرع (توسّع ونشر أسرع)، ولها مساحة هجوم أصغر بشكل هائل (بلا شِلّ، بلا مدير حِزَم، بلا ثغرات CVE في أدوات لا تستخدمها)، وتقترن بـ <a href=\"/security/supply-chain-security/\">فحص سلسلة التوريد</a> لأثر مُحكَم قابل للتدقيق. والملفّ الثنائيّ السكونيّ هو ما يجعل هذا التبسيط ممكنًا — اتّكئ عليه."
+ },
+ {
+  "en": "⚠️ No shell means you debug differently",
+  "ar": "<span>⚠️ لا شِلّ يعني أنك تنقّح بشكل مختلف</span>"
+ },
+ {
+  "en": "The flip side of distroless/scratch: there’s no sh, so kubectl exec -it pod — sh fails, and you can’t poke around inside a running container. That’s intentional (an attacker can’t either), but it changes your workflow: debug via logs, metrics, and traces (the observability cluster), use kubectl debug ephemeral containers to attach a toolbox image, and add a /healthz//debug endpoint to the app itself. Build the binary so it explains itself, because you can’t shell in to ask.",
+  "ar": "الوجه الآخر لـ distroless/scratch: لا <code>sh</code>، فـ <code>kubectl exec -it pod -- sh</code> يفشل، ولا تستطيع التجوّل داخل حاوية عاملة. ذلك متعمَّد (ولا يستطيع مهاجم ذلك أيضًا)، لكنه يغيّر سير عملك: نقّح عبر <strong>السجلّات والمقاييس والتتبّعات</strong> (عنقود <a href=\"/cloud/structured-logging-in-prod/\">الرصد</a>)، واستخدم حاويات <code>kubectl debug</code> العابرة لإرفاق صورة عُدّة، وأضِف نقطة <code>/healthz</code>/<code>/debug</code> للتطبيق نفسه. ابنِ الملفّ الثنائيّ كي يشرح نفسه، لأنك لا تستطيع الدخول بشِلّ لتسأل."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Why cloud-native Go — why the static binary matters here.",
+  "ar": "<a href=\"/cloud/why-cloud-native/\">لماذا Go السحابية الأصلية</a> — لماذا يهمّ الملفّ الثنائيّ السكونيّ هنا."
+ },
+ {
+  "en": "Kubernetes basics — running the image you just built.",
+  "ar": "<a href=\"/cloud/kubernetes-basics/\">أساسيّات Kubernetes</a> — تشغيل الصورة التي بنيتها للتوّ."
+ },
+ {
+  "en": "Supply-chain security — scanning and signing the image.",
+  "ar": "<a href=\"/security/supply-chain-security/\">أمن سلسلة التوريد</a> — فحص الصورة وتوقيعها."
+ },
+ {
+  "en": "The go toolchain (stdlib) — build flags and cross-compilation.",
+  "ar": "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go (المكتبة القياسية)</a> — رايات البناء والتصريف العابر."
+ },
+ {
+  "en": "Next: running the image in a cluster — Kubernetes basics.",
+  "ar": "التالي: تشغيل الصورة في عنقود — <a href=\"/cloud/kubernetes-basics/\">أساسيّات Kubernetes</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why use a multi-stage Dockerfile for a Go service?",
+  "ar": " 1.\n<span>لماذا تستخدم Dockerfile متعدّد المراحل لخدمة Go؟</span> "
+ },
+ {
+  "en": "Build the binary in a full Go-toolchain image, then COPY just the binary into a tiny runtime image — so the final image has no compiler, source, or build deps",
+  "ar": " <span>ابنِ الملفّ الثنائيّ في صورة سلسلة-أدوات-Go كاملة، ثم انسخ الملفّ الثنائيّ وحده إلى صورة تشغيل صغيرة — فلا تحوي الصورة النهائية مترجِمًا أو مصدرًا أو اعتماديات بناء</span> "
+ },
+ {
+  "en": "It makes the build faster only",
+  "ar": " <span>يجعل البناء أسرع فقط</span> "
+ },
+ {
+  "en": "It is required to run go build",
+  "ar": " <span>مطلوب لتشغيل go build</span> "
+ },
+ {
+  "en": "It encrypts the binary",
+  "ar": " <span>يعمّي الملفّ الثنائيّ</span> "
+ },
+ {
+  "en": "A multi-stage build uses a heavy builder stage (the golang image with the toolchain) and a minimal final stage that COPYs only the compiled binary. The shipped image contains none of the build tooling or source — smaller (tens of MB vs ~1 GB), faster to pull, and a far smaller attack surface.",
+  "ar": " <span>البناء متعدّد المراحل يستخدم مرحلة باني ثقيلة (صورة golang بالسلسلة) ومرحلة نهائية صغرى تنسخ الملفّ الثنائيّ المُصرَّف وحده. الصورة المشحونة لا تحوي شيئًا من أدوات البناء أو المصدر — أصغر (عشرات الميغابايت مقابل ~1 غيغابايت)، وأسرع جلبًا، ومساحة هجوم أصغر بكثير.</span> "
+ },
+ {
+  "en": "2.What does a 'scratch' or 'distroless' base image give you?",
+  "ar": " 2.\n<span>ماذا تعطيك صورة أساس 'scratch' أو 'distroless'؟</span> "
+ },
+ {
+  "en": "A near-empty image with no shell, package manager, or OS utilities — minimal size and attack surface, ideal for a static Go binary",
+  "ar": " <span>صورة شبه فارغة بلا شِلّ أو مدير حِزَم أو أدوات نظام تشغيل — حجم ومساحة هجوم أدنى، مثالية لملفّ Go ثنائيّ سكونيّ</span> "
+ },
+ {
+  "en": "A faster CPU",
+  "ar": " <span>معالج أسرع</span> "
+ },
+ {
+  "en": "Automatic HTTPS",
+  "ar": " <span>HTTPS تلقائيّ</span> "
+ },
+ {
+  "en": "A full Ubuntu environment",
+  "ar": " <span>بيئة Ubuntu كاملة</span> "
+ },
+ {
+  "en": "scratch is literally empty; distroless adds just CA certs, timezone data, and (optionally) a non-root user but still no shell or package manager. A static Go binary needs almost nothing else, so these bases produce tiny images with a tiny attack surface — and no shell means an attacker who gets RCE can't drop into bash.",
+  "ar": " <span>scratch فارغة حرفيًّا؛ وdistroless تضيف فقط شهادات CA وبيانات منطقة زمنية و(اختياريًّا) مستخدمًا غير-root لكن لا تزال بلا شِلّ أو مدير حِزَم. ملفّ Go السكونيّ لا يحتاج شيئًا آخر تقريبًا، فتُنتج هذه الأُسُس صورًا صغيرة بمساحة هجوم صغيرة — ولا-شِلّ يعني أن مهاجمًا حصل على تنفيذ كود لا يستطيع السقوط إلى bash.</span> "
+ },
+ {
+  "en": "3.What must be true for a Go binary to run on a scratch image?",
+  "ar": " 3.\n<span>ما الذي يجب أن يتحقّق كي يعمل ملفّ Go الثنائيّ على صورة scratch؟</span> "
+ },
+ {
+  "en": "It must be statically linked (CGO_ENABLED=0), and you must add CA certificates if it makes TLS calls",
+  "ar": " <span>يجب أن يكون مربوطًا سكونيًّا (CGO_ENABLED=0)، ويجب إضافة شهادات CA إن أجرى استدعاءات TLS</span> "
+ },
+ {
+  "en": "Nothing special; any Go binary works",
+  "ar": " <span>لا شيء خاصّ؛ أي ملفّ Go ثنائيّ يعمل</span> "
+ },
+ {
+  "en": "It must be compiled inside the scratch image",
+  "ar": " <span>يجب ترجمته داخل صورة scratch</span> "
+ },
+ {
+  "en": "It must include a copy of bash",
+  "ar": " <span>يجب أن يضمّ نسخة من bash</span> "
+ },
+ {
+  "en": "scratch has no libc, so the binary must be static — set CGO_ENABLED=0 (cgo would dynamically link libc and fail). It also has no CA bundle, so HTTPS calls fail with x509 errors unless you COPY /etc/ssl/certs (or use distroless, which includes them). Those two gotchas account for most 'works locally, breaks in scratch' issues.",
+  "ar": " <span>scratch بلا libc، فالملفّ الثنائيّ يجب أن يكون سكونيًّا — اضبط CGO_ENABLED=0 (cgo سيربط libc ديناميكيًّا ويفشل). وهي أيضًا بلا حزمة CA، فاستدعاءات HTTPS تفشل بأخطاء x509 ما لم تنسخ /etc/ssl/certs (أو تستخدم distroless التي تضمّنها). هذان الفخّان يفسّران معظم مشاكل 'يعمل محليًّا، ينكسر في scratch'.</span> "
+ },
+ {
+  "en": "4.Why run the container as a non-root user?",
+  "ar": " 4.\n<span>لماذا تشغّل الحاوية كمستخدم غير-root؟</span> "
+ },
+ {
+  "en": "Least privilege — if the process is compromised, a non-root user limits what the attacker can do, and many clusters reject root containers",
+  "ar": " <span>أقلّ امتياز — إن اختُرِقت العملية، يحدّ مستخدم غير-root ما يستطيع المهاجم فعله، وكثير من العناقيد ترفض حاويات root</span> "
+ },
+ {
+  "en": "Root containers run slower",
+  "ar": " <span>حاويات root تعمل أبطأ</span> "
+ },
+ {
+  "en": "Non-root is required to open port 80",
+  "ar": " <span>غير-root مطلوب لفتح المنفذ 80</span> "
+ },
+ {
+  "en": "It reduces image size",
+  "ar": " <span>يقلّل حجم الصورة</span> "
+ },
+ {
+  "en": "Defense in depth: a compromised root process can do far more damage (escape attempts, writing anywhere a volume is mounted). Set USER to a non-root UID; hardened clusters enforce runAsNonRoot and will refuse to start root containers. Bind to a port >1024 since non-root can't bind privileged ports (or use setcap / a service that maps it).",
+  "ar": " <span>دفاع في العمق: عملية root مُخترَقة تستطيع ضررًا أكبر بكثير (محاولات هروب، الكتابة في أي مكان يُركَّب فيه مجلّد). اضبط USER إلى UID غير-root؛ والعناقيد المُقوّاة تفرض runAsNonRoot وترفض بدء حاويات root. واربط بمنفذ &gt;1024 لأن غير-root لا يستطيع ربط المنافذ المُمتازة (أو استخدم setcap / خدمة تربطه).</span> "
+ },
+ {
+  "en": "5.How do you stamp a version into the image for traceability?",
+  "ar": " 5.\n<span>كيف تختم إصدارًا في الصورة للتتبّع؟</span> "
+ },
+ {
+  "en": "Pass it at build time with -ldflags '-X main.version=...' (or read it from runtime/debug.ReadBuildInfo / VCS stamping) and tag the image with the same value",
+  "ar": " <span>مرّره وقت البناء بـ -ldflags '-X main.version=...' (أو اقرأه من runtime/debug.ReadBuildInfo / ختم VCS) وسِم الصورة بالقيمة نفسها</span> "
+ },
+ {
+  "en": "Hardcode a version string and never change it",
+  "ar": " <span>ثبّت سلسلة إصدار ولا تغيّرها أبدًا</span> "
+ },
+ {
+  "en": "Versions can't be embedded in Go binaries",
+  "ar": " <span>الإصدارات لا يمكن تضمينها في ملفّات Go الثنائية</span> "
+ },
+ {
+  "en": "Use the image creation timestamp as the only identifier",
+  "ar": " <span>استخدم طابع وقت إنشاء الصورة كالمُعرِّف الوحيد</span> "
+ },
+ {
+  "en": "Build with -ldflags=\"-X main.version=$GIT_SHA\" to bake a version variable, or rely on Go's automatic VCS stamping in debug.ReadBuildInfo. Expose it on a /version endpoint and tag the image identically (not just :latest). Then a running pod can tell you exactly which commit it is — essential for debugging and rollbacks.",
+  "ar": " <span>ابنِ بـ -ldflags=\"-X main.version=$GIT_SHA\" لخبز متغيّر إصدار، أو اعتمد على ختم VCS التلقائيّ في debug.ReadBuildInfo. اكشفه على نقطة /version وسِم الصورة بالمثل (لا :latest فقط). فيستطيع pod عامل إخبارك بأي التزام هو بالضبط — أساسيّ للتنقيح والتراجع.</span> "
+ }
 ]

@@ -1,62 +1,242 @@
 [
-  "<span>🛡️ تشبيه</span>",
-  "العميل الميداني يريد أداةً تتّسع في جيب واحد، وتعمل في أي بلد، ولا تحتاج بطاريات يصعب إيجادها محليًّا. الملفّ الثنائيّ في Go هو تلك الأداة: ملفّ واحد قائم بذاته، مُصرَّف عابرًا لأي جهاز يهبط عليه، مع «بطاريات» التعمية والشبكات مدمجة. لا تشحن runtime، ولا تبحث عن مكتبات، ولا تصارع جحيم الاعتماديات على هدف مُقلَّم — تنسخ الملفّ فيعمل.",
-  "ما هو هذا المسار — وما ليس هو",
-  "يعلّمك هذا المسار الأمن <strong>بالطريقة التي يجب أن يفهمه بها المدافع</strong>: لإيقاف هجوم عليك أن تعرف كيف يعمل. لذا نغطّي التقنيات الهجومية — الفحص والاستطلاع والـ fuzzing وتحليل الحِزَم — <em>و</em>الهندسة الدفاعية التي تُبطلها — التحقّق من المدخلات والمصادقة والتعمية وأمان سلسلة التوريد.",
-  "كل ما هو هجوميّ هنا مقصور على أنظمة <strong>تملكها أو لديك تصريح باختبارها</strong> (انظر <a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن</a>). الهدف مهارة وفهم، لا ضرر. لن تجد برمجيّات خبيثة مُسلَّحة، ولا أُطر قيادة-وتحكّم، ولا أدوات تهرّب من الكشف — تلك تتجاوز الخطّ من التعلّم إلى إحداث الضرر، وليست ما يجعلك مهندسًا أفضل.",
-  "لماذا كسبت Go سوق أدوات الأمن",
-  "تصفّح أي عُدّة هجومية أو دفاعية حديثة وستجد Go في كل مكان — من ماسحات الشبكة إلى الوكلاء المنهين لـ TLS إلى ماسحات أمن السحابة. أربع خصائص تفسّر ذلك:",
-  "<strong>ملفّات تُسقَط فتعمل.</strong> <code>CGO_ENABLED=0 go build</code> يُنتج ملفًّا واحدًا بلا مفسّر وبلا مكتبات مشتركة. انسخه إلى هدف مختبر، أو حاوية، أو جهاز وثب فيعمل. لا خطوة «ثبّت Python 3.11 و14 حزمة pip».",
-  "<strong>التصريف العابر.</strong> <code>GOOS=windows GOARCH=amd64 go build</code> من جهاز Mac. مهمّة CI واحدة تشحن كل منصّة — لا يُقدَّر بثمن حين يختلف هدفك عن حاسوبك.",
-  "<strong>التزامن للعمل المقيَّد بالإدخال/الإخراج.</strong> الفحص والـ fuzzing يقضيان حياتهما منتظِرَين الشبكة. الـ goroutines مع <a href=\"/patterns/worker-pool/\">مجمع عمال</a> تُبقي آلاف الطلبات في الجوّ برخص، فتكون الإنتاجية مقيَّدة بالشبكة لا بالخيوط.",
-  "<strong>مكتبة قياسية بمستوى أمنيّ.</strong> <code>net</code> (TCP/UDP/DNS)، و<code>crypto/*</code> (التجزئة، AES-GCM، TLS، HMAC، المقارنة بزمن ثابت)، و<code>encoding/*</code> (hex، base64، JSON، ASN.1)، و<code>net/http</code>. معظم الأدوات 90% مكتبة قياسية.",
-  "شاهِده: المكتبة القياسية هي العُدّة",
-  "بلا أي استيراد خارج المكتبة القياسية — بصمة، وMAC مُفتاح، وفحص بزمن ثابت، لبِنات نصف أدوات هذا المسار. هذا يعمل هنا مباشرة:",
-  "ذلك تجزئة، ومصادقة رسالة، ومقارنة آمنة زمنيًّا — ثلاث بدائيّات، وصفر اعتماديات خارجية. <a href=\"/security/hashing-and-passwords/\">صفحات التعمية</a> تتعمّق في كلٍّ منها.",
-  "المقايضات الصادقة",
-  "Go ليست سحرًا. أمران تعرفهما عند الانطلاق:",
-  "<strong>أمان الذاكرة سيف ذو حدّين.</strong> تجاوزات السعة (buffer overflows) والاستخدام-بعد-التحرير التي تقود استغلال C لا توجد في Go الآمنة — مكسب هائل. لكن تلك الذاكرة المُدارة نفسها تجعل <em>محو</em> سرٍّ حتميًّا أصعب؛ فقد ينسخه الـ GC. لمعظم الأدوات ذلك مقبول؛ ولمعالجة المفاتيح عالية الضمان تقلّل عمر السرّ وتُصفّر بايتاته.",
-  "<strong><code>cgo</code> يكسر القوّة الخارقة.</strong> الحِزَم التي تربط C (بعض بنى <code>gopacket</code>، وبرامج تشغيل قواعد بيانات معيّنة) تجلب libc، فلا يبقى الملفّ سكونيًّا ولا يُصرَّف عابرًا بسهولة. أبقِ <code>CGO_ENABLED=0</code> حيث تستطيع، واعرِف متى تحتاج أداة فعلًا مسار C.",
-  "<span>🐹 واقع الاستخدام المزدوج</span>",
-  "كل تقنية في هذا المسار <strong>مزدوجة الاستخدام</strong>: ماسح المنافذ يجد خدماتك المكشوفة <em>وأيضًا</em> أهداف مهاجم؛ والـ fuzzer يقوّي مُحلِّلك <em>ويصطاد</em> أعطالًا في مُحلِّل غيرك. الكود محايد — النيّة والتصريح هما ما يجعله أخلاقيًّا. لهذا يقرن هذا المسار كل فكرة هجومية بدفاعها، ولهذا الصفحة التالية عن قواعد اللعبة، لا عن أداة.",
-  "<span>⚠️ الملفّ الثنائيّ السكونيّ ليس خفيًّا</span>",
-  "يفترض المبتدئون أن ملفّ Go المُصرَّف يخفي ما يفعله. ليس كذلك: السلاسل والرموز وruntime الـ Go كلها قابلة للاسترجاع، ومنتجات الأمن تبصم برمجيّات Go الخبيثة بسهولة. تمنحك Go <em>المحمولية والأمان</em>، لا السرّية. وإن كنت تتعلّم الدفاع، فذلك خبر سار — أدوات Go قابلة للتحليل جدًّا. لا تعامل أبدًا «إنه مُصرَّف» كضابط أمنيّ.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن والاختبار المُصرَّح به</a> — القواعد قبل الأدوات.",
-  "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — البناء السكونيّ، والتصريف العابر، والشحن بمسؤولية.",
-  "<a href=\"/security/hashing-and-passwords/\">التعمية: التجزئة وكلمات المرور</a> — حِزَم crypto/* بتعمّق.",
-  "<a href=\"/systems/why-go-for-systems/\">لماذا Go لبرمجة الأنظمة</a> — القوى الخارقة نفسها، مطبَّقة على نظام التشغيل.",
-  "التالي: الشيء الوحيد الذي يفصل محترِف الأمن عن المجرم — <a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن والاختبار المُصرَّح به</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا الملفّ الثنائيّ السكونيّ الواحد في Go مفيد جدًّا لأدوات الأمن؟</span> ",
-  " <span>يُسقَط على هدف أو جهاز مختبر بلا مفسّر أو اعتماديات فيعمل فورًا — ويُصرَّف عابرًا لأي نظام تشغيل/معمارية من جهاز واحد</span> ",
-  " <span>يستحيل عكس هندسته</span> ",
-  " <span>يعمّي نفسه تلقائيًّا</span> ",
-  " <span>يعمل أسرع من التجميع المكتوب يدويًّا</span> ",
-  " <span>`CGO_ENABLED=0 go build` يُنتج تنفيذيًّا واحدًا قائمًا بذاته؛ واضبط GOOS/GOARCH فتُصرّف عابرًا لـ Linux وWindows وmacOS وamd64/arm64 من مهمّة CI واحدة. تلك المحمولية — انسخ-وشغّل، بلا runtime لتثبيته — هي بالضبط لماذا يلجأ الفريقان الأحمر والأزرق إلى Go.</span> ",
-  " 2.\n<span>أيّ حِزَم المكتبة القياسية تغطّي معظم ما تحتاجه أداة أمن جاهزًا؟</span> ",
-  " <span>net وcrypto/* وencoding/* وnet/http</span> ",
-  " <span>fmt وos فقط</span> ",
-  " <span>لا شيء — Go ليس فيها تعمية في المكتبة القياسية</span> ",
-  " <span>يجب أن تستخدم مكتبات C لكل ذلك</span> ",
-  " <span>تشحن Go الـ TCP/UDP وDNS في net، والتجزئة/AES/TLS/HMAC في crypto/*، وJSON/hex/base64/ASN.1 في encoding/*، وعميل+خادم HTTP كاملًا في net/http. فالماسح أو الـ fuzzer أو خدمة TLS معظمها مكتبة قياسية — والمكتبات الخارجية (gopacket، x/crypto) تسدّ الفجوات.</span> ",
-  " 3.\n<span>لماذا يهمّ التزامن الرخيص لماسح منافذ أو fuzzer ويب؟</span> ",
-  " <span>الـ goroutines تجعل «آلاف الاستطلاعات في الجوّ دفعةً واحدة» في المتناول، فينتهي الفحص المقيَّد بالإدخال/الإخراج سريعًا بلا كلفة خيط-لكل-اتصال</span> ",
-  " <span>تجعل الفحص غير قابل للكشف</span> ",
-  " <span>التزامن يقلّل عدد الحِزَم المُرسَلة</span> ",
-  " <span>يتجاوز الجدران النارية</span> ",
-  " <span>الفحص والـ fuzzing مقيَّدان بالإدخال/الإخراج: معظم الوقت يُنفَق منتظِرًا الشبكة. الـ goroutines + مجمع عمال يُبقيان آلاف الاستطلاعات في الجوّ على حفنة خيوط نظام تشغيل، فتكون الأداة محدودة بعرض النطاق وحدود المعدّل، لا بعبء الخيوط.</span> ",
-  " 4.\n<span>لماذا توجد حزمة `crypto/subtle`؟</span> ",
-  " <span>للعمليّات بزمن ثابت (مثل مقارنة الأسرار) كي لا يتعلّم المهاجمون بيانات من فروق التوقيت</span> ",
-  " <span>لجعل التعمية أضعف قليلًا للتصدير</span> ",
-  " <span>لإخفاء بيانات داخل الصور</span> ",
-  " <span>لتعمية كود Go المصدريّ</span> ",
-  " <span>`subtle.ConstantTimeCompare` يأخذ الوقت نفسه سواء تطابقت البايتات مبكرًا أم متأخرًا، مُبطلًا قنوات التوقيت الجانبية عند فحص الـ MACs أو الرموز أو تجزئات كلمات المرور. واستخدام `==` أو bytes.Equal على سرٍّ قد يسرّب كم بايتًا مُقدَّمًا كان صحيحًا.</span> ",
-  " 5.\n<span>هل جامع مهملات Go مشكلة لبرمجيّات الأمن؟</span> ",
-  " <span>نادرًا — أمان الذاكرة يلغي فئات أخطاء كاملة (تجاوزات السعة، الاستخدام-بعد-التحرير) تبتلي أدوات أمن C، والجامع منخفض زمن الاستجابة</span> ",
-  " <span>نعم، يجعل كل التعمية غير آمنة</span> ",
-  " <span>نعم، الجامع يرسل مفاتيحك إلى Google</span> ",
-  " <span>برامج Go لا تستطيع استخدام الذاكرة إطلاقًا</span> ",
-  " <span>أمان الذاكرة ميزة أمنية: أخطاء التجاوز/الاستخدام-بعد-التحرير التي هي قوت الاستغلال ببساطة غير موجودة في Go الآمنة. والمقايضة أن الأسرار في ذاكرة مُدارة بالـ GC أصعب محوًا حتميًّا — وللحالات الأعلى ضمانًا تثبّتها في شرائح بايت وتُصفّرها، لكن للأغلبية الساحقة من الأدوات يفوز الأمان.</span> "
+ {
+  "en": "🛡️ Analogy",
+  "ar": "<span>🛡️ تشبيه</span>"
+ },
+ {
+  "en": "A field operative wants a tool that fits in one pocket, works in any country, and never needs batteries you can’t find locally. A Go binary is that tool: one self-contained file, cross-compiled for whatever box it lands on, with the crypto and networking “batteries” built in. You don’t ship a runtime, hunt for libraries, or fight dependency hell on a stripped-down target — you copy the file and it runs.",
+  "ar": "العميل الميداني يريد أداةً تتّسع في جيب واحد، وتعمل في أي بلد، ولا تحتاج بطاريات يصعب إيجادها محليًّا. الملفّ الثنائيّ في Go هو تلك الأداة: ملفّ واحد قائم بذاته، مُصرَّف عابرًا لأي جهاز يهبط عليه، مع «بطاريات» التعمية والشبكات مدمجة. لا تشحن runtime، ولا تبحث عن مكتبات، ولا تصارع جحيم الاعتماديات على هدف مُقلَّم — تنسخ الملفّ فيعمل."
+ },
+ {
+  "en": "What this track is — and isn’t",
+  "ar": "ما هو هذا المسار — وما ليس هو"
+ },
+ {
+  "en": "This track teaches security the way a defender must understand it: to stop an attack you have to know how it works. So we cover offensive techniques — scanning, recon, fuzzing, packet analysis — and the defensive engineering that neutralizes them — input validation, authentication, cryptography, supply-chain safety.",
+  "ar": "يعلّمك هذا المسار الأمن <strong>بالطريقة التي يجب أن يفهمه بها المدافع</strong>: لإيقاف هجوم عليك أن تعرف كيف يعمل. لذا نغطّي التقنيات الهجومية — الفحص والاستطلاع والـ fuzzing وتحليل الحِزَم — <em>و</em>الهندسة الدفاعية التي تُبطلها — التحقّق من المدخلات والمصادقة والتعمية وأمان سلسلة التوريد."
+ },
+ {
+  "en": "Everything offensive here is scoped to systems you own or are authorized to test (see the security mindset). The goal is skill and understanding, not harm. You will not find weaponized malware, command-and-control frameworks, or detection-evasion tooling — those cross the line from learning into causing damage, and they aren’t what makes you a better engineer.",
+  "ar": "كل ما هو هجوميّ هنا مقصور على أنظمة <strong>تملكها أو لديك تصريح باختبارها</strong> (انظر <a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن</a>). الهدف مهارة وفهم، لا ضرر. لن تجد برمجيّات خبيثة مُسلَّحة، ولا أُطر قيادة-وتحكّم، ولا أدوات تهرّب من الكشف — تلك تتجاوز الخطّ من التعلّم إلى إحداث الضرر، وليست ما يجعلك مهندسًا أفضل."
+ },
+ {
+  "en": "Why Go won the security-tooling market",
+  "ar": "لماذا كسبت Go سوق أدوات الأمن"
+ },
+ {
+  "en": "Walk through any modern offensive or defensive toolkit and you’ll find Go everywhere — from network scanners to TLS-terminating proxies to cloud security scanners. Four properties explain it:",
+  "ar": "تصفّح أي عُدّة هجومية أو دفاعية حديثة وستجد Go في كل مكان — من ماسحات الشبكة إلى الوكلاء المنهين لـ TLS إلى ماسحات أمن السحابة. أربع خصائص تفسّر ذلك:"
+ },
+ {
+  "en": "Drop-and-run binaries. CGO_ENABLED=0 go build yields one file with no interpreter and no shared libraries. Copy it to a lab target, a container, or a jump box and it runs. There is no “install Python 3.11 and 14 pip packages” step.",
+  "ar": "<strong>ملفّات تُسقَط فتعمل.</strong> <code>CGO_ENABLED=0 go build</code> يُنتج ملفًّا واحدًا بلا مفسّر وبلا مكتبات مشتركة. انسخه إلى هدف مختبر، أو حاوية، أو جهاز وثب فيعمل. لا خطوة «ثبّت Python 3.11 و14 حزمة pip»."
+ },
+ {
+  "en": "Cross-compilation. GOOS=windows GOARCH=amd64 go build from a Mac. One CI job ships every platform — invaluable when your target and your laptop differ.",
+  "ar": "<strong>التصريف العابر.</strong> <code>GOOS=windows GOARCH=amd64 go build</code> من جهاز Mac. مهمّة CI واحدة تشحن كل منصّة — لا يُقدَّر بثمن حين يختلف هدفك عن حاسوبك."
+ },
+ {
+  "en": "Concurrency for I/O-bound work. Scanning and fuzzing spend their lives waiting on the network. Goroutines plus a worker pool keep thousands of requests in flight cheaply, so throughput is bounded by the network, not by threads.",
+  "ar": "<strong>التزامن للعمل المقيَّد بالإدخال/الإخراج.</strong> الفحص والـ fuzzing يقضيان حياتهما منتظِرَين الشبكة. الـ goroutines مع <a href=\"/patterns/worker-pool/\">مجمع عمال</a> تُبقي آلاف الطلبات في الجوّ برخص، فتكون الإنتاجية مقيَّدة بالشبكة لا بالخيوط."
+ },
+ {
+  "en": "A security-grade standard library. net (TCP/UDP/DNS), crypto/* (hashing, AES-GCM, TLS, HMAC, constant-time compare), encoding/* (hex, base64, JSON, ASN.1), and net/http. Most tools are 90% stdlib.",
+  "ar": "<strong>مكتبة قياسية بمستوى أمنيّ.</strong> <code>net</code> (TCP/UDP/DNS)، و<code>crypto/*</code> (التجزئة، AES-GCM، TLS، HMAC، المقارنة بزمن ثابت)، و<code>encoding/*</code> (hex، base64، JSON، ASN.1)، و<code>net/http</code>. معظم الأدوات 90% مكتبة قياسية."
+ },
+ {
+  "en": "See it: the stdlib is the toolkit",
+  "ar": "شاهِده: المكتبة القياسية هي العُدّة"
+ },
+ {
+  "en": "No imports beyond the standard library — a fingerprint, a keyed MAC, and a constant-time check, the building blocks of half the tools in this track. This runs right here:",
+  "ar": "بلا أي استيراد خارج المكتبة القياسية — بصمة، وMAC مُفتاح، وفحص بزمن ثابت، لبِنات نصف أدوات هذا المسار. هذا يعمل هنا مباشرة:"
+ },
+ {
+  "en": "That’s hashing, message authentication, and a timing-safe comparison — three primitives, zero third-party dependencies. The cryptography pages go deep on each.",
+  "ar": "ذلك تجزئة، ومصادقة رسالة، ومقارنة آمنة زمنيًّا — ثلاث بدائيّات، وصفر اعتماديات خارجية. <a href=\"/security/hashing-and-passwords/\">صفحات التعمية</a> تتعمّق في كلٍّ منها."
+ },
+ {
+  "en": "The honest trade-offs",
+  "ar": "المقايضات الصادقة"
+ },
+ {
+  "en": "Go isn’t magic. Two things to know going in:",
+  "ar": "Go ليست سحرًا. أمران تعرفهما عند الانطلاق:"
+ },
+ {
+  "en": "Memory safety cuts both ways. The buffer overflows and use-after-frees that drive C exploitation don’t exist in safe Go — a huge win. But that same managed memory makes it harder to wipe a secret deterministically; the GC may copy it around. For most tooling that’s fine; for high-assurance key handling you minimize a secret’s lifetime and zero its bytes.",
+  "ar": "<strong>أمان الذاكرة سيف ذو حدّين.</strong> تجاوزات السعة (buffer overflows) والاستخدام-بعد-التحرير التي تقود استغلال C لا توجد في Go الآمنة — مكسب هائل. لكن تلك الذاكرة المُدارة نفسها تجعل <em>محو</em> سرٍّ حتميًّا أصعب؛ فقد ينسخه الـ GC. لمعظم الأدوات ذلك مقبول؛ ولمعالجة المفاتيح عالية الضمان تقلّل عمر السرّ وتُصفّر بايتاته."
+ },
+ {
+  "en": "cgo breaks the superpower. Packages that link C (some gopacket builds, certain DB drivers) pull in libc, so the binary is no longer static or trivially cross-compiled. Keep CGO_ENABLED=0 where you can, and know when a tool genuinely needs the C path.",
+  "ar": "<strong><code>cgo</code> يكسر القوّة الخارقة.</strong> الحِزَم التي تربط C (بعض بنى <code>gopacket</code>، وبرامج تشغيل قواعد بيانات معيّنة) تجلب libc، فلا يبقى الملفّ سكونيًّا ولا يُصرَّف عابرًا بسهولة. أبقِ <code>CGO_ENABLED=0</code> حيث تستطيع، واعرِف متى تحتاج أداة فعلًا مسار C."
+ },
+ {
+  "en": "🐹 The dual-use reality",
+  "ar": "<span>🐹 واقع الاستخدام المزدوج</span>"
+ },
+ {
+  "en": "Every technique in this track is dual-use: a port scanner finds your exposed services and an attacker’s targets; a fuzzer hardens your parser and hunts for crashes in someone else’s. The code is neutral — intent and authorization are what make it ethical. That’s why this track pairs every offensive idea with its defense, and why the next page is about the rules of the game, not a tool.",
+  "ar": "كل تقنية في هذا المسار <strong>مزدوجة الاستخدام</strong>: ماسح المنافذ يجد خدماتك المكشوفة <em>وأيضًا</em> أهداف مهاجم؛ والـ fuzzer يقوّي مُحلِّلك <em>ويصطاد</em> أعطالًا في مُحلِّل غيرك. الكود محايد — النيّة والتصريح هما ما يجعله أخلاقيًّا. لهذا يقرن هذا المسار كل فكرة هجومية بدفاعها، ولهذا الصفحة التالية عن قواعد اللعبة، لا عن أداة."
+ },
+ {
+  "en": "⚠️ A static binary is not a stealthy one",
+  "ar": "<span>⚠️ الملفّ الثنائيّ السكونيّ ليس خفيًّا</span>"
+ },
+ {
+  "en": "Beginners assume a compiled Go binary hides what it does. It doesn’t: strings, symbols, and the Go runtime are all recoverable, and security products fingerprint Go malware easily. Go gives you portability and safety, not secrecy. If you’re learning to defend, that’s good news — Go-based tools are quite analyzable. Never treat “it’s compiled” as a security control.",
+  "ar": "يفترض المبتدئون أن ملفّ Go المُصرَّف يخفي ما يفعله. ليس كذلك: السلاسل والرموز وruntime الـ Go كلها قابلة للاسترجاع، ومنتجات الأمن تبصم برمجيّات Go الخبيثة بسهولة. تمنحك Go <em>المحمولية والأمان</em>، لا السرّية. وإن كنت تتعلّم الدفاع، فذلك خبر سار — أدوات Go قابلة للتحليل جدًّا. لا تعامل أبدًا «إنه مُصرَّف» كضابط أمنيّ."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "The security mindset & authorized testing — the rules before the tools.",
+  "ar": "<a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن والاختبار المُصرَّح به</a> — القواعد قبل الأدوات."
+ },
+ {
+  "en": "Building security tools — static builds, cross-compilation, and shipping responsibly.",
+  "ar": "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — البناء السكونيّ، والتصريف العابر، والشحن بمسؤولية."
+ },
+ {
+  "en": "Cryptography: hashing & passwords — the crypto/* packages in depth.",
+  "ar": "<a href=\"/security/hashing-and-passwords/\">التعمية: التجزئة وكلمات المرور</a> — حِزَم crypto/* بتعمّق."
+ },
+ {
+  "en": "Why Go for systems — the same superpowers, applied to the OS.",
+  "ar": "<a href=\"/systems/why-go-for-systems/\">لماذا Go لبرمجة الأنظمة</a> — القوى الخارقة نفسها، مطبَّقة على نظام التشغيل."
+ },
+ {
+  "en": "Next: the one thing that separates a security professional from a criminal — the security mindset & authorized testing.",
+  "ar": "التالي: الشيء الوحيد الذي يفصل محترِف الأمن عن المجرم — <a href=\"/security/security-mindset-and-ethics/\">عقلية الأمن والاختبار المُصرَّح به</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why is a single static Go binary so useful for security tooling?",
+  "ar": " 1.\n<span>لماذا الملفّ الثنائيّ السكونيّ الواحد في Go مفيد جدًّا لأدوات الأمن؟</span> "
+ },
+ {
+  "en": "It drops onto a target or lab box with no interpreter or dependencies and just runs — and cross-compiles to any OS/arch from one machine",
+  "ar": " <span>يُسقَط على هدف أو جهاز مختبر بلا مفسّر أو اعتماديات فيعمل فورًا — ويُصرَّف عابرًا لأي نظام تشغيل/معمارية من جهاز واحد</span> "
+ },
+ {
+  "en": "It is impossible to reverse-engineer",
+  "ar": " <span>يستحيل عكس هندسته</span> "
+ },
+ {
+  "en": "It encrypts itself automatically",
+  "ar": " <span>يعمّي نفسه تلقائيًّا</span> "
+ },
+ {
+  "en": "It runs faster than hand-written assembly",
+  "ar": " <span>يعمل أسرع من التجميع المكتوب يدويًّا</span> "
+ },
+ {
+  "en": "`CGO_ENABLED=0 go build` produces one self-contained executable; set GOOS/GOARCH and you cross-compile for Linux, Windows, macOS, amd64/arm64 from a single CI job. That portability — copy-and-run, no runtime to install — is exactly why red and blue teams reach for Go.",
+  "ar": " <span>`CGO_ENABLED=0 go build` يُنتج تنفيذيًّا واحدًا قائمًا بذاته؛ واضبط GOOS/GOARCH فتُصرّف عابرًا لـ Linux وWindows وmacOS وamd64/arm64 من مهمّة CI واحدة. تلك المحمولية — انسخ-وشغّل، بلا runtime لتثبيته — هي بالضبط لماذا يلجأ الفريقان الأحمر والأزرق إلى Go.</span> "
+ },
+ {
+  "en": "2.Which standard-library packages cover most of what a security tool needs out of the box?",
+  "ar": " 2.\n<span>أيّ حِزَم المكتبة القياسية تغطّي معظم ما تحتاجه أداة أمن جاهزًا؟</span> "
+ },
+ {
+  "en": "net, crypto/*, encoding/*, and net/http",
+  "ar": " <span>net وcrypto/* وencoding/* وnet/http</span> "
+ },
+ {
+  "en": "Only fmt and os",
+  "ar": " <span>fmt وos فقط</span> "
+ },
+ {
+  "en": "None — Go has no crypto in the stdlib",
+  "ar": " <span>لا شيء — Go ليس فيها تعمية في المكتبة القياسية</span> "
+ },
+ {
+  "en": "You must use C libraries for all of it",
+  "ar": " <span>يجب أن تستخدم مكتبات C لكل ذلك</span> "
+ },
+ {
+  "en": "Go ships TCP/UDP and DNS in net, hashing/AES/TLS/HMAC in crypto/*, JSON/hex/base64/ASN.1 in encoding/*, and a full HTTP client+server in net/http. A scanner, a fuzzer, or a TLS service is mostly stdlib — third-party libs (gopacket, x/crypto) fill the gaps.",
+  "ar": " <span>تشحن Go الـ TCP/UDP وDNS في net، والتجزئة/AES/TLS/HMAC في crypto/*، وJSON/hex/base64/ASN.1 في encoding/*، وعميل+خادم HTTP كاملًا في net/http. فالماسح أو الـ fuzzer أو خدمة TLS معظمها مكتبة قياسية — والمكتبات الخارجية (gopacket، x/crypto) تسدّ الفجوات.</span> "
+ },
+ {
+  "en": "3.Why does cheap concurrency matter for a port scanner or web fuzzer?",
+  "ar": " 3.\n<span>لماذا يهمّ التزامن الرخيص لماسح منافذ أو fuzzer ويب؟</span> "
+ },
+ {
+  "en": "Goroutines make 'thousands of probes in flight at once' affordable, so I/O-bound scanning finishes fast without thread-per-connection cost",
+  "ar": " <span>الـ goroutines تجعل «آلاف الاستطلاعات في الجوّ دفعةً واحدة» في المتناول، فينتهي الفحص المقيَّد بالإدخال/الإخراج سريعًا بلا كلفة خيط-لكل-اتصال</span> "
+ },
+ {
+  "en": "It makes the scan undetectable",
+  "ar": " <span>تجعل الفحص غير قابل للكشف</span> "
+ },
+ {
+  "en": "Concurrency reduces the number of packets sent",
+  "ar": " <span>التزامن يقلّل عدد الحِزَم المُرسَلة</span> "
+ },
+ {
+  "en": "It bypasses firewalls",
+  "ar": " <span>يتجاوز الجدران النارية</span> "
+ },
+ {
+  "en": "Scanning and fuzzing are I/O-bound: most time is spent waiting on the network. Goroutines + a worker pool keep thousands of probes in flight on a handful of OS threads, so the tool is limited by bandwidth and rate limits, not by thread overhead.",
+  "ar": " <span>الفحص والـ fuzzing مقيَّدان بالإدخال/الإخراج: معظم الوقت يُنفَق منتظِرًا الشبكة. الـ goroutines + مجمع عمال يُبقيان آلاف الاستطلاعات في الجوّ على حفنة خيوط نظام تشغيل، فتكون الأداة محدودة بعرض النطاق وحدود المعدّل، لا بعبء الخيوط.</span> "
+ },
+ {
+  "en": "4.What does the `crypto/subtle` package exist for?",
+  "ar": " 4.\n<span>لماذا توجد حزمة `crypto/subtle`؟</span> "
+ },
+ {
+  "en": "Constant-time operations (e.g. comparing secrets) so attackers can't learn data from timing differences",
+  "ar": " <span>للعمليّات بزمن ثابت (مثل مقارنة الأسرار) كي لا يتعلّم المهاجمون بيانات من فروق التوقيت</span> "
+ },
+ {
+  "en": "Making encryption subtly weaker for export",
+  "ar": " <span>لجعل التعمية أضعف قليلًا للتصدير</span> "
+ },
+ {
+  "en": "Hiding data inside images",
+  "ar": " <span>لإخفاء بيانات داخل الصور</span> "
+ },
+ {
+  "en": "Obfuscating Go source code",
+  "ar": " <span>لتعمية كود Go المصدريّ</span> "
+ },
+ {
+  "en": "`subtle.ConstantTimeCompare` takes the same time whether bytes match early or late, defeating timing side-channels when checking MACs, tokens, or password hashes. Using `==` or bytes.Equal on a secret can leak how many leading bytes were correct.",
+  "ar": " <span>`subtle.ConstantTimeCompare` يأخذ الوقت نفسه سواء تطابقت البايتات مبكرًا أم متأخرًا، مُبطلًا قنوات التوقيت الجانبية عند فحص الـ MACs أو الرموز أو تجزئات كلمات المرور. واستخدام `==` أو bytes.Equal على سرٍّ قد يسرّب كم بايتًا مُقدَّمًا كان صحيحًا.</span> "
+ },
+ {
+  "en": "5.Is Go's garbage collector a problem for security software?",
+  "ar": " 5.\n<span>هل جامع مهملات Go مشكلة لبرمجيّات الأمن؟</span> "
+ },
+ {
+  "en": "Rarely — memory safety eliminates whole bug classes (buffer overflows, use-after-free) that plague C security tools, and the GC is low-latency",
+  "ar": " <span>نادرًا — أمان الذاكرة يلغي فئات أخطاء كاملة (تجاوزات السعة، الاستخدام-بعد-التحرير) تبتلي أدوات أمن C، والجامع منخفض زمن الاستجابة</span> "
+ },
+ {
+  "en": "Yes, it makes all crypto insecure",
+  "ar": " <span>نعم، يجعل كل التعمية غير آمنة</span> "
+ },
+ {
+  "en": "Yes, the GC sends your keys to Google",
+  "ar": " <span>نعم، الجامع يرسل مفاتيحك إلى Google</span> "
+ },
+ {
+  "en": "Go programs cannot use memory at all",
+  "ar": " <span>برامج Go لا تستطيع استخدام الذاكرة إطلاقًا</span> "
+ },
+ {
+  "en": "Memory safety is a security feature: the overflow/UAF bugs that are the bread and butter of exploitation simply don't exist in safe Go. The trade-off is that secrets in GC'd memory are harder to wipe deterministically — for the highest-assurance cases you pin them in byte slices and zero them, but for the vast majority of tooling, safety wins.",
+  "ar": " <span>أمان الذاكرة ميزة أمنية: أخطاء التجاوز/الاستخدام-بعد-التحرير التي هي قوت الاستغلال ببساطة غير موجودة في Go الآمنة. والمقايضة أن الأسرار في ذاكرة مُدارة بالـ GC أصعب محوًا حتميًّا — وللحالات الأعلى ضمانًا تثبّتها في شرائح بايت وتُصفّرها، لكن للأغلبية الساحقة من الأدوات يفوز الأمان.</span> "
+ }
 ]

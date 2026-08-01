@@ -1,63 +1,246 @@
 [
-  "<span>🏪 تشبيه تقريبي</span>",
-  "خادم HTTP طاولة متجر. و<strong>المُعالِج (handler)</strong> هو الموظّف الذي يخدم زبونًا واحدًا (طلبًا) ويعيد إيصالًا (استجابة). و<strong>الـ mux</strong> هو المُستقبِل الذي يقرأ اللافتة — <code>/orders</code>، <code>/users</code> — ويوجّه كل زبون إلى الموظّف الصحيح. ويوظّف Go موظّفًا جديدًا (goroutine) لكل زبون، فلا يتراكم الطابور أبدًا.",
-  "مُعالِجات حتى الأعماق",
-  "الخادم كله مبنيّ على واجهة واحدة — <code>http.Handler</code> — بدالة واحدة <code>ServeHTTP(w, r)</code>. ويتيح <code>http.HandlerFunc</code> لدالة عادية تحقيقها، ولهذا تستطيع تسليم دالة إلى <code>HandleFunc</code>:",
-  "تشغيل مُعالِج داخل العملية",
-  "لا تحتاج شبكة لاختبار منطق المُعالِج — فـ <code>httptest</code> يقود مُعالِجًا مباشرةً بـ <strong>مُسجِّل (recorder)</strong>. وهذا بالضبط كيف ستختبره وحدويًا، ويعمل في أي مكان (بيئة go.dev المعزولة بلا شبكة حقيقية):",
-  "التوجيه بـ ServeMux",
-  "منذ <strong>Go 1.22</strong>، يطابق <code>http.ServeMux</code> القياسيّ على <strong>الطريقة (method) ونمط المسار</strong> ويدعم <strong>أحرف المسار البدلية</strong> — فالتوجيه الشائع لم يعد يحتاج مُوجِّه طرف ثالث. سجّل <code>\"GET /users/{id}\"</code> واقرأ الحرف البدل بـ <code>r.PathValue(\"id\")</code>:",
-  "قراءة جسم الطلب",
-  "لواجهة JSON، فُكّ الترميز مباشرةً من <code>r.Body</code> بـ <code>json.Decoder</code>، و<strong>افحص الخطأ</strong>، وتحقّق. هذا المُعالِج يردّ حمولة مُفكَّكة كـ JSON — مقودًا داخل العملية بتمرير جسم إلى <code>httptest.NewRequest</code>:",
-  "الـ ResponseWriter، بالترتيب",
-  "اكتب الاستجابة بالتسلسل الصحيح — <strong>الترويسات، ثم الحالة، ثم الجسم</strong>:",
-  "<code>w.Header().Set(...)</code> — اضبط أي ترويسات <em>أولًا</em>.",
-  "<code>w.WriteHeader(code)</code> — أرسل سطر الحالة (اختياريّ؛ يفترض <code>200</code> عند أول <code>Write</code>).",
-  "<code>w.Write(...)</code> / <code>fmt.Fprintf(w, ...)</code> — الجسم.",
-  "بعد كتابة الجسم لا تستطيع تغيير الحالة أو الترويسات — فهي على السلك بالفعل. استعمل <code>http.Error(w, msg, code)</code> لاستجابة خطأ نظيفة.",
-  "خادم إنتاجيّ",
-  "<code>http.ListenAndServe(addr, nil)</code> المجرّد <strong>بلا مُهَل</strong>، فيستطيع عميل بطيء إبقاء اتصال مفتوحًا إلى الأبد (هجوم Slowloris). في الإنتاج، ابنِ <code>http.Server</code> صريحًا:",
-  "أغلِقه بنظافة بـ <code>srv.Shutdown(ctx)</code> — انظر <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>.",
-  "مرجع",
-  "<span>⚠️ المُعالِجات تعمل بتزامن؛ اكتب الترويسات قبل الجسم</span>",
-  "كل طلب يحصل على goroutine خاصّ به، فـ <strong>أي حالة مشتركة يمسّها مُعالِج يجب مزامنتها</strong> (بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو channel) — وسيلتقط <a href=\"/stdlib/race-detector/\">كاشف السباقات</a> الزلّات. وترتيب الكتابة صارم: استدعاء <code>WriteHeader</code> (أو أول <code>Write</code>) يجمّد الحالة والترويسات، فاضبطها أولًا. وامنح الخادم دائمًا مُهَلًا وحُدّ أجسام الطلبات — فالافتراضيات لا تحميك من شيء.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/http-client/\">عميل HTTP</a> — النصف الآخر: إجراء الطلبات.",
-  "<a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة (middleware)</a> — تركيب المُعالِجات مع الاهتمامات الشاملة.",
-  "<a href=\"/web/rest-apis/\">REST APIs</a> — أعراف المُعالِجات لموارد JSON.",
-  "<a href=\"/web/web-security/\">أمان الويب</a> — ترويسات الأمان، وحدود الجسم، والافتراضيات الآمنة.",
-  "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — تصريف الطلبات الجارية عند الخروج.",
-  "التالي: استدعاء خدمات أخرى — <a href=\"/web/http-client/\">عميل HTTP</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو http.Handler؟</span> ",
-  " <span>أي شيء له دالة ServeHTTP(w http.ResponseWriter, r *http.Request)</span> ",
-  " <span>دالة اسمها handler()</span> ",
-  " <span>struct يوفّره net/http</span> ",
-  " <span>goroutine يستمع على منفذ</span> ",
-  "<span>Handler واجهة بدالة واحدة: ServeHTTP(ResponseWriter, *Request). ويكيّف http.HandlerFunc دالة عادية إليها، ولهذا تستطيع تمرير الدوال إلى HandleFunc.</span>",
-  " 2.\n<span>كيف يعالج net/http الطلبات المتزامنة؟</span> ",
-  " <span>يخدم كل طلب في goroutine خاصّ به تلقائيًا</span> ",
-  " <span>تُصفّ الطلبات وتُعالَج واحدًا تلو الآخر</span> ",
-  " <span>عليك بدء goroutine بنفسك في كل مُعالِج</span> ",
-  " <span>يستعمل مجموعة خيوط تضبطها</span> ",
-  "<span>يقبل http.Server.Serve الاتصالات ويشغّل كل مُعالِج طلب في goroutine خاصّ به. فيجب أن تكون المُعالِجات آمنة للاستعمال المتزامن — احرس الحالة المشتركة بـ mutex أو channel.</span>",
-  " 3.\n<span>لماذا تفضّل http.Server مُعدًّا على http.ListenAndServe(addr, nil) في الإنتاج؟</span> ",
-  " <span>ListenAndServe المجرّد بلا مُهَل؛ ويتيح لك http.Server ضبط ReadTimeout/WriteTimeout/IdleTimeout</span> ",
-  " <span>ListenAndServe لا يدعم TLS</span> ",
-  " <span>إنه أبطأ</span> ",
-  " <span>لا فرق</span> ",
-  "<span>الخادم الافتراضيّ بلا مُهَل، فيستطيع عميل بطيء إبقاء اتصال إلى الأبد (Slowloris). ابنِ http.Server بمُهَل صريحة و mux خاصّ بك للنشر الحقيقيّ.</span>",
-  " 4.\n<span>في Go 1.22+، كيف تسجّل مُعالِجًا لطلبات GET على /users/{id} وتقرأ الـ id؟</span> ",
-  " <span>mux.HandleFunc(\"GET /users/{id}\", h)؛ وداخل h، r.PathValue(\"id\")</span> ",
-  " <span>حلّل r.URL.Path بـ strings.Split يدويًا</span> ",
-  " <span>تحتاج مُوجِّه طرف ثالث؛ net/http لا يستطيع معاملات المسار</span> ",
-  " <span>mux.Handle(\"/users/:id\", h)</span> ",
-  "<span>يفهم ServeMux في Go 1.22 سلاسل طريقة+نمط مثل \"GET /users/{id}\" ويكشف الأحرف البدلية عبر r.PathValue(\"id\"). فالمطابقة بالطريقة ومعاملات المسار صارت مُدمَجة — لا حاجة لمُوجِّه خارجيّ للحالات الشائعة.</span>",
-  " 5.\n<span>ما الطريقة الآمنة لفكّ ترميز جسم طلب JSON في مُعالِج؟</span> ",
-  " <span>json.NewDecoder(r.Body).Decode(&amp;v)، افحص الخطأ، ثم تحقّق — وفكّر في MaxBytesReader لتحديد الحجم</span> ",
-  " <span>io.ReadAll ثم ثِق بالبايتات</span> ",
-  " <span>افترض أن الجسم JSON صالح دائمًا</span> ",
-  " <span>اقرأ r.URL.Query() بدلًا منه</span> ",
-  "<span>فُكّ الترميز مباشرةً من r.Body بـ Decoder، افحص الخطأ دائمًا (JSON مشوّه، أنواع خاطئة)، وتحقّق من النتيجة. وغلّف الجسم بـ http.MaxBytesReader لرفض الحمولات الضخمة، واضبط فحص Content-Type للصرامة.</span>"
+ {
+  "en": "🏪 Analogy",
+  "ar": "<span>🏪 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "An HTTP server is a shop counter. A handler is the clerk who serves one customer (request) and hands back a receipt (response). The mux is the greeter who reads the sign — /orders, /users — and points each customer to the right clerk. Go hires a fresh clerk (goroutine) per customer, so the queue never backs up.",
+  "ar": "خادم HTTP طاولة متجر. و<strong>المُعالِج (handler)</strong> هو الموظّف الذي يخدم زبونًا واحدًا (طلبًا) ويعيد إيصالًا (استجابة). و<strong>الـ mux</strong> هو المُستقبِل الذي يقرأ اللافتة — <code>/orders</code>، <code>/users</code> — ويوجّه كل زبون إلى الموظّف الصحيح. ويوظّف Go موظّفًا جديدًا (goroutine) لكل زبون، فلا يتراكم الطابور أبدًا."
+ },
+ {
+  "en": "Handlers all the way down",
+  "ar": "مُعالِجات حتى الأعماق"
+ },
+ {
+  "en": "The whole server is built on one interface — http.Handler — with a single method ServeHTTP(w, r). http.HandlerFunc lets a plain function satisfy it, which is why you can hand a function to HandleFunc:",
+  "ar": "الخادم كله مبنيّ على واجهة واحدة — <code>http.Handler</code> — بدالة واحدة <code>ServeHTTP(w, r)</code>. ويتيح <code>http.HandlerFunc</code> لدالة عادية تحقيقها، ولهذا تستطيع تسليم دالة إلى <code>HandleFunc</code>:"
+ },
+ {
+  "en": "Run a handler in-process",
+  "ar": "تشغيل مُعالِج داخل العملية"
+ },
+ {
+  "en": "You don’t need a network to test handler logic — httptest drives a handler directly with a recorder. This is exactly how you’d unit-test it, and it runs anywhere (the go.dev sandbox has no real network):",
+  "ar": "لا تحتاج شبكة لاختبار منطق المُعالِج — فـ <code>httptest</code> يقود مُعالِجًا مباشرةً بـ <strong>مُسجِّل (recorder)</strong>. وهذا بالضبط كيف ستختبره وحدويًا، ويعمل في أي مكان (بيئة go.dev المعزولة بلا شبكة حقيقية):"
+ },
+ {
+  "en": "Routing with ServeMux",
+  "ar": "التوجيه بـ ServeMux"
+ },
+ {
+  "en": "Since Go 1.22, the standard http.ServeMux matches on method and path pattern and supports path wildcards — so common routing no longer needs a third-party router. Register \"GET /users/{id}\" and read the wildcard with r.PathValue(\"id\"):",
+  "ar": "منذ <strong>Go 1.22</strong>، يطابق <code>http.ServeMux</code> القياسيّ على <strong>الطريقة (method) ونمط المسار</strong> ويدعم <strong>أحرف المسار البدلية</strong> — فالتوجيه الشائع لم يعد يحتاج مُوجِّه طرف ثالث. سجّل <code>\"GET /users/{id}\"</code> واقرأ الحرف البدل بـ <code>r.PathValue(\"id\")</code>:"
+ },
+ {
+  "en": "Reading the request body",
+  "ar": "قراءة جسم الطلب"
+ },
+ {
+  "en": "For a JSON API, decode straight from r.Body with a json.Decoder, check the error, and validate. This handler echoes a decoded payload back as JSON — driven in-process by passing a body to httptest.NewRequest:",
+  "ar": "لواجهة JSON، فُكّ الترميز مباشرةً من <code>r.Body</code> بـ <code>json.Decoder</code>، و<strong>افحص الخطأ</strong>، وتحقّق. هذا المُعالِج يردّ حمولة مُفكَّكة كـ JSON — مقودًا داخل العملية بتمرير جسم إلى <code>httptest.NewRequest</code>:"
+ },
+ {
+  "en": "The ResponseWriter, in order",
+  "ar": "الـ ResponseWriter، بالترتيب"
+ },
+ {
+  "en": "Write the response in the right sequence — headers, then status, then body:",
+  "ar": "اكتب الاستجابة بالتسلسل الصحيح — <strong>الترويسات، ثم الحالة، ثم الجسم</strong>:"
+ },
+ {
+  "en": "w.Header().Set(...) — set any headers first.",
+  "ar": "<code>w.Header().Set(...)</code> — اضبط أي ترويسات <em>أولًا</em>."
+ },
+ {
+  "en": "w.WriteHeader(code) — send the status line (optional; defaults to 200 on first Write).",
+  "ar": "<code>w.WriteHeader(code)</code> — أرسل سطر الحالة (اختياريّ؛ يفترض <code>200</code> عند أول <code>Write</code>)."
+ },
+ {
+  "en": "w.Write(...) / fmt.Fprintf(w, ...) — the body.",
+  "ar": "<code>w.Write(...)</code> / <code>fmt.Fprintf(w, ...)</code> — الجسم."
+ },
+ {
+  "en": "Once you’ve written the body you can’t change the status or headers — they’re already on the wire. Use http.Error(w, msg, code) for a clean error response.",
+  "ar": "بعد كتابة الجسم لا تستطيع تغيير الحالة أو الترويسات — فهي على السلك بالفعل. استعمل <code>http.Error(w, msg, code)</code> لاستجابة خطأ نظيفة."
+ },
+ {
+  "en": "A production server",
+  "ar": "خادم إنتاجيّ"
+ },
+ {
+  "en": "Bare http.ListenAndServe(addr, nil) has no timeouts, so a slow client can hold a connection open forever (the Slowloris attack). In production, build an explicit http.Server:",
+  "ar": "<code>http.ListenAndServe(addr, nil)</code> المجرّد <strong>بلا مُهَل</strong>، فيستطيع عميل بطيء إبقاء اتصال مفتوحًا إلى الأبد (هجوم Slowloris). في الإنتاج، ابنِ <code>http.Server</code> صريحًا:"
+ },
+ {
+  "en": "Shut it down cleanly with srv.Shutdown(ctx) — see graceful shutdown.",
+  "ar": "أغلِقه بنظافة بـ <code>srv.Shutdown(ctx)</code> — انظر <a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a>."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Handlers run concurrently; write headers before the body",
+  "ar": "<span>⚠️ المُعالِجات تعمل بتزامن؛ اكتب الترويسات قبل الجسم</span>"
+ },
+ {
+  "en": "Every request gets its own goroutine, so any shared state a handler touches must be synchronized (a sync.Mutex or a channel) — the race detector will catch slips. The write order is strict: calling WriteHeader (or the first Write) freezes the status and headers, so set them first. And always give the server timeouts and bound request bodies — the defaults protect you from nothing.",
+  "ar": "كل طلب يحصل على goroutine خاصّ به، فـ <strong>أي حالة مشتركة يمسّها مُعالِج يجب مزامنتها</strong> (بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو channel) — وسيلتقط <a href=\"/stdlib/race-detector/\">كاشف السباقات</a> الزلّات. وترتيب الكتابة صارم: استدعاء <code>WriteHeader</code> (أو أول <code>Write</code>) يجمّد الحالة والترويسات، فاضبطها أولًا. وامنح الخادم دائمًا مُهَلًا وحُدّ أجسام الطلبات — فالافتراضيات لا تحميك من شيء."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "HTTP client — the other half: making requests.",
+  "ar": "<a href=\"/web/http-client/\">عميل HTTP</a> — النصف الآخر: إجراء الطلبات."
+ },
+ {
+  "en": "routing & middleware — composing handlers with cross-cutting concerns.",
+  "ar": "<a href=\"/web/routing-and-middleware/\">التوجيه والوسيطة (middleware)</a> — تركيب المُعالِجات مع الاهتمامات الشاملة."
+ },
+ {
+  "en": "REST APIs — handler conventions for JSON resources.",
+  "ar": "<a href=\"/web/rest-apis/\">REST APIs</a> — أعراف المُعالِجات لموارد JSON."
+ },
+ {
+  "en": "web security — security headers, body limits, and safe defaults.",
+  "ar": "<a href=\"/web/web-security/\">أمان الويب</a> — ترويسات الأمان، وحدود الجسم، والافتراضيات الآمنة."
+ },
+ {
+  "en": "graceful shutdown — draining in-flight requests on exit.",
+  "ar": "<a href=\"/web/graceful-shutdown/\">الإغلاق السلس</a> — تصريف الطلبات الجارية عند الخروج."
+ },
+ {
+  "en": "Next: calling other services — the HTTP client.",
+  "ar": "التالي: استدعاء خدمات أخرى — <a href=\"/web/http-client/\">عميل HTTP</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is an http.Handler?",
+  "ar": " 1.\n<span>ما هو http.Handler؟</span> "
+ },
+ {
+  "en": "Anything with a ServeHTTP(w http.ResponseWriter, r *http.Request) method",
+  "ar": " <span>أي شيء له دالة ServeHTTP(w http.ResponseWriter, r *http.Request)</span> "
+ },
+ {
+  "en": "A function named handler()",
+  "ar": " <span>دالة اسمها handler()</span> "
+ },
+ {
+  "en": "A struct provided by net/http",
+  "ar": " <span>struct يوفّره net/http</span> "
+ },
+ {
+  "en": "A goroutine that listens on a port",
+  "ar": " <span>goroutine يستمع على منفذ</span> "
+ },
+ {
+  "en": "Handler is a one-method interface: ServeHTTP(ResponseWriter, *Request). http.HandlerFunc adapts a plain func to it, which is why you can pass functions to HandleFunc.",
+  "ar": "<span>Handler واجهة بدالة واحدة: ServeHTTP(ResponseWriter, *Request). ويكيّف http.HandlerFunc دالة عادية إليها، ولهذا تستطيع تمرير الدوال إلى HandleFunc.</span>"
+ },
+ {
+  "en": "2.How does net/http handle concurrent requests?",
+  "ar": " 2.\n<span>كيف يعالج net/http الطلبات المتزامنة؟</span> "
+ },
+ {
+  "en": "It serves each request in its own goroutine automatically",
+  "ar": " <span>يخدم كل طلب في goroutine خاصّ به تلقائيًا</span> "
+ },
+ {
+  "en": "Requests are queued and handled one at a time",
+  "ar": " <span>تُصفّ الطلبات وتُعالَج واحدًا تلو الآخر</span> "
+ },
+ {
+  "en": "You must start a goroutine yourself in each handler",
+  "ar": " <span>عليك بدء goroutine بنفسك في كل مُعالِج</span> "
+ },
+ {
+  "en": "It uses a thread pool you configure",
+  "ar": " <span>يستعمل مجموعة خيوط تضبطها</span> "
+ },
+ {
+  "en": "http.Server.Serve accepts connections and runs every request handler in its own goroutine. So handlers must be safe for concurrent use — guard shared state with a mutex or a channel.",
+  "ar": "<span>يقبل http.Server.Serve الاتصالات ويشغّل كل مُعالِج طلب في goroutine خاصّ به. فيجب أن تكون المُعالِجات آمنة للاستعمال المتزامن — احرس الحالة المشتركة بـ mutex أو channel.</span>"
+ },
+ {
+  "en": "3.Why prefer a configured http.Server over http.ListenAndServe(addr, nil) in production?",
+  "ar": " 3.\n<span>لماذا تفضّل http.Server مُعدًّا على http.ListenAndServe(addr, nil) في الإنتاج؟</span> "
+ },
+ {
+  "en": "Bare ListenAndServe has no timeouts; an http.Server lets you set ReadTimeout/WriteTimeout/IdleTimeout",
+  "ar": " <span>ListenAndServe المجرّد بلا مُهَل؛ ويتيح لك http.Server ضبط ReadTimeout/WriteTimeout/IdleTimeout</span> "
+ },
+ {
+  "en": "ListenAndServe doesn't support TLS",
+  "ar": " <span>ListenAndServe لا يدعم TLS</span> "
+ },
+ {
+  "en": "It's slower",
+  "ar": " <span>إنه أبطأ</span> "
+ },
+ {
+  "en": "There's no difference",
+  "ar": " <span>لا فرق</span> "
+ },
+ {
+  "en": "The default server has no timeouts, so a slow client can hold a connection forever (Slowloris). Construct an http.Server with explicit timeouts and your own mux for real deployments.",
+  "ar": "<span>الخادم الافتراضيّ بلا مُهَل، فيستطيع عميل بطيء إبقاء اتصال إلى الأبد (Slowloris). ابنِ http.Server بمُهَل صريحة و mux خاصّ بك للنشر الحقيقيّ.</span>"
+ },
+ {
+  "en": "4.In Go 1.22+, how do you register a handler for GET requests to /users/{id} and read the id?",
+  "ar": " 4.\n<span>في Go 1.22+، كيف تسجّل مُعالِجًا لطلبات GET على /users/{id} وتقرأ الـ id؟</span> "
+ },
+ {
+  "en": "mux.HandleFunc(\"GET /users/{id}\", h); inside h, r.PathValue(\"id\")",
+  "ar": " <span>mux.HandleFunc(\"GET /users/{id}\", h)؛ وداخل h، r.PathValue(\"id\")</span> "
+ },
+ {
+  "en": "Parse r.URL.Path with strings.Split manually",
+  "ar": " <span>حلّل r.URL.Path بـ strings.Split يدويًا</span> "
+ },
+ {
+  "en": "You need a third-party router; net/http can't do path params",
+  "ar": " <span>تحتاج مُوجِّه طرف ثالث؛ net/http لا يستطيع معاملات المسار</span> "
+ },
+ {
+  "en": "mux.Handle(\"/users/:id\", h)",
+  "ar": " <span>mux.Handle(\"/users/:id\", h)</span> "
+ },
+ {
+  "en": "Go 1.22's ServeMux understands method+pattern strings like \"GET /users/{id}\" and exposes wildcards via r.PathValue(\"id\"). Method-based matching and path parameters are now built in — no external router needed for common cases.",
+  "ar": "<span>يفهم ServeMux في Go 1.22 سلاسل طريقة+نمط مثل \"GET /users/{id}\" ويكشف الأحرف البدلية عبر r.PathValue(\"id\"). فالمطابقة بالطريقة ومعاملات المسار صارت مُدمَجة — لا حاجة لمُوجِّه خارجيّ للحالات الشائعة.</span>"
+ },
+ {
+  "en": "5.What's the safe way to decode a JSON request body in a handler?",
+  "ar": " 5.\n<span>ما الطريقة الآمنة لفكّ ترميز جسم طلب JSON في مُعالِج؟</span> "
+ },
+ {
+  "en": "json.NewDecoder(r.Body).Decode(&v), check the error, then validate — and consider MaxBytesReader to cap the size",
+  "ar": " <span>json.NewDecoder(r.Body).Decode(&amp;v)، افحص الخطأ، ثم تحقّق — وفكّر في MaxBytesReader لتحديد الحجم</span> "
+ },
+ {
+  "en": "io.ReadAll then trust the bytes",
+  "ar": " <span>io.ReadAll ثم ثِق بالبايتات</span> "
+ },
+ {
+  "en": "Assume the body is always valid JSON",
+  "ar": " <span>افترض أن الجسم JSON صالح دائمًا</span> "
+ },
+ {
+  "en": "Read r.URL.Query() instead",
+  "ar": " <span>اقرأ r.URL.Query() بدلًا منه</span> "
+ },
+ {
+  "en": "Decode straight from r.Body with a Decoder, always check the error (malformed JSON, wrong types), and validate the result. Wrap the body in http.MaxBytesReader to reject oversized payloads, and set a Content-Type check for strictness.",
+  "ar": "<span>فُكّ الترميز مباشرةً من r.Body بـ Decoder، افحص الخطأ دائمًا (JSON مشوّه، أنواع خاطئة)، وتحقّق من النتيجة. وغلّف الجسم بـ http.MaxBytesReader لرفض الحمولات الضخمة، واضبط فحص Content-Type للصرامة.</span>"
+ }
 ]

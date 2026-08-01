@@ -1,62 +1,242 @@
 [
-  "<span>🗺️ تشبيه</span>",
-  "قبل اقتحام مبنى ستدرس الخريطة: كم مدخلًا، وأين رصيف التحميل، وأيّ ملحق هو القديم غير المحروس. وDNS <em>هو</em> تلك الخريطة لهدف. اسم نطاق واحد يتمدّد إلى خوادم بريد، ومضيف API، وصندوق <code>staging.</code> منسيّ، وبوّابة <code>vpn.</code> — كلٌّ باب لتجربته. ومعظم الخريطة عامّ، فترسمها دون أن تطرق أبدًا.",
-  "DNS خريطة عامّة للهدف",
-  "كل نوع سجلّ يخبرك بشيء:",
-  "<strong>A / AAAA</strong> — أسماء المضيفين إلى عناوين IPv4/IPv6. المضيفون أنفسهم.",
-  "<strong>MX</strong> — خوادم البريد (وغالبًا مزوّد البريد المُستخدَم).",
-  "<strong>NS</strong> — خوادم الأسماء المُخوَّلة (وهل DNS مُستضاف ذاتيًّا أم خارجيًّا).",
-  "<strong>TXT</strong> — SPF وDKIM ورموز التحقّق من النطاق — وأحيانًا تفاصيل داخلية مسرَّبة.",
-  "<strong>CNAME</strong> — أسماء بديلة تكشف مزوّدي السحابة وبائعي SaaS (<code>*.cloudfront.net</code>، <code>*.azurewebsites.net</code>).",
-  "في Go، حزمة <code>net</code> تحلّ كل هذه. عمليّات البحث تحتاج شبكة حقيقية، فهي مُسيَّجة، لكن الواجهة صغيرة:",
-  "التخمين العنيف للنطاقات الفرعية",
-  "المضيفون غير المرتبطين من أي مكان — <code>dev</code>، <code>staging</code>، <code>admin</code>، <code>vpn</code>، <code>git</code> — يُوجَدون بـ <strong>التخمين العنيف</strong>: ألحِق كل كلمة في قائمة كلمات بالنطاق واحتفظ بالأسماء التي تُحَلّ. إنه إدخال/إخراج محض، فهو مهمّة متزامنة نموذجية.",
-  "شاهِده: محرّك التعداد",
-  "هذا يشغّل الخطّ الكامل — توليد المرشّحين، ومجمع مُحلِّلات مقيَّد، وترشيح wildcard، ومُخرَج مُرتَّب — مقابل منطقة DNS <em>مُحاكاة</em> كي يعمل دون اتصال. بدّل <code>resolve</code> بـ <code>net.LookupHost</code> فيصير حقيقيًّا:",
-  "في أداة حقيقية، حُلّ أيضًا اسمًا عشوائيًّا كـ <code>zzqx9.example.com</code> أولًا؛ إن حُلّ فثمّة <strong>wildcard</strong> ويجب أن ترشّح المرشّحين الذين يعيدون الـ IP نفسه، وإلا صار كل تخمين إيجابيًّا كاذبًا.",
-  "نقل المناطق: تعداد على الوضع السهل",
-  "خادم أسماء مُساء ضبطه يجيب نقل مناطق <strong>AXFR</strong> لأي أحد يسلّمك المنطقة كاملةً في طلب واحد — بلا تخمين. إنه اكتشاف كلاسيكيّ. المكتبة القياسية لا تفعل AXFR، فتستخدم الأدوات <code>github.com/miekg/dns</code>:",
-  "إن نجح هذا ضد هدف، فهو سوء ضبط قابل للإبلاغ: خادم الأسماء يسرّب جرد مضيفيه الكامل.",
-  "<span>🐹 استطلاع دون لمس الهدف</span>",
-  "أهدأ تعداد لا يستعلم خوادم الهدف إطلاقًا. <strong>سجلّات شفافية الشهادات</strong> (crt.sh) تنشر كل شهادة TLS صدرت يومًا — فكل اسم مضيف وضعته مؤسسة خلف HTTPS سجلّ عامّ. <strong>قواعد DNS السلبية</strong> ومحرّكات البحث تضيف المزيد. أداة استطلاع شاملة تجمع سجلّات CT + مصادر سلبية + جولة تخمين عنيف، مزيلةً التكرار. وللمدافع، الدرس مُقلِق: إصدار شهادة لـ <code>secret-admin.example.com</code> ينشر ذلك الاسم للعالم.",
-  "<span>⚠️ التخمين العنيف صاخب ومُعرَّض لـ wildcard</span>",
-  "فخّان. أولًا، تخمين عنيف سريع يرسل آلاف الاستعلامات لمُحلِّل — يُحدَّد بمعدّل بسهولة، وصاخب بما يكفي لتنبيه مدافع؛ كبحه وفضّل المصادر السلبية أولًا. ثانيًا، <strong>wildcard DNS</strong> يجعل الأدوات الساذجة تُبلِغ عن آلاف النطاقات الفرعية الوهمية. افعل دائمًا فحص wildcard بالاسم العشوائيّ قبل الوثوق بالنتائج، وإلا امتلأ تقريرك بمضيفين غير موجودين.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — ماذا تفعل بالمضيفين الذين تكتشفهم.",
-  "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — بصم خدمات الويب على تلك المضيفين.",
-  "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — مجمع المُحلِّلات هو الهيكل نفسه.",
-  "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — لماذا تجعل شفافية الشهادات أسماء المضيفين عامّة.",
-  "التالي: سبر خدمات الويب التي تكشفها تلك المضيفين — <a href=\"/security/http-recon/\">استطلاع HTTP</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا يكون تعداد DNS عادةً الخطوة الأولى للاستطلاع؟</span> ",
-  " <span>يرسم مضيفي الهدف ونطاقاته الفرعية وخدماته — موسّعًا نطاقًا واحدًا إلى قائمة أشياء للتحقيق — غالبًا دون لمس الهدف مباشرةً</span> ",
-  " <span>يعطيك شِلّ (shell) فورًا</span> ",
-  " <span>إنه الطريقة الوحيدة لإيجاد IP موقع</span> ",
-  " <span>سجلّات DNS تحوي كلمات مرور المستخدمين</span> ",
-  " <span>DNS يحوّل 'example.com' إلى خريطة: سجلّات A/AAAA (مضيفون)، وMX (بريد)، وTXT (SPF/DKIM وأحيانًا معلومات مسرَّبة)، وNS (خوادم أسماء)، ونطاقات فرعية قابلة للاكتشاف (dev، staging، vpn، admin). كثير منها يأتي من مُحلِّلات عامّة وسجلّات شفافية الشهادات، فتعرف مساحة الهجوم قبل إرسال حزمة واحدة إلى خوادم الهدف.</span> ",
-  " 2.\n<span>ما هو التخمين العنيف للنطاقات الفرعية في DNS؟</span> ",
-  " <span>تجربة أسماء مرشَّحة كثيرة (dev.example.com، vpn.example.com، …) من قائمة كلمات والاحتفاظ بالتي تُحَلّ</span> ",
-  " <span>تخمين كلمة مرور مدير خادم DNS</span> ",
-  " <span>إغراق المُحلِّل بالاستعلامات لتعطيله</span> ",
-  " <span>فكّ تعمية ردود DNS</span> ",
-  " <span>تُلحِق كل كلمة في قائمة بنطاق الهدف وتحلّها؛ الأسماء التي تعيد سجلّات موجودة. إنه مقيَّد بالإدخال/الإخراج ومتوازٍ بامتياز — مهمّة goroutine + مجمع عمال مثالية. وسجلّات شفافية الشهادات وDNS السلبيّ يجدان غالبًا أكثر، دون استعلام الهدف إطلاقًا.</span> ",
-  " 3.\n<span>خادم أسماء يسمح بنقل منطقة AXFR لأي أحد. لماذا ذلك خطير؟</span> ",
-  " <span>AXFR يُفرِغ المنطقة كاملةً — كل سجلّ دفعةً واحدة — مُسلِّمًا المهاجم خريطة المضيفين الكاملة بدل إجباره على تخمين الأسماء</span> ",
-  " <span>يتيح للمهاجم تغيير سجلّات DNS</span> ",
-  " <span>يكشف كلمة مرور root للخادم</span> ",
-  " <span>ليس خطيرًا؛ AXFR مُعمّى</span> ",
-  " <span>نقل المنطقة (AXFR) مُعدّ للنسخ المتماثل بين خوادم مُخوَّلة. إن أجاب خادم أسماء AXFR لعملاء غير موثوقين، استطاع أي أحد تنزيل كل سجلّ في المنطقة — بما فيها أسماء المضيفين الداخلية — محوّلًا التعداد من تخمين إلى طلب واحد. والإصلاح حصر AXFR في الخوادم الثانوية المعروفة.</span> ",
-  " 4.\n<span>ما هو سجلّ wildcard في DNS، ولماذا يُعقّد التخمين العنيف؟</span> ",
-  " <span>سجلّ *.example.com يجعل كل نطاق فرعيّ يُحَلّ، فيُبلِغ المُخمِّن الساذج عن آلاف الإيجابيات الكاذبة</span> ",
-  " <span>يحجب كل عمليّات بحث النطاقات الفرعية</span> ",
-  " <span>يعمّي أسماء النطاقات الفرعية</span> ",
-  " <span>إنه سجلّ لا يُحَلّ أبدًا</span> ",
-  " <span>مع wildcard، أي‑شيء.example.com يُحَلّ إلى الـ IP نفسه — فيُخمّن مُخمِّنك مضيفين غير موجودين. والتخفيف القياسيّ هو حلّ اسم عشوائيّ غير موجود قطعًا أولًا؛ إن حُلّ فثمّة wildcard، فترشّح أي مرشّح يعيد الجواب نفسه.</span> ",
-  " 5.\n<span>كيف تحدّ ممّا يكشفه DNS عن بنيتك التحتية؟</span> ",
-  " <span>احصر نقل المناطق، افصل DNS الداخليّ عن الخارجيّ، تجنّب أسماء المضيفين الوصفية، ولا تسرّب تفاصيل في سجلّات TXT</span> ",
-  " <span>أطفئ DNS كليًّا</span> ",
-  " <span>استخدم اسم نطاق طويلًا جدًّا</span> ",
-  " <span>اعتمد على المُسجِّل لإخفاء كل شيء</span> ",
-  " <span>لا تستطيع إخفاء السجلّات العامّة، لكن يمكنك تقليل الخريطة: أحكِم AXFR، استخدم DNS بأفق منقسم كي لا تكون الأسماء الداخلية قابلة للحلّ عالميًّا، تجنّب أسماء كـ jenkins-prod-admin، وأبقِ الأسرار خارج سجلّات TXT. وتذكّر أن سجلّات شفافية الشهادات تنشر كل اسم مضيف TLS تُصدِره، فنظافة التسمية تهمّ هناك أيضًا.</span> "
+ {
+  "en": "🗺️ Analogy",
+  "ar": "<span>🗺️ تشبيه</span>"
+ },
+ {
+  "en": "Before breaking into a building you’d study the map: how many entrances, where the loading dock is, which annex is the old unguarded one. DNS is that map for a target. One domain name expands into mail servers, an API host, a forgotten staging. box, a vpn. gateway — each a door to try. And most of the map is public, so you can draw it without ever knocking.",
+  "ar": "قبل اقتحام مبنى ستدرس الخريطة: كم مدخلًا، وأين رصيف التحميل، وأيّ ملحق هو القديم غير المحروس. وDNS <em>هو</em> تلك الخريطة لهدف. اسم نطاق واحد يتمدّد إلى خوادم بريد، ومضيف API، وصندوق <code>staging.</code> منسيّ، وبوّابة <code>vpn.</code> — كلٌّ باب لتجربته. ومعظم الخريطة عامّ، فترسمها دون أن تطرق أبدًا."
+ },
+ {
+  "en": "DNS is a public map of the target",
+  "ar": "DNS خريطة عامّة للهدف"
+ },
+ {
+  "en": "Every record type tells you something:",
+  "ar": "كل نوع سجلّ يخبرك بشيء:"
+ },
+ {
+  "en": "A / AAAA — hostnames to IPv4/IPv6 addresses. The hosts themselves.",
+  "ar": "<strong>A / AAAA</strong> — أسماء المضيفين إلى عناوين IPv4/IPv6. المضيفون أنفسهم."
+ },
+ {
+  "en": "MX — mail servers (and often the email provider in use).",
+  "ar": "<strong>MX</strong> — خوادم البريد (وغالبًا مزوّد البريد المُستخدَم)."
+ },
+ {
+  "en": "NS — the authoritative nameservers (and whether DNS is self-hosted or outsourced).",
+  "ar": "<strong>NS</strong> — خوادم الأسماء المُخوَّلة (وهل DNS مُستضاف ذاتيًّا أم خارجيًّا)."
+ },
+ {
+  "en": "TXT — SPF, DKIM, domain-verification tokens — and occasionally leaked internal details.",
+  "ar": "<strong>TXT</strong> — SPF وDKIM ورموز التحقّق من النطاق — وأحيانًا تفاصيل داخلية مسرَّبة."
+ },
+ {
+  "en": "CNAME — aliases that reveal cloud providers and SaaS vendors (*.cloudfront.net, *.azurewebsites.net).",
+  "ar": "<strong>CNAME</strong> — أسماء بديلة تكشف مزوّدي السحابة وبائعي SaaS (<code>*.cloudfront.net</code>، <code>*.azurewebsites.net</code>)."
+ },
+ {
+  "en": "In Go, the net package resolves all of these. The lookups need a real network, so they’re fenced, but the API is tiny:",
+  "ar": "في Go، حزمة <code>net</code> تحلّ كل هذه. عمليّات البحث تحتاج شبكة حقيقية، فهي مُسيَّجة، لكن الواجهة صغيرة:"
+ },
+ {
+  "en": "Subdomain brute-forcing",
+  "ar": "التخمين العنيف للنطاقات الفرعية"
+ },
+ {
+  "en": "The hosts that aren’t linked from anywhere — dev, staging, admin, vpn, git — are found by brute-forcing: prepend each word in a wordlist to the domain and keep the names that resolve. It’s pure I/O, so it’s a textbook concurrent job.",
+  "ar": "المضيفون غير المرتبطين من أي مكان — <code>dev</code>، <code>staging</code>، <code>admin</code>، <code>vpn</code>، <code>git</code> — يُوجَدون بـ <strong>التخمين العنيف</strong>: ألحِق كل كلمة في قائمة كلمات بالنطاق واحتفظ بالأسماء التي تُحَلّ. إنه إدخال/إخراج محض، فهو مهمّة متزامنة نموذجية."
+ },
+ {
+  "en": "See it: the enumeration engine",
+  "ar": "شاهِده: محرّك التعداد"
+ },
+ {
+  "en": "This runs the full pipeline — candidate generation, a bounded resolver pool, wildcard filtering, sorted output — against a simulated DNS zone so it works offline. Swap resolve for net.LookupHost and it’s real:",
+  "ar": "هذا يشغّل الخطّ الكامل — توليد المرشّحين، ومجمع مُحلِّلات مقيَّد، وترشيح wildcard، ومُخرَج مُرتَّب — مقابل منطقة DNS <em>مُحاكاة</em> كي يعمل دون اتصال. بدّل <code>resolve</code> بـ <code>net.LookupHost</code> فيصير حقيقيًّا:"
+ },
+ {
+  "en": "In a real tool, also resolve a random name like zzqx9.example.com first; if it resolves, a wildcard is present and you must filter candidates returning that same IP, or every guess becomes a false positive.",
+  "ar": "في أداة حقيقية، حُلّ أيضًا اسمًا عشوائيًّا كـ <code>zzqx9.example.com</code> أولًا؛ إن حُلّ فثمّة <strong>wildcard</strong> ويجب أن ترشّح المرشّحين الذين يعيدون الـ IP نفسه، وإلا صار كل تخمين إيجابيًّا كاذبًا."
+ },
+ {
+  "en": "Zone transfers: enumeration on easy mode",
+  "ar": "نقل المناطق: تعداد على الوضع السهل"
+ },
+ {
+  "en": "A misconfigured nameserver that answers AXFR zone transfers to anyone hands you the entire zone in one request — no guessing. It’s a classic finding. The stdlib doesn’t do AXFR, so tools use github.com/miekg/dns:",
+  "ar": "خادم أسماء مُساء ضبطه يجيب نقل مناطق <strong>AXFR</strong> لأي أحد يسلّمك المنطقة كاملةً في طلب واحد — بلا تخمين. إنه اكتشاف كلاسيكيّ. المكتبة القياسية لا تفعل AXFR، فتستخدم الأدوات <code>github.com/miekg/dns</code>:"
+ },
+ {
+  "en": "If this works against a target, it’s a reportable misconfiguration: the nameserver is leaking its complete host inventory.",
+  "ar": "إن نجح هذا ضد هدف، فهو سوء ضبط قابل للإبلاغ: خادم الأسماء يسرّب جرد مضيفيه الكامل."
+ },
+ {
+  "en": "🐹 Recon without touching the target",
+  "ar": "<span>🐹 استطلاع دون لمس الهدف</span>"
+ },
+ {
+  "en": "The quietest enumeration never queries the target’s servers at all. Certificate-transparency logs (crt.sh) publish every TLS certificate ever issued — so every hostname an org has put behind HTTPS is public record. Passive DNS databases and search engines add more. A thorough recon tool combines CT logs + passive sources + a brute-force pass, deduping the results. For a defender, the lesson is sobering: issuing a cert for secret-admin.example.com publishes that name to the world.",
+  "ar": "أهدأ تعداد لا يستعلم خوادم الهدف إطلاقًا. <strong>سجلّات شفافية الشهادات</strong> (crt.sh) تنشر كل شهادة TLS صدرت يومًا — فكل اسم مضيف وضعته مؤسسة خلف HTTPS سجلّ عامّ. <strong>قواعد DNS السلبية</strong> ومحرّكات البحث تضيف المزيد. أداة استطلاع شاملة تجمع سجلّات CT + مصادر سلبية + جولة تخمين عنيف، مزيلةً التكرار. وللمدافع، الدرس مُقلِق: إصدار شهادة لـ <code>secret-admin.example.com</code> ينشر ذلك الاسم للعالم."
+ },
+ {
+  "en": "⚠️ Brute-forcing is noisy and wildcard-prone",
+  "ar": "<span>⚠️ التخمين العنيف صاخب ومُعرَّض لـ wildcard</span>"
+ },
+ {
+  "en": "Two traps. First, a fast brute-force sends thousands of queries to a resolver — easily rate-limited, and noisy enough to alert a defender; throttle it and prefer passive sources first. Second, wildcard DNS makes naive tools report thousands of phantom subdomains. Always do the random-name wildcard check before trusting results, or your report will be full of hosts that don’t exist.",
+  "ar": "فخّان. أولًا، تخمين عنيف سريع يرسل آلاف الاستعلامات لمُحلِّل — يُحدَّد بمعدّل بسهولة، وصاخب بما يكفي لتنبيه مدافع؛ كبحه وفضّل المصادر السلبية أولًا. ثانيًا، <strong>wildcard DNS</strong> يجعل الأدوات الساذجة تُبلِغ عن آلاف النطاقات الفرعية الوهمية. افعل دائمًا فحص wildcard بالاسم العشوائيّ قبل الوثوق بالنتائج، وإلا امتلأ تقريرك بمضيفين غير موجودين."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Port scanning — what to do with the hosts you discover.",
+  "ar": "<a href=\"/security/port-scanning/\">فحص المنافذ</a> — ماذا تفعل بالمضيفين الذين تكتشفهم."
+ },
+ {
+  "en": "HTTP recon — fingerprinting the web services on those hosts.",
+  "ar": "<a href=\"/security/http-recon/\">استطلاع HTTP</a> — بصم خدمات الويب على تلك المضيفين."
+ },
+ {
+  "en": "Building security tools — the resolver pool is the same skeleton.",
+  "ar": "<a href=\"/security/building-security-tools/\">بناء أدوات الأمن</a> — مجمع المُحلِّلات هو الهيكل نفسه."
+ },
+ {
+  "en": "TLS & PKI — why certificate transparency makes hostnames public.",
+  "ar": "<a href=\"/security/tls-and-pki/\">TLS والبنية التحتية للمفاتيح</a> — لماذا تجعل شفافية الشهادات أسماء المضيفين عامّة."
+ },
+ {
+  "en": "Next: probing the web services those hosts expose — HTTP recon.",
+  "ar": "التالي: سبر خدمات الويب التي تكشفها تلك المضيفين — <a href=\"/security/http-recon/\">استطلاع HTTP</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why is DNS enumeration usually the first step of reconnaissance?",
+  "ar": " 1.\n<span>لماذا يكون تعداد DNS عادةً الخطوة الأولى للاستطلاع؟</span> "
+ },
+ {
+  "en": "It maps a target's hosts, subdomains, and services — expanding one domain into a list of things to investigate — often without touching the target directly",
+  "ar": " <span>يرسم مضيفي الهدف ونطاقاته الفرعية وخدماته — موسّعًا نطاقًا واحدًا إلى قائمة أشياء للتحقيق — غالبًا دون لمس الهدف مباشرةً</span> "
+ },
+ {
+  "en": "It immediately gives you a shell",
+  "ar": " <span>يعطيك شِلّ (shell) فورًا</span> "
+ },
+ {
+  "en": "It is the only way to find a website's IP",
+  "ar": " <span>إنه الطريقة الوحيدة لإيجاد IP موقع</span> "
+ },
+ {
+  "en": "DNS records contain user passwords",
+  "ar": " <span>سجلّات DNS تحوي كلمات مرور المستخدمين</span> "
+ },
+ {
+  "en": "DNS turns 'example.com' into a map: A/AAAA records (hosts), MX (mail), TXT (SPF/DKIM and sometimes leaked info), NS (nameservers), and discoverable subdomains (dev, staging, vpn, admin). Much of it comes from public resolvers and certificate-transparency logs, so you learn the attack surface before sending a single packet to the target's own servers.",
+  "ar": " <span>DNS يحوّل 'example.com' إلى خريطة: سجلّات A/AAAA (مضيفون)، وMX (بريد)، وTXT (SPF/DKIM وأحيانًا معلومات مسرَّبة)، وNS (خوادم أسماء)، ونطاقات فرعية قابلة للاكتشاف (dev، staging، vpn، admin). كثير منها يأتي من مُحلِّلات عامّة وسجلّات شفافية الشهادات، فتعرف مساحة الهجوم قبل إرسال حزمة واحدة إلى خوادم الهدف.</span> "
+ },
+ {
+  "en": "2.What is DNS subdomain brute-forcing?",
+  "ar": " 2.\n<span>ما هو التخمين العنيف للنطاقات الفرعية في DNS؟</span> "
+ },
+ {
+  "en": "Trying many candidate names (dev.example.com, vpn.example.com, …) from a wordlist and keeping the ones that resolve",
+  "ar": " <span>تجربة أسماء مرشَّحة كثيرة (dev.example.com، vpn.example.com، …) من قائمة كلمات والاحتفاظ بالتي تُحَلّ</span> "
+ },
+ {
+  "en": "Guessing the DNS server's admin password",
+  "ar": " <span>تخمين كلمة مرور مدير خادم DNS</span> "
+ },
+ {
+  "en": "Flooding the resolver with queries to crash it",
+  "ar": " <span>إغراق المُحلِّل بالاستعلامات لتعطيله</span> "
+ },
+ {
+  "en": "Decrypting the DNS responses",
+  "ar": " <span>فكّ تعمية ردود DNS</span> "
+ },
+ {
+  "en": "You prepend each word in a wordlist to the target domain and resolve it; names that return records exist. It's I/O-bound and embarrassingly parallel — a perfect goroutine + worker-pool job. Certificate-transparency logs and passive DNS often find even more, without querying the target at all.",
+  "ar": " <span>تُلحِق كل كلمة في قائمة بنطاق الهدف وتحلّها؛ الأسماء التي تعيد سجلّات موجودة. إنه مقيَّد بالإدخال/الإخراج ومتوازٍ بامتياز — مهمّة goroutine + مجمع عمال مثالية. وسجلّات شفافية الشهادات وDNS السلبيّ يجدان غالبًا أكثر، دون استعلام الهدف إطلاقًا.</span> "
+ },
+ {
+  "en": "3.A nameserver allows an AXFR zone transfer to anyone. Why is that dangerous?",
+  "ar": " 3.\n<span>خادم أسماء يسمح بنقل منطقة AXFR لأي أحد. لماذا ذلك خطير؟</span> "
+ },
+ {
+  "en": "AXFR dumps the entire zone — every record at once — handing an attacker the complete host map instead of making them guess names",
+  "ar": " <span>AXFR يُفرِغ المنطقة كاملةً — كل سجلّ دفعةً واحدة — مُسلِّمًا المهاجم خريطة المضيفين الكاملة بدل إجباره على تخمين الأسماء</span> "
+ },
+ {
+  "en": "It lets the attacker change DNS records",
+  "ar": " <span>يتيح للمهاجم تغيير سجلّات DNS</span> "
+ },
+ {
+  "en": "It exposes the server's root password",
+  "ar": " <span>يكشف كلمة مرور root للخادم</span> "
+ },
+ {
+  "en": "It is not dangerous; AXFR is encrypted",
+  "ar": " <span>ليس خطيرًا؛ AXFR مُعمّى</span> "
+ },
+ {
+  "en": "A zone transfer (AXFR) is meant for replication between authoritative servers. If a nameserver answers AXFR for untrusted clients, anyone can download every record in the zone — internal hostnames included — turning enumeration from guesswork into a single request. The fix is to restrict AXFR to known secondary servers.",
+  "ar": " <span>نقل المنطقة (AXFR) مُعدّ للنسخ المتماثل بين خوادم مُخوَّلة. إن أجاب خادم أسماء AXFR لعملاء غير موثوقين، استطاع أي أحد تنزيل كل سجلّ في المنطقة — بما فيها أسماء المضيفين الداخلية — محوّلًا التعداد من تخمين إلى طلب واحد. والإصلاح حصر AXFR في الخوادم الثانوية المعروفة.</span> "
+ },
+ {
+  "en": "4.What is a wildcard DNS record, and why does it complicate brute-forcing?",
+  "ar": " 4.\n<span>ما هو سجلّ wildcard في DNS، ولماذا يُعقّد التخمين العنيف؟</span> "
+ },
+ {
+  "en": "A *.example.com record makes EVERY subdomain resolve, so a naive brute-forcer reports thousands of false positives",
+  "ar": " <span>سجلّ *.example.com يجعل كل نطاق فرعيّ يُحَلّ، فيُبلِغ المُخمِّن الساذج عن آلاف الإيجابيات الكاذبة</span> "
+ },
+ {
+  "en": "It blocks all subdomain lookups",
+  "ar": " <span>يحجب كل عمليّات بحث النطاقات الفرعية</span> "
+ },
+ {
+  "en": "It encrypts subdomain names",
+  "ar": " <span>يعمّي أسماء النطاقات الفرعية</span> "
+ },
+ {
+  "en": "It is a record that never resolves",
+  "ar": " <span>إنه سجلّ لا يُحَلّ أبدًا</span> "
+ },
+ {
+  "en": "With a wildcard, anything.example.com resolves to the same IP — so your brute-forcer 'finds' nonexistent hosts. The standard mitigation is to first resolve a random, definitely-nonexistent name; if it resolves, a wildcard is present, and you filter out any candidate returning that same answer.",
+  "ar": " <span>مع wildcard، أي‑شيء.example.com يُحَلّ إلى الـ IP نفسه — فيُخمّن مُخمِّنك مضيفين غير موجودين. والتخفيف القياسيّ هو حلّ اسم عشوائيّ غير موجود قطعًا أولًا؛ إن حُلّ فثمّة wildcard، فترشّح أي مرشّح يعيد الجواب نفسه.</span> "
+ },
+ {
+  "en": "5.How do you limit what DNS reveals about your infrastructure?",
+  "ar": " 5.\n<span>كيف تحدّ ممّا يكشفه DNS عن بنيتك التحتية؟</span> "
+ },
+ {
+  "en": "Restrict zone transfers, split internal vs external DNS, avoid descriptive hostnames, and don't leak details in TXT records",
+  "ar": " <span>احصر نقل المناطق، افصل DNS الداخليّ عن الخارجيّ، تجنّب أسماء المضيفين الوصفية، ولا تسرّب تفاصيل في سجلّات TXT</span> "
+ },
+ {
+  "en": "Turn off DNS entirely",
+  "ar": " <span>أطفئ DNS كليًّا</span> "
+ },
+ {
+  "en": "Use a very long domain name",
+  "ar": " <span>استخدم اسم نطاق طويلًا جدًّا</span> "
+ },
+ {
+  "en": "Rely on the registrar to hide everything",
+  "ar": " <span>اعتمد على المُسجِّل لإخفاء كل شيء</span> "
+ },
+ {
+  "en": "You can't hide public records, but you can limit the map: lock down AXFR, use split-horizon DNS so internal names aren't world-resolvable, avoid hostnames like jenkins-prod-admin, and keep secrets out of TXT records. Remember certificate-transparency logs publish every TLS hostname you issue, so naming hygiene matters there too.",
+  "ar": " <span>لا تستطيع إخفاء السجلّات العامّة، لكن يمكنك تقليل الخريطة: أحكِم AXFR، استخدم DNS بأفق منقسم كي لا تكون الأسماء الداخلية قابلة للحلّ عالميًّا، تجنّب أسماء كـ jenkins-prod-admin، وأبقِ الأسرار خارج سجلّات TXT. وتذكّر أن سجلّات شفافية الشهادات تنشر كل اسم مضيف TLS تُصدِره، فنظافة التسمية تهمّ هناك أيضًا.</span> "
+ }
 ]

@@ -1,107 +1,422 @@
 [
-  "<span>🏢 تشبيه</span>",
-  "الـ <strong>package</strong> غرفة: كل ما في داخلها يتشارك الفضاء بحرية، لكن لا يُرى من الممرّ إلا ما تضعه عند الباب — أي اسم بحرف كبير (Capitalized). أما الـ <strong>module</strong> فهو المبنى بأكمله: له عنوان (مسار الـ module)، ومخطّط يسرد المباني الأخرى التي يعتمد عليها وبأي إصدارات (<code>go.mod</code>)، وجَردٌ موقَّع ومقاوم للعبث لتلك المباني (<code>go.sum</code>). تمنحك الـ packages <em>التغليف (encapsulation)</em>؛ وتمنحك الـ modules <em>إدارة اعتماديات مُصدَّرة بإصدارات</em>. إنهما طبقتان مختلفتان، وستستخدم كلتيهما في كل مشروع.",
-  "نموذج ذهني: طبقتان",
-  "تنظيم الكود في Go له وحدتان بالضبط، والإبقاء عليهما منفصلتين يحلّ معظم الالتباس:",
-  "الـ <strong>package</strong> وحدة <em>تجميع وتغليف (compilation and encapsulation)</em>. وهي مجلّد واحد من ملفات <code>.go</code> تتشارك مجال أسماء (namespace). والرؤية (مُصدَّر exported أم لا) محسوبة على مستوى الـ package.",
-  "الـ <strong>module</strong> وحدة <em>إصدار وتوزيع (versioning and distribution)</em>. وهي شجرة من الـ packages تُطلَق معًا تحت مسار واحد، مع ملف <code>go.mod</code> واحد عند جذرها.",
-  "البرنامج الصغير هو module واحد يحتوي package واحدة (<code>main</code>). والنظام الكبير هو module واحد يحتوي عشرات الـ packages. والمكتبة التي تعتمد عليها هي module <em>آخر</em>، مثبَّت عند إصدار محدّد في ملف <code>go.mod</code> الخاص بك. الربط في وقت التجميع (imports وexports و<code>init</code>) هو طبقة الـ package؛ أما سلسلة التوريد (<code>go get</code> و<code>go.sum</code> واختيار الإصدار) فهي طبقة الـ module.",
-  "جملة package وقاعدة المجلّد الواحد",
-  "كل ملف <code>.go</code> يفتتح بجملة <code>package</code>، و<strong>كل الملفات في مجلّد واحد تنتمي إلى الـ package نفسها</strong> — والمترجم (compiler) يفرض ذلك. وغالبًا ما يتطابق اسم المجلّد واسم الـ package، لكن جملة <code>package</code> هي المرجع الفصل؛ فمسار الـ import يُبنى من المجلّد، بينما الاسم الذي <em>تكتبه</em> لاستخدام الـ package يأتي من الجملة.",
-  "الاستثناء الوحيد: قد يحوي المجلّد أيضًا <code>package store_test</code> (وهي <em>package اختبار خارجية</em>) إلى جانب <code>package store</code>، تُستخدَم لاختبار الـ API المُصدَّر فقط. وعدا ذلك، فإن اسمَي package مختلفَين في مجلّد واحد خطأٌ في التجميع.",
-  "مُصدَّر مقابل غير مُصدَّر (exported vs unexported): تغليف بحسب حالة الحرف",
-  "تُحدَّد الرؤية بحسب <strong>حالة الحرف الأول</strong> — لا توجد كلمة مفتاحية <code>public</code>/<code>private</code>:",
-  "تنطبق القاعدة على <strong>كل</strong> مُعرِّف بصورة مستقلة — الأنواع، والدوال، والـ methods، والثوابت، و<em>حقول الـ struct الفردية</em>. فقد يكون لـ struct مُصدَّر حقولٌ غير مُصدَّرة (وهذا شائع جدًا: <code>Buffer</code> يمكنك تمريره دون أن تعبث بمكوّناته الداخلية)، وقد يكون لنوع غير مُصدَّر methods مُصدَّرة. هذا التحكّم على مستوى الحقل هو كامل آلية التغليف في Go: أبقِ سطحًا صغيرًا بأحرف كبيرة (Capitalized)، وأبقِ المساعِدات والثوابت الضمنية بأحرف صغيرة. لا يوجد friend، ولا protected، ولا «خاص بالـ module لكن عام في الـ package» — فقط «الـ package نفسها ترى كل شيء؛ والمستوردون يرون ذوات الأحرف الكبيرة».",
-  "الـ imports: المسارات والأشكال الأربعة",
-  "تستحضر package أخرى عبر <strong>مسار الـ import</strong> الخاص بها (وهو نصّ string)، ثم تشير إلى أسمائها المُصدَّرة عبر <em>اسم</em> الـ package:",
-  "مسار الـ import يحدّد <em>أين</em> يقع الكود؛ واسم الـ package (من جملة <code>package</code> الخاصة به) هو <em>ما تكتبه</em>. وهما عادةً يتطابقان مع العنصر الأخير من المسار، لكن ليس دائمًا (<code>gopkg.in/yaml.v3</code> يُستورَد لكنه يُستخدَم باسم <code>yaml</code>). ولـ Go أربعة أشكال للـ import:",
-  "شكل الـ <strong>alias</strong> يحلّ تعارض packageين بالاسم نفسه (<code>crypto/rand</code> و<code>math/rand</code>) أو يختصر اسمًا طويلًا فحسب. والـ <strong>blank import</strong> أساسي واصطلاحي: فعادةً يكون الـ import غير المستخدَم <em>خطأ تجميع</em>، لذا يقول <code>_</code> للمترجم «نفّذ دالة <code>init()</code> لهذه الـ package من أجل آثارها الجانبية في التسجيل — لن أسمّي أي شيء فيها». هكذا تسجّل نفسَها مشغّلات <code>database/sql</code>، ومفكّكات صيغ الصور، و<code>net/http/pprof</code>:",
-  "الـ <strong>dot import</strong> ينسخ المُعرِّفات المُصدَّرة لـ package إلى نطاق ملفّك حتى تتمكّن من كتابة <code>Println</code> بدلًا من <code>fmt.Println</code>. وهو <strong>غير محبَّذ</strong> — فهو يُخفي مصدر الأسماء وقد يحدث تعارض — ولا يبقى إلا في بعض الـ DSLs الخاصة بالاختبار. تجنّبه في الكود العادي.",
-  "init() وترتيب التهيئة",
-  "قد تُعرِّف الـ package <strong>واحدة أو أكثر</strong> من دوال <code>init()</code> (موزّعة على أيٍّ من ملفاتها). وهي لا تأخذ وسائط، ولا تُعيد شيئًا، ولا يمكن استدعاؤها أو الإشارة إليها من كودك، وتُنفَّذ <strong>تلقائيًا</strong> عند بدء التشغيل. والترتيب الكامل دقيق ويستحق الحفظ:",
-  "تُهيَّأ كل <strong>package مستورَدة</strong> أولًا، بطريقة العمق أولًا (depth-first)، كلٌّ منها مرة واحدة بالضبط (فتكون كل اعتمادياتك جاهزة قبل أن تعمل أنت).",
-  "<strong>متغيّرات مستوى الـ package</strong> تُهيَّأ تاليًا، بـ <em>ترتيب الاعتمادية</em>: فإن كان <code>var a = b + 1</code> و<code>b</code> متغيّر package آخر، يُهيَّأ <code>b</code> أولًا بصرف النظر عن ترتيب المصدر. والمتغيّرات المستقلة تتبع ترتيب التصريح.",
-  "تُنفَّذ كل دوال <strong><code>init()</code></strong>، بالترتيب الذي تُقدَّم به الملفات إلى المترجم (وهو عمليًا الترتيب الأبجدي باسم الملف في <code>go build</code>)، وبترتيب التصريح داخل الملف الواحد.",
-  "وأخيرًا <strong><code>main</code></strong> (فقط في <code>package main</code>).",
-  "استخدم <code>init()</code> بحذر — للتسجيل (نمط الـ blank-import) أو للتحقّق من إعداد يجب أن يصحّ قبل أن يعمل أي شيء. والإفراط فيه يُنشئ سحرًا خفيًّا معتمدًا على الترتيب عند بدء التشغيل يصعب اختباره. فضّل المُنشئات الصريحة التي تستدعيها من <code>main</code> متى أمكن.",
-  "تذوّق قابل للتشغيل: ترتيب init",
-  "هذه الـ <code>package main</code> الواحدة تجعل الترتيب مرئيًا. مُهيِّئ متغيّر مستوى الـ package يعمل أولًا (فيطبع <code>1</code>)، ثم <code>init()</code> (<code>2</code>)، ثم <code>main</code> (<code>3</code> و<code>4</code>)، بصورة حتمية:",
-  "الخرج مرتَّب <code>1 → 2 → 3 → 4</code>: مُهيِّئ المتغيّر، ثم <code>init()</code>، ثم <code>main</code>. وداخل <code>package main</code>، يكون كلٌّ من <code>Greeting</code> (بأسلوب مُصدَّر) و<code>shout</code> (غير مُصدَّر) قابلًا للوصول؛ أما <em>عبر</em> الـ packages فلا يكون متاحًا إلا <code>Greeting</code>.",
-  "تعليقات التوثيق (doc comments) وgo doc",
-  "التعليق الذي يقع مباشرةً فوق تصريح — دون سطر فارغ بينهما — هو <strong>تعليق التوثيق (doc comment)</strong> الخاص به، تُظهره أداة <code>go doc</code> وموقع pkg.go.dev. واصطلاحًا يبدأ باسم المُعرِّف ليُقرأ كجملة:",
-  "وعندئذٍ يمكن لأي أحد قراءة الـ API دون فتح المصدر:",
-  "لا يظهر في الوثائق المعروضة إلا المُعرِّفات <strong>المُصدَّرة</strong>، وهذا سبب آخر لأهمية حدّ التصدير: فهو أيضًا حدّ توثيقك.",
-  "الـ Modules: go.mod وgo.sum والإصدارات",
-  "الـ <strong>module</strong> شجرة من الـ packages مُصدَّرة معًا بإصدار واحد، تتجذّر عند ملف <code>go.mod</code>. ومسار الـ module هو بادئة الـ import لكل package يحتويها الـ module:",
-  "يُصرِّح ملف <code>go.mod</code> بمسار الـ module، وإصدار اللغة، والاعتماديات:",
-  "<strong><code>module</code></strong> يحدّد بادئة مسار الـ import. فالـ package في <code>./store</code> يُستورَد باسم <code>example.com/app/store</code>.",
-  "<strong><code>go</code></strong> يُصرِّح بالحد الأدنى لإصدار اللغة — وهو يحكم أي ميزات لغوية وميزات المكتبة القياسية (stdlib) يمكنك استخدامها وكيف تتصرّف سلسلة الأدوات (toolchain).",
-  "<strong><code>require</code></strong> يثبّت كل اعتمادية عند إصدار محدّد. و<code>// indirect</code> يؤشّر على اعتمادية لا تستوردها مباشرةً لكن يحتاجها شيء تتطلّبه أنت.",
-  "تُنشئه وتصونه بسلسلة الأدوات (toolchain) لا يدويًا:",
-  "go.sum: ضمّنه في الـ commit",
-  "إلى جانب <code>go.mod</code> يوجد <strong><code>go.sum</code></strong> — قائمة بمجاميع تحقّق تعمية (checksums) لكل إصدار module (ولكل <code>go.mod</code>) في رسم بناء مشروعك:",
-  "في كل عملية بناء تُعيد سلسلة الأدوات حساب هاش كل module مُنزَّل و<strong>تفشل إن لم يتطابق الهاش</strong> — فلا يمكن لاعتمادية معبوث بها أو مُستبدَلة أن تتسلّل. <strong>ضمّن <code>go.sum</code> في نظام التحكّم بالإصدارات</strong> (فهو ليس ملف تثبيت إصدارات — تلك مهمة <code>go.mod</code> — بل هو ضمان سلامة). وهما معًا يجعلان عمليات البناء قابلة لإعادة الإنتاج <em>وقابلة للتحقّق</em>.",
-  "الإصدار الدلالي (semantic versioning) وقاعدة v2+",
-  "تستخدم الاعتماديات <strong>الإصدار الدلالي (semantic versioning)</strong>: <code>vMAJOR.MINOR.PATCH</code>. فزيادة MAJOR تشير إلى تغيير كاسر، وMINOR يضيف ميزات بتوافقية، وPATCH يصلح العلل. وتبني Go فوق ذلك قاعدةً غير معتادة لكنها قوية — <strong>الإصدار الدلالي للاستيراد (Semantic Import Versioning)</strong>:",
-  "في <strong>v2 وما فوق</strong>، يصبح الإصدار الرئيسي جزءًا من مسار الـ module: <code>example.com/lib/v2</code> و<code>example.com/lib/v3</code>.",
-  "ولأن v1 وv2 لهما عندئذٍ <em>مسارا import مختلفان</em>، يمكن لعملية بناء واحدة أن تحتوي <strong>كليهما في آن واحد</strong> — فاعتمادية عميقة على <code>lib/v1</code> واستخدامك أنت لـ <code>lib/v3</code> يتعايشان دون تعارض. (v0 وv1 يتشاركان المسار المجرّد، إذ لا يحمل v0 أي وعد توافقية.) هذه هي الآلية التي تجعل ترقيات الإصدار الرئيسي غير كارثية للمنظومة بأسرها.",
-  "اختيار الإصدار الأدنى (minimal version selection) (باختصار)",
-  "حين يتطلّب عدة modules في رسمك كلٌّ منها إصدارًا مختلفًا للاعتمادية نفسها، لا تختار Go الأحدث المتاح — بل تستخدم <strong>اختيار الإصدار الأدنى (Minimal Version Selection, MVS)</strong>: فتختار <em>أعلى إصدار يطلبه أي متطلّب صراحةً</em>، ولا أعلى منه. فإن احتاج A إلى <code>lib v1.2.0</code> واحتاج B إلى <code>lib v1.4.0</code>، تحصل على <code>v1.4.0</code> — الحد الأدنى الذي يُرضي الجميع. ولذلك تكون عمليات البناء قابلة لإعادة الإنتاج دون ملف تثبيت: فلا شيء ينزلق بصمت إلى إصدار أحدث لمجرّد ظهوره. ولا تُرقّي إلا حين تطلب صراحةً إصدارًا أعلى بـ <code>go get</code>. انظر <a href=\"/stdlib/modules/\">/stdlib/modules/</a> للخوارزمية الكاملة والأدوات.",
-  "حِزَم internal/",
-  "المجلّد المسمّى <strong><code>internal/</code></strong> هو حدّ خصوصية يفرضه المترجم على مستوى الـ <em>package</em> (قاعدة التصدير خصوصية <em>داخل</em> الـ package؛ أما <code>internal/</code> فخصوصية <em>عبر</em> packages الـ module الخاص بك):",
-  "أي package يحتوي مسارها <code>.../internal/...</code> تكون قابلة للاستيراد <strong>فقط</strong> من كود متجذّر في المجلّد <em>الذي يحوي</em> ذلك الـ <code>internal/</code>. فـ <code>example.com/app/internal/auth</code> قابلة للاستخدام من أي شيء تحت <code>example.com/app/</code>، لكن لا يمكن لأي module آخر استيرادها — حتى لو كان المصدر عامًّا على GitHub. هكذا تتشارك الكود عبر packageك الخاصة مع إبقائه خارج الـ API العام، حرًّا في إعادة الهيكلة دون كسر أحد.",
-  "تخطيط مشروع: cmd وinternal وpkg",
-  "لا يوجد لدى Go <strong>بنية مشروع مفروضة</strong> — فقط القواعد أعلاه (package واحدة لكل مجلّد؛ و<code>internal/</code> خاصة). لكن نشأ اصطلاح واسع الاستخدام حول بضعة أسماء مجلّدات معروفة، والتعرّف عليها يجعل أي مستودع Go مقروءًا بنظرة:",
-  "ماذا يعني كل مجلّد معروف:",
-  "النمط هو: <strong><code>cmd/</code> يحوي الملفات التنفيذية، و<code>internal/</code> يحوي الأحشاء الخاصة، والـ API المُصدَّر يقع عند الجذر (أو تحت <code>pkg/</code>).</strong> وهو اصطلاح مجتمعي روّج له مستودع <a href=\"https://github.com/golang-standards/project-layout\">golang-standards/project-layout</a> — وهو <strong>ليس</strong> معيارًا رسميًّا، وفريق Go يثبّط صراحةً تقليده تقليدًا أعمى.",
-  "<span>🧭 ابدأ مسطّحًا؛ ولا تُنمِّ البنية إلا حين تؤلم</span>",
-  "ينبغي أن يكون البرنامج الجديد <strong>package واحدة في مجلّد واحد</strong> — <code>main.go</code> مع بضعة ملفات <code>*.go</code>. أضِف <code>cmd/</code> لحظة احتياجك إلى ملف ثنائي <em>ثانٍ</em>؛ وأضِف <code>internal/</code> حين ينمو <code>main</code> بما يكفي لرغبتك في استخراج منطق حقيقي واختباره؛ وأضِف <code>pkg/</code> فقط إن كان module آخر سيستوردك. واللجوء إلى شجرة <code>cmd/internal/pkg</code> الكاملة في اليوم الأول هندسة زائدة: فـ Go تكافئ تنمية التخطيط ليلائم الكود، لا العكس. وربط تلك الـ packages — أي تمرير الاعتماديات إليها — هو <a href=\"/web/project-layout-and-di/\">dependency injection</a>.",
-  "replace والـ workspaces (باختصار)",
-  "أداتان تتيحان لك الإشارة إلى كود غير الإصدار المنشور:",
-  "<strong><code>replace</code></strong> في <code>go.mod</code> يستبدل module بمسار محلّي أو بنسخة معدّلة (fork) — لا يُقدَّر بثمن أثناء تطوير moduleين معًا أو اختبار رقعة قبل إطلاقها:",
-  "<strong>الـ Workspaces</strong> (<code>go.work</code>، إصدار Go 1.18 فما فوق) تفعل الشيء نفسه عبر <em>عدة</em> modules في آن واحد دون تعديل أي <code>go.mod</code> لأي module — مثالية لمستودع متعدد الـ modules تطوّره معًا:",
-  "كلاهما من وسائل الراحة في التطوير؛ أما عمليات البناء الإنتاجية فتُحلّ من الإصدارات المنشورة والمتحقَّق منها بمجاميع التحقّق. انظر <a href=\"/stdlib/modules/\">/stdlib/modules/</a> للتعمّق في <code>replace</code> والـ workspaces والـ vendoring.",
-  "<span>🧭 متى تنقسم إلى package جديدة مقابل module جديد</span>",
-  "انقسم إلى <strong>package جديدة</strong> حين يكون لمجموعة من الأنواع مسؤولية واضحة وتريد حدّ تغليف — رخيصة، داخلية، بلا إصدارات. وانقسم إلى <strong>module جديد</strong> فقط حين يحتاج الكود إلى <em>وتيرة إطلاق وإصدار مستقلَّين</em> — مكتبة يستوردها آخرون، أو أداة لها دورة حياتها الخاصة. ومعظم المشاريع <em>module واحد، packages كثيرة</em>. واللجوء إلى module ثانٍ مبكّرًا جدًا يشتري لك أعمال مسك دفاتر <code>go.mod</code> وانحراف الإصدارات عبر الـ modules بلا عائد يُذكر؛ ففضّل الـ packages (و<code>internal/</code>) حتى تظهر حاجة حقيقية لإصدار مستقل.",
-  "<span>🐹 مسار الـ import ≠ اسم الـ package ≠ اسم المجلّد (وهي عادةً متطابقة)</span>",
-  "ثلاثة أمور يسهل الخلط بينها. <strong>مسار الـ import</strong> هو ما تكتبه بين علامتَي اقتباس (<code>\"gopkg.in/yaml.v3\"</code>)؛ و<strong>اسم الـ package</strong> هو ما تكتبه لاستخدامه (<code>yaml</code>، من جملة <code>package</code> الخاصة به)؛ و<strong>المجلّد</strong> يحدّد المسار لا الاسم. وهي عادةً تتطابق مع العنصر الأخير من المسار — لكن ليس دائمًا، وهذا بالضبط حين تصبح الـ imports مربكة. حين يفاجئك اسم package، اقرأ جملة <code>package</code> الخاصة به، لا الـ URL. وتذكّر: <strong>package واحدة لكل مجلّد</strong> (والاستثناء الوحيد هو packages الاختبار الخارجية <code>_test</code>)، و<code>internal/</code> جدارٌ صلب حتى للمستودعات العامة.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/variables-and-types/\">المتغيّرات والأنواع</a> — ما متغيّرات مستوى الـ package ومتى تعمل مُهيِّئاتها.",
-  "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — النصف الآخر من التغليف: كشف السلوك لا البنية.",
-  "<a href=\"/fundamentals/reflection/\">الـ Reflection</a> — يقرأ حدّ المُصدَّر/غير المُصدَّر في وقت التشغيل عبر حقول الـ struct ووسومها.",
-  "<a href=\"/stdlib/modules/\">/stdlib/modules/</a> — الـ modules بتعمّق: MVS وreplace والـ workspaces والـ vendoring والـ proxies.",
-  "<a href=\"/stdlib/go-toolchain/\">/stdlib/go-toolchain/</a> — <code>go build</code>/<code>run</code>/<code>test</code>/<code>doc</code> وبقية تدفّق عمل الأداة الواحدة.",
-  "التالي: فحص الأنواع والقيم في وقت التشغيل — <a href=\"/fundamentals/reflection/\">reflection</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>كيف تقرّر Go ما إن كان مُعرِّف مُصدَّرًا من package الخاصة به؟</span> ",
-  " <span>بحسب حالة الحرف — الاسم بحرف كبير (Capitalized) مُصدَّر؛ والاسم بحرف صغير خاص بالـ package</span> ",
-  " <span>عبر كلمة مفتاحية `export`</span> ",
-  " <span>كل شيء مُصدَّر افتراضيًا</span> ",
-  " <span>ما هو مدرَج في go.mod</span> ",
-  "<span>الرؤية معجمية بحتة: المُعرِّف الذي حرفه الأول كبير يكون مُصدَّرًا (مرئيًا للمستوردين)؛ والصغير غير مُصدَّر ولا يُوصل إليه إلا داخل الـ package نفسها. لا كلمات مفتاحية في الأمر — وينطبق على كل مُعرِّف، بما في ذلك حقول الـ struct والـ methods وحتى حقول الـ struct الفردية بصورة مستقلة عن رؤية الـ struct نفسها.</span>",
-  " 2.\n<span>بأي ترتيب تُهيَّأ package؟</span> ",
-  " <span>الـ packages المستورَدة أولًا، ثم متغيّرات مستوى الـ package بترتيب الاعتمادية، ثم كل init() بترتيب الملف/التصريح، ثم main</span> ",
-  " <span>init() يعمل دائمًا قبل متغيّرات مستوى الـ package</span> ",
-  " <span>main يعمل أولًا ويستدعي init() صراحةً</span> ",
-  " <span>أبجديًا باسم المُعرِّف</span> ",
-  "<span>تُهيّئ Go كل package مستورَدة بالكامل أولًا (عمقًا أولًا، كلٌّ مرة واحدة). وداخل الـ package تعمل مُهيِّئات المتغيّرات بترتيب الاعتمادية — فالمتغيّر الذي يعتمد على آخر ينتظره — ثم تعمل كل دوال init() بالترتيب الذي تُقدَّم به الملفات إلى المترجم (ثم ترتيب التصريح داخل الملف)، وأخيرًا main.</span>",
-  " 3.\n<span>ماذا يفعل الـ blank import — `import _ \"net/http/pprof\"` — ؟</span> ",
-  " <span>يستورد الـ package لأجل آثارها الجانبية فقط (دوال init() الخاصة بها) دون ربط اسم تشير إليه</span> ",
-  " <span>يستوردها لكنه يجعل رموزها خاصة</span> ",
-  " <span>هو خطأ نحوي — يجب أن تستخدم ما تستورده</span> ",
-  " <span>يستورد الأنواع المُصدَّرة فقط، لا الدوال</span> ",
-  "<span>عادةً يكون الـ import غير المستخدَم خطأ تجميع. والمُعرِّف الفارغ `_` يقول «نفّذ دالة init() لهذه الـ package من أجل آثارها الجانبية في التسجيل، لكنني لن أشير إلى أي من أسمائها» — وهو النمط الكلاسيكي لمشغّلات قواعد البيانات ومعالِجات pprof التي تسجّل نفسها.</span>",
-  " 4.\n<span>تُطلق إصدار v2 غير متوافق رجعيًّا من module. ماذا يجب أن يصبح مسار الـ import الخاص به؟</span> ",
-  " <span>يجب أن ينتهي بـ /v2 — مثل example.com/lib/v2 — حتى يكون v1 وv2 moduleين متمايزين وقابلين للتثبيت معًا</span> ",
-  " <span>لا شيء يتغيّر؛ الإصدار في go.mod يكفي</span> ",
-  " <span>تُلحق @v2 بكل جملة import</span> ",
-  " <span>يجب أن تُعيد تسمية مسار الـ module بالكامل</span> ",
-  "<span>الإصدار الدلالي للاستيراد (Semantic Import Versioning): في v2 وما بعده يكون الإصدار الرئيسي جزءًا من مسار الـ module (`/v2` و`/v3`). وهذا يتيح لرسم بناء أن يحتوي كليهما v1 وv2 من المكتبة نفسها في آن واحد، إذ هما مسارا import مختلفان — وهي الآلية التي تجعل ترقيات الإصدار الرئيسي غير كاسرة للمنظومة.</span>",
-  " 5.\n<span>ما الذي يمكنه استيراد package تحت مجلّد `internal/`؟</span> ",
-  " <span>فقط الكود المتجذّر في المجلّد الأب لـ internal/ — فهي خاصة بتلك الشجرة الفرعية</span> ",
-  " <span>أي أحد يعرف مسار الـ import</span> ",
-  " <span>المكتبة القياسية فقط</span> ",
-  " <span>لا شيء؛ فحِزَم internal/ لا يمكن استيرادها إطلاقًا</span> ",
-  "<span>قاعدة `internal/` تفرضها سلسلة الأدوات: أي package يحتوي مسارها `.../internal/...` تكون قابلة للاستيراد فقط من كود متجذّر في المجلّد الذي يحوي ذلك الـ `internal/`. هكذا تُبقي packages قابلة للمشاركة عبر شجرتك الفرعية الخاصة مع إبقائها غير مرئية للمستوردين الخارجيين.</span>"
+ {
+  "en": "🏢 Analogy",
+  "ar": "<span>🏢 تشبيه</span>"
+ },
+ {
+  "en": "A package is a room: everything inside shares the space freely, but only what you set by the door — a Capitalized name — is visible from the hallway. A module is the whole building: it has an address (the module path), a blueprint listing which other buildings it depends on and at which versions (go.mod), and a signed, tamper-evident inventory of those buildings (go.sum). Packages give you encapsulation; modules give you versioned dependency management. They’re different layers, and you’ll use both in every project.",
+  "ar": "الـ <strong>package</strong> غرفة: كل ما في داخلها يتشارك الفضاء بحرية، لكن لا يُرى من الممرّ إلا ما تضعه عند الباب — أي اسم بحرف كبير (Capitalized). أما الـ <strong>module</strong> فهو المبنى بأكمله: له عنوان (مسار الـ module)، ومخطّط يسرد المباني الأخرى التي يعتمد عليها وبأي إصدارات (<code>go.mod</code>)، وجَردٌ موقَّع ومقاوم للعبث لتلك المباني (<code>go.sum</code>). تمنحك الـ packages <em>التغليف (encapsulation)</em>؛ وتمنحك الـ modules <em>إدارة اعتماديات مُصدَّرة بإصدارات</em>. إنهما طبقتان مختلفتان، وستستخدم كلتيهما في كل مشروع."
+ },
+ {
+  "en": "Mental model: two layers",
+  "ar": "نموذج ذهني: طبقتان"
+ },
+ {
+  "en": "Go’s code organization has exactly two units, and keeping them separate untangles most confusion:",
+  "ar": "تنظيم الكود في Go له وحدتان بالضبط، والإبقاء عليهما منفصلتين يحلّ معظم الالتباس:"
+ },
+ {
+  "en": "A package is a unit of compilation and encapsulation. It’s one directory of .go files that share a namespace. Visibility (export vs not) is per-package.",
+  "ar": "الـ <strong>package</strong> وحدة <em>تجميع وتغليف (compilation and encapsulation)</em>. وهي مجلّد واحد من ملفات <code>.go</code> تتشارك مجال أسماء (namespace). والرؤية (مُصدَّر exported أم لا) محسوبة على مستوى الـ package."
+ },
+ {
+  "en": "A module is a unit of versioning and distribution. It’s a tree of packages released together under one path, with one go.mod at its root.",
+  "ar": "الـ <strong>module</strong> وحدة <em>إصدار وتوزيع (versioning and distribution)</em>. وهي شجرة من الـ packages تُطلَق معًا تحت مسار واحد، مع ملف <code>go.mod</code> واحد عند جذرها."
+ },
+ {
+  "en": "A tiny program is one module containing one package (main). A large system is one module containing dozens of packages. A library you depend on is another module, pinned to a specific version in your go.mod. Compile-time wiring (imports, exports, init) is the package layer; the supply chain (go get, go.sum, version selection) is the module layer.",
+  "ar": "البرنامج الصغير هو module واحد يحتوي package واحدة (<code>main</code>). والنظام الكبير هو module واحد يحتوي عشرات الـ packages. والمكتبة التي تعتمد عليها هي module <em>آخر</em>، مثبَّت عند إصدار محدّد في ملف <code>go.mod</code> الخاص بك. الربط في وقت التجميع (imports وexports و<code>init</code>) هو طبقة الـ package؛ أما سلسلة التوريد (<code>go get</code> و<code>go.sum</code> واختيار الإصدار) فهي طبقة الـ module."
+ },
+ {
+  "en": "The package clause and one-directory rule",
+  "ar": "جملة package وقاعدة المجلّد الواحد"
+ },
+ {
+  "en": "Every .go file opens with a package clause, and all files in one directory belong to the same package — the compiler enforces it. The directory name and the package name are usually the same, but the package clause is authoritative; the import path is built from the directory, while the name you type to use the package comes from the clause.",
+  "ar": "كل ملف <code>.go</code> يفتتح بجملة <code>package</code>، و<strong>كل الملفات في مجلّد واحد تنتمي إلى الـ package نفسها</strong> — والمترجم (compiler) يفرض ذلك. وغالبًا ما يتطابق اسم المجلّد واسم الـ package، لكن جملة <code>package</code> هي المرجع الفصل؛ فمسار الـ import يُبنى من المجلّد، بينما الاسم الذي <em>تكتبه</em> لاستخدام الـ package يأتي من الجملة."
+ },
+ {
+  "en": "The one exception: a directory may also hold a package store_test (an external test package) alongside package store, used to test only the exported API. Beyond that, two different package names in one directory is a compile error.",
+  "ar": "الاستثناء الوحيد: قد يحوي المجلّد أيضًا <code>package store_test</code> (وهي <em>package اختبار خارجية</em>) إلى جانب <code>package store</code>، تُستخدَم لاختبار الـ API المُصدَّر فقط. وعدا ذلك، فإن اسمَي package مختلفَين في مجلّد واحد خطأٌ في التجميع."
+ },
+ {
+  "en": "Exported vs unexported: encapsulation by case",
+  "ar": "مُصدَّر مقابل غير مُصدَّر (exported vs unexported): تغليف بحسب حالة الحرف"
+ },
+ {
+  "en": "Visibility is decided by the case of the first letter — there is no public/private keyword:",
+  "ar": "تُحدَّد الرؤية بحسب <strong>حالة الحرف الأول</strong> — لا توجد كلمة مفتاحية <code>public</code>/<code>private</code>:"
+ },
+ {
+  "en": "The rule applies to every identifier independently — types, functions, methods, constants, and individual struct fields. An exported struct can have unexported fields (very common: a Buffer you can pass around but whose internals you can’t poke at), and an unexported type can have exported methods. This per-field control is the whole of Go’s encapsulation: keep a small Capitalized surface, keep helpers and invariants lowercase. There’s no friend, no protected, no module-private-but-package-public — just “same package sees everything; importers see Capitals.”",
+  "ar": "تنطبق القاعدة على <strong>كل</strong> مُعرِّف بصورة مستقلة — الأنواع، والدوال، والـ methods، والثوابت، و<em>حقول الـ struct الفردية</em>. فقد يكون لـ struct مُصدَّر حقولٌ غير مُصدَّرة (وهذا شائع جدًا: <code>Buffer</code> يمكنك تمريره دون أن تعبث بمكوّناته الداخلية)، وقد يكون لنوع غير مُصدَّر methods مُصدَّرة. هذا التحكّم على مستوى الحقل هو كامل آلية التغليف في Go: أبقِ سطحًا صغيرًا بأحرف كبيرة (Capitalized)، وأبقِ المساعِدات والثوابت الضمنية بأحرف صغيرة. لا يوجد friend، ولا protected، ولا «خاص بالـ module لكن عام في الـ package» — فقط «الـ package نفسها ترى كل شيء؛ والمستوردون يرون ذوات الأحرف الكبيرة»."
+ },
+ {
+  "en": "Imports: paths and the four forms",
+  "ar": "الـ imports: المسارات والأشكال الأربعة"
+ },
+ {
+  "en": "You bring in another package by its import path (a string), then refer to its exported names through the package’s name:",
+  "ar": "تستحضر package أخرى عبر <strong>مسار الـ import</strong> الخاص بها (وهو نصّ string)، ثم تشير إلى أسمائها المُصدَّرة عبر <em>اسم</em> الـ package:"
+ },
+ {
+  "en": "The import path identifies where the code lives; the package name (from its package clause) is what you type. They usually match the last path element, but not always (gopkg.in/yaml.v3 is imported but used as yaml). Go has four import forms:",
+  "ar": "مسار الـ import يحدّد <em>أين</em> يقع الكود؛ واسم الـ package (من جملة <code>package</code> الخاصة به) هو <em>ما تكتبه</em>. وهما عادةً يتطابقان مع العنصر الأخير من المسار، لكن ليس دائمًا (<code>gopkg.in/yaml.v3</code> يُستورَد لكنه يُستخدَم باسم <code>yaml</code>). ولـ Go أربعة أشكال للـ import:"
+ },
+ {
+  "en": "The alias form resolves two packages with the same name (crypto/rand and math/rand) or just shortens a long name. The blank import is essential and idiomatic: normally an unused import is a compile error, so _ tells the compiler “run this package’s init() for its registration side effects — I won’t name anything in it.” That’s how database/sql drivers, image format decoders, and net/http/pprof register themselves:",
+  "ar": "شكل الـ <strong>alias</strong> يحلّ تعارض اثنين من الـ packages بالاسم نفسه (<code>crypto/rand</code> و<code>math/rand</code>) أو يختصر اسمًا طويلًا فحسب. والـ <strong>blank import</strong> أساسي واصطلاحي: فعادةً يكون الـ import غير المستخدَم <em>خطأ تجميع</em>، لذا يقول <code>_</code> للمترجم «نفّذ دالة <code>init()</code> لهذه الـ package من أجل آثارها الجانبية في التسجيل — لن أسمّي أي شيء فيها». هكذا تسجّل نفسَها مشغّلات <code>database/sql</code>، ومفكّكات صيغ الصور، و<code>net/http/pprof</code>:"
+ },
+ {
+  "en": "The dot import copies a package’s exported identifiers into your file’s scope so you can write Println instead of fmt.Println. It’s discouraged — it hides where names come from and can collide — and survives mostly in some test DSLs. Avoid it in ordinary code.",
+  "ar": "الـ <strong>dot import</strong> ينسخ المُعرِّفات المُصدَّرة لـ package إلى نطاق ملفّك حتى تتمكّن من كتابة <code>Println</code> بدلًا من <code>fmt.Println</code>. وهو <strong>غير محبَّذ</strong> — فهو يُخفي مصدر الأسماء وقد يحدث تعارض — ولا يبقى إلا في بعض الـ DSLs الخاصة بالاختبار. تجنّبه في الكود العادي."
+ },
+ {
+  "en": "init() and initialization order",
+  "ar": "init() وترتيب التهيئة"
+ },
+ {
+  "en": "A package may define one or more init() functions (across any of its files). They take no arguments, return nothing, can’t be called or referenced by your code, and run automatically at startup. The full order is precise and worth memorizing:",
+  "ar": "قد تُعرِّف الـ package <strong>واحدة أو أكثر</strong> من دوال <code>init()</code> (موزّعة على أيٍّ من ملفاتها). وهي لا تأخذ وسائط، ولا تُعيد شيئًا، ولا يمكن استدعاؤها أو الإشارة إليها من كودك، وتُنفَّذ <strong>تلقائيًا</strong> عند بدء التشغيل. والترتيب الكامل دقيق ويستحق الحفظ:"
+ },
+ {
+  "en": "Every imported package is initialized first, depth-first, each exactly once (so all your dependencies are ready before you run).",
+  "ar": "تُهيَّأ كل <strong>package مستورَدة</strong> أولًا، بطريقة العمق أولًا (depth-first)، كلٌّ منها مرة واحدة بالضبط (فتكون كل اعتمادياتك جاهزة قبل أن تعمل أنت)."
+ },
+ {
+  "en": "Package-level variables initialize next, in dependency order: if var a = b + 1 and b is another package var, b initializes first regardless of source order. Independent vars follow declaration order.",
+  "ar": "<strong>متغيّرات مستوى الـ package</strong> تُهيَّأ تاليًا، بـ <em>ترتيب الاعتمادية</em>: فإن كان <code>var a = b + 1</code> و<code>b</code> متغيّر package آخر، يُهيَّأ <code>b</code> أولًا بصرف النظر عن ترتيب المصدر. والمتغيّرات المستقلة تتبع ترتيب التصريح."
+ },
+ {
+  "en": "All init() functions run, in the order the files are presented to the compiler (effectively alphabetical by filename for go build), and in declaration order within a file.",
+  "ar": "تُنفَّذ كل دوال <strong><code>init()</code></strong>، بالترتيب الذي تُقدَّم به الملفات إلى المترجم (وهو عمليًا الترتيب الأبجدي باسم الملف في <code>go build</code>)، وبترتيب التصريح داخل الملف الواحد."
+ },
+ {
+  "en": "Finally main (only in package main).",
+  "ar": "وأخيرًا <strong><code>main</code></strong> (فقط في <code>package main</code>)."
+ },
+ {
+  "en": "Use init() sparingly — for registration (the blank-import pattern) or validating config that must hold before anything runs. Overusing it creates hidden, order-dependent startup magic that’s hard to test. Prefer explicit constructors you call from main when you can.",
+  "ar": "استخدم <code>init()</code> بحذر — للتسجيل (نمط الـ blank-import) أو للتحقّق من إعداد يجب أن يصحّ قبل أن يعمل أي شيء. والإفراط فيه يُنشئ سحرًا خفيًّا معتمدًا على الترتيب عند بدء التشغيل يصعب اختباره. فضّل المُنشئات الصريحة التي تستدعيها من <code>main</code> متى أمكن."
+ },
+ {
+  "en": "A runnable taste: init ordering",
+  "ar": "تذوّق قابل للتشغيل: ترتيب init"
+ },
+ {
+  "en": "This single package main makes the order visible. A package-level variable’s initializer runs first (printing 1), then init() (2), then main (3, 4), deterministically:",
+  "ar": "هذه الـ <code>package main</code> الواحدة تجعل الترتيب مرئيًا. مُهيِّئ متغيّر مستوى الـ package يعمل أولًا (فيطبع <code>1</code>)، ثم <code>init()</code> (<code>2</code>)، ثم <code>main</code> (<code>3</code> و<code>4</code>)، بصورة حتمية:"
+ },
+ {
+  "en": "The output is ordered 1 → 2 → 3 → 4: the variable initializer, then init(), then main. Inside package main, Greeting (exported style) and shout (unexported) are both reachable; across packages, only Greeting would be.",
+  "ar": "الخرج مرتَّب <code>1 → 2 → 3 → 4</code>: مُهيِّئ المتغيّر، ثم <code>init()</code>، ثم <code>main</code>. وداخل <code>package main</code>، يكون كلٌّ من <code>Greeting</code> (بأسلوب مُصدَّر) و<code>shout</code> (غير مُصدَّر) قابلًا للوصول؛ أما <em>عبر</em> الـ packages فلا يكون متاحًا إلا <code>Greeting</code>."
+ },
+ {
+  "en": "Doc comments and go doc",
+  "ar": "تعليقات التوثيق (doc comments) وgo doc"
+ },
+ {
+  "en": "A comment immediately above a declaration — with no blank line between — is its doc comment, surfaced by the go doc tool and on pkg.go.dev. By convention it starts with the identifier’s name so it reads as a sentence:",
+  "ar": "التعليق الذي يقع مباشرةً فوق تصريح — دون سطر فارغ بينهما — هو <strong>تعليق التوثيق (doc comment)</strong> الخاص به، تُظهره أداة <code>go doc</code> وموقع pkg.go.dev. واصطلاحًا يبدأ باسم المُعرِّف ليُقرأ كجملة:"
+ },
+ {
+  "en": "Then anyone can read your API without opening the source:",
+  "ar": "وعندئذٍ يمكن لأي أحد قراءة الـ API دون فتح المصدر:"
+ },
+ {
+  "en": "Only exported identifiers appear in the rendered docs, which is another reason the export boundary matters: it’s also your documentation boundary.",
+  "ar": "لا يظهر في الوثائق المعروضة إلا المُعرِّفات <strong>المُصدَّرة</strong>، وهذا سبب آخر لأهمية حدّ التصدير: فهو أيضًا حدّ توثيقك."
+ },
+ {
+  "en": "Modules: go.mod, go.sum, and versions",
+  "ar": "الـ Modules: go.mod وgo.sum والإصدارات"
+ },
+ {
+  "en": "A module is a tree of packages versioned together, rooted at a go.mod file. The module path is the import prefix for every package the module contains:",
+  "ar": "الـ <strong>module</strong> شجرة من الـ packages مُصدَّرة معًا بإصدار واحد، تتجذّر عند ملف <code>go.mod</code>. ومسار الـ module هو بادئة الـ import لكل package يحتويها الـ module:"
+ },
+ {
+  "en": "A go.mod declares the module path, the language version, and the dependencies:",
+  "ar": "يُصرِّح ملف <code>go.mod</code> بمسار الـ module، وإصدار اللغة، والاعتماديات:"
+ },
+ {
+  "en": "module sets the import path prefix. A package in ./store is imported as example.com/app/store.",
+  "ar": "<strong><code>module</code></strong> يحدّد بادئة مسار الـ import. فالـ package في <code>./store</code> يُستورَد باسم <code>example.com/app/store</code>."
+ },
+ {
+  "en": "go declares the minimum language version — it gates which language and stdlib features you may use and how the toolchain behaves.",
+  "ar": "<strong><code>go</code></strong> يُصرِّح بالحد الأدنى لإصدار اللغة — وهو يحكم أي ميزات لغوية وميزات المكتبة القياسية (stdlib) يمكنك استخدامها وكيف تتصرّف سلسلة الأدوات (toolchain)."
+ },
+ {
+  "en": "require pins each dependency to an exact version. // indirect marks a dependency you don’t import directly but that something you require needs.",
+  "ar": "<strong><code>require</code></strong> يثبّت كل اعتمادية عند إصدار محدّد. و<code>// indirect</code> يؤشّر على اعتمادية لا تستوردها مباشرةً لكن يحتاجها شيء تتطلّبه أنت."
+ },
+ {
+  "en": "You create and maintain it with the toolchain rather than by hand:",
+  "ar": "تُنشئه وتصونه بسلسلة الأدوات (toolchain) لا يدويًا:"
+ },
+ {
+  "en": "go.sum: commit it",
+  "ar": "go.sum: ضمّنه في الـ commit"
+ },
+ {
+  "en": "Alongside go.mod sits go.sum — a list of cryptographic checksums for every module version (and every go.mod) in your build graph:",
+  "ar": "إلى جانب <code>go.mod</code> يوجد <strong><code>go.sum</code></strong> — قائمة بمجاميع تحقّق تعمية (checksums) لكل إصدار module (ولكل <code>go.mod</code>) في رسم بناء مشروعك:"
+ },
+ {
+  "en": "On every build the toolchain re-hashes each downloaded module and fails if a hash doesn’t match — so a tampered or swapped dependency can’t slip in. Commit go.sum to version control (it’s not a lockfile of versions — that’s go.mod’s job — it’s an integrity guarantee). Together they make builds reproducible and verifiable.",
+  "ar": "في كل عملية بناء تُعيد سلسلة الأدوات حساب هاش كل module مُنزَّل و<strong>تفشل إن لم يتطابق الهاش</strong> — فلا يمكن لاعتمادية معبوث بها أو مُستبدَلة أن تتسلّل. <strong>ضمّن <code>go.sum</code> في نظام التحكّم بالإصدارات</strong> (فهو ليس ملف تثبيت إصدارات — تلك مهمة <code>go.mod</code> — بل هو ضمان سلامة). وهما معًا يجعلان عمليات البناء قابلة لإعادة الإنتاج <em>وقابلة للتحقّق</em>."
+ },
+ {
+  "en": "Semantic versioning and the v2+ rule",
+  "ar": "الإصدار الدلالي (semantic versioning) وقاعدة v2+"
+ },
+ {
+  "en": "Dependencies use semantic versioning: vMAJOR.MINOR.PATCH. A bump in MAJOR signals a breaking change, MINOR adds features compatibly, PATCH fixes bugs. Go builds an unusual but powerful rule on top of this — Semantic Import Versioning:",
+  "ar": "تستخدم الاعتماديات <strong>الإصدار الدلالي (semantic versioning)</strong>: <code>vMAJOR.MINOR.PATCH</code>. فزيادة MAJOR تشير إلى تغيير كاسر، وMINOR يضيف ميزات بتوافقية، وPATCH يصلح العلل. وتبني Go فوق ذلك قاعدةً غير معتادة لكنها قوية — <strong>الإصدار الدلالي للاستيراد (Semantic Import Versioning)</strong>:"
+ },
+ {
+  "en": "For v2 and above, the major version becomes part of the module path: example.com/lib/v2, example.com/lib/v3.",
+  "ar": "في <strong>v2 وما فوق</strong>، يصبح الإصدار الرئيسي جزءًا من مسار الـ module: <code>example.com/lib/v2</code> و<code>example.com/lib/v3</code>."
+ },
+ {
+  "en": "Because v1 and v2 then have different import paths, a single build can contain both at once — a deep dependency on lib/v1 and your own use of lib/v3 coexist without conflict. (v0 and v1 share the bare path, since v0 carries no compatibility promise.) This is the mechanism that makes major upgrades non-catastrophic for the whole ecosystem.",
+  "ar": "ولأن v1 وv2 لهما عندئذٍ <em>مسارا import مختلفان</em>، يمكن لعملية بناء واحدة أن تحتوي <strong>كليهما في آن واحد</strong> — فاعتمادية عميقة على <code>lib/v1</code> واستخدامك أنت لـ <code>lib/v3</code> يتعايشان دون تعارض. (v0 وv1 يتشاركان المسار المجرّد، إذ لا يحمل v0 أي وعد توافقية.) هذه هي الآلية التي تجعل ترقيات الإصدار الرئيسي غير كارثية للمنظومة بأسرها."
+ },
+ {
+  "en": "Minimal version selection (briefly)",
+  "ar": "اختيار الإصدار الأدنى (minimal version selection) (باختصار)"
+ },
+ {
+  "en": "When several modules in your graph each require a different version of the same dependency, Go doesn’t grab the newest available — it uses Minimal Version Selection (MVS): it picks the highest version that any requirement explicitly asks for, and no higher. If A needs lib v1.2.0 and B needs lib v1.4.0, you get v1.4.0 — the minimum that satisfies everyone. Builds are therefore reproducible without a lockfile: nothing silently floats to a newer release just because one appeared. You upgrade only when you explicitly go get a higher version. See /stdlib/modules/ for the full algorithm and tooling.",
+  "ar": "حين يتطلّب عدة modules في رسمك كلٌّ منها إصدارًا مختلفًا للاعتمادية نفسها، لا تختار Go الأحدث المتاح — بل تستخدم <strong>اختيار الإصدار الأدنى (Minimal Version Selection, MVS)</strong>: فتختار <em>أعلى إصدار يطلبه أي متطلّب صراحةً</em>، ولا أعلى منه. فإن احتاج A إلى <code>lib v1.2.0</code> واحتاج B إلى <code>lib v1.4.0</code>، تحصل على <code>v1.4.0</code> — الحد الأدنى الذي يُرضي الجميع. ولذلك تكون عمليات البناء قابلة لإعادة الإنتاج دون ملف تثبيت: فلا شيء ينزلق بصمت إلى إصدار أحدث لمجرّد ظهوره. ولا تُرقّي إلا حين تطلب صراحةً إصدارًا أعلى بـ <code>go get</code>. انظر <a href=\"/stdlib/modules/\">/stdlib/modules/</a> للخوارزمية الكاملة والأدوات."
+ },
+ {
+  "en": "internal/ packages",
+  "ar": "حِزَم internal/"
+ },
+ {
+  "en": "A directory named internal/ is a compiler-enforced privacy boundary at the package level (the export rule is privacy within a package; internal/ is privacy across packages of your module):",
+  "ar": "المجلّد المسمّى <strong><code>internal/</code></strong> هو حدّ خصوصية يفرضه المترجم على مستوى الـ <em>package</em> (قاعدة التصدير خصوصية <em>داخل</em> الـ package؛ أما <code>internal/</code> فخصوصية <em>عبر</em> packages الـ module الخاص بك):"
+ },
+ {
+  "en": "A package whose path contains .../internal/... is importable only by code rooted at the directory that contains that internal/. So example.com/app/internal/auth is usable by anything under example.com/app/, but no other module can import it — even though the source is public on GitHub. It’s how you share code across your own packages while keeping it out of your public API, free to refactor without breaking anyone.",
+  "ar": "أي package يحتوي مسارها <code>.../internal/...</code> تكون قابلة للاستيراد <strong>فقط</strong> من كود متجذّر في المجلّد <em>الذي يحوي</em> ذلك الـ <code>internal/</code>. فـ <code>example.com/app/internal/auth</code> قابلة للاستخدام من أي شيء تحت <code>example.com/app/</code>، لكن لا يمكن لأي module آخر استيرادها — حتى لو كان المصدر عامًّا على GitHub. هكذا تتشارك الكود بين الـ packages الخاصة بك مع إبقائه خارج الـ API العام، حرًّا في إعادة الهيكلة دون كسر أحد."
+ },
+ {
+  "en": "Laying out a project: cmd, internal, pkg",
+  "ar": "تخطيط مشروع: cmd وinternal وpkg"
+ },
+ {
+  "en": "Go has no enforced project structure — only the rules above (one package per directory; internal/ is private). But a widely-used convention has grown up around a few well-known directory names, and recognizing them makes any Go repo readable at a glance:",
+  "ar": "لا يوجد لدى Go <strong>بنية مشروع مفروضة</strong> — فقط القواعد أعلاه (package واحدة لكل مجلّد؛ و<code>internal/</code> خاصة). لكن نشأ اصطلاح واسع الاستخدام حول بضعة أسماء مجلّدات معروفة، والتعرّف عليها يجعل أي مستودع Go مقروءًا بنظرة:"
+ },
+ {
+  "en": "What each well-known directory means:",
+  "ar": "ماذا يعني كل مجلّد معروف:"
+ },
+ {
+  "en": "The pattern is: cmd/ holds the executables, internal/ holds the private guts, exported API sits at the root (or under pkg/). It’s a community convention popularized by the golang-standards/project-layout repo — not an official standard, and the Go team explicitly discourages cargo-culting it.",
+  "ar": "النمط هو: <strong><code>cmd/</code> يحوي الملفات التنفيذية، و<code>internal/</code> يحوي الأحشاء الخاصة، والـ API المُصدَّر يقع عند الجذر (أو تحت <code>pkg/</code>).</strong> وهو اصطلاح مجتمعي روّج له مستودع <a href=\"https://github.com/golang-standards/project-layout\">golang-standards/project-layout</a> — وهو <strong>ليس</strong> معيارًا رسميًّا، وفريق Go يثبّط صراحةً تقليده تقليدًا أعمى."
+ },
+ {
+  "en": "🧭 Start flat; grow structure only when it hurts",
+  "ar": "<span>🧭 ابدأ مسطّحًا؛ ولا تُنمِّ البنية إلا حين تؤلم</span>"
+ },
+ {
+  "en": "A new program should be a single package in one directory — main.go plus a few *.go files. Add cmd/ the moment you need a second binary; add internal/ when main grows enough that you want to extract and test real logic; add pkg/ only if another module will import you. Reaching for the full cmd/internal/pkg tree on day one is over-engineering: Go rewards growing the layout to fit the code, not the other way around. The wiring of those packages — passing dependencies in — is dependency injection.",
+  "ar": "ينبغي أن يكون البرنامج الجديد <strong>package واحدة في مجلّد واحد</strong> — <code>main.go</code> مع بضعة ملفات <code>*.go</code>. أضِف <code>cmd/</code> لحظة احتياجك إلى ملف ثنائي <em>ثانٍ</em>؛ وأضِف <code>internal/</code> حين ينمو <code>main</code> بما يكفي لرغبتك في استخراج منطق حقيقي واختباره؛ وأضِف <code>pkg/</code> فقط إن كان module آخر سيستوردك. واللجوء إلى شجرة <code>cmd/internal/pkg</code> الكاملة في اليوم الأول هندسة زائدة: فـ Go تكافئ تنمية التخطيط ليلائم الكود، لا العكس. وربط تلك الـ packages — أي تمرير الاعتماديات إليها — هو <a href=\"/web/project-layout-and-di/\">dependency injection</a>."
+ },
+ {
+  "en": "replace and workspaces (briefly)",
+  "ar": "replace والـ workspaces (باختصار)"
+ },
+ {
+  "en": "Two tools let you point at code other than the published version:",
+  "ar": "أداتان تتيحان لك الإشارة إلى كود غير الإصدار المنشور:"
+ },
+ {
+  "en": "replace in go.mod swaps a module for a local path or a fork — invaluable while developing two modules together or testing a patch before it’s released:",
+  "ar": "<strong><code>replace</code></strong> في <code>go.mod</code> يستبدل module بمسار محلّي أو بنسخة معدّلة (fork) — لا يُقدَّر بثمن أثناء تطوير اثنين من الـ modules معًا أو اختبار رقعة قبل إطلاقها:"
+ },
+ {
+  "en": "Workspaces (go.work, Go 1.18+) do the same across several modules at once without editing any module’s go.mod — ideal for a multi-module repo you develop together:",
+  "ar": "<strong>الـ Workspaces</strong> (<code>go.work</code>، إصدار Go 1.18 فما فوق) تفعل الشيء نفسه عبر <em>عدة</em> modules في آن واحد دون تعديل أي <code>go.mod</code> لأي module — مثالية لمستودع متعدد الـ modules تطوّره معًا:"
+ },
+ {
+  "en": "Both are development conveniences; production builds resolve from the published, checksummed versions. See /stdlib/modules/ for depth on replace, workspaces, and vendoring.",
+  "ar": "كلاهما من وسائل الراحة في التطوير؛ أما عمليات البناء الإنتاجية فتُحلّ من الإصدارات المنشورة والمتحقَّق منها بمجاميع التحقّق. انظر <a href=\"/stdlib/modules/\">/stdlib/modules/</a> للتعمّق في <code>replace</code> والـ workspaces والـ vendoring."
+ },
+ {
+  "en": "🧭 When to split into a new package vs a new module",
+  "ar": "<span>🧭 متى تنقسم إلى package جديدة مقابل module جديد</span>"
+ },
+ {
+  "en": "Split into a new package when a group of types has a clear responsibility and you want an encapsulation boundary — cheap, internal, no versioning. Split into a new module only when code needs an independent release cadence and version — a library others import, or a tool with its own lifecycle. Most projects are one module, many packages. Reaching for a second module too early buys you go.mod bookkeeping and cross-module version skew with little payoff; prefer packages (and internal/) until a true independent-versioning need appears.",
+  "ar": "انقسم إلى <strong>package جديدة</strong> حين يكون لمجموعة من الأنواع مسؤولية واضحة وتريد حدّ تغليف — رخيصة، داخلية، بلا إصدارات. وانقسم إلى <strong>module جديد</strong> فقط حين يحتاج الكود إلى <em>وتيرة إطلاق وإصدار مستقلَّين</em> — مكتبة يستوردها آخرون، أو أداة لها دورة حياتها الخاصة. ومعظم المشاريع <em>module واحد، packages كثيرة</em>. واللجوء إلى module ثانٍ مبكّرًا جدًا يشتري لك أعمال مسك دفاتر <code>go.mod</code> وانحراف الإصدارات عبر الـ modules بلا عائد يُذكر؛ ففضّل الـ packages (و<code>internal/</code>) حتى تظهر حاجة حقيقية لإصدار مستقل."
+ },
+ {
+  "en": "🐹 import path ≠ package name ≠ directory name (usually they match)",
+  "ar": "<span>🐹 مسار الـ import ≠ اسم الـ package ≠ اسم المجلّد (وهي عادةً متطابقة)</span>"
+ },
+ {
+  "en": "Three things are easy to conflate. The import path is what you write in quotes (\"gopkg.in/yaml.v3\"); the package name is what you type to use it (yaml, from its package clause); the directory determines the path but not the name. They usually coincide with the last path element — but not always, which is exactly when imports get confusing. When a package name surprises you, read its package clause, not the URL. And remember: one package per directory (the lone exception being _test external test packages), and internal/ is a hard wall even for public repos.",
+  "ar": "ثلاثة أمور يسهل الخلط بينها. <strong>مسار الـ import</strong> هو ما تكتبه بين علامتَي اقتباس (<code>\"gopkg.in/yaml.v3\"</code>)؛ و<strong>اسم الـ package</strong> هو ما تكتبه لاستخدامه (<code>yaml</code>، من جملة <code>package</code> الخاصة به)؛ و<strong>المجلّد</strong> يحدّد المسار لا الاسم. وهي عادةً تتطابق مع العنصر الأخير من المسار — لكن ليس دائمًا، وهذا بالضبط حين تصبح الـ imports مربكة. حين يفاجئك اسم package، اقرأ جملة <code>package</code> الخاصة به، لا الـ URL. وتذكّر: <strong>package واحدة لكل مجلّد</strong> (والاستثناء الوحيد هو packages الاختبار الخارجية <code>_test</code>)، و<code>internal/</code> جدارٌ صلب حتى للمستودعات العامة."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Variables & Types — what package-level vars are and when their initializers run.",
+  "ar": "<a href=\"/fundamentals/variables-and-types/\">المتغيّرات والأنواع</a> — ما متغيّرات مستوى الـ package ومتى تعمل مُهيِّئاتها."
+ },
+ {
+  "en": "Interfaces — the other half of encapsulation: exposing behavior, not structure.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — النصف الآخر من التغليف: كشف السلوك لا البنية."
+ },
+ {
+  "en": "Reflection — reads the exported/unexported boundary at runtime via struct fields and tags.",
+  "ar": "<a href=\"/fundamentals/reflection/\">الـ Reflection</a> — يقرأ حدّ المُصدَّر/غير المُصدَّر في وقت التشغيل عبر حقول الـ struct ووسومها."
+ },
+ {
+  "en": "/stdlib/modules/ — modules in depth: MVS, replace, workspaces, vendoring, proxies.",
+  "ar": "<a href=\"/stdlib/modules/\">/stdlib/modules/</a> — الـ modules بتعمّق: MVS وreplace والـ workspaces والـ vendoring والـ proxies."
+ },
+ {
+  "en": "/stdlib/go-toolchain/ — go build/run/test/doc and the rest of the one-tool workflow.",
+  "ar": "<a href=\"/stdlib/go-toolchain/\">/stdlib/go-toolchain/</a> — <code>go build</code>/<code>run</code>/<code>test</code>/<code>doc</code> وبقية تدفّق عمل الأداة الواحدة."
+ },
+ {
+  "en": "Next: inspecting types and values at runtime — reflection.",
+  "ar": "التالي: فحص الأنواع والقيم في وقت التشغيل — <a href=\"/fundamentals/reflection/\">reflection</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.How does Go decide whether an identifier is exported from its package?",
+  "ar": " 1.\n<span>كيف تقرّر Go ما إن كان مُعرِّف مُصدَّرًا من package الخاصة به؟</span> "
+ },
+ {
+  "en": "By case — a Capitalized name is exported; a lowercase name is package-private",
+  "ar": " <span>بحسب حالة الحرف — الاسم بحرف كبير (Capitalized) مُصدَّر؛ والاسم بحرف صغير خاص بالـ package</span> "
+ },
+ {
+  "en": "With an `export` keyword",
+  "ar": " <span>عبر كلمة مفتاحية `export`</span> "
+ },
+ {
+  "en": "Everything is exported by default",
+  "ar": " <span>كل شيء مُصدَّر افتراضيًا</span> "
+ },
+ {
+  "en": "Whatever is listed in go.mod",
+  "ar": " <span>ما هو مدرَج في go.mod</span> "
+ },
+ {
+  "en": "Visibility is purely lexical: an identifier whose first letter is uppercase is exported (visible to importers); lowercase is unexported and only reachable within the same package. No keywords involved — and it applies to every identifier, including struct fields, methods, and even individual struct fields independent of the struct's own visibility.",
+  "ar": "<span>الرؤية معجمية بحتة: المُعرِّف الذي حرفه الأول كبير يكون مُصدَّرًا (مرئيًا للمستوردين)؛ والصغير غير مُصدَّر ولا يُوصل إليه إلا داخل الـ package نفسها. لا كلمات مفتاحية في الأمر — وينطبق على كل مُعرِّف، بما في ذلك حقول الـ struct والـ methods وحتى حقول الـ struct الفردية بصورة مستقلة عن رؤية الـ struct نفسها.</span>"
+ },
+ {
+  "en": "2.In what order does a package initialize?",
+  "ar": " 2.\n<span>بأي ترتيب تُهيَّأ package؟</span> "
+ },
+ {
+  "en": "Imported packages first, then package-level variables in dependency order, then each init() in file/declaration order, then main",
+  "ar": " <span>الـ packages المستورَدة أولًا، ثم متغيّرات مستوى الـ package بترتيب الاعتمادية، ثم كل init() بترتيب الملف/التصريح، ثم main</span> "
+ },
+ {
+  "en": "init() always runs before package-level variables",
+  "ar": " <span>init() يعمل دائمًا قبل متغيّرات مستوى الـ package</span> "
+ },
+ {
+  "en": "main runs first and calls init() explicitly",
+  "ar": " <span>main يعمل أولًا ويستدعي init() صراحةً</span> "
+ },
+ {
+  "en": "Alphabetically by identifier name",
+  "ar": " <span>أبجديًا باسم المُعرِّف</span> "
+ },
+ {
+  "en": "Go fully initializes every imported package first (depth-first, each once). Within a package, variable initializers run in dependency order — a var that depends on another waits for it — then all init() functions run in the order the files are given to the compiler (then declaration order within a file), and finally main.",
+  "ar": "<span>تُهيّئ Go كل package مستورَدة بالكامل أولًا (عمقًا أولًا، كلٌّ مرة واحدة). وداخل الـ package تعمل مُهيِّئات المتغيّرات بترتيب الاعتمادية — فالمتغيّر الذي يعتمد على آخر ينتظره — ثم تعمل كل دوال init() بالترتيب الذي تُقدَّم به الملفات إلى المترجم (ثم ترتيب التصريح داخل الملف)، وأخيرًا main.</span>"
+ },
+ {
+  "en": "3.What does a blank import — `import _ \"net/http/pprof\"` — do?",
+  "ar": " 3.\n<span>ماذا يفعل الـ blank import — `import _ \"net/http/pprof\"` — ؟</span> "
+ },
+ {
+  "en": "Imports the package solely for its side effects (its init() functions) without binding a name you reference",
+  "ar": " <span>يستورد الـ package لأجل آثارها الجانبية فقط (دوال init() الخاصة بها) دون ربط اسم تشير إليه</span> "
+ },
+ {
+  "en": "Imports it but makes its symbols private",
+  "ar": " <span>يستوردها لكنه يجعل رموزها خاصة</span> "
+ },
+ {
+  "en": "Is a syntax error — you must use what you import",
+  "ar": " <span>هو خطأ نحوي — يجب أن تستخدم ما تستورده</span> "
+ },
+ {
+  "en": "Imports only the exported types, not functions",
+  "ar": " <span>يستورد الأنواع المُصدَّرة فقط، لا الدوال</span> "
+ },
+ {
+  "en": "Normally an unused import is a compile error. The blank identifier `_` says \"run this package's init() for its registration side effects, but I won't reference any of its names\" — the classic pattern for database drivers and pprof handlers that register themselves.",
+  "ar": "<span>عادةً يكون الـ import غير المستخدَم خطأ تجميع. والمُعرِّف الفارغ `_` يقول «نفّذ دالة init() لهذه الـ package من أجل آثارها الجانبية في التسجيل، لكنني لن أشير إلى أي من أسمائها» — وهو النمط الكلاسيكي لمشغّلات قواعد البيانات ومعالِجات pprof التي تسجّل نفسها.</span>"
+ },
+ {
+  "en": "4.You release a backward-incompatible v2 of a module. What must its import path become?",
+  "ar": " 4.\n<span>تُطلق إصدار v2 غير متوافق رجعيًّا من module. ماذا يجب أن يصبح مسار الـ import الخاص به؟</span> "
+ },
+ {
+  "en": "It must end in /v2 — e.g. example.com/lib/v2 — so v1 and v2 are distinct, co-installable modules",
+  "ar": " <span>يجب أن ينتهي بـ /v2 — مثل example.com/lib/v2 — حتى يكون v1 وv2 modules متمايزة وقابلة للتثبيت معًا</span> "
+ },
+ {
+  "en": "Nothing changes; the version in go.mod is enough",
+  "ar": " <span>لا شيء يتغيّر؛ الإصدار في go.mod يكفي</span> "
+ },
+ {
+  "en": "You append @v2 to every import statement",
+  "ar": " <span>تُلحق @v2 بكل جملة import</span> "
+ },
+ {
+  "en": "You must rename the module path entirely",
+  "ar": " <span>يجب أن تُعيد تسمية مسار الـ module بالكامل</span> "
+ },
+ {
+  "en": "Semantic Import Versioning: for v2 and beyond the major version is part of the module path (`/v2`, `/v3`). This lets a build graph contain both v1 and v2 of the same library at once, since they're different import paths — the mechanism that makes major-version upgrades non-breaking for the ecosystem.",
+  "ar": "<span>الإصدار الدلالي للاستيراد (Semantic Import Versioning): في v2 وما بعده يكون الإصدار الرئيسي جزءًا من مسار الـ module (`/v2` و`/v3`). وهذا يتيح لرسم بناء أن يحتوي كليهما v1 وv2 من المكتبة نفسها في آن واحد، إذ هما مسارا import مختلفان — وهي الآلية التي تجعل ترقيات الإصدار الرئيسي غير كاسرة للمنظومة.</span>"
+ },
+ {
+  "en": "5.What can import a package under an `internal/` directory?",
+  "ar": " 5.\n<span>ما الذي يمكنه استيراد package تحت مجلّد `internal/`؟</span> "
+ },
+ {
+  "en": "Only code rooted at internal/'s parent directory — it's private to that subtree",
+  "ar": " <span>فقط الكود المتجذّر في المجلّد الأب لـ internal/ — فهي خاصة بتلك الشجرة الفرعية</span> "
+ },
+ {
+  "en": "Anyone who knows the import path",
+  "ar": " <span>أي أحد يعرف مسار الـ import</span> "
+ },
+ {
+  "en": "Only the standard library",
+  "ar": " <span>المكتبة القياسية فقط</span> "
+ },
+ {
+  "en": "Nothing; internal/ packages can't be imported at all",
+  "ar": " <span>لا شيء؛ فحِزَم internal/ لا يمكن استيرادها إطلاقًا</span> "
+ },
+ {
+  "en": "The `internal/` rule is enforced by the toolchain: a package whose path contains `.../internal/...` is importable only by code rooted at the directory that contains that `internal/`. It's how you keep packages shareable across your own subtree while invisible to outside importers.",
+  "ar": "<span>قاعدة `internal/` تفرضها سلسلة الأدوات: أي package يحتوي مسارها `.../internal/...` تكون قابلة للاستيراد فقط من كود متجذّر في المجلّد الذي يحوي ذلك الـ `internal/`. هكذا تُبقي packages قابلة للمشاركة عبر شجرتك الفرعية الخاصة مع إبقائها غير مرئية للمستوردين الخارجيين.</span>"
+ }
 ]

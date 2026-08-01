@@ -1,90 +1,354 @@
 [
-  " <span>🧹 تشبيه</span> ",
-  "جامعات المهملات القديمة كانت تُغلق المبنى كله لتكنس — يتوقف الجميع عن العمل (توقّف stop-the-world طويل). أما GC في Go فطاقم تنظيف يعمل <strong>إلى جانبك</strong>، يطلب من الجميع التجمّد للحظة وجيزة فقط كي يدوّن من يقف أين. ومكتب كل goroutine (المكدّس) قابل للتوسّع: يبدأ ضئيلاً، وفور حاجتك لمساحة أكبر يستبدل وقت التشغيل مكتباً أكبر وينقل أوراقك إليه. الـ goroutines الرخيصة والتوقّفات الضئيلة كلاهما يأتي من هذه الفكرة الواحدة — أنجِز العمل المكلِّف <em>بالتزامن</em>، وتجمّد للحظة فقط.",
-  "لماذا توجد هذه الصفحة",
-  "ميزتان في وقت التشغيل تجعلان Go الاصطلاحية ممكنة: <strong>جامع مهملات</strong> مضبوط لـ <em>كُمون منخفض</em> (لا ذروة إنتاجية) كي تكتب كوداً كثيف التخصيص في خدمة يجب أن تُجيب بميلي ثوانٍ، و<strong>مكدّسات قابلة للنمو</strong> كي تُطلق goroutines بالملايين. كلاهما يعمل بنقل الجزء المكلِّف خارج المسار الحرج — تعليم متزامن للـ GC، ونمو كسول للمكدّسات. وفهمهما يخبرك <em>لماذا كُمون ذيل خدمتك جيد</em> و<em>من أين تأتي تخصيصاتك</em>.",
-  "جامع mark-sweep ثلاثي-الألوان المتزامن",
-  "GC في Go جامع <strong>متزامن، ثلاثي-الألوان، mark-sweep</strong>. تفكيك ذلك:",
-  "<strong>Mark-sweep:</strong> ابحث عن كل شيء قابل للوصول من الجذور (<strong>تعليم/mark</strong>)، ثم استرجِع كل ما عداه (<strong>كنس/sweep</strong>). بلا ضغط (compaction) — الكائنات لا تتحرّك — مما يُبقي المؤشرات ثابتة ويتجنّب مرحلة تحريك.",
-  "<strong>ثلاثي-الألوان:</strong> كل كائن <strong>أبيض</strong> (غير مزور، مُفترَض مهملاً)، أو <strong>رمادي</strong> (قابل للوصول، لم يُمسَح بعد)، أو <strong>أسود</strong> (قابل للوصول، مُمسوح بالكامل). يبدأ التعليم الجذور رمادية، ثم يمسح مراراً كائناً رمادياً ليُسوّده ويُظلّل مَن يشير إليهم رمادياً. وحين لا يبقى رمادي، يكون كل كائن أبيض غير قابل للوصول — إنه مهملات.",
-  "<strong>متزامن:</strong> يجري التعليم <strong>بينما تعمل goroutineاتك</strong>. هذه هي الميزة الرئيسة وسبب ضآلة التوقّفات.",
-  "للدورة مرحلتا <strong>توقّف-العالم (STW)</strong> تُحيطان بالعمل المتزامن:",
-  "<strong>STW إنهاء-الكنس / بدء-التعليم</strong> — شغّل حاجز الكتابة، امسح جذور المكدّس. وجيزة.",
-  "<strong>تعليم متزامن</strong> — كودك يعمل؛ والـ GC يعلّم. معظم العمل، متداخل بالكامل.",
-  "<strong>STW إنهاء-التعليم</strong> — أنهِ، أطفئ حاجز الكتابة. وجيزة.",
-  "<strong>كنس متزامن</strong> — استرجِع الكائنات البيضاء كسولاً مع طلب الذاكرة.",
-  "كلتا مرحلتي STW عادةً <strong>عشرات الميكروثوانٍ إلى أقل بكثير من ميلي ثانية</strong>، مستقلتان عن حجم الكومة، لأن المسح الثقيل يحدث في المرحلة 2 إلى جانب برنامجك. ذلك ملف الكُمون هو بالضبط لماذا تلائم Go خدمات الشبكة منخفضة الكُمون.",
-  "حاجز الكتابة: إبقاء التعليم المتزامن أميناً",
-  "التزامن يخلق خطراً. افترِض أن المُعلِّم مسح أصلاً الكائن <strong>A</strong> (إنه أسود، «منتهٍ»)، و<em>ثم</em> يخزّن كودك في A مؤشراً إلى كائن لا يزال أبيض <strong>C</strong>، بينما يحذف بالتزامن المرجع الوحيد الآخر لـ C. لقد فرغ المُعلِّم من A، فلن يعود إليه أبداً — وC يبدو غير مُشار إليه. <strong>C يُكنَس وهو لا يزال حيّاً: استخدام-بعد-التحرير.</strong> هذه هي <em>مشكلة الكائن المفقود</em>.",
-  "الإصلاح هو <strong>حاجز الكتابة</strong>: بضع تعليمات يحقنها المترجِم عند <strong>كتابات المؤشرات أثناء دورة GC</strong>. حين تكتب مؤشراً، يُظلّل الحاجز الكائن المعنيّ <strong>رمادياً</strong> كي يُضمَن أن يُعيد المُعلِّم مسحه. تستخدم Go حاجزاً <em>هجيناً</em> (إدراج بأسلوب دايكسترا + حذف بأسلوب يواسا) كي لا تحتاج المكدّسات إعادة-مسح بـ STW.",
-  "يكلّف الحاجز قليلاً عند كل كتابة مؤشر بينما الدورة نشطة — ضريبة حقيقية لكن صغيرة تدفعها كي يكون التعليم متزامناً. وهو <strong>مُطفأ</strong> بين الدورات، فوقت اللا-GC غير متأثّر.",
-  "مؤشّران: GOGC وGOMEMLIMIT",
-  "يطلق الـ GC بناءً على <strong>نمو الكومة</strong>، مُتحكَّماً به بإعدادين:",
-  "<code>GOGC</code> وحده مبنيّ على <em>النسبة</em> محضاً، فدفقة تخصيص مفاجئة قد تتجاوز حدّ ذاكرة ثابتاً قبل المُطلِق التالي — انهيار OOM الكلاسيكي للحاوية. <code>GOMEMLIMIT</code> يضيف سنداً <em>مطلقاً</em>. ويتركّبان: GOGC يحكم تكرار الحالة المستقرة، وGOMEMLIMIT يحدّ الذروة. وهو <strong>ليّن</strong> — لن يُعطِّلك — لكن إن تجاوزت البيانات الحيّة الحدّ فعلاً، يتخبّط الـ GC («حلزون موت») بدل OOM؛ اضبطه من حدّ حقيقي، لا تخمين.",
-  "مكدّسات متّصلة قابلة للنمو",
-  "تبدأ الـ goroutine بمكدّس <strong>~2 كيلوبايت</strong> — مقابل <strong>~1 ميغابايت</strong> يحجزها خيط نظام التشغيل. ذلك الفرق 500× هو لماذا يتّسع مليون goroutine في الذاكرة. والمكدّسات ليست ثابتة: تحتوي مقدّمة الدالة <strong>فحص حدود-مكدّس</strong> ضئيلاً، وحين يفيض استدعاء، يُجري وقت التشغيل <strong>نسخ مكدّس</strong>:",
-  "خصّص مقطعاً جديداً، <strong>ضِعف الحجم الحالي تقريباً</strong>.",
-  "<strong>انسخ</strong> كل الإطارات الموجودة إليه.",
-  "<strong>أصلِح المؤشرات</strong> التي أشارت إلى المكدّس القديم (يعرف وقت التشغيل التخطيط من خرائط المكدّس).",
-  "واصِل الاستدعاء على المكدّس الجديد الأكبر.",
-  "ولأن المكدّس الجديد كتلة <strong>متّصلة</strong> واحدة (تخلّت Go عن مكدّسات «hot-split» المُقطّعة في 1.3)، لا كلفة حدود لكل استدعاء. والمكدّسات أيضاً <strong>تتقلّص</strong>: أثناء الـ GC، يمكن نسخ goroutine تستخدم أقل بكثير من مكدّسها إلى أصغر، مُعيدةً ذاكرة.",
-  "المقايضة: دالة على مسار ساخن تنمّي مكدّسها وتُقلّصه مراراً تدفع ثمن النسخ. نادر، لكنه مرئي في ملفات الأداء كـ <code>runtime.morestack</code> / <code>runtime.copystack</code> — يُصلَح عادةً بتجنّب مصفوفات ضخمة مُخصَّصة على المكدّس أو عمق تعاود متطرف.",
-  "تحليل الهروب: المكدّس مجاني، والكومة ليست",
-  "أين تعيش قيمة يُقرَّر <strong>وقت الترجمة</strong> بـ <strong>تحليل الهروب (escape analysis)</strong>. إن أثبت المترجِم أن قيمة <strong>لا</strong> تعيش أطول من دالتها، عاشت على <strong>المكدّس</strong> — مُخصَّصة بدفع مؤشر المكدّس، مُحرَّرة مجاناً عند العودة، غير مرئية للـ GC. وإن <strong>هربت</strong> القيمة، خُصِّصت على <strong>الكومة</strong> ووجب على الـ GC تتبّعها.",
-  "أسباب شائعة لهروب قيمة:",
-  "<strong>مُعادة بالمؤشر</strong> — <code>return &amp;x</code> (المستدعي يعيش أطول من الإطار).",
-  "<strong>مُلتقَطة بـ goroutine أو إغلاق</strong> يعيش أطول من الدالة.",
-  "<strong>مخزّنة في واجهة</strong> — <code>var w io.Writer = &amp;buf</code> كثيراً ما يُعلّبها على الكومة.",
-  "<strong>أكبر أو ذات حجم ديناميكي</strong> بحيث لا تتّسع في المكدّس بأمان (مثلاً شريحة حجمها غير معروف).",
-  "<strong>مُشار إليها بشيء يهرب</strong> (التعدّي).",
-  "هروبات أقل تعني تخصيصات كومة أقل تعني عمل GC أقل — ولهذا تحليل الهروب، لا مقابض ضبط الـ GC، هو عادةً أول مكان تنظر فيه عند تقليل ضغط التخصيص.",
-  "sync.Pool: أعِد الاستخدام بدل إعادة التخصيص",
-  "حين <em>يجب</em> أن تخصّص مراراً على مسار ساخن (عازِلات لكل طلب، مُرمِّزات)، يتيح <code>sync.Pool</code> للـ goroutines <strong>إعادة استخدام</strong> الكائنات بدل سكّ مهملات جديدة كل مرة، مُقلِّلاً ضغط الـ GC. والكائنات المُجمَّعة يمكن استرجاعها بالـ GC بين الدورات، فهي ذاكرة تخبئة لا ضمان — أعِد دائماً ضبط الحالة عند <code>Get</code>. هذا يعمل هنا، وأعداد التخصيص تروي القصة كلها:",
-  "حلقة المجمع تؤدّي العمل نفسه بتخصيصات <strong>شبه صفرية</strong> — ذلك هو ضغط الـ GC الذي أزلته. انظر <a href=\"/concurrency/sync-package/\">حزمة <code>sync</code></a> للواجهة الكاملة ومتى يُجدي التجميع فعلاً (قد <em>يضرّ</em> للكائنات الرخيصة أو نادرة-الاستخدام).",
-  "شاهِد عمل الـ GC — حتمياً",
-  "<code>runtime.GC()</code> يفرض دورة كاملة، و<code>NumGC</code> (عدد الدورات المكتملة) لا يزداد إلا. نطبع <strong>قيماً منطقية وفرقاً رتيباً (monotonic)</strong>، لا أعداد بايتات، فالمُخرَج متطابق على كل آلة.",
-  "كل سطر يطبع قيمة منطقية تصمد على أي آلة وأي بناء Go — قاعدة المُخرَج الحتمي للـ playgrounds. (طباعة <code>HeapAlloc</code> بالبايتات ستتباين حسب المنصّة وتوقيت الـ GC، فنتجنّبها.)",
-  "متى يهم هذا عملياً",
-  "<strong>قلّل التخصيصات قبل ضبط الـ GC.</strong> أكبر مكسب عادةً هو <em>تخصيص أقل</em> — أبقِ القيم على المكدّس (راعِ تحليل الهروب)، خصّص الشرائح مسبقاً بـ <code>make([]T, 0, n)</code>، أعِد استخدام العازِلات بـ <code>sync.Pool</code>. قِس بـ <code>go test -bench . -benchmem</code> و<code>pprof</code> أولاً.",
-  "<strong>اضبط <code>GOMEMLIMIT</code> في الحاويات المحدودة الذاكرة.</strong> أقل بقليل من حدّ cgroup؛ فهو يمنع انهيارات OOM من تجاوز GOGC. اقرنه بـ <a href=\"/concurrency/scheduler/\">وعي المجدوِل بالحاوية</a>.",
-  "<strong>ارفع <code>GOGC</code> لمهام الدُفعات/الإنتاجية</strong> التي لديها ذاكرة فائضة ولا تكترث لتكرار التوقّف.",
-  "<strong>لا تُحسِّن المكدّسات تحسيناً دقيقاً.</strong> المكدّسات القابلة للنمو تلقائية؛ فقط التعاود العميق أو مصفوفات المكدّس العملاقة تظهر كـ <code>copystack</code> في ملف أداء.",
-  "<strong><code>sync.Pool</code> للكائنات الساخنة، المُعاد استخدامها، القابلة لإعادة الضبط</strong> — لا ذاكرة تخبئة كائنات عامة؛ قد يضرّ فيما عدا ذلك.",
-  " <span>⚠️ GOMEMLIMIT حدّ ليّن، لا قاتل OOM</span> ",
-  "<code>GOMEMLIMIT</code> يجعل الـ GC <em>يحاول</em> البقاء تحت سقف بايتات — وهو <strong>لا</strong> يرفض التخصيصات ولا يُجهِض البرنامج. وإن تجاوزت بياناتك الحيّة (القابلة للوصول) الحدّ فعلاً، يظل الـ GC يعمل متتالياً لاستخلاص ذاكرة لا يستطيع تحريرها فعلاً، حارقاً المعالج في <strong>حلزون موت</strong> بدل أن يعطيك OOM نظيفاً. اضبطه من حدّ ذاكرة <em>حقيقي</em> بهامش، ولا تجمع <code>GOMEMLIMIT</code> مع <code>GOGC=off</code> ما لم تتحقّق أن البيانات الحيّة تبقى دون السقف بكثير.",
-  " <span>🐹 وقت التشغيل هو سبب رخص كل شيء هنا</span> ",
-  "<a href=\"/concurrency/goroutines/\">goroutines</a> رخيصة، ومكدّسات ضئيلة، وجامع يبقى غالباً بعيداً عن الطريق — هذه هي لماذا يعمل <a href=\"/concurrency/\">مسار التزامن</a> بأكمله. تُطلق goroutines بالملايين، ويوزّعها <a href=\"/concurrency/scheduler/\">المجدوِل</a> عبر الأنوية، ويسترجع الـ GC مهملاتها دون تجميد خدمتك. لا شيء منه يتطلّب إدارة ذاكرة يدوية؛ وكله يكافئ التخصيص بتمعّن.",
-  "التالي: قواعد ما يُضمَن أن ترى goroutine من كتابات أخرى — <a href=\"/concurrency/memory-model/\">نموذج ذاكرة Go</a>.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>لماذا توقّفات GC في Go قصيرة جداً (غالباً عشرات الميكروثوانٍ)؟</span> ",
-  " <span>إنه متزامن — يعلّم الكائنات الحيّة إلى جانب goroutineاتك، تاركاً مرحلتي توقّف-عالم ضئيلتين فقط</span> ",
-  " <span>لا يعمل أبداً حتى يخرج البرنامج</span> ",
-  " <span>يستخدم عدّ المراجع، الذي لا توقّفات فيه</span> ",
-  " <span>يوقِف البرنامج طوال الجمع لكن الكومة دائماً صغيرة</span> ",
-  " <span>تستخدم Go جامع mark-sweep ثلاثي-الألوان متزامناً بحاجز كتابة، فيجري التعليم الثقيل بينما يعمل كودك. تبقى مرحلتا توقّف-عالم قصيرتان فقط (بدء-التعليم وإنهاء-التعليم)، كلٌّ عادةً أقل بكثير من ميلي ثانية.</span> ",
-  " 2.\n<span>لماذا حاجز الكتابة؟</span> ",
-  " <span>قطعة كود صغيرة يُدرِجها المترجِم عند كتابات المؤشرات كي لا يُفوِّت المُعلِّم المتزامن كائناً يُعاد ربطه في منتصف الدورة</span> ",
-  " <span>يمنع goroutineين من كتابة المتغير نفسه (mutex)</span> ",
-  " <span>يطرد ذاكرة تخبئة المعالج بعد كل كتابة</span> ",
-  " <span>يوقِف البرنامج أثناء التعليم</span> ",
-  " <span>لأن التعليم يجري بالتزامن مع كودك، قد تُخفي كتابة مؤشر كائناً لا يزال قابلاً للوصول عن المُعلِّم (مشكلة الكائن المفقود). يُظلّل حاجز الكتابة الكائن المعنيّ رمادياً كي يُعاد مسحه، حافظاً الصحّة دون توقّف-عالم كامل.</span> ",
-  " 3.\n<span>كم حجم مكدّس goroutine، وماذا يحدث حين تحتاج المزيد؟</span> ",
-  " <span>يبدأ ~2 كيلوبايت وينمو بتخصيص مكدّس أكبر، ونسخ الإطارات إليه، وإصلاح المؤشرات (ويمكن أن يتقلّص لاحقاً)</span> ",
-  " <span>ثابت عند ~1 ميغابايت كخيط نظام التشغيل</span> ",
-  " <span>لا ينمو أبداً — التعاود العميق يفيض فوراً</span> ",
-  " <span>كل الـ goroutines تتشارك مكدّساً عالمياً واحداً</span> ",
-  " <span>المكدّسات الصغيرة القابلة للنمو المتّصلة هي لماذا يتّسع ملايين الـ goroutines في الذاكرة. فحص مقدّمة يكشف فيضاً وشيكاً؛ وينسخ وقت التشغيل المكدّس إلى مقطع ضِعف الحجم تقريباً ويُعيد كتابة المؤشرات إليه. والمكدّسات العميقة الخاملة يمكن تقليصها أثناء الـ GC.</span> ",
-  " 4.\n<span>ماذا يقرّر تحليل الهروب؟</span> ",
-  " <span>هل تستطيع قيمة العيش على المكدّس (مجاني، يُسترجَع عند العودة) أم يجب تخصيصها على الكومة (مُدارة بالـ GC)</span> ",
-  " <span>أي goroutine يشغّل المجدوِل تالياً</span> ",
-  " <span>متى تبدأ دورة الـ GC التالية</span> ",
-  " <span>كم ينبغي أن يكون حجم عازِل channel</span> ",
-  " <span>وقت الترجمة، إن أثبت المترجِم أن قيمة لا تعيش أطول من دالتها، تبقى على المكدّس — بلا تخصيص، بلا ضغط GC. وإن «هربت» (مُعادة بالمؤشر، مُلتقَطة بـ goroutine، مخزّنة في واجهة)، ذهبت على الكومة. افحص بـ `go build -gcflags=-m`.</span> ",
-  " 5.\n<span>ماذا يفعل GOMEMLIMIT (Go 1.19+) ولا يستطيعه GOGC وحده؟</span> ",
-  " <span>يضبط سقف ذاكرة كلية ليّناً — يعمل الـ GC بعدوانية أكبر مع اقتراب الكومة منه، حتى لو لم يُبلَغ هدف نمو GOGC</span> ",
-  " <span>حدّ صارم يُجهِض البرنامج عند OOM</span> ",
-  " <span>يعطّل جامع المهملات</span> ",
-  " <span>يضبط حجم مكدّس كل goroutine</span> ",
-  " <span>GOGC يطلق الـ GC على نسبة نمو الكومة محضاً، وقد تتجاوز حدّ ذاكرة حاوية أثناء دفقة. ويضيف GOMEMLIMIT سقف بايتات ليّناً: مع اقتراب الكومة الحيّة منه، يعمل الـ GC أشدّ ليبقى تحته. وهو ليّن (لن يُعطِّلك) لكن التفلّت لا يزال قد يتخبّط؛ اقرنه بـ GOGC=off فقط حين تفهم عبء العمل.</span> "
+ {
+  "en": "🧹 Analogy",
+  "ar": " <span>🧹 تشبيه</span> "
+ },
+ {
+  "en": "Old garbage collectors shut the whole building to sweep — everyone stops working (a long stop-the-world pause). Go’s GC is a cleaning crew that works alongside you, only briefly asking everyone to freeze for a moment so it can note who’s standing where. And each goroutine’s desk (stack) is expandable: it starts tiny, and the instant you need more room the runtime swaps in a bigger desk and moves your papers over. Cheap goroutines and tiny pauses both come from this one idea — do the expensive work concurrently, freeze only for an instant.",
+  "ar": "جامعات المهملات القديمة كانت تُغلق المبنى كله لتكنس — يتوقف الجميع عن العمل (توقّف stop-the-world طويل). أما GC في Go فطاقم تنظيف يعمل <strong>إلى جانبك</strong>، يطلب من الجميع التجمّد للحظة وجيزة فقط كي يدوّن من يقف أين. ومكتب كل goroutine (المكدّس) قابل للتوسّع: يبدأ ضئيلاً، وفور حاجتك لمساحة أكبر يستبدل وقت التشغيل مكتباً أكبر وينقل أوراقك إليه. الـ goroutines الرخيصة والتوقّفات الضئيلة كلاهما يأتي من هذه الفكرة الواحدة — أنجِز العمل المكلِّف <em>بالتزامن</em>، وتجمّد للحظة فقط."
+ },
+ {
+  "en": "Why this page exists",
+  "ar": "لماذا توجد هذه الصفحة"
+ },
+ {
+  "en": "Two runtime features make idiomatic Go possible: a garbage collector tuned for low latency (not peak throughput) so you can write allocation-heavy code in a service that must answer in milliseconds, and growable stacks so you can spawn goroutines by the million. Both work by moving the costly part off the critical path — concurrent marking for the GC, lazy growth for stacks. Understanding them tells you why your service’s tail latency is good and where your allocations are coming from.",
+  "ar": "ميزتان في وقت التشغيل تجعلان Go الاصطلاحية ممكنة: <strong>جامع مهملات</strong> مضبوط لـ <em>كُمون منخفض</em> (لا ذروة إنتاجية) كي تكتب كوداً كثيف التخصيص في خدمة يجب أن تُجيب بميلي ثوانٍ، و<strong>مكدّسات قابلة للنمو</strong> كي تُطلق goroutines بالملايين. كلاهما يعمل بنقل الجزء المكلِّف خارج المسار الحرج — تعليم متزامن للـ GC، ونمو كسول للمكدّسات. وفهمهما يخبرك <em>لماذا كُمون ذيل خدمتك جيد</em> و<em>من أين تأتي تخصيصاتك</em>."
+ },
+ {
+  "en": "The concurrent tri-color mark-sweep collector",
+  "ar": "جامع mark-sweep ثلاثي-الألوان المتزامن"
+ },
+ {
+  "en": "Go’s GC is a concurrent, tri-color, mark-sweep collector. Unpacking that:",
+  "ar": "GC في Go جامع <strong>متزامن، ثلاثي-الألوان، mark-sweep</strong>. تفكيك ذلك:"
+ },
+ {
+  "en": "Mark-sweep: find everything reachable from the roots (mark), then reclaim everything else (sweep). No compaction — objects don’t move — which keeps pointers stable and avoids a moving phase.",
+  "ar": "<strong>Mark-sweep:</strong> ابحث عن كل شيء قابل للوصول من الجذور (<strong>تعليم/mark</strong>)، ثم استرجِع كل ما عداه (<strong>كنس/sweep</strong>). بلا ضغط (compaction) — الكائنات لا تتحرّك — مما يُبقي المؤشرات ثابتة ويتجنّب مرحلة تحريك."
+ },
+ {
+  "en": "Tri-color: every object is white (unvisited, presumed garbage), grey (reachable, not yet scanned), or black (reachable, fully scanned). Marking starts roots grey, then repeatedly scans a grey object black and shades its pointees grey. When no grey remain, every white object is unreachable — it’s garbage.",
+  "ar": "<strong>ثلاثي-الألوان:</strong> كل كائن <strong>أبيض</strong> (غير مزور، مُفترَض مهملاً)، أو <strong>رمادي</strong> (قابل للوصول، لم يُمسَح بعد)، أو <strong>أسود</strong> (قابل للوصول، مُمسوح بالكامل). يبدأ التعليم الجذور رمادية، ثم يمسح مراراً كائناً رمادياً ليُسوّده ويُظلّل مَن يشير إليهم رمادياً. وحين لا يبقى رمادي، يكون كل كائن أبيض غير قابل للوصول — إنه مهملات."
+ },
+ {
+  "en": "Concurrent: the marking runs while your goroutines run. This is the headline feature and the reason pauses are tiny.",
+  "ar": "<strong>متزامن:</strong> يجري التعليم <strong>بينما تعمل الـ goroutines الخاصة بك</strong>. هذه هي الميزة الرئيسة وسبب ضآلة التوقّفات."
+ },
+ {
+  "en": "A cycle has two stop-the-world (STW) phases bracketing the concurrent work:",
+  "ar": "للدورة مرحلتا <strong>توقّف-العالم (STW)</strong> تُحيطان بالعمل المتزامن:"
+ },
+ {
+  "en": "STW sweep-termination / mark-start — turn on the write barrier, scan stack roots. Brief.",
+  "ar": "<strong>STW إنهاء-الكنس / بدء-التعليم</strong> — شغّل حاجز الكتابة، امسح جذور المكدّس. وجيزة."
+ },
+ {
+  "en": "Concurrent mark — your code runs; the GC marks. The bulk of the work, fully overlapped.",
+  "ar": "<strong>تعليم متزامن</strong> — كودك يعمل؛ والـ GC يعلّم. معظم العمل، متداخل بالكامل."
+ },
+ {
+  "en": "STW mark-termination — finish, turn off the write barrier. Brief.",
+  "ar": "<strong>STW إنهاء-التعليم</strong> — أنهِ، أطفئ حاجز الكتابة. وجيزة."
+ },
+ {
+  "en": "Concurrent sweep — reclaim white objects lazily as memory is requested.",
+  "ar": "<strong>كنس متزامن</strong> — استرجِع الكائنات البيضاء كسولاً مع طلب الذاكرة."
+ },
+ {
+  "en": "Both STW phases are typically tens of microseconds to well under a millisecond, independent of heap size, because the heavy scanning happens in phase 2 alongside your program. That latency profile is exactly why Go suits low-latency network services.",
+  "ar": "كلتا مرحلتي STW عادةً <strong>عشرات الميكروثوانٍ إلى أقل بكثير من ميلي ثانية</strong>، مستقلتان عن حجم الكومة، لأن المسح الثقيل يحدث في المرحلة 2 إلى جانب برنامجك. ذلك ملف الكُمون هو بالضبط لماذا تلائم Go خدمات الشبكة منخفضة الكُمون."
+ },
+ {
+  "en": "The write barrier: keeping concurrent marking honest",
+  "ar": "حاجز الكتابة: إبقاء التعليم المتزامن أميناً"
+ },
+ {
+  "en": "Concurrency creates a hazard. Suppose the marker has already scanned object A (it’s black, “done”), and then your code stores into A a pointer to a still-white object C, while simultaneously deleting the only other reference to C. The marker has finished with A, so it will never revisit it — and C looks unreferenced. C gets swept while still live: a use-after-free. This is the lost-object problem.",
+  "ar": "التزامن يخلق خطراً. افترِض أن المُعلِّم مسح أصلاً الكائن <strong>A</strong> (إنه أسود، «منتهٍ»)، و<em>ثم</em> يخزّن كودك في A مؤشراً إلى كائن لا يزال أبيض <strong>C</strong>، بينما يحذف بالتزامن المرجع الوحيد الآخر لـ C. لقد فرغ المُعلِّم من A، فلن يعود إليه أبداً — وC يبدو غير مُشار إليه. <strong>C يُكنَس وهو لا يزال حيّاً: استخدام-بعد-التحرير.</strong> هذه هي <em>مشكلة الكائن المفقود</em>."
+ },
+ {
+  "en": "The fix is the write barrier: a few instructions the compiler injects on pointer writes during a GC cycle. When you write a pointer, the barrier shades the relevant object grey so the marker is guaranteed to (re-)scan it. Go uses a hybrid (Dijkstra-style insertion + Yuasa-style deletion) barrier so stacks don’t need a re-scan STW.",
+  "ar": "الإصلاح هو <strong>حاجز الكتابة</strong>: بضع تعليمات يحقنها المترجِم عند <strong>كتابات المؤشرات أثناء دورة GC</strong>. حين تكتب مؤشراً، يُظلّل الحاجز الكائن المعنيّ <strong>رمادياً</strong> كي يُضمَن أن يُعيد المُعلِّم مسحه. تستخدم Go حاجزاً <em>هجيناً</em> (إدراج بأسلوب دايكسترا + حذف بأسلوب يواسا) كي لا تحتاج المكدّسات إعادة-مسح بـ STW."
+ },
+ {
+  "en": "The barrier costs a little on every pointer write while a cycle is active — a real but small tax you pay so marking can be concurrent. It’s off between cycles, so non-GC time is unaffected.",
+  "ar": "يكلّف الحاجز قليلاً عند كل كتابة مؤشر بينما الدورة نشطة — ضريبة حقيقية لكن صغيرة تدفعها كي يكون التعليم متزامناً. وهو <strong>مُطفأ</strong> بين الدورات، فوقت اللا-GC غير متأثّر."
+ },
+ {
+  "en": "Two knobs: GOGC and GOMEMLIMIT",
+  "ar": "مؤشّران: GOGC وGOMEMLIMIT"
+ },
+ {
+  "en": "The GC fires based on heap growth, controlled by two settings:",
+  "ar": "يطلق الـ GC بناءً على <strong>نمو الكومة</strong>، مُتحكَّماً به بإعدادين:"
+ },
+ {
+  "en": "GOGC alone is purely ratio-based, so a sudden allocation burst can overshoot a fixed memory limit before the next trigger — the classic container OOM. GOMEMLIMIT adds an absolute backstop. They compose: GOGC governs the steady-state frequency, GOMEMLIMIT caps the peak. It’s soft — it won’t crash you — but if live data genuinely exceeds the limit, the GC thrashes (a “death spiral”) instead of OOMing; set it from a real limit, not a guess.",
+  "ar": "<code>GOGC</code> وحده مبنيّ على <em>النسبة</em> محضاً، فدفقة تخصيص مفاجئة قد تتجاوز حدّ ذاكرة ثابتاً قبل المُطلِق التالي — انهيار OOM الكلاسيكي للحاوية. <code>GOMEMLIMIT</code> يضيف سنداً <em>مطلقاً</em>. ويتركّبان: GOGC يحكم تكرار الحالة المستقرة، وGOMEMLIMIT يحدّ الذروة. وهو <strong>ليّن</strong> — لن يُعطِّلك — لكن إن تجاوزت البيانات الحيّة الحدّ فعلاً، يتخبّط الـ GC («حلزون موت») بدل OOM؛ اضبطه من حدّ حقيقي، لا تخمين."
+ },
+ {
+  "en": "Growable, contiguous stacks",
+  "ar": "مكدّسات متّصلة قابلة للنمو"
+ },
+ {
+  "en": "A goroutine starts with a ~2 KB stack — versus the ~1 MB an OS thread reserves. That 500× difference is why a million goroutines fit in memory. Stacks aren’t fixed: the function prologue contains a tiny stack-bounds check, and when a call would overflow, the runtime performs a stack copy:",
+  "ar": "تبدأ الـ goroutine بمكدّس <strong>~2 كيلوبايت</strong> — مقابل <strong>~1 ميغابايت</strong> يحجزها خيط نظام التشغيل. ذلك الفرق 500× هو لماذا يتّسع مليون goroutine في الذاكرة. والمكدّسات ليست ثابتة: تحتوي مقدّمة الدالة <strong>فحص حدود-مكدّس</strong> ضئيلاً، وحين يفيض استدعاء، يُجري وقت التشغيل <strong>نسخ مكدّس</strong>:"
+ },
+ {
+  "en": "Allocate a new segment, roughly double the current size.",
+  "ar": "خصّص مقطعاً جديداً، <strong>ضِعف الحجم الحالي تقريباً</strong>."
+ },
+ {
+  "en": "Copy all existing frames into it.",
+  "ar": "<strong>انسخ</strong> كل الإطارات الموجودة إليه."
+ },
+ {
+  "en": "Fix up pointers that referenced the old stack (the runtime knows the layout from stack maps).",
+  "ar": "<strong>أصلِح المؤشرات</strong> التي أشارت إلى المكدّس القديم (يعرف وقت التشغيل التخطيط من خرائط المكدّس)."
+ },
+ {
+  "en": "Continue the call on the new, larger stack.",
+  "ar": "واصِل الاستدعاء على المكدّس الجديد الأكبر."
+ },
+ {
+  "en": "Because the new stack is one contiguous block (Go abandoned segmented “hot-split” stacks in 1.3), there’s no per-call boundary cost. Stacks also shrink: during GC, a goroutine using far less than its stack can be copied down to a smaller one, returning memory.",
+  "ar": "ولأن المكدّس الجديد كتلة <strong>متّصلة</strong> واحدة (تخلّت Go عن مكدّسات «hot-split» المُقطّعة في 1.3)، لا كلفة حدود لكل استدعاء. والمكدّسات أيضاً <strong>تتقلّص</strong>: أثناء الـ GC، يمكن نسخ goroutine تستخدم أقل بكثير من مكدّسها إلى أصغر، مُعيدةً ذاكرة."
+ },
+ {
+  "en": "The tradeoff: a function on a hot path that repeatedly grows and shrinks its stack pays for the copies. Rare, but visible in profiles as runtime.morestack / runtime.copystack — usually fixed by avoiding huge stack-allocated arrays or extreme recursion depth.",
+  "ar": "المقايضة: دالة على مسار ساخن تنمّي مكدّسها وتُقلّصه مراراً تدفع ثمن النسخ. نادر، لكنه مرئي في ملفات الأداء كـ <code>runtime.morestack</code> / <code>runtime.copystack</code> — يُصلَح عادةً بتجنّب مصفوفات ضخمة مُخصَّصة على المكدّس أو عمق تعاود متطرف."
+ },
+ {
+  "en": "Escape analysis: stack is free, heap is not",
+  "ar": "تحليل الهروب: المكدّس مجاني، والكومة ليست"
+ },
+ {
+  "en": "Where a value lives is decided at compile time by escape analysis. If the compiler proves a value does not outlive its function, it lives on the stack — allocated by bumping the stack pointer, freed for free on return, invisible to the GC. If the value escapes, it’s heap-allocated and the GC must track it.",
+  "ar": "أين تعيش قيمة يُقرَّر <strong>وقت الترجمة</strong> بـ <strong>تحليل الهروب (escape analysis)</strong>. إن أثبت المترجِم أن قيمة <strong>لا</strong> تعيش أطول من دالتها، عاشت على <strong>المكدّس</strong> — مُخصَّصة بدفع مؤشر المكدّس، مُحرَّرة مجاناً عند العودة، غير مرئية للـ GC. وإن <strong>هربت</strong> القيمة، خُصِّصت على <strong>الكومة</strong> ووجب على الـ GC تتبّعها."
+ },
+ {
+  "en": "Common reasons a value escapes:",
+  "ar": "أسباب شائعة لهروب قيمة:"
+ },
+ {
+  "en": "Returned by pointer — return &x (the caller outlives the frame).",
+  "ar": "<strong>مُعادة بالمؤشر</strong> — <code>return &amp;x</code> (المستدعي يعيش أطول من الإطار)."
+ },
+ {
+  "en": "Captured by a goroutine or closure that outlives the function.",
+  "ar": "<strong>مُلتقَطة بـ goroutine أو إغلاق</strong> يعيش أطول من الدالة."
+ },
+ {
+  "en": "Stored in an interface — var w io.Writer = &buf often boxes onto the heap.",
+  "ar": "<strong>مخزّنة في واجهة</strong> — <code>var w io.Writer = &amp;buf</code> كثيراً ما يُعلّبها على الكومة."
+ },
+ {
+  "en": "Too large or dynamically sized to fit the stack safely (e.g. a slice whose size isn’t known).",
+  "ar": "<strong>أكبر أو ذات حجم ديناميكي</strong> بحيث لا تتّسع في المكدّس بأمان (مثلاً شريحة حجمها غير معروف)."
+ },
+ {
+  "en": "Referenced by something that escapes (transitivity).",
+  "ar": "<strong>مُشار إليها بشيء يهرب</strong> (التعدّي)."
+ },
+ {
+  "en": "Fewer escapes means fewer heap allocations means less GC work — which is why escape analysis, not the GC tuning knobs, is usually the first place to look when reducing allocation pressure.",
+  "ar": "هروبات أقل تعني تخصيصات كومة أقل تعني عمل GC أقل — ولهذا تحليل الهروب، لا مقابض ضبط الـ GC، هو عادةً أول مكان تنظر فيه عند تقليل ضغط التخصيص."
+ },
+ {
+  "en": "sync.Pool: reuse instead of re-allocate",
+  "ar": "sync.Pool: أعِد الاستخدام بدل إعادة التخصيص"
+ },
+ {
+  "en": "When you must allocate repeatedly on a hot path (per-request buffers, encoders), sync.Pool lets goroutines reuse objects instead of minting new garbage each time, cutting GC pressure. Pooled objects can be reclaimed by the GC between cycles, so it’s a cache, not a guarantee — always reset state on Get. This runs here, and the allocation counts tell the whole story:",
+  "ar": "حين <em>يجب</em> أن تخصّص مراراً على مسار ساخن (عازِلات لكل طلب، مُرمِّزات)، يتيح <code>sync.Pool</code> للـ goroutines <strong>إعادة استخدام</strong> الكائنات بدل سكّ مهملات جديدة كل مرة، مُقلِّلاً ضغط الـ GC. والكائنات المُجمَّعة يمكن استرجاعها بالـ GC بين الدورات، فهي ذاكرة تخبئة لا ضمان — أعِد دائماً ضبط الحالة عند <code>Get</code>. هذا يعمل هنا، وأعداد التخصيص تروي القصة كلها:"
+ },
+ {
+  "en": "The pooled loop does the same work with near-zero allocations — that’s the GC pressure you’ve removed. See the sync package for the full API and when pooling actually pays off (it can hurt for cheap or rarely-reused objects).",
+  "ar": "حلقة المجمع تؤدّي العمل نفسه بتخصيصات <strong>شبه صفرية</strong> — ذلك هو ضغط الـ GC الذي أزلته. انظر <a href=\"/concurrency/sync-package/\">حزمة <code>sync</code></a> للواجهة الكاملة ومتى يُجدي التجميع فعلاً (قد <em>يضرّ</em> للكائنات الرخيصة أو نادرة-الاستخدام)."
+ },
+ {
+  "en": "Watch the GC work — deterministically",
+  "ar": "شاهِد عمل الـ GC — حتمياً"
+ },
+ {
+  "en": "runtime.GC() forces a full cycle, and NumGC (the count of completed cycles) only ever increases. We print booleans and a monotonic delta, not byte counts, so the output is identical on every machine.",
+  "ar": "<code>runtime.GC()</code> يفرض دورة كاملة، و<code>NumGC</code> (عدد الدورات المكتملة) لا يزداد إلا. نطبع <strong>قيماً منطقية وفرقاً رتيباً (monotonic)</strong>، لا أعداد بايتات، فالمُخرَج متطابق على كل آلة."
+ },
+ {
+  "en": "Every line prints a boolean that holds on any machine and any Go build — the deterministic-output rule for playgrounds. (Printing HeapAlloc in bytes would vary by platform and GC timing, so we avoid it.)",
+  "ar": "كل سطر يطبع قيمة منطقية تصمد على أي آلة وأي بناء Go — قاعدة المُخرَج الحتمي للـ playgrounds. (طباعة <code>HeapAlloc</code> بالبايتات ستتباين حسب المنصّة وتوقيت الـ GC، فنتجنّبها.)"
+ },
+ {
+  "en": "When this matters in practice",
+  "ar": "متى يهم هذا عملياً"
+ },
+ {
+  "en": "Reduce allocations before tuning the GC. The biggest win is usually allocating less — keep values on the stack (mind escape analysis), preallocate slices with make([]T, 0, n), reuse buffers with sync.Pool. Measure with go test -bench . -benchmem and pprof first.",
+  "ar": "<strong>قلّل التخصيصات قبل ضبط الـ GC.</strong> أكبر مكسب عادةً هو <em>تخصيص أقل</em> — أبقِ القيم على المكدّس (راعِ تحليل الهروب)، خصّص الشرائح مسبقاً بـ <code>make([]T, 0, n)</code>، أعِد استخدام العازِلات بـ <code>sync.Pool</code>. قِس بـ <code>go test -bench . -benchmem</code> و<code>pprof</code> أولاً."
+ },
+ {
+  "en": "Set GOMEMLIMIT in memory-capped containers. Just under the cgroup limit; it prevents GOGC-overshoot OOMs. Pair with scheduler container awareness.",
+  "ar": "<strong>اضبط <code>GOMEMLIMIT</code> في الحاويات المحدودة الذاكرة.</strong> أقل بقليل من حدّ cgroup؛ فهو يمنع انهيارات OOM من تجاوز GOGC. اقرنه بـ <a href=\"/concurrency/scheduler/\">وعي المجدوِل بالحاوية</a>."
+ },
+ {
+  "en": "Raise GOGC for batch/throughput jobs that have memory to spare and don’t care about pause frequency.",
+  "ar": "<strong>ارفع <code>GOGC</code> لمهام الدُفعات/الإنتاجية</strong> التي لديها ذاكرة فائضة ولا تكترث لتكرار التوقّف."
+ },
+ {
+  "en": "Don’t micro-optimize stacks. Growable stacks are automatic; only deep recursion or giant stack arrays show up as copystack in a profile.",
+  "ar": "<strong>لا تُحسِّن المكدّسات تحسيناً دقيقاً.</strong> المكدّسات القابلة للنمو تلقائية؛ فقط التعاود العميق أو مصفوفات المكدّس العملاقة تظهر كـ <code>copystack</code> في ملف أداء."
+ },
+ {
+  "en": "sync.Pool is for hot, reused, resettable objects — not a general object cache; it can hurt otherwise.",
+  "ar": "<strong><code>sync.Pool</code> للكائنات الساخنة، المُعاد استخدامها، القابلة لإعادة الضبط</strong> — لا ذاكرة تخبئة كائنات عامة؛ قد يضرّ فيما عدا ذلك."
+ },
+ {
+  "en": "⚠️ GOMEMLIMIT is a soft cap, not an OOM killer",
+  "ar": " <span>⚠️ GOMEMLIMIT حدّ ليّن، لا قاتل OOM</span> "
+ },
+ {
+  "en": "GOMEMLIMIT makes the GC try to stay under a byte ceiling — it does not refuse allocations or abort the program. If your live (reachable) data genuinely exceeds the limit, the GC keeps running back-to-back to claw back memory it can’t actually free, burning CPU in a death spiral instead of giving you a clean OOM. Set it from a real memory limit with headroom, and don’t combine GOMEMLIMIT with GOGC=off unless you’ve verified live data stays well below the cap.",
+  "ar": "<code>GOMEMLIMIT</code> يجعل الـ GC <em>يحاول</em> البقاء تحت سقف بايتات — وهو <strong>لا</strong> يرفض التخصيصات ولا يُجهِض البرنامج. وإن تجاوزت بياناتك الحيّة (القابلة للوصول) الحدّ فعلاً، يظل الـ GC يعمل متتالياً لاستخلاص ذاكرة لا يستطيع تحريرها فعلاً، حارقاً المعالج في <strong>حلزون موت</strong> بدل أن يعطيك OOM نظيفاً. اضبطه من حدّ ذاكرة <em>حقيقي</em> بهامش، ولا تجمع <code>GOMEMLIMIT</code> مع <code>GOGC=off</code> ما لم تتحقّق أن البيانات الحيّة تبقى دون السقف بكثير."
+ },
+ {
+  "en": "🐹 The runtime is the reason everything here is cheap",
+  "ar": " <span>🐹 وقت التشغيل هو سبب رخص كل شيء هنا</span> "
+ },
+ {
+  "en": "Cheap goroutines, tiny stacks, a collector that mostly stays out of the way — these are why the whole concurrency track works. You spawn goroutines by the million, the scheduler spreads them across cores, and the GC reclaims their garbage without freezing your service. None of it requires manual memory management; all of it rewards allocating thoughtfully.",
+  "ar": "<a href=\"/concurrency/goroutines/\">goroutines</a> رخيصة، ومكدّسات ضئيلة، وجامع يبقى غالباً بعيداً عن الطريق — هذه هي لماذا يعمل <a href=\"/concurrency/\">مسار التزامن</a> بأكمله. تُطلق goroutines بالملايين، ويوزّعها <a href=\"/concurrency/scheduler/\">المجدوِل</a> عبر الأنوية، ويسترجع الـ GC مهملاتها دون تجميد خدمتك. لا شيء منه يتطلّب إدارة ذاكرة يدوية؛ وكله يكافئ التخصيص بتمعّن."
+ },
+ {
+  "en": "Next: the rules for what one goroutine is guaranteed to see of another’s writes — the Go memory model.",
+  "ar": "التالي: قواعد ما يُضمَن أن ترى goroutine من كتابات أخرى — <a href=\"/concurrency/memory-model/\">نموذج ذاكرة Go</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.Why are Go's GC pauses so short (often tens of microseconds)?",
+  "ar": " 1.\n<span>لماذا توقّفات GC في Go قصيرة جداً (غالباً عشرات الميكروثوانٍ)؟</span> "
+ },
+ {
+  "en": "It's concurrent — it marks live objects alongside your goroutines, leaving only two tiny stop-the-world phases",
+  "ar": " <span>إنه متزامن — يعلّم الكائنات الحيّة إلى جانب الـ goroutines الخاصة بك، تاركاً مرحلتي توقّف-عالم ضئيلتين فقط</span> "
+ },
+ {
+  "en": "It never runs until the program exits",
+  "ar": " <span>لا يعمل أبداً حتى يخرج البرنامج</span> "
+ },
+ {
+  "en": "It uses reference counting, which has no pauses",
+  "ar": " <span>يستخدم عدّ المراجع، الذي لا توقّفات فيه</span> "
+ },
+ {
+  "en": "It pauses the program for the whole collection but the heap is always small",
+  "ar": " <span>يوقِف البرنامج طوال الجمع لكن الكومة دائماً صغيرة</span> "
+ },
+ {
+  "en": "Go uses a concurrent tri-color mark-sweep collector with a write barrier, so the heavy marking runs while your code runs. Only two short stop-the-world phases remain (start-mark and mark-termination), each typically well under a millisecond.",
+  "ar": " <span>تستخدم Go جامع mark-sweep ثلاثي-الألوان متزامناً بحاجز كتابة، فيجري التعليم الثقيل بينما يعمل كودك. تبقى مرحلتا توقّف-عالم قصيرتان فقط (بدء-التعليم وإنهاء-التعليم)، كلٌّ عادةً أقل بكثير من ميلي ثانية.</span> "
+ },
+ {
+  "en": "2.What is the write barrier for?",
+  "ar": " 2.\n<span>لماذا حاجز الكتابة؟</span> "
+ },
+ {
+  "en": "It's a small piece of code the compiler inserts on pointer writes so the concurrent marker doesn't miss an object that gets re-linked mid-cycle",
+  "ar": " <span>قطعة كود صغيرة يُدرِجها المترجِم عند كتابات المؤشرات كي لا يُفوِّت المُعلِّم المتزامن كائناً يُعاد ربطه في منتصف الدورة</span> "
+ },
+ {
+  "en": "It prevents two goroutines writing the same variable (a mutex)",
+  "ar": " <span>يمنع اثنتين من الـ goroutines من كتابة المتغير نفسه (mutex)</span> "
+ },
+ {
+  "en": "It flushes the CPU cache after every write",
+  "ar": " <span>يطرد ذاكرة تخبئة المعالج بعد كل كتابة</span> "
+ },
+ {
+  "en": "It stops the program during marking",
+  "ar": " <span>يوقِف البرنامج أثناء التعليم</span> "
+ },
+ {
+  "en": "Because marking runs concurrently with your code, a pointer write could hide a still-reachable object from the marker (the lost-object problem). The write barrier shades the involved object grey so it's re-scanned, preserving correctness without a full stop-the-world.",
+  "ar": " <span>لأن التعليم يجري بالتزامن مع كودك، قد تُخفي كتابة مؤشر كائناً لا يزال قابلاً للوصول عن المُعلِّم (مشكلة الكائن المفقود). يُظلّل حاجز الكتابة الكائن المعنيّ رمادياً كي يُعاد مسحه، حافظاً الصحّة دون توقّف-عالم كامل.</span> "
+ },
+ {
+  "en": "3.How big is a goroutine's stack, and what happens when it needs more?",
+  "ar": " 3.\n<span>كم حجم مكدّس goroutine، وماذا يحدث حين تحتاج المزيد؟</span> "
+ },
+ {
+  "en": "It starts ~2 KB and grows by allocating a bigger stack, copying the frames over, and fixing up pointers (and can shrink later)",
+  "ar": " <span>يبدأ ~2 كيلوبايت وينمو بتخصيص مكدّس أكبر، ونسخ الإطارات إليه، وإصلاح المؤشرات (ويمكن أن يتقلّص لاحقاً)</span> "
+ },
+ {
+  "en": "Fixed at ~1 MB like an OS thread",
+  "ar": " <span>ثابت عند ~1 ميغابايت كخيط نظام التشغيل</span> "
+ },
+ {
+  "en": "It never grows — deep recursion overflows immediately",
+  "ar": " <span>لا ينمو أبداً — التعاود العميق يفيض فوراً</span> "
+ },
+ {
+  "en": "All goroutines share one global stack",
+  "ar": " <span>كل الـ goroutines تتشارك مكدّساً عالمياً واحداً</span> "
+ },
+ {
+  "en": "Small, growable, contiguous stacks are why millions of goroutines fit in memory. A prologue check detects an impending overflow; the runtime copies the stack to a segment roughly double the size and rewrites pointers into it. Idle deep stacks can be shrunk back during GC.",
+  "ar": " <span>المكدّسات الصغيرة القابلة للنمو المتّصلة هي لماذا يتّسع ملايين الـ goroutines في الذاكرة. فحص مقدّمة يكشف فيضاً وشيكاً؛ وينسخ وقت التشغيل المكدّس إلى مقطع ضِعف الحجم تقريباً ويُعيد كتابة المؤشرات إليه. والمكدّسات العميقة الخاملة يمكن تقليصها أثناء الـ GC.</span> "
+ },
+ {
+  "en": "4.What does escape analysis decide?",
+  "ar": " 4.\n<span>ماذا يقرّر تحليل الهروب؟</span> "
+ },
+ {
+  "en": "Whether a value can live on the stack (free, reclaimed on return) or must be heap-allocated (GC-managed)",
+  "ar": " <span>هل تستطيع قيمة العيش على المكدّس (مجاني، يُسترجَع عند العودة) أم يجب تخصيصها على الكومة (مُدارة بالـ GC)</span> "
+ },
+ {
+  "en": "Which goroutine the scheduler runs next",
+  "ar": " <span>أي goroutine يشغّل المجدوِل تالياً</span> "
+ },
+ {
+  "en": "When the next GC cycle starts",
+  "ar": " <span>متى تبدأ دورة الـ GC التالية</span> "
+ },
+ {
+  "en": "How large a channel's buffer should be",
+  "ar": " <span>كم ينبغي أن يكون حجم عازِل channel</span> "
+ },
+ {
+  "en": "At compile time, if the compiler proves a value does not outlive its function, it stays on the stack — no allocation, no GC pressure. If it 'escapes' (returned by pointer, captured by a goroutine, stored in an interface), it goes on the heap. Inspect with `go build -gcflags=-m`.",
+  "ar": " <span>وقت الترجمة، إن أثبت المترجِم أن قيمة لا تعيش أطول من دالتها، تبقى على المكدّس — بلا تخصيص، بلا ضغط GC. وإن «هربت» (مُعادة بالمؤشر، مُلتقَطة بـ goroutine، مخزّنة في واجهة)، ذهبت على الكومة. افحص بـ `go build -gcflags=-m`.</span> "
+ },
+ {
+  "en": "5.What does GOMEMLIMIT (Go 1.19+) do that GOGC alone cannot?",
+  "ar": " 5.\n<span>ماذا يفعل GOMEMLIMIT (Go 1.19+) ولا يستطيعه GOGC وحده؟</span> "
+ },
+ {
+  "en": "It sets a soft total-memory ceiling — the GC runs more aggressively as the heap approaches it, even if the GOGC growth target hasn't been reached",
+  "ar": " <span>يضبط سقف ذاكرة كلية ليّناً — يعمل الـ GC بعدوانية أكبر مع اقتراب الكومة منه، حتى لو لم يُبلَغ هدف نمو GOGC</span> "
+ },
+ {
+  "en": "It's a hard limit that aborts the program on OOM",
+  "ar": " <span>حدّ صارم يُجهِض البرنامج عند OOM</span> "
+ },
+ {
+  "en": "It disables the garbage collector",
+  "ar": " <span>يعطّل جامع المهملات</span> "
+ },
+ {
+  "en": "It sets the per-goroutine stack size",
+  "ar": " <span>يضبط حجم مكدّس كل goroutine</span> "
+ },
+ {
+  "en": "GOGC triggers GC purely on heap growth ratio, which can overshoot a container's memory limit during a burst. GOMEMLIMIT adds a soft byte ceiling: as live heap nears it, the GC runs harder to stay under. It's soft (it won't crash you) but a runaway can still thrash; pair it with GOGC=off only when you understand the workload.",
+  "ar": " <span>GOGC يطلق الـ GC على نسبة نمو الكومة محضاً، وقد تتجاوز حدّ ذاكرة حاوية أثناء دفقة. ويضيف GOMEMLIMIT سقف بايتات ليّناً: مع اقتراب الكومة الحيّة منه، يعمل الـ GC أشدّ ليبقى تحته. وهو ليّن (لن يُعطِّلك) لكن التفلّت لا يزال قد يتخبّط؛ اقرنه بـ GOGC=off فقط حين تفهم عبء العمل.</span> "
+ }
 ]

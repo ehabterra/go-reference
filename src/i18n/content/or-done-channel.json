@@ -1,54 +1,210 @@
 [
-  " <span>🛑 تشبيه</span> ",
-  "يحتوي السير الناقل على زرّ توقف طارئ. مهما كان يحمل، وأينما كانت العناصر، فإن ضغط الزرّ يوقف السير في الحال. قناة or-done هي ذلك التوقف الطارئ موصولًا حول تدفّق: المستهلك يبقى بسيطًا، وإشارة واحدة توقف التدفّق.",
-  "المشكلة",
-  "عندما تستهلك قناة من كود لا تملكه، لا يمكن مقاطعة <code>for v := range c</code> العادية — فإن تعثّر المنتج، تحجب حلقتك إلى الأبد. الحل هو إجراء <code>select</code> على قناة إلغاء عند كل استقبال... وهو ما يُثقل كل مستهلك بنفس الكود التكراري المتكرر. تكتب <strong>or-done</strong> ذلك الكود التكراري <strong>مرة واحدة</strong> وتُعيد إليك قناة تستطيع المرور (range) عليها بشكل طبيعي.",
-  "البنية",
-  "أسلوب Go الاصطلاحي",
-  "يُرحّل <code>orDone</code> القيم من <code>c</code> لكنه يخرج لحظة إغلاق <code>done</code> — فيكتفي <code>main</code> بالمرور (range). عدّل و<strong>شغّل</strong>:",
-  " <span>🐹 مباشرةً من 'Concurrency in Go'</span> ",
-  "هذا المُساعِد (الذي شاع بفضل كتاب <em>Concurrency in Go</em> لكاثرين كوكس-بوداي) يُبقي مستهلكي الـ pipeline سهلي القراءة: فيمكن لكل مرحلة أن تستعمل <code>range orDone(done, in)</code> بدلًا من تكرار عبارات الـ select. وفي الكود الحديث، يكون <code>done</code> عادةً <code>context.Context</code> — فيُجري الغلاف الـ select على <code>ctx.Done()</code> بدلًا منه. يقترن طبيعيًا مع <a href=\"/patterns/pipeline/\">Pipeline</a> و<a href=\"/patterns/generator/\">Generator</a> و<a href=\"/patterns/fan-in-fan-out/\">Fan-in</a>.",
-  "المزالق",
-  " <span>⚠️ يحرس المستهلك لا المنتج</span> ",
-  "في المثال، ليس لـ <code>numbers()</code> إلغاء خاص به، لذا بعد إغلاق <code>done</code> يبقى محجوبًا على عملية إرسال — وهو goroutine مُسرَّب (غير ضار هنا فقط لأن البرنامج يخرج). يمنع or-done <em>حلقتك</em> من التعليق؛ لكنه لا يوقف المنبع سحريًا. في الـ pipelines الحقيقية، مرّر نفس الـ <code>done</code>/<code>ctx</code> إلى المنتج أيضًا.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "تستهلك قناة لا تملكها وعليك احترام الإلغاء دون نثر عبارات الـ select في كل مكان.",
-  "تريد حلقة `for v := range …` عادية تظل تحترم إشارة done/ctx.",
-  "تُركّب مراحل pipeline وتريد إبقاء كل مستهلك بسيطًا.",
-  "⛔ أعِد التفكير عندما",
-  "تملك المنتج وتستطيع تمرير done/ctx إليه مباشرةً.",
-  "تكون القناة محدودة وصغيرة — فالمرور (range) العادي يكفي.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>أي مشكلة تحلّها قناة or-done؟</span> ",
-  " <span>تُزيل عبارة select-on-done المتكررة عند كل استقبال عند استهلاك قناة لا تتحكم بها</span> ",
-  " <span>تجعل القنوات أسرع</span> ",
-  " <span>تُخزّن القناة في buffer</span> ",
-  " <span>تفرز القيم</span> ",
-  " <span>بدلًا من كتابة select { case &lt;-done; case v := &lt;-c } عند كل موضع استهلاك، يلفّ orDone التدفّق مرة واحدة فتستطيع ببساطة المرور (`range`) عليه.</span> ",
-  " 2.\n<span>لماذا توجد عمليتا select اثنتان داخل orDone؟</span> ",
-  " <span>واحدة للاستقبال من المصدر، وأخرى للإرسال إلى المرحلة التالية — وكلتاهما يجب أن تراقبا done أيضًا كي لا تحجب إحداهما إلى الأبد</span> ",
-  " <span>إحداهما خطأ مطبعي</span> ",
-  " <span>لمضاعفة الإنتاجية</span> ",
-  " <span>لإعادة المحاولة عند الخطأ</span> ",
-  " <span>يمكن أن يحجب كلٌّ من الاستقبال والإرسال. وحراسة كليهما بـ &lt;-done تعني أن الإلغاء يقاطع الغلاف سواء كان ينتظر مُدخلًا أم ينتظر تسليم قيمة.</span> ",
-  " 3.\n<span>هل يحمي or-done المنتج في المنبع أيضًا؟</span> ",
-  " <span>لا — فهو يحمي جانب المستهلك؛ ولا يزال المنتج يحتاج إلى إلغائه الخاص</span> ",
-  " <span>نعم، يُلغي كل شيء تلقائيًا</span> ",
-  " <span>يُوقِف المنتج مؤقتًا</span> ",
-  " <span>يُغلق قناة المنتج</span> ",
-  " <span>يمنع orDone المستهلك من الحجب، لكن مولّدًا في المنبع بلا done خاص به سيظل يُسرّب. يجب أن يصل الإلغاء إلى المنتج أيضًا.</span> ",
-  " 4.\n<span>كيف تجعل orDone واعيًا بـ context؟</span> ",
-  " <span>خذ context وانتظر على ctx.Done() بدل (أو إلى جانب) قناة done عادية</span> ",
-  " <span>لا يمكن — orDone يعمل مع قنوات done فقط</span> ",
-  " <span>مرّر الـ context كقناة مخزَّنة</span> ",
-  " <span>استعمل ctx.Value للتوقّف</span> ",
-  " <span>orDone(ctx, in) ينتظر على ctx.Done() بالطريقة نفسها التي ينتظر بها قناة done، فيوقف الحلقة موعدٌ نهائيّ أو إلغاء من أي مكان أعلى شجرة الاستدعاء — الشكل الإنتاجيّ الاصطلاحيّ.</span> ",
-  " 5.\n<span>orDone واحدٌ من عائلة صغيرة من أدوات القنوات في Concurrency in Go. من أبناء عمّه؟</span> ",
-  " <span>tee (يقسم تدفّقًا إلى اثنين)، وbridge (يسطّح قناة من القنوات)، وtake/repeat</span> ",
-  " <span>sort وmap وfilter</span> ",
-  " <span>Mutex وRWMutex وOnce</span> ",
-  " <span>Marshal وUnmarshal</span> ",
-  " <span>يبني الكتاب طقمًا من مساعدات القنوات القابلة للتركيب: orDone، وtee (يُكرّر تدفّقًا لمستهلكَين)، وbridge (يستهلك سلسلة من القنوات كواحدة)، وtake/repeat/repeatFn. وكلٌّ يغلّف سباكة آمنة للإلغاء كي تبقى مراحل الـ pipeline مقروءة.</span> "
+ {
+  "en": "🛑 Analogy",
+  "ar": " <span>🛑 تشبيه</span> "
+ },
+ {
+  "en": "A conveyor belt has an emergency stop. Whatever it’s carrying, wherever the items are, hitting the button halts the belt at once. The or-done channel is that emergency stop wired around a stream: the consumer keeps it simple, and one signal stops the flow.",
+  "ar": "يحتوي السير الناقل على زرّ توقف طارئ. مهما كان يحمل، وأينما كانت العناصر، فإن ضغط الزرّ يوقف السير في الحال. قناة or-done هي ذلك التوقف الطارئ موصولًا حول تدفّق: المستهلك يبقى بسيطًا، وإشارة واحدة توقف التدفّق."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "When you consume a channel from code you don’t own, a plain for v := range c can’t be interrupted — if the producer stalls, your loop blocks forever. The fix is to select on a cancellation channel at every receive… which clutters every consumer with the same boilerplate. Or-done writes that boilerplate once and hands you back a channel you can range normally.",
+  "ar": "عندما تستهلك قناة من كود لا تملكه، لا يمكن مقاطعة <code>for v := range c</code> العادية — فإن تعثّر المنتج، تحجب حلقتك إلى الأبد. الحل هو إجراء <code>select</code> على قناة إلغاء عند كل استقبال... وهو ما يُثقل كل مستهلك بنفس الكود التكراري المتكرر. تكتب <strong>or-done</strong> ذلك الكود التكراري <strong>مرة واحدة</strong> وتُعيد إليك قناة تستطيع المرور (range) عليها بشكل طبيعي."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "orDone relays values from c but exits the instant done closes — so main just ranges. Edit and Run:",
+  "ar": "يُرحّل <code>orDone</code> القيم من <code>c</code> لكنه يخرج لحظة إغلاق <code>done</code> — فيكتفي <code>main</code> بالمرور (range). عدّل و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🐹 Straight from 'Concurrency in Go'",
+  "ar": " <span>🐹 مباشرةً من 'Concurrency in Go'</span> "
+ },
+ {
+  "en": "This helper (popularized by Katherine Cox-Buday’s Concurrency in Go) keeps pipeline consumers readable: every stage can range orDone(done, in) instead of repeating selects. In modern code, done is usually a context.Context — the wrapper selects on ctx.Done() instead. It pairs naturally with Pipeline, Generator, and Fan-in.",
+  "ar": "هذا المُساعِد (الذي شاع بفضل كتاب <em>Concurrency in Go</em> لكاثرين كوكس-بوداي) يُبقي مستهلكي الـ pipeline سهلي القراءة: فيمكن لكل مرحلة أن تستعمل <code>range orDone(done, in)</code> بدلًا من تكرار عبارات الـ select. وفي الكود الحديث، يكون <code>done</code> عادةً <code>context.Context</code> — فيُجري الغلاف الـ select على <code>ctx.Done()</code> بدلًا منه. يقترن طبيعيًا مع <a href=\"/patterns/pipeline/\">Pipeline</a> و<a href=\"/patterns/generator/\">Generator</a> و<a href=\"/patterns/fan-in-fan-out/\">Fan-in</a>."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ It guards the consumer, not the producer",
+  "ar": " <span>⚠️ يحرس المستهلك لا المنتج</span> "
+ },
+ {
+  "en": "In the example, numbers() has no cancellation of its own, so after done closes it’s left blocked on a send — a leaked goroutine (harmless here only because the program exits). Or-done keeps your loop from hanging; it does not magically stop upstream. In real pipelines, thread the same done/ctx into the producer too.",
+  "ar": "في المثال، ليس لـ <code>numbers()</code> إلغاء خاص به، لذا بعد إغلاق <code>done</code> يبقى محجوبًا على عملية إرسال — وهو goroutine مُسرَّب (غير ضار هنا فقط لأن البرنامج يخرج). يمنع or-done <em>حلقتك</em> من التعليق؛ لكنه لا يوقف المنبع سحريًا. في الـ pipelines الحقيقية، مرّر نفس الـ <code>done</code>/<code>ctx</code> إلى المنتج أيضًا."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "You consume a channel you don't own and must honor cancellation without sprinkling selects everywhere.",
+  "ar": "تستهلك قناة لا تملكها وعليك احترام الإلغاء دون نثر عبارات الـ select في كل مكان."
+ },
+ {
+  "en": "You want a plain `for v := range …` loop that still respects a done/ctx signal.",
+  "ar": "تريد حلقة `for v := range …` عادية تظل تحترم إشارة done/ctx."
+ },
+ {
+  "en": "You're composing pipeline stages and want to keep each consumer simple.",
+  "ar": "تُركّب مراحل pipeline وتريد إبقاء كل مستهلك بسيطًا."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعِد التفكير عندما"
+ },
+ {
+  "en": "You own the producer and can thread done/ctx into it directly.",
+  "ar": "تملك المنتج وتستطيع تمرير done/ctx إليه مباشرةً."
+ },
+ {
+  "en": "The channel is finite and small — a plain range is fine.",
+  "ar": "تكون القناة محدودة وصغيرة — فالمرور (range) العادي يكفي."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What problem does the or-done channel solve?",
+  "ar": " 1.\n<span>أي مشكلة تحلّها قناة or-done؟</span> "
+ },
+ {
+  "en": "It removes the repetitive select-on-done at every receive when consuming a channel you don't control",
+  "ar": " <span>تُزيل عبارة select-on-done المتكررة عند كل استقبال عند استهلاك قناة لا تتحكم بها</span> "
+ },
+ {
+  "en": "It makes channels faster",
+  "ar": " <span>تجعل القنوات أسرع</span> "
+ },
+ {
+  "en": "It buffers a channel",
+  "ar": " <span>تُخزّن القناة في buffer</span> "
+ },
+ {
+  "en": "It sorts values",
+  "ar": " <span>تفرز القيم</span> "
+ },
+ {
+  "en": "Instead of writing select { case <-done; case v := <-c } at every consumption site, orDone wraps the stream once so you can simply `range` it.",
+  "ar": " <span>بدلًا من كتابة select { case &lt;-done; case v := &lt;-c } عند كل موضع استهلاك، يلفّ orDone التدفّق مرة واحدة فتستطيع ببساطة المرور (`range`) عليه.</span> "
+ },
+ {
+  "en": "2.Why are there TWO selects inside orDone?",
+  "ar": " 2.\n<span>لماذا توجد عمليتا select اثنتان داخل orDone؟</span> "
+ },
+ {
+  "en": "One to receive from the source, one to send downstream — both must also watch done so neither blocks forever",
+  "ar": " <span>واحدة للاستقبال من المصدر، وأخرى للإرسال إلى المرحلة التالية — وكلتاهما يجب أن تراقبا done أيضًا كي لا تحجب إحداهما إلى الأبد</span> "
+ },
+ {
+  "en": "One is a typo",
+  "ar": " <span>إحداهما خطأ مطبعي</span> "
+ },
+ {
+  "en": "To double throughput",
+  "ar": " <span>لمضاعفة الإنتاجية</span> "
+ },
+ {
+  "en": "To retry on error",
+  "ar": " <span>لإعادة المحاولة عند الخطأ</span> "
+ },
+ {
+  "en": "Receiving and sending can each block. Guarding both with <-done means cancellation interrupts the wrapper whether it's waiting for input or waiting to hand a value on.",
+  "ar": " <span>يمكن أن يحجب كلٌّ من الاستقبال والإرسال. وحراسة كليهما بـ &lt;-done تعني أن الإلغاء يقاطع الغلاف سواء كان ينتظر مُدخلًا أم ينتظر تسليم قيمة.</span> "
+ },
+ {
+  "en": "3.Does or-done protect the upstream producer too?",
+  "ar": " 3.\n<span>هل يحمي or-done المنتج في المنبع أيضًا؟</span> "
+ },
+ {
+  "en": "No — it protects the consumer side; the producer still needs its own cancellation",
+  "ar": " <span>لا — فهو يحمي جانب المستهلك؛ ولا يزال المنتج يحتاج إلى إلغائه الخاص</span> "
+ },
+ {
+  "en": "Yes, it cancels everything automatically",
+  "ar": " <span>نعم، يُلغي كل شيء تلقائيًا</span> "
+ },
+ {
+  "en": "It pauses the producer",
+  "ar": " <span>يُوقِف المنتج مؤقتًا</span> "
+ },
+ {
+  "en": "It closes the producer's channel",
+  "ar": " <span>يُغلق قناة المنتج</span> "
+ },
+ {
+  "en": "orDone stops the consumer from blocking, but an upstream generator with no done of its own will still leak. Cancellation must reach the producer as well.",
+  "ar": " <span>يمنع orDone المستهلك من الحجب، لكن مولّدًا في المنبع بلا done خاص به سيظل يُسرّب. يجب أن يصل الإلغاء إلى المنتج أيضًا.</span> "
+ },
+ {
+  "en": "4.How do you make orDone context-aware?",
+  "ar": " 4.\n<span>كيف تجعل orDone واعيًا بـ context؟</span> "
+ },
+ {
+  "en": "Take a context and select on ctx.Done() instead of (or alongside) a plain done channel",
+  "ar": " <span>خذ context وانتظر على ctx.Done() بدل (أو إلى جانب) قناة done عادية</span> "
+ },
+ {
+  "en": "You can't — orDone only works with done channels",
+  "ar": " <span>لا يمكن — orDone يعمل مع قنوات done فقط</span> "
+ },
+ {
+  "en": "Pass the context as a buffered channel",
+  "ar": " <span>مرّر الـ context كقناة مخزَّنة</span> "
+ },
+ {
+  "en": "Use ctx.Value to stop",
+  "ar": " <span>استعمل ctx.Value للتوقّف</span> "
+ },
+ {
+  "en": "orDone(ctx, in) selects on ctx.Done() the same way it would a done channel, so a deadline or cancel from anywhere up the call tree stops the loop — the idiomatic production form.",
+  "ar": " <span>orDone(ctx, in) ينتظر على ctx.Done() بالطريقة نفسها التي ينتظر بها قناة done، فيوقف الحلقة موعدٌ نهائيّ أو إلغاء من أي مكان أعلى شجرة الاستدعاء — الشكل الإنتاجيّ الاصطلاحيّ.</span> "
+ },
+ {
+  "en": "5.Or-done is one of a small family of channel utilities from Concurrency in Go. Which are its cousins?",
+  "ar": " 5.\n<span>orDone واحدٌ من عائلة صغيرة من أدوات القنوات في Concurrency in Go. من أبناء عمّه؟</span> "
+ },
+ {
+  "en": "tee (split one stream into two), bridge (flatten a channel of channels), and take/repeat",
+  "ar": " <span>tee (يقسم تدفّقًا إلى اثنين)، وbridge (يسطّح قناة من القنوات)، وtake/repeat</span> "
+ },
+ {
+  "en": "sort, map, filter",
+  "ar": " <span>sort وmap وfilter</span> "
+ },
+ {
+  "en": "Mutex, RWMutex, Once",
+  "ar": " <span>Mutex وRWMutex وOnce</span> "
+ },
+ {
+  "en": "Marshal and Unmarshal",
+  "ar": " <span>Marshal وUnmarshal</span> "
+ },
+ {
+  "en": "The book builds a toolkit of composable channel helpers: orDone, tee (duplicate a stream to two consumers), bridge (consume a sequence of channels as one), and take/repeat/repeatFn. Each wraps cancellation-safe plumbing so pipeline stages stay readable.",
+  "ar": " <span>يبني الكتاب طقمًا من مساعدات القنوات القابلة للتركيب: orDone، وtee (يُكرّر تدفّقًا لمستهلكَين)، وbridge (يستهلك سلسلة من القنوات كواحدة)، وtake/repeat/repeatFn. وكلٌّ يغلّف سباكة آمنة للإلغاء كي تبقى مراحل الـ pipeline مقروءة.</span> "
+ }
 ]

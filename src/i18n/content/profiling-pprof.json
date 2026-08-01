@@ -1,59 +1,230 @@
 [
-  "<span>🩺 تشبيه تقريبي</span>",
-  "المُحلِّل (profiler) <strong>أشعّة سينية، لا تخمين</strong>. فقبل أن يجرح الجرّاح يصوّر المريض؛ وقبل أن تُحسِّن تُحلِّل. والتحديق في الكود و<em>الإحساس</em> بمكان البطء يُهدِر الجهد على مسارات باردة — أما pprof فيُريك بالضبط أي دوال تحرق المعالج وأي أسطر تخصّص الذاكرة. قِس أولًا؛ وحسّن البقعة الساخنة المُثبَتة.",
-  "التقاط profile",
-  "بابان يؤدّيان إلى البيانات نفسها. لـ <strong>برنامج دفعيّ (batch)</strong>، قُد <code>runtime/pprof</code> يدويًا:",
-  "لـ <strong>خادم طويل العمر</strong>، استورد <code>net/http/pprof</code> لآثاره الجانبية — فهو يسجّل مُعالِجات تحت <code>/debug/pprof/</code>:",
-  "لكن أسهل تجهيزة على الإطلاق هي <strong>benchmark</strong> — فهو يُجهِد الكود ويكتب الـ profile معًا:",
-  "قراءة الـ profile",
-  "افتح الـ profile واستكشفه تفاعليًا:",
-  "<strong>flat</strong> = الوقت المقضيّ <em>داخل</em> الدالة نفسها؛ <strong>cum</strong> = الوقت شاملًا كل ما استدعته.",
-  "<code>parseField</code> هي البقعة الساخنة الورقية (50% flat)؛ وظهور <code>mallocgc</code> يعني أن التخصيصات كلفة.",
-  "تعمّق في دالة سطرًا سطرًا، ثم اعرض رسم لهب (flame graph):",
-  "<strong>رسم اللهب (flame graph)</strong> يكدّس المُستدعِين رأسيًا وبعرض-بالكلفة أفقيًا — والصندوق الأعرض في أي مستوى هو حيث يذهب الوقت. ويقدّم <code>go tool pprof -http=:8080 cpu.out</code> رسم لهب تفاعليًا في متصفّحك، وهو الأودّ.",
-  "للذاكرة، وجّه pprof إلى heap profile وبدّل أنواع العيّنات:",
-  "البقع الساخنة والتسريبات",
-  "يتكرّر نمطان. <strong>بقع التخصيص الساخنة</strong> تظهر كـ <code>runtime.mallocgc</code> عاليًا في CPU profile أو <code>alloc_space</code> كبيرًا في heap profile — والحلّ عادةً إعادة استعمال المخازن (<code>sync.Pool</code>، الشرائح المُخصَّصة مسبقًا) أو تجنّب التحويل بين <code>string</code> و<code>[]byte</code>.",
-  "<strong>تسريب goroutine</strong> يظهر في goroutine profile كعدّ متنامٍ أبدًا متوقّف عند إطار المكدّس نفسه:",
-  "عشرة آلاف goroutine محجوبة على استقبال القناة نفسه يعني أن المُرسِلين اختفوا دون إغلاق القناة أو إلغاء <code>context</code> — تسريب كلاسيكيّ. والعدّ المتسلّق مع الوقت هو الدليل.",
-  "<span>🐹 حسّن المسار الساخن المُثبَت، ثم أعِد القياس</span>",
-  "يرتّب الـ profile الكلفة؛ فقاوم «تحسين» دالة هي 2% من المجموع. اختر اللهب الأعرض، وغيّره، و<strong>حلّل ثانيةً</strong> لتأكيد المكسب — فالتحسينات الدقيقة أحيانًا تنقل عنق الزجاجة بدل إزالته. وحلّل عبئًا واقعيًا: profile لمُدخل لعبة يكذب على الإنتاج. وكما يقول المثل، التحسين السابق لأوانه أصل الكثير من الوقت المُهدَر — وpprof هو كيف تجعله في أوانه.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — أسهل تجهيزة تحليل (<code>-cpuprofile</code>/<code>-memprofile</code>).",
-  "<a href=\"/stdlib/race-detector/\">كاشف السباقات</a> — أداة <code>go test</code> الأخرى، للصحّة لا للسرعة.",
-  "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات</a> — ماذا تكلّف بقع التخصيص الساخنة جامع المهملات.",
-  "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go</a> — <code>go tool pprof</code> ورفاقه.",
-  "التالي: التقاط العلل التي لا تظهر إلا تحت التزامن — <a href=\"/stdlib/race-detector/\">كاشف السباقات</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تلتقط profile قبل تحسين الكود؟</span> ",
-  " <span>الحدس بشأن البقع الساخنة خاطئ عادةً؛ ويُظهِر الـ profile أين يذهب الوقت والتخصيصات فعلًا</span> ",
-  " <span>يرفض المُصرِّف تحسين كود غير مُحلَّل</span> ",
-  " <span>التحليل يجعل البرنامج يعمل أسرع من تلقائه</span> ",
-  " <span>go build يتطلّب profile للربط</span> ",
-  "<span>التحسين بلا بيانات يُهدِر الجهد على مسارات باردة. ويرتّب CPU أو heap profile الدوال بالكلفة الحقيقية، فتقضي الوقت حيث يثمر. قِس، وغيّر، ثم قِس ثانيةً لتأكيد المكسب.</span>",
-  " 2.\n<span>ما أسرع طريقة لتحليل دالة ساخنة لديك لها benchmark أصلًا؟</span> ",
-  " <span>`go test -bench . -cpuprofile cpu.out`، ثم `go tool pprof cpu.out`</span> ",
-  " <span>أضِف توقيت fmt.Println حول كل استدعاء</span> ",
-  " <span>شغّل `go vet -profile`</span> ",
-  " <span>اضبط GODEBUG=profile=1 وأعِد التشغيل</span> ",
-  "<span>الـ benchmarks هي تجهيزة التحليل المثلى: تكتب `-cpuprofile` (و`-memprofile`) profile أثناء عمل حلقة الـ bench. ثم يفتحه `go tool pprof cpu.out` تفاعليًا — اكتب `top` و`list FuncName` لإيجاد المسار الساخن.</span>",
-  " 3.\n<span>أي profile يساعدك على إيجاد تسريب goroutine؟</span> ",
-  " <span>goroutine profile — يُظهِر كم goroutine عالق وأين</span> ",
-  " <span>CPU profile، لأن الـ goroutines المُسرَّبة تحرق المعالج</span> ",
-  " <span>heap profile، لأن الـ goroutines ليست كائنات كومة</span> ",
-  " <span>block profile فقط</span> ",
-  "<span>التسريب يعني تكدّس الـ goroutines دون خروج. ويجمع goroutine profile كل الـ goroutines الحيّة حسب مكدّسها، فعدّ متنامٍ متوقّف عند نداء حجب واحد (مثل استقبال قناة) يحدّد مصدر التسريب بدقّة.</span>",
-  " 4.\n<span>في مُخرَج `go tool pprof` top، ما الفرق بين flat و cum؟</span> ",
-  " <span>flat = الوقت المقضيّ داخل الدالة نفسها؛ cum = الوقت شاملًا كل ما استدعته</span> ",
-  " <span>flat = أول استدعاء، cum = تراكميّ عبر التشغيلات</span> ",
-  " <span>إنهما الرقم نفسه معروضًا مرّتين</span> ",
-  " <span>flat = معالج، cum = ذاكرة</span> ",
-  "<span>flat هي الكلفة الورقية — العمل المُنجَز مباشرةً في تلك الدالة. وcum (التراكميّة) تشمل كلفة كل الدوال التي تستدعيها. فـ flat عالية تشير إلى البقعة الساخنة الحقيقية؛ وcum عالية مع flat منخفضة مجرّد مُستدعٍ يمرّر الوقت نزولًا في المكدّس.</span>",
-  " 5.\n<span>في heap profile، كيف ترى إجمالي البايتات المُخصَّصة على الإطلاق (الدوران) مقابل الذاكرة المُستعمَلة حاليًا؟</span> ",
-  " <span>sample_index=alloc_space للتخصيصات التراكمية؛ و inuse_space (الافتراضيّ) للذاكرة الحيّة</span> ",
-  " <span>يوجد رقم واحد فقط</span> ",
-  " <span>استعمل CPU profile للتخصيصات</span> ",
-  " <span>alloc_space يُظهِر الذاكرة الحيّة</span> ",
-  "<span>يحمل heap profile عدّة أنواع عيّنات. inuse_space/inuse_objects (الافتراضيّ) تُظهِر ما هو مقيم الآن — جيّد للتسريبات. وalloc_space/alloc_objects تُظهِران كل ما خُصِّص على الإطلاق — جيّد لإيجاد الدوران الذي يضغط الـ GC حتى لو حُرِّر لاحقًا.</span>"
+ {
+  "en": "🩺 Analogy",
+  "ar": "<span>🩺 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A profiler is an X-ray, not a guess. Before a surgeon cuts, they image the patient; before you optimize, you profile. Staring at code and feeling where the slowness is wastes effort on cold paths — pprof shows you exactly which functions burn the CPU and which lines allocate the memory. Measure first; optimize the proven hot spot.",
+  "ar": "المُحلِّل (profiler) <strong>أشعّة سينية، لا تخمين</strong>. فقبل أن يجرح الجرّاح يصوّر المريض؛ وقبل أن تُحسِّن تُحلِّل. والتحديق في الكود و<em>الإحساس</em> بمكان البطء يُهدِر الجهد على مسارات باردة — أما pprof فيُريك بالضبط أي دوال تحرق المعالج وأي أسطر تخصّص الذاكرة. قِس أولًا؛ وحسّن البقعة الساخنة المُثبَتة."
+ },
+ {
+  "en": "Capturing a profile",
+  "ar": "التقاط profile"
+ },
+ {
+  "en": "Two doors lead to the same data. For a batch program, drive runtime/pprof by hand:",
+  "ar": "بابان يؤدّيان إلى البيانات نفسها. لـ <strong>برنامج دفعيّ (batch)</strong>، قُد <code>runtime/pprof</code> يدويًا:"
+ },
+ {
+  "en": "For a long-running server, import net/http/pprof for its side effects — it registers handlers under /debug/pprof/:",
+  "ar": "لـ <strong>خادم طويل العمر</strong>، استورد <code>net/http/pprof</code> لآثاره الجانبية — فهو يسجّل مُعالِجات تحت <code>/debug/pprof/</code>:"
+ },
+ {
+  "en": "But the easiest harness of all is a benchmark — it both stresses the code and writes the profile:",
+  "ar": "لكن أسهل تجهيزة على الإطلاق هي <strong>benchmark</strong> — فهو يُجهِد الكود ويكتب الـ profile معًا:"
+ },
+ {
+  "en": "Reading the profile",
+  "ar": "قراءة الـ profile"
+ },
+ {
+  "en": "Open the profile and explore it interactively:",
+  "ar": "افتح الـ profile واستكشفه تفاعليًا:"
+ },
+ {
+  "en": "flat = time spent in the function itself; cum = time including everything it called.",
+  "ar": "<strong>flat</strong> = الوقت المقضيّ <em>داخل</em> الدالة نفسها؛ <strong>cum</strong> = الوقت شاملًا كل ما استدعته."
+ },
+ {
+  "en": "parseField is the leaf hot spot (50% flat); mallocgc showing up means allocations are a cost.",
+  "ar": "<code>parseField</code> هي البقعة الساخنة الورقية (50% flat)؛ وظهور <code>mallocgc</code> يعني أن التخصيصات كلفة."
+ },
+ {
+  "en": "Drill into a function line by line, then render a flame graph:",
+  "ar": "تعمّق في دالة سطرًا سطرًا، ثم اعرض رسم لهب (flame graph):"
+ },
+ {
+  "en": "A flame graph stacks callers vertically and widths-by-cost horizontally — the widest box at any level is where the time goes. go tool pprof -http=:8080 cpu.out serves an interactive flame graph in your browser, the friendliest view.",
+  "ar": "<strong>رسم اللهب (flame graph)</strong> يكدّس المُستدعِين رأسيًا وبعرض-بالكلفة أفقيًا — والصندوق الأعرض في أي مستوى هو حيث يذهب الوقت. ويقدّم <code>go tool pprof -http=:8080 cpu.out</code> رسم لهب تفاعليًا في متصفّحك، وهو الأودّ."
+ },
+ {
+  "en": "For memory, point pprof at the heap profile and switch sample types:",
+  "ar": "للذاكرة، وجّه pprof إلى heap profile وبدّل أنواع العيّنات:"
+ },
+ {
+  "en": "Hot spots and leaks",
+  "ar": "البقع الساخنة والتسريبات"
+ },
+ {
+  "en": "Two patterns recur. Allocation hot spots show up as runtime.mallocgc high in the CPU profile or large alloc_space in the heap profile — the fix is usually to reuse buffers (sync.Pool, preallocated slices) or avoid converting between string and []byte.",
+  "ar": "يتكرّر نمطان. <strong>بقع التخصيص الساخنة</strong> تظهر كـ <code>runtime.mallocgc</code> عاليًا في CPU profile أو <code>alloc_space</code> كبيرًا في heap profile — والحلّ عادةً إعادة استعمال المخازن (<code>sync.Pool</code>، الشرائح المُخصَّصة مسبقًا) أو تجنّب التحويل بين <code>string</code> و<code>[]byte</code>."
+ },
+ {
+  "en": "A goroutine leak appears in the goroutine profile as an ever-growing count parked at the same stack frame:",
+  "ar": "<strong>تسريب goroutine</strong> يظهر في goroutine profile كعدّ متنامٍ أبدًا متوقّف عند إطار المكدّس نفسه:"
+ },
+ {
+  "en": "Ten thousand goroutines blocked on the same channel receive means senders vanished without closing the channel or cancelling a context — a classic leak. The count climbing over time is the tell.",
+  "ar": "عشرة آلاف goroutine محجوبة على استقبال القناة نفسه يعني أن المُرسِلين اختفوا دون إغلاق القناة أو إلغاء <code>context</code> — تسريب كلاسيكيّ. والعدّ المتسلّق مع الوقت هو الدليل."
+ },
+ {
+  "en": "🐹 Optimize the proven hot path, then re-measure",
+  "ar": "<span>🐹 حسّن المسار الساخن المُثبَت، ثم أعِد القياس</span>"
+ },
+ {
+  "en": "The profile ranks cost; resist “optimizing” a function that’s 2% of the total. Pick the widest flame, change it, and profile again to confirm the win — micro-optimizations sometimes move the bottleneck rather than remove it. And profile a realistic workload: a profile of a toy input lies about production. As the proverb goes, premature optimization is the root of much wasted time — pprof is how you make it timely.",
+  "ar": "يرتّب الـ profile الكلفة؛ فقاوم «تحسين» دالة هي 2% من المجموع. اختر اللهب الأعرض، وغيّره، و<strong>حلّل ثانيةً</strong> لتأكيد المكسب — فالتحسينات الدقيقة أحيانًا تنقل عنق الزجاجة بدل إزالته. وحلّل عبئًا واقعيًا: profile لمُدخل لعبة يكذب على الإنتاج. وكما يقول المثل، التحسين السابق لأوانه أصل الكثير من الوقت المُهدَر — وpprof هو كيف تجعله في أوانه."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "benchmarks — the easiest profiling harness (-cpuprofile/-memprofile).",
+  "ar": "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — أسهل تجهيزة تحليل (<code>-cpuprofile</code>/<code>-memprofile</code>)."
+ },
+ {
+  "en": "the race detector — the other go test instrument, for correctness not speed.",
+  "ar": "<a href=\"/stdlib/race-detector/\">كاشف السباقات</a> — أداة <code>go test</code> الأخرى، للصحّة لا للسرعة."
+ },
+ {
+  "en": "GC & stacks — what allocation hot spots cost the garbage collector.",
+  "ar": "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والمكدّسات</a> — ماذا تكلّف بقع التخصيص الساخنة جامع المهملات."
+ },
+ {
+  "en": "the go toolchain — go tool pprof and friends.",
+  "ar": "<a href=\"/stdlib/go-toolchain/\">سلسلة أدوات go</a> — <code>go tool pprof</code> ورفاقه."
+ },
+ {
+  "en": "Next: catching the bugs that only appear under concurrency — The Race Detector.",
+  "ar": "التالي: التقاط العلل التي لا تظهر إلا تحت التزامن — <a href=\"/stdlib/race-detector/\">كاشف السباقات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why capture a profile before optimizing code?",
+  "ar": " 1.\n<span>لماذا تلتقط profile قبل تحسين الكود؟</span> "
+ },
+ {
+  "en": "Intuition about hot spots is usually wrong; a profile shows where time and allocations actually go",
+  "ar": " <span>الحدس بشأن البقع الساخنة خاطئ عادةً؛ ويُظهِر الـ profile أين يذهب الوقت والتخصيصات فعلًا</span> "
+ },
+ {
+  "en": "The compiler refuses to optimize unprofiled code",
+  "ar": " <span>يرفض المُصرِّف تحسين كود غير مُحلَّل</span> "
+ },
+ {
+  "en": "Profiling makes the program run faster on its own",
+  "ar": " <span>التحليل يجعل البرنامج يعمل أسرع من تلقائه</span> "
+ },
+ {
+  "en": "go build requires a profile to link",
+  "ar": " <span>go build يتطلّب profile للربط</span> "
+ },
+ {
+  "en": "Optimizing without data wastes effort on cold paths. A CPU or heap profile ranks functions by real cost, so you spend time where it pays off. Measure, change, then measure again to confirm the win.",
+  "ar": "<span>التحسين بلا بيانات يُهدِر الجهد على مسارات باردة. ويرتّب CPU أو heap profile الدوال بالكلفة الحقيقية، فتقضي الوقت حيث يثمر. قِس، وغيّر، ثم قِس ثانيةً لتأكيد المكسب.</span>"
+ },
+ {
+  "en": "2.What's the quickest way to profile a hot function you already have a benchmark for?",
+  "ar": " 2.\n<span>ما أسرع طريقة لتحليل دالة ساخنة لديك لها benchmark أصلًا؟</span> "
+ },
+ {
+  "en": "`go test -bench . -cpuprofile cpu.out`, then `go tool pprof cpu.out`",
+  "ar": " <span>`go test -bench . -cpuprofile cpu.out`، ثم `go tool pprof cpu.out`</span> "
+ },
+ {
+  "en": "Add fmt.Println timing around every call",
+  "ar": " <span>أضِف توقيت fmt.Println حول كل استدعاء</span> "
+ },
+ {
+  "en": "Run `go vet -profile`",
+  "ar": " <span>شغّل `go vet -profile`</span> "
+ },
+ {
+  "en": "Set GODEBUG=profile=1 and rerun",
+  "ar": " <span>اضبط GODEBUG=profile=1 وأعِد التشغيل</span> "
+ },
+ {
+  "en": "Benchmarks are the ideal profiling harness: `-cpuprofile` (and `-memprofile`) write a profile while the bench loop runs. `go tool pprof cpu.out` then opens it interactively — type `top` and `list FuncName` to find the hot path.",
+  "ar": "<span>الـ benchmarks هي تجهيزة التحليل المثلى: تكتب `-cpuprofile` (و`-memprofile`) profile أثناء عمل حلقة الـ bench. ثم يفتحه `go tool pprof cpu.out` تفاعليًا — اكتب `top` و`list FuncName` لإيجاد المسار الساخن.</span>"
+ },
+ {
+  "en": "3.Which profile helps you find a goroutine leak?",
+  "ar": " 3.\n<span>أي profile يساعدك على إيجاد تسريب goroutine؟</span> "
+ },
+ {
+  "en": "The goroutine profile — it shows how many goroutines are stuck and where",
+  "ar": " <span>goroutine profile — يُظهِر كم goroutine عالق وأين</span> "
+ },
+ {
+  "en": "The CPU profile, because leaked goroutines burn CPU",
+  "ar": " <span>CPU profile، لأن الـ goroutines المُسرَّبة تحرق المعالج</span> "
+ },
+ {
+  "en": "The heap profile, since goroutines aren't heap objects",
+  "ar": " <span>heap profile، لأن الـ goroutines ليست كائنات كومة</span> "
+ },
+ {
+  "en": "The block profile only",
+  "ar": " <span>block profile فقط</span> "
+ },
+ {
+  "en": "A leak means goroutines pile up without exiting. The goroutine profile groups all live goroutines by their stack, so a growing count parked at the same blocking call (e.g. a channel receive) pinpoints the leak's source.",
+  "ar": "<span>التسريب يعني تكدّس الـ goroutines دون خروج. ويجمع goroutine profile كل الـ goroutines الحيّة حسب مكدّسها، فعدّ متنامٍ متوقّف عند نداء حجب واحد (مثل استقبال قناة) يحدّد مصدر التسريب بدقّة.</span>"
+ },
+ {
+  "en": "4.In `go tool pprof` top output, what's the difference between flat and cum?",
+  "ar": " 4.\n<span>في مُخرَج `go tool pprof` top، ما الفرق بين flat و cum؟</span> "
+ },
+ {
+  "en": "flat = time spent in the function itself; cum = time including everything it called",
+  "ar": " <span>flat = الوقت المقضيّ داخل الدالة نفسها؛ cum = الوقت شاملًا كل ما استدعته</span> "
+ },
+ {
+  "en": "flat = first call, cum = cumulative across runs",
+  "ar": " <span>flat = أول استدعاء، cum = تراكميّ عبر التشغيلات</span> "
+ },
+ {
+  "en": "They're the same number shown twice",
+  "ar": " <span>إنهما الرقم نفسه معروضًا مرّتين</span> "
+ },
+ {
+  "en": "flat = CPU, cum = memory",
+  "ar": " <span>flat = معالج، cum = ذاكرة</span> "
+ },
+ {
+  "en": "flat is the leaf cost — work done directly in that function. cum (cumulative) includes the cost of all functions it calls. A high flat marks the real hot spot; a high cum with low flat is just a caller passing time down the stack.",
+  "ar": "<span>flat هي الكلفة الورقية — العمل المُنجَز مباشرةً في تلك الدالة. وcum (التراكميّة) تشمل كلفة كل الدوال التي تستدعيها. فـ flat عالية تشير إلى البقعة الساخنة الحقيقية؛ وcum عالية مع flat منخفضة مجرّد مُستدعٍ يمرّر الوقت نزولًا في المكدّس.</span>"
+ },
+ {
+  "en": "5.In a heap profile, how do you see total bytes ever allocated (churn) vs memory currently in use?",
+  "ar": " 5.\n<span>في heap profile، كيف ترى إجمالي البايتات المُخصَّصة على الإطلاق (الدوران) مقابل الذاكرة المُستعمَلة حاليًا؟</span> "
+ },
+ {
+  "en": "sample_index=alloc_space for cumulative allocations; inuse_space (the default) for live memory",
+  "ar": " <span>sample_index=alloc_space للتخصيصات التراكمية؛ و inuse_space (الافتراضيّ) للذاكرة الحيّة</span> "
+ },
+ {
+  "en": "There's only one number",
+  "ar": " <span>يوجد رقم واحد فقط</span> "
+ },
+ {
+  "en": "Use the CPU profile for allocations",
+  "ar": " <span>استعمل CPU profile للتخصيصات</span> "
+ },
+ {
+  "en": "alloc_space shows live memory",
+  "ar": " <span>alloc_space يُظهِر الذاكرة الحيّة</span> "
+ },
+ {
+  "en": "A heap profile carries several sample types. inuse_space/inuse_objects (default) show what's resident now — good for leaks. alloc_space/alloc_objects show everything ever allocated — good for finding churn that pressures the GC even if it's later freed.",
+  "ar": "<span>يحمل heap profile عدّة أنواع عيّنات. inuse_space/inuse_objects (الافتراضيّ) تُظهِر ما هو مقيم الآن — جيّد للتسريبات. وalloc_space/alloc_objects تُظهِران كل ما خُصِّص على الإطلاق — جيّد لإيجاد الدوران الذي يضغط الـ GC حتى لو حُرِّر لاحقًا.</span>"
+ }
 ]

@@ -1,70 +1,274 @@
 [
-  " <span>📰 تشبيه</span> ",
-  "لا يعرف ناشر الصحيفة من هم قُرّاؤه. وعندما تجهز طبعة جديدة، يحصل كل مشترك حالي على نسخة تُسلَّم إليه. يمكنك الاشتراك أو الإلغاء في أي وقت، ويظل الناشر يؤدي عمله. الـ subject والمشتركون مقترنون اقترانًا فضفاضًا — هذا هو المراقب (Observer).",
-  "المشكلة",
-  "محطة <code>WeatherData</code> لديها قياسات؛ ويجب على عدة شاشات أن تتحدّث كلما تغيّرت تلك القياسات. تثبيت الشاشات داخل <code>WeatherData</code> يقرنها بها للأبد ويمنع إضافة شاشات جديدة. يقلب المراقب (Observer) ذلك: يحتفظ الـ subject بـ <strong>قائمة من المراقبين</strong> ويُبلّغهم عبر واجهة صغيرة، دون أن يعرف أنواعهم الفعلية أبدًا.",
-  "البنية",
-  "كيف يعمل",
-  "الدفع مقابل السحب (Push vs pull)",
-  "هناك نكهتان، وكلتاهما تستحق المعرفة:",
-  "<strong>الدفع (Push)</strong> — يُسلّم الـ subject البيانات إلى المراقب: <code>Update(temp, humidity, pressure)</code>. بسيط، لكن كل مراقب يتلقى كل شيء.",
-  "<strong>السحب (Pull)</strong> — يُشير الـ subject فقط إلى \"أنني تغيّرت\"؛ ويستدعي كل مراقب الـ getters (<code>Temperature()</code>، <code>Humidity()</code>) ليقرأ <strong>ما يحتاجه فقط</strong>. أكثر مرونة، وبجهد أكبر قليلًا.",
-  "أسلوب Go الاصطلاحي — صيغة الواجهة (دفع)",
-  "الشكل الكلاسيكي: <code>Subject</code> يحمل <code>[]Observer</code>، ويُبلّغ كلًا منهم عند التغيير. عدّل و<strong>شغّل</strong>:",
-  "الصيغة الأصيلة في Go — القنوات (channels)",
-  "هنا تتألق Go. بدلًا من واجهة <code>Observer</code>، يكون كل مراقب <strong>goroutine يمرّ (range) على قناته الخاصة</strong>، ويبث الـ subject الأحداث إلى تلك القنوات. بل يمكن لنسخة دفع قائمة على القنوات أن تحترز من المراقبين البطيئين عبر مهلة <code>select</code>، بحيث لا يستطيع مستهلك واحد عالق أن يُعطّل الناشر:",
-  " <span>🐹 تفصيلتا صحّة تستحقان السرقة</span> ",
-  "<strong>1. انسخ شريحة المراقبين تحت القفل، ثم حرّره قبل التبليغ.</strong> كلتا الصيغتين أعلاه تفعلان ذلك — فهو يتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة (التي قد تعيد دخول الـ subject وتُسبّب deadlock) ويتجنّب تعديل الشريحة أثناء التكرار عليها. <strong>2. لا تدع مراقبًا واحدًا يحجب البقية</strong> — فصيغة القناة بـ <code>select</code> مع مهلة تُسقِط الرسائل إلى مستهلك متعثّر بدلًا من تجميد النظام كله.",
-  "Observer مقابل Pub/Sub",
-  "كثيرًا ما يُستعملان بالتبادل، لكن هناك خطٌّ بنيويّ حقيقيّ:",
-  "Observer هو الخيار الصحيح لتحديثات داخل-العملية من مصدر-واحد-لمستمعين-كثيرين. الجأ إلى Pub/Sub حين يكون لديك منتِجون متعدّدون، أو مواضيع ديناميكية، أو حدود عملية.",
-  "في المكتبة القياسية والمنظومة",
-  "<strong>القنوات (Channels)</strong> هي بدائية البثّ المدمجة في Go — الركيزة الاصطلاحية للمراقب (Observer).",
-  "إلغاء <strong><code>context.Context</code></strong> يشبه المراقب (Observer): فكثير من الـ goroutines تراقب <code>ctx.Done()</code> وتتفاعل عند إغلاقه.",
-  "يوفّر <strong><code>sync.Cond</code></strong> الانتظار/الإشارة/البثّ (wait/signal/broadcast) للحالات الأدنى مستوًى.",
-  "وسّعه إلى منتجين متعددين ومواضيع ديناميكية وستحصل على <a href=\"/patterns/pub-sub/\">النشر/الاشتراك (Pub/Sub)</a>.",
-  "المزالق",
-  " <span>⚠️ تسرّب المستمع المنقضي (lapsed-listener)</span> ",
-  "إن سجّل المراقبون ولم يُلغوا تسجيلهم أبدًا (أو لم تُغلَق قنواتهم أبدًا)، فسيحتفظ الـ subject بالمراجع إلى الأبد ولن تُجمَع نفاياتها أبدًا — تسرّب ذاكرة بطيء. وفّر دائمًا واستعمل <code>Remove</code>/<code>Close</code>، وفكّر في المراجع الضعيفة (weak references) أو الأعمار المقيّدة بـ context للـ subjects طويلة العمر.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "يجب أن يُحدِّث تغيّرُ كائنٍ واحدٍ كائناتٍ كثيرةً أخرى، ولا تريد أن يعرف الـ subject أنواعها الفعلية.",
-  "يأتي المشتركون ويذهبون أثناء التشغيل.",
-  "تريد اقترانًا فضفاضًا بين مصدر الحدث ومستهلكيه.",
-  "⛔ أعِد التفكير عندما",
-  "يوجد تابع وحيد ثابت — فالاستدعاء المباشر أوضح.",
-  "تحتاج ضمانات صارمة للترتيب/الاتساق، أو قد تتسلسل التبليغات إلى دورات (cycles).",
-  "قد ينسى المراقبون إلغاء الاشتراك — وهذا تسرّب ذاكرة كلاسيكي.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ما الفرق بين مراقب الدفع ومراقب السحب (push vs pull Observer)؟</span> ",
-  " <span>الدفع يُرسل البيانات المتغيّرة في التبليغ؛ والسحب يُشير فحسب، ويجلب المراقبون ما يحتاجونه</span> ",
-  " <span>الدفع متزامن (synchronous)، والسحب متوازٍ دائمًا</span> ",
-  " <span>السحب يُرسل بيانات أكثر من الدفع</span> ",
-  " <span>لا فرق بينهما</span> ",
-  " <span>في الدفع، يُمرّر الـ subject البيانات إلى Update(temp, humidity). في السحب، يقول الـ subject فقط 'تغيّر شيء ما' ويستدعي كل مراقب الـ getters ليقرأ ما يهمّه بالضبط.</span> ",
-  " 2.\n<span>لماذا ينسخ الـ subject شريحة مراقبيه تحت القفل قبل التبليغ؟</span> ",
-  " <span>لتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة وللتكرار بأمان حتى لو اشترك مراقب أو ألغى اشتراكه في منتصف التبليغ</span> ",
-  " <span>لإنشاء ملف نسخ احتياطي</span> ",
-  " <span>لأن الشرائح لا يمكن المرور (range) عليها</span> ",
-  " <span>لفرز المراقبين</span> ",
-  " <span>النسخ تحت القفل ثم تحريره قبل استدعاء Update يمنع حالات الـ deadlock (مراقب يعيد دخول الـ subject) ويتجنّب تعديل الشريحة أثناء التكرار عليها.</span> ",
-  " 3.\n<span>ما صيغة المراقب (Observer) الأصيلة في Go القائمة على القنوات؟</span> ",
-  " <span>كل مراقب goroutine يمرّ (range) على قناته الخاصة؛ ويُرسل الـ subject الأحداث إلى تلك القنوات</span> ",
-  " <span>يستطلع المراقبون متغيرًا عالميًا في حلقة مشغولة</span> ",
-  " <span>يستدعي الـ subject الدالة os.Exit عند التغيير</span> ",
-  " <span>الـ Reflection على وسوم الـ struct</span> ",
-  " <span>القنوات هي بدائية البثّ في Go: يحمل الـ subject قائمة من القنوات ويُرسل إلى كلٍّ منها Message؛ ويتلقى المراقبون في الـ goroutine الخاص بهم. ويمكن لـ select مع مهلة أن يُسقِط الرسائل إلى المراقبين البطيئين.</span> ",
-  " 4.\n<span>Observer مقابل Pub/Sub — ما الفرق البنيويّ؟</span> ",
-  " <span>Observer: الموضوع يحمل مراقِبيه ويُبلّغهم مباشرةً (داخل العملية، واحد-لكثيرين). Pub/Sub: وسيط (broker) يجلس بين الناشرين والمشتركين، الذين لا يعرف بعضهم بعضًا وكثيرًا ما يتواصلون بالموضوع (topic)</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>Pub/Sub متزامن، وObserver دائمًا غير متزامن</span> ",
-  " <span>Observer يحتاج طابور رسائل</span> ",
-  " <span>Observer يقرن موضوعًا بتابعيه (يحتفظ بالقائمة ويستدعيهم). وPub/Sub يضيف وسيطًا فيصبح الناشرون والمشتركون مفكوكي الارتباط تمامًا — لا يحمل أيٌّ منهما مرجعًا للآخر — عادةً بمواضيع وكثيرًا ما عبر عمليات.</span> ",
-  " 5.\n<span>أي مبدأ تصميم بُنِي Observer لخدمته؟</span> ",
-  " <span>الاقتران الفضفاض — الموضوع يعرف فقط أن المراقِبين يحقّقون واجهة (أو يملكون channel)، لا أنواعهم الـ concrete أبدًا</span> ",
-  " <span>المسؤولية الواحدة حصرًا</span> ",
-  " <span>مبدأ هوليوود</span> ",
-  " <span>المفتوح/المغلق حصرًا</span> ",
-  " <span>يتفاعل الموضوع والمراقِبون عبر عقد رفيع، فيمكن لأي جانب أن يتغيّر أو يأتي ويذهب باستقلال — اقتران فضفاض. وثمن تلك الحرّية هو تسريب المستمع المنقضي: مراقِبون لا يلغون تسجيلهم أبدًا يُبقيهم الموضوع مثبَّتين حيًّا.</span> "
+ {
+  "en": "📰 Analogy",
+  "ar": " <span>📰 تشبيه</span> "
+ },
+ {
+  "en": "A newspaper publisher doesn’t know who its readers are. When a new edition is ready, every current subscriber gets a copy delivered. You can subscribe or cancel at any time, and the publisher keeps doing its job. Subject and subscribers are loosely coupled — that’s Observer.",
+  "ar": "لا يعرف ناشر الصحيفة من هم قُرّاؤه. وعندما تجهز طبعة جديدة، يحصل كل مشترك حالي على نسخة تُسلَّم إليه. يمكنك الاشتراك أو الإلغاء في أي وقت، ويظل الناشر يؤدي عمله. الـ subject والمشتركون مقترنون اقترانًا فضفاضًا — هذا هو المراقب (Observer)."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "A WeatherData station has measurements; several displays must refresh whenever those measurements change. Hard-coding the displays into WeatherData couples them forever and blocks adding new displays. Observer flips it: the subject keeps a list of observers and notifies them through a small interface, never knowing their concrete types.",
+  "ar": "محطة <code>WeatherData</code> لديها قياسات؛ ويجب على عدة شاشات أن تتحدّث كلما تغيّرت تلك القياسات. تثبيت الشاشات داخل <code>WeatherData</code> يقرنها بها للأبد ويمنع إضافة شاشات جديدة. يقلب المراقب (Observer) ذلك: يحتفظ الـ subject بـ <strong>قائمة من المراقبين</strong> ويُبلّغهم عبر واجهة صغيرة، دون أن يعرف أنواعهم الفعلية أبدًا."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "How it works",
+  "ar": "كيف يعمل"
+ },
+ {
+  "en": "Push vs pull",
+  "ar": "الدفع مقابل السحب (Push vs pull)"
+ },
+ {
+  "en": "There are two flavors, and both are worth knowing:",
+  "ar": "هناك نكهتان، وكلتاهما تستحق المعرفة:"
+ },
+ {
+  "en": "Push — the subject hands the data to the observer: Update(temp, humidity, pressure). Simple, but every observer receives everything.",
+  "ar": "<strong>الدفع (Push)</strong> — يُسلّم الـ subject البيانات إلى المراقب: <code>Update(temp, humidity, pressure)</code>. بسيط، لكن كل مراقب يتلقى كل شيء."
+ },
+ {
+  "en": "Pull — the subject just signals “I changed”; each observer calls getters (Temperature(), Humidity()) to read only what it needs. More flexible, slightly more work.",
+  "ar": "<strong>السحب (Pull)</strong> — يُشير الـ subject فقط إلى \"أنني تغيّرت\"؛ ويستدعي كل مراقب الـ getters (<code>Temperature()</code>، <code>Humidity()</code>) ليقرأ <strong>ما يحتاجه فقط</strong>. أكثر مرونة، وبجهد أكبر قليلًا."
+ },
+ {
+  "en": "Idiomatic Go — the interface form (push)",
+  "ar": "أسلوب Go الاصطلاحي — صيغة الواجهة (دفع)"
+ },
+ {
+  "en": "The classic shape: a Subject holding []Observer, notifying each on change. Edit and Run:",
+  "ar": "الشكل الكلاسيكي: <code>Subject</code> يحمل <code>[]Observer</code>، ويُبلّغ كلًا منهم عند التغيير. عدّل و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "The Go-native form — channels",
+  "ar": "الصيغة الأصيلة في Go — القنوات (channels)"
+ },
+ {
+  "en": "Here’s where Go shines. Instead of an Observer interface, each observer is a goroutine ranging over its own channel, and the subject broadcasts events to those channels. A channel-based push version can even guard against slow observers with a select timeout, so one stuck consumer can’t block the publisher:",
+  "ar": "هنا تتألق Go. بدلًا من واجهة <code>Observer</code>، يكون كل مراقب <strong>goroutine يمرّ (range) على قناته الخاصة</strong>، ويبث الـ subject الأحداث إلى تلك القنوات. بل يمكن لنسخة دفع قائمة على القنوات أن تحترز من المراقبين البطيئين عبر مهلة <code>select</code>، بحيث لا يستطيع مستهلك واحد عالق أن يُعطّل الناشر:"
+ },
+ {
+  "en": "🐹 Two correctness details worth stealing",
+  "ar": " <span>🐹 تفصيلتا صحّة تستحقان السرقة</span> "
+ },
+ {
+  "en": "1. Copy the observer slice under the lock, then release it before notifying. Both forms above do this — it avoids holding the lock during callbacks (which could re-enter the subject and deadlock) and avoids mutating the slice while iterating. 2. Don’t let one observer block the rest — the channel form’s select-with-timeout drops messages to a stalled consumer instead of freezing the whole system.",
+  "ar": "<strong>1. انسخ شريحة المراقبين تحت القفل، ثم حرّره قبل التبليغ.</strong> كلتا الصيغتين أعلاه تفعلان ذلك — فهو يتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة (التي قد تعيد دخول الـ subject وتُسبّب deadlock) ويتجنّب تعديل الشريحة أثناء التكرار عليها. <strong>2. لا تدع مراقبًا واحدًا يحجب البقية</strong> — فصيغة القناة بـ <code>select</code> مع مهلة تُسقِط الرسائل إلى مستهلك متعثّر بدلًا من تجميد النظام كله."
+ },
+ {
+  "en": "Observer vs Pub/Sub",
+  "ar": "Observer مقابل Pub/Sub"
+ },
+ {
+  "en": "They’re often used interchangeably, but there’s a real structural line:",
+  "ar": "كثيرًا ما يُستعملان بالتبادل، لكن هناك خطٌّ بنيويّ حقيقيّ:"
+ },
+ {
+  "en": "Observer is the right call for in-process, one-source-to-many-listeners updates. Reach for Pub/Sub when you have multiple producers, dynamic topics, or a process boundary.",
+  "ar": "Observer هو الخيار الصحيح لتحديثات داخل-العملية من مصدر-واحد-لمستمعين-كثيرين. الجأ إلى Pub/Sub حين يكون لديك منتِجون متعدّدون، أو مواضيع ديناميكية، أو حدود عملية."
+ },
+ {
+  "en": "In the standard library & ecosystem",
+  "ar": "في المكتبة القياسية والمنظومة"
+ },
+ {
+  "en": "Channels are Go’s built-in broadcast primitive — the idiomatic Observer substrate.",
+  "ar": "<strong>القنوات (Channels)</strong> هي بدائية البثّ المدمجة في Go — الركيزة الاصطلاحية للمراقب (Observer)."
+ },
+ {
+  "en": "context.Context cancellation is Observer-like: many goroutines watch ctx.Done() and react when it closes.",
+  "ar": "إلغاء <strong><code>context.Context</code></strong> يشبه المراقب (Observer): فكثير من الـ goroutines تراقب <code>ctx.Done()</code> وتتفاعل عند إغلاقه."
+ },
+ {
+  "en": "sync.Cond offers wait/signal/broadcast for the lower-level cases.",
+  "ar": "يوفّر <strong><code>sync.Cond</code></strong> الانتظار/الإشارة/البثّ (wait/signal/broadcast) للحالات الأدنى مستوًى."
+ },
+ {
+  "en": "Scale it up to multiple producers and dynamic topics and you have Pub/Sub.",
+  "ar": "وسّعه إلى منتجين متعددين ومواضيع ديناميكية وستحصل على <a href=\"/patterns/pub-sub/\">النشر/الاشتراك (Pub/Sub)</a>."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ The lapsed-listener leak",
+  "ar": " <span>⚠️ تسرّب المستمع المنقضي (lapsed-listener)</span> "
+ },
+ {
+  "en": "If observers register but never unregister (or their channels are never closed), the subject holds references forever and they never get garbage-collected — a slow memory leak. Always provide and use Remove/Close, and consider weak references or context-scoped lifetimes for long-lived subjects.",
+  "ar": "إن سجّل المراقبون ولم يُلغوا تسجيلهم أبدًا (أو لم تُغلَق قنواتهم أبدًا)، فسيحتفظ الـ subject بالمراجع إلى الأبد ولن تُجمَع نفاياتها أبدًا — تسرّب ذاكرة بطيء. وفّر دائمًا واستعمل <code>Remove</code>/<code>Close</code>، وفكّر في المراجع الضعيفة (weak references) أو الأعمار المقيّدة بـ context للـ subjects طويلة العمر."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "One object's change must update many others, and you don't want the subject to know their concrete types.",
+  "ar": "يجب أن يُحدِّث تغيّرُ كائنٍ واحدٍ كائناتٍ كثيرةً أخرى، ولا تريد أن يعرف الـ subject أنواعها الفعلية."
+ },
+ {
+  "en": "Subscribers come and go at runtime.",
+  "ar": "يأتي المشتركون ويذهبون أثناء التشغيل."
+ },
+ {
+  "en": "You want loose coupling between an event source and its consumers.",
+  "ar": "تريد اقترانًا فضفاضًا بين مصدر الحدث ومستهلكيه."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعِد التفكير عندما"
+ },
+ {
+  "en": "There's a single, fixed dependent — a direct call is clearer.",
+  "ar": "يوجد تابع وحيد ثابت — فالاستدعاء المباشر أوضح."
+ },
+ {
+  "en": "You need strict ordering/consistency guarantees, or notifications can cascade into cycles.",
+  "ar": "تحتاج ضمانات صارمة للترتيب/الاتساق، أو قد تتسلسل التبليغات إلى دورات (cycles)."
+ },
+ {
+  "en": "Observers may forget to unsubscribe — that's a classic memory leak.",
+  "ar": "قد ينسى المراقبون إلغاء الاشتراك — وهذا تسرّب ذاكرة كلاسيكي."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What is the difference between push and pull Observer?",
+  "ar": " 1.\n<span>ما الفرق بين مراقب الدفع ومراقب السحب (push vs pull Observer)؟</span> "
+ },
+ {
+  "en": "Push sends the changed data in the notification; pull just signals, and observers fetch what they need",
+  "ar": " <span>الدفع يُرسل البيانات المتغيّرة في التبليغ؛ والسحب يُشير فحسب، ويجلب المراقبون ما يحتاجونه</span> "
+ },
+ {
+  "en": "Push is synchronous, pull is always concurrent",
+  "ar": " <span>الدفع متزامن (synchronous)، والسحب متوازٍ دائمًا</span> "
+ },
+ {
+  "en": "Pull sends more data than push",
+  "ar": " <span>السحب يُرسل بيانات أكثر من الدفع</span> "
+ },
+ {
+  "en": "There is no difference",
+  "ar": " <span>لا فرق بينهما</span> "
+ },
+ {
+  "en": "In push, the subject passes data to Update(temp, humidity). In pull, the subject just says 'something changed' and each observer calls getters to read exactly what it cares about.",
+  "ar": " <span>في الدفع، يُمرّر الـ subject البيانات إلى Update(temp, humidity). في السحب، يقول الـ subject فقط 'تغيّر شيء ما' ويستدعي كل مراقب الـ getters ليقرأ ما يهمّه بالضبط.</span> "
+ },
+ {
+  "en": "2.Why does the subject copy its observer slice under the lock before notifying?",
+  "ar": " 2.\n<span>لماذا ينسخ الـ subject شريحة مراقبيه تحت القفل قبل التبليغ؟</span> "
+ },
+ {
+  "en": "To avoid holding the lock during callbacks and to safely iterate even if an observer (un)subscribes mid-notify",
+  "ar": " <span>لتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة وللتكرار بأمان حتى لو اشترك مراقب أو ألغى اشتراكه في منتصف التبليغ</span> "
+ },
+ {
+  "en": "To make a backup file",
+  "ar": " <span>لإنشاء ملف نسخ احتياطي</span> "
+ },
+ {
+  "en": "Because slices can't be ranged over",
+  "ar": " <span>لأن الشرائح لا يمكن المرور (range) عليها</span> "
+ },
+ {
+  "en": "To sort the observers",
+  "ar": " <span>لفرز المراقبين</span> "
+ },
+ {
+  "en": "Copying under the lock, then releasing it before calling Update, prevents deadlocks (an observer that re-enters the subject) and avoids mutating the slice while iterating it.",
+  "ar": " <span>النسخ تحت القفل ثم تحريره قبل استدعاء Update يمنع حالات الـ deadlock (مراقب يعيد دخول الـ subject) ويتجنّب تعديل الشريحة أثناء التكرار عليها.</span> "
+ },
+ {
+  "en": "3.What's the Go-native channel form of Observer?",
+  "ar": " 3.\n<span>ما صيغة المراقب (Observer) الأصيلة في Go القائمة على القنوات؟</span> "
+ },
+ {
+  "en": "Each observer is a goroutine ranging over its own channel; the subject sends events to those channels",
+  "ar": " <span>كل مراقب goroutine يمرّ (range) على قناته الخاصة؛ ويُرسل الـ subject الأحداث إلى تلك القنوات</span> "
+ },
+ {
+  "en": "Observers poll a global variable in a busy loop",
+  "ar": " <span>يستطلع المراقبون متغيرًا عالميًا في حلقة مشغولة</span> "
+ },
+ {
+  "en": "The subject calls os.Exit on change",
+  "ar": " <span>يستدعي الـ subject الدالة os.Exit عند التغيير</span> "
+ },
+ {
+  "en": "Reflection on struct tags",
+  "ar": " <span>الـ Reflection على وسوم الـ struct</span> "
+ },
+ {
+  "en": "Channels are Go's broadcast primitive: the subject holds a list of channels and sends each a Message; observers receive in their own goroutine. A select-with-timeout can drop messages to slow observers.",
+  "ar": " <span>القنوات هي بدائية البثّ في Go: يحمل الـ subject قائمة من القنوات ويُرسل إلى كلٍّ منها Message؛ ويتلقى المراقبون في الـ goroutine الخاص بهم. ويمكن لـ select مع مهلة أن يُسقِط الرسائل إلى المراقبين البطيئين.</span> "
+ },
+ {
+  "en": "4.Observer vs Pub/Sub — what's the structural difference?",
+  "ar": " 4.\n<span>Observer مقابل Pub/Sub — ما الفرق البنيويّ؟</span> "
+ },
+ {
+  "en": "Observer: the subject holds and notifies its observers directly (in-process, 1-to-many). Pub/Sub: a broker sits between publishers and subscribers, who don't know each other and often communicate by topic",
+  "ar": " <span>Observer: الموضوع يحمل مراقِبيه ويُبلّغهم مباشرةً (داخل العملية، واحد-لكثيرين). Pub/Sub: وسيط (broker) يجلس بين الناشرين والمشتركين، الذين لا يعرف بعضهم بعضًا وكثيرًا ما يتواصلون بالموضوع (topic)</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Pub/Sub is synchronous, Observer is always async",
+  "ar": " <span>Pub/Sub متزامن، وObserver دائمًا غير متزامن</span> "
+ },
+ {
+  "en": "Observer needs a message queue",
+  "ar": " <span>Observer يحتاج طابور رسائل</span> "
+ },
+ {
+  "en": "Observer couples a subject to its dependents (it keeps the list and calls them). Pub/Sub adds a broker so publishers and subscribers are fully decoupled — neither holds a reference to the other — usually with topics and often across processes.",
+  "ar": " <span>Observer يقرن موضوعًا بتابعيه (يحتفظ بالقائمة ويستدعيهم). وPub/Sub يضيف وسيطًا فيصبح الناشرون والمشتركون مفكوكي الارتباط تمامًا — لا يحمل أيٌّ منهما مرجعًا للآخر — عادةً بمواضيع وكثيرًا ما عبر عمليات.</span> "
+ },
+ {
+  "en": "5.Which design principle is Observer built to serve?",
+  "ar": " 5.\n<span>أي مبدأ تصميم بُنِي Observer لخدمته؟</span> "
+ },
+ {
+  "en": "Loose coupling — the subject knows only that observers satisfy an interface (or own a channel), never their concrete types",
+  "ar": " <span>الاقتران الفضفاض — الموضوع يعرف فقط أن المراقِبين يحقّقون واجهة (أو يملكون channel)، لا أنواعهم الـ concrete أبدًا</span> "
+ },
+ {
+  "en": "Single Responsibility, exclusively",
+  "ar": " <span>المسؤولية الواحدة حصرًا</span> "
+ },
+ {
+  "en": "The Hollywood Principle",
+  "ar": " <span>مبدأ هوليوود</span> "
+ },
+ {
+  "en": "Open/Closed, exclusively",
+  "ar": " <span>المفتوح/المغلق حصرًا</span> "
+ },
+ {
+  "en": "The subject and observers interact through a thin contract, so either side can change or come and go independently — loose coupling. The cost of that freedom is the lapsed-listener leak: observers that never unregister keep the subject pinning them alive.",
+  "ar": " <span>يتفاعل الموضوع والمراقِبون عبر عقد رفيع، فيمكن لأي جانب أن يتغيّر أو يأتي ويذهب باستقلال — اقتران فضفاض. وثمن تلك الحرّية هو تسريب المستمع المنقضي: مراقِبون لا يلغون تسجيلهم أبدًا يُبقيهم الموضوع مثبَّتين حيًّا.</span> "
+ }
 ]

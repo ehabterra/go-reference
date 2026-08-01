@@ -1,62 +1,242 @@
 [
-  "<span>🎭 تشبيه</span>",
-  "الحقن محتال يدسّ تعليمةً مزوّرة في كومة أوراق ستتصرّف بناءً عليها دون قراءة. «الاسم: Robert'); DROP TABLE students;» يعمل فقط لأن الموظّف يلصق الاسم مباشرةً في أمر. والإصلاح ليس فحص الأسماء المشبوهة — بل ألّا تدع البيانات تدخل فتحة التعليمات إطلاقًا: سلّم النموذج والقيم للمعالِج منفصلَين، كي لا تصير قيمة أمرًا أبدًا. كل دفاع حقن نسخة من تلك الحركة الواحدة.",
-  "علّة واحدة، أسماء كثيرة",
-  "حقن SQL، وحقن الأوامر، وXSS، وحقن LDAP، وعبور المسارات، وحقن الترويسات — إنها <strong>الثغرة نفسها</strong> بثياب مختلفة: <strong>بيانات غير موثوقة تعبر إلى سياق تُفسَّر فيه كرمز أو تحكّم.</strong>",
-  "العلاج بِنيويّ ونفسه في كل مكان: <strong>أبقِ البيانات خارج قناة الرمز.</strong> استعلامات معاملية لـ SQL، ومصفوفات وسائط للأوامر، وهروب واعٍ بالسياق لـ HTML، ومسارات مُتحقَّق منها للملفّات.",
-  "حقن SQL ← استعلامات معاملية",
-  "لا تبنِ SQL بالربط أبدًا. عناصر <code>database/sql</code> النائبة ترسل الاستعلام والقيم على قناتين منفصلتين، فلا تستطيع قيمة تغيير الاستعلام:",
-  "ذلك الإصلاح كله — العنصر النائب <code>?</code>. لا هروب، لا قائمة حظر. (انظر <a href=\"/web/sql-transactions/\">database/sql</a>.)",
-  "حقن الأوامر ← لا شِلّ، مصفوفات وسائط",
-  "<code>os/exec</code> لا يستخدم شِلّ ما لم تستدعِ واحدًا — مرّر الوسائط كعناصر منفصلة و<code>; | $()</code> مجرّد حروف حرفية. (انظر <a href=\"/systems/processes-and-exec/\">العمليّات وexec</a>.)",
-  "شاهِده: صدّ XSS بـ html/template",
-  "<code>html/template</code> <strong>واعٍ بالسياق</strong> — يهرّب البيانات صحيحًا حيثما تحطّ. هذا يعمل هنا: حمولة <code>&lt;script&gt;</code> تخرج نصًّا خاملًا، لا ترميزًا تنفيذيًّا:",
-  "المُخرَج يهرّب <code>&lt;script&gt;</code> إلى <code>&amp;lt;script&amp;gt;</code>، فيعرضه المتصفّح نصًّا بدل تشغيله. <code>text/template</code> سيُصدِره خامًا — ثغرة XSS. اعرِض HTML دائمًا بـ <code>html/template</code>.",
-  "شاهِده: معالجة مسارات آمنة",
-  "أسماء الملفّات المُورَّدة من المستخدم تدعو لعبور المسارات (<code>../../etc/passwd</code>). والإصلاح تنظيف المسار المدموج وتأكيد بقائه تحت دليلك الأساس. هذا يعمل هنا:",
-  "حمولات <code>../</code> مرفوضة لأن المسار المُنظَّف لم يعد يعيش تحت <code>/srv/files</code>. وأفضل حين تستطيع: لا تأخذ مسارًا من المستخدم إطلاقًا — اربط معرّفًا بمسار من جانب الخادم.",
-  "تحقّق بقائمة سماح",
-  "إلى جانب الإصلاحات الخاصّة بالحقن، تحقّق من كل إدخال عند الحدّ بـ <strong>قائمة سماح</strong>: عرّف بالضبط ما هو صالح (النوع، الطول، مجموعة الحروف، المدى، التعداد) وارفض الباقي. وقوائم الحظر («جرّد <code>&lt;script&gt;</code>») تخسر دائمًا لترميز لم تفكّر فيه.",
-  "<span>🐹 الدفاع في العمق: تحقّق، اجعله معامليًّا، هرّب، أقلّ امتياز</span>",
-  "لا طبقة واحدة كافية — كدّسها. <strong>تحقّق</strong> من الإدخال بقائمة سماح عند الحافة. <strong>اجعل</strong> كل استعلام معامليًّا واستخدم مصفوفات وسائط للأوامر. <strong>هرّب</strong> المُخرَج لسياقه بـ <code>html/template</code>. وشغّل بـ <strong>أقلّ امتياز</strong> (مستخدم قاعدة بيانات لا يستطيع DROP، عملية لا تكتب خارج دليلها) كي يكون لعلّة فائتة نطاق انفجار صغير. الـ <a href=\"/security/fuzzing-for-bugs/\">fuzzer</a> يجد المدخلات التي نسيت التحقّق منها؛ والاستعلام المعامليّ يجعلها غير مؤذية على أي حال.",
-  "<span>⚠️ 'التطهير' بتجريد الحروف السيئة فخّ</span>",
-  "غريزة «تنظيف» الإدخال بحذف أو هروب الحروف الخطِرة بنفسك هي كيف تنجو علل الحقن. يتجاوزها المهاجمون بالترميز المزدوج (<code>%252e%252e</code>)، والتمثيلات البديلة (<code>&#x27;</code> للاقتباس)، والأنماط المتداخلة (<code>....//</code> التي تنطوي إلى <code>../</code>)، أو سياق لم تعالجه. الجواب المتين ألّا ترشّح البيانات أبدًا بل <em>تغيّر القناة</em>: استعلامات معاملية، مصفوفات وسائط، قوالب واعية بالسياق. عامِل الإدخال كقيم مبهمة، لا سلاسل للفرك.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/fuzzing-for-bugs/\">الـ Fuzzing بحثًا عن العلل</a> — اعثر على الحدود غير المُتحقَّق منها آليًّا.",
-  "<a href=\"/web/web-security/\">أمن الويب (مسار الويب)</a> — XSS وCSRF والترويسات الأمنية بتعمّق.",
-  "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — الاستعلامات المعاملية عمليًّا.",
-  "<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الطبقة الدفاعية التالية.",
-  "التالي: تحديد من يكون أحدهم وما يجوز له فعله — <a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما السبب الجذريّ المشترك بين حقن SQL وحقن الأوامر وXSS؟</span> ",
-  " <span>بيانات غير موثوقة تُمزَج في سلسلة أمر/استعلام/ترميز، فتُفسَّر البيانات كرمز أو تحكّم</span> ",
-  " <span>الخادم بطيء جدًّا</span> ",
-  " <span>استخدام HTTPS بشكل خاطئ</span> ",
-  " <span>كلمات مرور ضعيفة</span> ",
-  " <span>كل حقن العلّة نفسها: البيانات تعبر إلى سياق تُفسَّر فيه كتعليمات. اسم مستخدم يصير جزءًا من جملة SQL، واسم ملفّ يصير جزءًا من أمر شِلّ، وتعليق يصير جزءًا من HTML. والإصلاح البِنيويّ إبقاء البيانات والرمز منفصلَين — استعلامات معاملية، ومصفوفات وسائط، وهروب واعٍ بالسياق — لا ربط سلاسل أبدًا.</span> ",
-  " 2.\n<span>ما الدفاع الصحيح ضد حقن SQL في Go؟</span> ",
-  " <span>استعلامات معاملية — db.Query(\"... WHERE id = ?\", id) — فيرسل برنامج التشغيل SQL والقيم منفصلَين ولا تُحلَّل القيمة كـ SQL أبدًا</span> ",
-  " <span>هروب الاقتباسات في إدخال المستخدم بـ strings.Replace</span> ",
-  " <span>رفض أي إدخال يحوي الكلمة SELECT</span> ",
-  " <span>ترميز الاستعلام بـ base64</span> ",
-  " <span>الاستعلامات المعاملية (المُعدّة) بعناصر نائبة (? أو $1) ترسل بِنية الاستعلام وقيم المعاملات عبر قناتين منفصلتين، فلا تستطيع القيمة تغيير معنى الاستعلام. وهروب الاقتباسات اليدويّ هشّ وقابل للتجاوز؛ وحظر الكلمات يكسر الإدخال المشروع ويُفوِّت الترميزات. database/sql معامليّ افتراضيًّا — فقط لا تُدخِل بيانات المستخدم في SQL بـ fmt.Sprintf أبدًا.</span> ",
-  " 3.\n<span>لماذا تستخدم html/template بدل text/template (أو ربط السلاسل) لعرض صفحات الويب؟</span> ",
-  " <span>html/template واعٍ بالسياق: يهرّب البيانات بشكل مختلف داخل HTML والسمات وJS وURLs، مُبطلًا XSS تلقائيًّا</span> ",
-  " <span>html/template أسرع</span> ",
-  " <span>text/template لا يستطيع عرض HTML إطلاقًا</span> ",
-  " <span>يعمّي المُخرَج</span> ",
-  " <span>html/template يفهم أين تحطّ كل قيمة — جسم HTML، سمة، &lt;script&gt;، URL — ويطبّق الهروب الصحيح لذلك السياق، فتصير &lt;script&gt;alert(1)&lt;/script&gt; نصًّا خاملًا. وtext/template لا يهرّب شيئًا (XSS بالانتظار)، والهروب اليدويّ حتمًا يُفوِّت سياقًا. اعرِض HTML دائمًا بـ html/template.</span> ",
-  " 4.\n<span>ما الطريقة الصحيحة للتحقّق من الإدخال غير الموثوق — قائمة سماح أم حظر؟</span> ",
-  " <span>قائمة سماح — عرّف بالضبط ما هو مسموح (الصيغة، الطول، مجموعة الحروف، المدى) وارفض كل ما عداه</span> ",
-  " <span>قائمة حظر — اسرد الأنماط السيئة واسمح بالباقي</span> ",
-  " <span>لا هذا ولا ذاك؛ اعتمد على قاعدة البيانات لرفض الإدخال السيئ</span> ",
-  " <span>ثِق دائمًا بالإدخال من المستخدمين المُصادَقين</span> ",
-  " <span>قوائم الحظر لعبة خاسرة: يجد المهاجمون ترميزات وحالات وأنماطًا لم تسردها. وقائمة السماح تعرّف المجموعة الصغيرة من المدخلات الصالحة (مثل 'UUID'، 'int من 1–100'، 'قيم التعداد هذه') وترفض كل ما عداها — آمنة افتراضيًّا. تحقّق من النوع والطول والصيغة والمدى مبكرًا قدر الإمكان، وأعِد التحقّق عند حدود الثقة.</span> ",
-  " 5.\n<span>كيف تبني بأمان مسار ملفّ من اسم مُورَّد من المستخدم (تجنّب عبور المسارات)؟</span> ",
-  " <span>نظّف المسار المدموج وتحقّق أنه لا يزال يعيش تحت الدليل الأساس المقصود؛ ارفض إن هرب (مثلًا عبر ../)</span> ",
-  " <span>اربط فقط base + '/' + userInput</span> ",
-  " <span>ثِق به إن لم يبدأ بـ /</span> ",
-  " <span>استبدل أول ظهور لـ ../ فقط</span> ",
-  " <span>عبور المسارات (../../etc/passwd) يهرب من الدليل المقصود. والإصلاح: filepath.Join ثم filepath.Clean للنتيجة وتأكيد أنها لا تزال مسبوقة بالدليل الأساس المُنظَّف؛ ارفض غير ذلك. والربط الساذج أو تجريد ../ بمرور واحد قابل للتجاوز (....// تنطوي إلى ../). وأفضل، اربط إدخال المستخدم بمعرّف وابحث عن المسار الحقيقيّ من جانب الخادم.</span> "
+ {
+  "en": "🎭 Analogy",
+  "ar": "<span>🎭 تشبيه</span>"
+ },
+ {
+  "en": "Injection is a con artist slipping a forged instruction into a stack of paperwork you’ll act on without reading. “Name: Robert’); DROP TABLE students;” only works because the clerk pastes the name straight into a command. The fix isn’t to scan for suspicious names — it’s to never let the data into the instruction slot at all: hand the form and the values to the processor separately, so a value can never become a command. Every injection defense is a version of that one move.",
+  "ar": "الحقن محتال يدسّ تعليمةً مزوّرة في كومة أوراق ستتصرّف بناءً عليها دون قراءة. «الاسم: Robert'); DROP TABLE students;» يعمل فقط لأن الموظّف يلصق الاسم مباشرةً في أمر. والإصلاح ليس فحص الأسماء المشبوهة — بل ألّا تدع البيانات تدخل فتحة التعليمات إطلاقًا: سلّم النموذج والقيم للمعالِج منفصلَين، كي لا تصير قيمة أمرًا أبدًا. كل دفاع حقن نسخة من تلك الحركة الواحدة."
+ },
+ {
+  "en": "One bug, many names",
+  "ar": "علّة واحدة، أسماء كثيرة"
+ },
+ {
+  "en": "SQL injection, command injection, XSS, LDAP injection, path traversal, header injection — they’re the same vulnerability wearing different clothes: untrusted data crosses into a context where it’s interpreted as code or control.",
+  "ar": "حقن SQL، وحقن الأوامر، وXSS، وحقن LDAP، وعبور المسارات، وحقن الترويسات — إنها <strong>الثغرة نفسها</strong> بثياب مختلفة: <strong>بيانات غير موثوقة تعبر إلى سياق تُفسَّر فيه كرمز أو تحكّم.</strong>"
+ },
+ {
+  "en": "The cure is structural and the same everywhere: keep data out of the code channel. Parameterized queries for SQL, argument arrays for commands, context-aware escaping for HTML, validated paths for files.",
+  "ar": "العلاج بِنيويّ ونفسه في كل مكان: <strong>أبقِ البيانات خارج قناة الرمز.</strong> استعلامات معاملية لـ SQL، ومصفوفات وسائط للأوامر، وهروب واعٍ بالسياق لـ HTML، ومسارات مُتحقَّق منها للملفّات."
+ },
+ {
+  "en": "SQL injection → parameterized queries",
+  "ar": "حقن SQL ← استعلامات معاملية"
+ },
+ {
+  "en": "Never build SQL by concatenation. database/sql placeholders send the query and the values on separate channels, so a value can’t change the query:",
+  "ar": "لا تبنِ SQL بالربط أبدًا. عناصر <code>database/sql</code> النائبة ترسل الاستعلام والقيم على قناتين منفصلتين، فلا تستطيع قيمة تغيير الاستعلام:"
+ },
+ {
+  "en": "That’s the whole fix — the ? placeholder. No escaping, no blocklist. (See database/sql.)",
+  "ar": "ذلك الإصلاح كله — العنصر النائب <code>?</code>. لا هروب، لا قائمة حظر. (انظر <a href=\"/web/sql-transactions/\">database/sql</a>.)"
+ },
+ {
+  "en": "Command injection → no shell, argument arrays",
+  "ar": "حقن الأوامر ← لا شِلّ، مصفوفات وسائط"
+ },
+ {
+  "en": "os/exec doesn’t use a shell unless you invoke one — pass arguments as separate elements and ; | $() are just literal characters. (See processes & exec.)",
+  "ar": "<code>os/exec</code> لا يستخدم شِلّ ما لم تستدعِ واحدًا — مرّر الوسائط كعناصر منفصلة و<code>; | $()</code> مجرّد حروف حرفية. (انظر <a href=\"/systems/processes-and-exec/\">العمليّات وexec</a>.)"
+ },
+ {
+  "en": "See it: XSS defense with html/template",
+  "ar": "شاهِده: صدّ XSS بـ html/template"
+ },
+ {
+  "en": "html/template is context-aware — it escapes data correctly for wherever it lands. This runs here: the <script> payload comes out as inert text, not executable markup:",
+  "ar": "<code>html/template</code> <strong>واعٍ بالسياق</strong> — يهرّب البيانات صحيحًا حيثما تحطّ. هذا يعمل هنا: حمولة <code>&lt;script&gt;</code> تخرج نصًّا خاملًا، لا ترميزًا تنفيذيًّا:"
+ },
+ {
+  "en": "The output escapes <script> to &lt;script&gt;, so the browser renders it as text instead of running it. text/template would emit it raw — an XSS hole. Always render HTML with html/template.",
+  "ar": "المُخرَج يهرّب <code>&lt;script&gt;</code> إلى <code>&amp;lt;script&amp;gt;</code>، فيعرضه المتصفّح نصًّا بدل تشغيله. <code>text/template</code> سيُصدِره خامًا — ثغرة XSS. اعرِض HTML دائمًا بـ <code>html/template</code>."
+ },
+ {
+  "en": "See it: safe path handling",
+  "ar": "شاهِده: معالجة مسارات آمنة"
+ },
+ {
+  "en": "User-supplied filenames invite path traversal (../../etc/passwd). The fix is to clean the joined path and confirm it stays under your base directory. This runs here:",
+  "ar": "أسماء الملفّات المُورَّدة من المستخدم تدعو لعبور المسارات (<code>../../etc/passwd</code>). والإصلاح تنظيف المسار المدموج وتأكيد بقائه تحت دليلك الأساس. هذا يعمل هنا:"
+ },
+ {
+  "en": "The ../ payloads are rejected because the cleaned path no longer lives under /srv/files. Even better when you can: don’t take a path from the user at all — map an ID to a server-side path.",
+  "ar": "حمولات <code>../</code> مرفوضة لأن المسار المُنظَّف لم يعد يعيش تحت <code>/srv/files</code>. وأفضل حين تستطيع: لا تأخذ مسارًا من المستخدم إطلاقًا — اربط معرّفًا بمسار من جانب الخادم."
+ },
+ {
+  "en": "Validate with an allowlist",
+  "ar": "تحقّق بقائمة سماح"
+ },
+ {
+  "en": "Beyond the injection-specific fixes, validate every input at the boundary with an allowlist: define exactly what’s valid (type, length, charset, range, enum) and reject the rest. Blocklists (“strip <script>”) always lose to an encoding you didn’t think of.",
+  "ar": "إلى جانب الإصلاحات الخاصّة بالحقن، تحقّق من كل إدخال عند الحدّ بـ <strong>قائمة سماح</strong>: عرّف بالضبط ما هو صالح (النوع، الطول، مجموعة الحروف، المدى، التعداد) وارفض الباقي. وقوائم الحظر («جرّد <code>&lt;script&gt;</code>») تخسر دائمًا لترميز لم تفكّر فيه."
+ },
+ {
+  "en": "🐹 Defense in depth: validate, parameterize, escape, least-privilege",
+  "ar": "<span>🐹 الدفاع في العمق: تحقّق، اجعله معامليًّا، هرّب، أقلّ امتياز</span>"
+ },
+ {
+  "en": "No single layer is enough — stack them. Validate input with an allowlist at the edge. Parameterize every query and use argument arrays for commands. Escape output for its context with html/template. And run with least privilege (a DB user that can’t DROP, a process that can’t write outside its dir) so even a missed bug has a small blast radius. The fuzzer finds the inputs you forgot to validate; the parameterized query makes them harmless anyway.",
+  "ar": "لا طبقة واحدة كافية — كدّسها. <strong>تحقّق</strong> من الإدخال بقائمة سماح عند الحافة. <strong>اجعل</strong> كل استعلام معامليًّا واستخدم مصفوفات وسائط للأوامر. <strong>هرّب</strong> المُخرَج لسياقه بـ <code>html/template</code>. وشغّل بـ <strong>أقلّ امتياز</strong> (مستخدم قاعدة بيانات لا يستطيع DROP، عملية لا تكتب خارج دليلها) كي يكون لعلّة فائتة نطاق انفجار صغير. الـ <a href=\"/security/fuzzing-for-bugs/\">fuzzer</a> يجد المدخلات التي نسيت التحقّق منها؛ والاستعلام المعامليّ يجعلها غير مؤذية على أي حال."
+ },
+ {
+  "en": "⚠️ 'Sanitizing' by stripping bad characters is a trap",
+  "ar": "<span>⚠️ 'التطهير' بتجريد الحروف السيئة فخّ</span>"
+ },
+ {
+  "en": "The instinct to “clean” input by deleting or escaping dangerous characters yourself is how injection bugs survive. Attackers bypass it with double-encoding (%252e%252e), alternate representations (’ for a quote), nested patterns (…/ that collapses to ../), or a context you didn’t handle. The robust answer is never to filter the data but to change the channel: parameterized queries, argument arrays, context-aware templates. Treat input as opaque values, not strings to scrub.",
+  "ar": "غريزة «تنظيف» الإدخال بحذف أو هروب الحروف الخطِرة بنفسك هي كيف تنجو علل الحقن. يتجاوزها المهاجمون بالترميز المزدوج (<code>%252e%252e</code>)، والتمثيلات البديلة (<code>&#x27;</code> للاقتباس)، والأنماط المتداخلة (<code>....//</code> التي تنطوي إلى <code>../</code>)، أو سياق لم تعالجه. الجواب المتين ألّا ترشّح البيانات أبدًا بل <em>تغيّر القناة</em>: استعلامات معاملية، مصفوفات وسائط، قوالب واعية بالسياق. عامِل الإدخال كقيم مبهمة، لا سلاسل للفرك."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Fuzzing for bugs — find the unvalidated boundaries automatically.",
+  "ar": "<a href=\"/security/fuzzing-for-bugs/\">الـ Fuzzing بحثًا عن العلل</a> — اعثر على الحدود غير المُتحقَّق منها آليًّا."
+ },
+ {
+  "en": "Web security (web track) — XSS, CSRF, security headers in depth.",
+  "ar": "<a href=\"/web/web-security/\">أمن الويب (مسار الويب)</a> — XSS وCSRF والترويسات الأمنية بتعمّق."
+ },
+ {
+  "en": "database/sql & transactions — parameterized queries in practice.",
+  "ar": "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — الاستعلامات المعاملية عمليًّا."
+ },
+ {
+  "en": "Authentication & authorization — the next defensive layer.",
+  "ar": "<a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a> — الطبقة الدفاعية التالية."
+ },
+ {
+  "en": "Next: deciding who someone is and what they may do — authentication & authorization.",
+  "ar": "التالي: تحديد من يكون أحدهم وما يجوز له فعله — <a href=\"/security/authentication-and-authorization/\">المصادقة والتفويض</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the root cause shared by SQL injection, command injection, and XSS?",
+  "ar": " 1.\n<span>ما السبب الجذريّ المشترك بين حقن SQL وحقن الأوامر وXSS؟</span> "
+ },
+ {
+  "en": "Untrusted data is mixed into a command/query/markup string, so the data is interpreted as code or control",
+  "ar": " <span>بيانات غير موثوقة تُمزَج في سلسلة أمر/استعلام/ترميز، فتُفسَّر البيانات كرمز أو تحكّم</span> "
+ },
+ {
+  "en": "The server is too slow",
+  "ar": " <span>الخادم بطيء جدًّا</span> "
+ },
+ {
+  "en": "Using HTTPS incorrectly",
+  "ar": " <span>استخدام HTTPS بشكل خاطئ</span> "
+ },
+ {
+  "en": "Weak passwords",
+  "ar": " <span>كلمات مرور ضعيفة</span> "
+ },
+ {
+  "en": "Every injection is the same bug: data crosses into a context where it's interpreted as instructions. A username becomes part of a SQL statement, a filename becomes part of a shell command, a comment becomes part of HTML. The structural fix is to keep data and code separate — parameterized queries, argument arrays, and context-aware escaping — never string concatenation.",
+  "ar": " <span>كل حقن العلّة نفسها: البيانات تعبر إلى سياق تُفسَّر فيه كتعليمات. اسم مستخدم يصير جزءًا من جملة SQL، واسم ملفّ يصير جزءًا من أمر شِلّ، وتعليق يصير جزءًا من HTML. والإصلاح البِنيويّ إبقاء البيانات والرمز منفصلَين — استعلامات معاملية، ومصفوفات وسائط، وهروب واعٍ بالسياق — لا ربط سلاسل أبدًا.</span> "
+ },
+ {
+  "en": "2.What is the correct defense against SQL injection in Go?",
+  "ar": " 2.\n<span>ما الدفاع الصحيح ضد حقن SQL في Go؟</span> "
+ },
+ {
+  "en": "Parameterized queries — db.Query(\"... WHERE id = ?\", id) — so the driver sends the SQL and the values separately and the value is never parsed as SQL",
+  "ar": " <span>استعلامات معاملية — db.Query(\"... WHERE id = ?\", id) — فيرسل برنامج التشغيل SQL والقيم منفصلَين ولا تُحلَّل القيمة كـ SQL أبدًا</span> "
+ },
+ {
+  "en": "Escaping quotes in the user input with strings.Replace",
+  "ar": " <span>هروب الاقتباسات في إدخال المستخدم بـ strings.Replace</span> "
+ },
+ {
+  "en": "Rejecting any input containing the word SELECT",
+  "ar": " <span>رفض أي إدخال يحوي الكلمة SELECT</span> "
+ },
+ {
+  "en": "Base64-encoding the query",
+  "ar": " <span>ترميز الاستعلام بـ base64</span> "
+ },
+ {
+  "en": "Parameterized (prepared) queries with placeholders (? or $1) send the query structure and the parameter values over separate channels, so the value can never change the query's meaning. Manual quote-escaping is fragile and bypassable; blocklisting keywords breaks legitimate input and misses encodings. database/sql parameterizes by default — just never fmt.Sprintf user data into SQL.",
+  "ar": " <span>الاستعلامات المعاملية (المُعدّة) بعناصر نائبة (? أو $1) ترسل بِنية الاستعلام وقيم المعاملات عبر قناتين منفصلتين، فلا تستطيع القيمة تغيير معنى الاستعلام. وهروب الاقتباسات اليدويّ هشّ وقابل للتجاوز؛ وحظر الكلمات يكسر الإدخال المشروع ويُفوِّت الترميزات. database/sql معامليّ افتراضيًّا — فقط لا تُدخِل بيانات المستخدم في SQL بـ fmt.Sprintf أبدًا.</span> "
+ },
+ {
+  "en": "3.Why use html/template instead of text/template (or string concatenation) to render web pages?",
+  "ar": " 3.\n<span>لماذا تستخدم html/template بدل text/template (أو ربط السلاسل) لعرض صفحات الويب؟</span> "
+ },
+ {
+  "en": "html/template is context-aware: it auto-escapes data differently inside HTML, attributes, JS, and URLs, neutralizing XSS automatically",
+  "ar": " <span>html/template واعٍ بالسياق: يهرّب البيانات بشكل مختلف داخل HTML والسمات وJS وURLs، مُبطلًا XSS تلقائيًّا</span> "
+ },
+ {
+  "en": "html/template is faster",
+  "ar": " <span>html/template أسرع</span> "
+ },
+ {
+  "en": "text/template cannot render HTML at all",
+  "ar": " <span>text/template لا يستطيع عرض HTML إطلاقًا</span> "
+ },
+ {
+  "en": "It encrypts the output",
+  "ar": " <span>يعمّي المُخرَج</span> "
+ },
+ {
+  "en": "html/template understands where each value lands — HTML body, an attribute, a <script>, a URL — and applies the right escaping for that context, so <script>alert(1)</script> becomes inert text. text/template does no escaping (XSS waiting to happen), and manual escaping inevitably misses a context. Always render HTML with html/template.",
+  "ar": " <span>html/template يفهم أين تحطّ كل قيمة — جسم HTML، سمة، &lt;script&gt;، URL — ويطبّق الهروب الصحيح لذلك السياق، فتصير &lt;script&gt;alert(1)&lt;/script&gt; نصًّا خاملًا. وtext/template لا يهرّب شيئًا (XSS بالانتظار)، والهروب اليدويّ حتمًا يُفوِّت سياقًا. اعرِض HTML دائمًا بـ html/template.</span> "
+ },
+ {
+  "en": "4.What is the right way to validate untrusted input — allowlist or blocklist?",
+  "ar": " 4.\n<span>ما الطريقة الصحيحة للتحقّق من الإدخال غير الموثوق — قائمة سماح أم حظر؟</span> "
+ },
+ {
+  "en": "Allowlist — define exactly what IS permitted (format, length, charset, range) and reject everything else",
+  "ar": " <span>قائمة سماح — عرّف بالضبط ما هو مسموح (الصيغة، الطول، مجموعة الحروف، المدى) وارفض كل ما عداه</span> "
+ },
+ {
+  "en": "Blocklist — list the bad patterns and allow the rest",
+  "ar": " <span>قائمة حظر — اسرد الأنماط السيئة واسمح بالباقي</span> "
+ },
+ {
+  "en": "Neither; rely on the database to reject bad input",
+  "ar": " <span>لا هذا ولا ذاك؛ اعتمد على قاعدة البيانات لرفض الإدخال السيئ</span> "
+ },
+ {
+  "en": "Always trust input from authenticated users",
+  "ar": " <span>ثِق دائمًا بالإدخال من المستخدمين المُصادَقين</span> "
+ },
+ {
+  "en": "Blocklists are a losing game: attackers find encodings, cases, and patterns you didn't list. An allowlist defines the small set of valid inputs (e.g. 'a UUID', 'an int 1–100', 'these enum values') and rejects everything else — secure by default. Validate type, length, format, and range as early as possible, and re-validate at trust boundaries.",
+  "ar": " <span>قوائم الحظر لعبة خاسرة: يجد المهاجمون ترميزات وحالات وأنماطًا لم تسردها. وقائمة السماح تعرّف المجموعة الصغيرة من المدخلات الصالحة (مثل 'UUID'، 'int من 1–100'، 'قيم التعداد هذه') وترفض كل ما عداها — آمنة افتراضيًّا. تحقّق من النوع والطول والصيغة والمدى مبكرًا قدر الإمكان، وأعِد التحقّق عند حدود الثقة.</span> "
+ },
+ {
+  "en": "5.How do you safely build a file path from a user-supplied name (avoid path traversal)?",
+  "ar": " 5.\n<span>كيف تبني بأمان مسار ملفّ من اسم مُورَّد من المستخدم (تجنّب عبور المسارات)؟</span> "
+ },
+ {
+  "en": "Clean the joined path and verify it still lives under the intended base directory; reject if it escapes (e.g. via ../)",
+  "ar": " <span>نظّف المسار المدموج وتحقّق أنه لا يزال يعيش تحت الدليل الأساس المقصود؛ ارفض إن هرب (مثلًا عبر ../)</span> "
+ },
+ {
+  "en": "Just concatenate base + '/' + userInput",
+  "ar": " <span>اربط فقط base + '/' + userInput</span> "
+ },
+ {
+  "en": "Trust it if it doesn't start with /",
+  "ar": " <span>ثِق به إن لم يبدأ بـ /</span> "
+ },
+ {
+  "en": "Replace only the first ../ occurrence",
+  "ar": " <span>استبدل أول ظهور لـ ../ فقط</span> "
+ },
+ {
+  "en": "Path traversal (../../etc/passwd) escapes the intended directory. The fix: filepath.Join then filepath.Clean the result and confirm it's still prefixed by the cleaned base directory; reject otherwise. Naive concatenation or single-pass ../ stripping is bypassable (....// collapses to ../). Better still, map user input to an ID and look up the real path server-side.",
+  "ar": " <span>عبور المسارات (../../etc/passwd) يهرب من الدليل المقصود. والإصلاح: filepath.Join ثم filepath.Clean للنتيجة وتأكيد أنها لا تزال مسبوقة بالدليل الأساس المُنظَّف؛ ارفض غير ذلك. والربط الساذج أو تجريد ../ بمرور واحد قابل للتجاوز (....// تنطوي إلى ../). وأفضل، اربط إدخال المستخدم بمعرّف وابحث عن المسار الحقيقيّ من جانب الخادم.</span> "
+ }
 ]

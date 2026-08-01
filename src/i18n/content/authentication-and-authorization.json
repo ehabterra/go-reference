@@ -1,58 +1,226 @@
 [
-  "<span>🎟️ تشبيه</span>",
-  "المصادقة إظهار هويّتك عند الباب — إثبات أنك <em>أنت</em>. والتفويض السوار الذي يقول أي مناطق تستطيع دخولها — VIP، أو خلف الكواليس، أو البهو فقط. فحصان مختلفان: الحارس يتحقّق من الهويّة مرّة، لكن الأمن يفحص السوار عند كل باب مقيَّد. ومكان يفحص الهويّات لكن لا ينظر إلى الأساور أبدًا يدع كل من دخل الباب الأماميّ يتجوّل إلى الخزنة — وهي بالضبط علّة «التحكّم المكسور بالوصول» على رأس كل قائمة ثغرات.",
-  "سؤالان، بترتيب",
-  "<strong>المصادقة</strong> تُثبِت الهويّة (كلمة مرور، رمز، شهادة، MFA). و<strong>التفويض</strong> يقرّر هل تجوز لتلك الهويّة العملية. تصادق مرّة؛ وتفوّض <em>كل</em> عملية حسّاسة. والخطأ الكلاسيكيّ المُدمِّر فعل الأول وتخطّي الثاني.",
-  "الجلسات مقابل الرموز",
-  "طريقتان لتذكّر مستخدم مُسجَّل الدخول:",
-  "<strong>جلسات من جانب الخادم</strong> — معرّف جلسة عشوائيّ في كعكة (cookie) يرتبط بحالة تحتفظ بها. سهل <strong>الإلغاء</strong> (احذفه)، لكنه يحتاج مخزن جلسات. اضبط الكعكة <code>HttpOnly</code> و<code>Secure</code> و<code>SameSite</code>.",
-  "<strong>JWTs عديمة الحالة</strong> — رمز موقَّع يحمل ادعاءات يتحقّق منها الخادم دون بحث. <strong>يتوسّع</strong> عديم الحالة (رائع للخدمات المصغّرة)، لكنه صالح حتى ينتهي — والإلغاء المبكر يحتاج أعمارًا قصيرة + رموز تحديث أو قائمة منع. والـ JWT <strong>موقَّع، لا مُعمّى</strong>: لا تضع أسرارًا في حمولته أبدًا.",
-  "شاهِده: رموز آمنة وفحص بزمن ثابت",
-  "رمز الجلسة يجب أن يكون غير قابل للتخمين، مُخزَّنًا مُجزّأً، ومُقارَنًا بزمن ثابت. هذا يعمل هنا — المُخرَج قيم منطقية، فهو حتميّ رغم الرمز العشوائيّ:",
-  "ذلك وصفة الرمز الآمن كلها: <code>crypto/rand</code> لعدم القابلية للتنبّؤ، والتجزئة-أثناء-السكون كي لا يُعاد تشغيل قاعدة بيانات مسرَّبة، و<code>subtle.ConstantTimeCompare</code> كي لا يستطيع مهاجم استعادة الرمز بايتًا بايتًا عبر التوقيت. ودخول كلمة المرور يتبع الشكل نفسه لكنه يتحقّق مقابل <a href=\"/security/hashing-and-passwords/\">تجزئة bcrypt/argon2</a>.",
-  "شاهِده: التفويض بأقلّ امتياز",
-  "المصادقة تخبرك <em>من</em>؛ والتفويض يفحص <em>هل يجوز له</em>. خريطة دور←صلاحية صغيرة، تُفحَص لكل فعل، بالرفض-افتراضيًّا:",
-  "<code>viewer</code> لا يستطيع <code>delete</code>؛ ودور <code>intruder</code> مجهول لا يحصل على شيء — <strong>الرفض افتراضيًّا</strong>. وإلى جانب فحوص الأدوار، تحقّق أيضًا من <strong>الملكية</strong>: مستخدم مُسجَّل يطلب <code>/orders/123</code> يجب أن يملك الطلب 123. وتخطّي ذلك هو IDOR (مرجع كائن مباشر غير آمن)، علّة ويب من القمّة.",
-  "<span>🐹 لا تصنع تعمية مصادقتك — لكن افرِض التفويض بنفسك</span>",
-  "استخدم مكتبات مُدقَّقة للأجزاء التعموية الصعبة — تجزئة كلمات المرور (<a href=\"/security/hashing-and-passwords/\">argon2/bcrypt</a>)، وتوقيع/تحقّق JWT، وتدفّقات OAuth/OIDC. لكن <strong>منطق التفويض مجالك</strong>: ارفض افتراضيًّا، افحص الصلاحية على كل فعل حسّاس، تحقّق من ملكية الكائن (لا مجرّد الدخول)، ومركِز الفحوص (middleware) كي لا تنسى واحدًا. معظم الاختراقات ليست تعمية مكسورة — بل فحص تحكّم بالوصول مفقود على نقطة نهاية واحدة.",
-  "<span>⚠️ المُصادَق ليس مُفوَّضًا (وثِق بالخادم، لا بالعميل)</span>",
-  "كارثتان متكرّرتان. أولًا، <strong>التحكّم المكسور بالوصول</strong>: التحقّق أن مستخدمًا مُسجَّل لكن ليس أنه مسموح له لمس <em>هذا</em> المورد — فيقرأ المستخدم A بيانات المستخدم B بتغيير معرّف. تحقّق دائمًا من الملكية/الصلاحية، لا مجرّد المصادقة. ثانيًا، <strong>الثقة من جانب العميل</strong>: إخفاء زر مدير في الواجهة مع ترك النقطة مفتوحة، أو الثقة بادعاء دور يستطيع العميل تعديله. كل قرار تفويض يجب أن يحدث على الخادم مقابل حالة لا يستطيع العميل تزويرها. وللـ JWTs تحديدًا، ثبّت الـ <code>alg</code> المتوقّع وتحقّق من <code>exp</code>/<code>iss</code>/<code>aud</code> — لا تدع الرمز يختار تحقّقه أبدًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — التحقّق من بيانات الاعتماد عند الدخول.",
-  "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — أين تعيش مفاتيح التوقيع وأسرار الجلسة.",
-  "<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات والحقن</a> — الطبقة تحت التحكّم بالوصول.",
-  "<a href=\"/web/web-security/\">أمن الويب (مسار الويب)</a> — الكعكات وCSRF ومعالجة الجلسات في net/http.",
-  "التالي: إبقاء المفاتيح والرموز وبيانات الاعتماد التي يعتمد كل هذا عليها خارج كودك — <a href=\"/security/secrets-management/\">إدارة الأسرار</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين المصادقة والتفويض؟</span> ",
-  " <span>المصادقة تُثبِت من أنت (الهويّة)؛ والتفويض يقرّر ما يُسمَح لك بفعله (الصلاحيات). المصادقة أولًا، ثم التفويض</span> ",
-  " <span>إنهما كلمتان للدخول</span> ",
-  " <span>التفويض يحدث قبل المصادقة</span> ",
-  " <span>المصادقة للمديرين، والتفويض للمستخدمين</span> ",
-  " <span>المصادقة ('هل أنت من تدّعي؟') تتحقّق من الهويّة عبر كلمة مرور أو رمز أو شهادة أو MFA. والتفويض ('هل يجوز لك هذا؟') يفحص هل لتلك الهويّة المُتحقَّق منها صلاحية للفعل. تصادق مرّة، ثم تفوّض كل عملية حسّاسة. والخلط بينهما — مثل مصادقة مستخدم لكن دون فحص ملكيته للمورد — فئة ثغرات من القمّة (تحكّم مكسور بالوصول).</span> ",
-  " 2.\n<span>كيف ينبغي توليد رمز جلسة (أو مفتاح واجهة) ومقارنته؟</span> ",
-  " <span>ولّده من crypto/rand (غير قابل للتخمين)، خزّن تجزئته فقط، وقارِن بـ subtle.ConstantTimeCompare</span> ",
-  " <span>استخدم معرّفًا صحيحًا متسلسلًا</span> ",
-  " <span>ولّده بـ math/rand وقارِن بـ ==</span> ",
-  " <span>استخدم بريد المستخدم كرمز</span> ",
-  " <span>الرمز يجب أن يكون غير قابل للتنبّؤ (crypto/rand، ≥128 بت)، مُخزَّنًا كتجزئة كي لا يكشف تسريب قاعدة بيانات الجلسات الحيّة، ومُقارَنًا بزمن ثابت (subtle.ConstantTimeCompare) لتجنّب هجمات التوقيت. والمعرّفات المتسلسلة قابلة للتخمين، وmath/rand قابل للتنبّؤ، و== يسرّب البادئة المطابقة عبر التوقيت.</span> ",
-  " 3.\n<span>ما المقايضة المفتاحية بين جلسات جانب الخادم وJWTs عديمة الحالة؟</span> ",
-  " <span>الجلسات سهلة الإلغاء (احذفها من الخادم) لكنها تحتاج حالة خادم؛ وJWTs تتوسّع عديمة الحالة لكنها صعبة الإلغاء قبل انتهائها</span> ",
-  " <span>JWTs أأمن دائمًا من الجلسات</span> ",
-  " <span>الجلسات لا يمكن استخدامها مع الكعكات</span> ",
-  " <span>JWTs مُعمّاة افتراضيًّا</span> ",
-  " <span>جلسة جانب الخادم معرّف عشوائيّ يرتبط بحالة تتحكّم بها — قابلة للإلغاء فورًا بحذفها، لكنها تتطلّب مخزن جلسات. وJWT يحمل ادعاءات موقَّعة يتحقّق منها الخادم دون بحث (رائع للتوسّع والخدمات المصغّرة)، لكنه صالح حتى الانتهاء — والإلغاء المبكر يحتاج قائمة منع أو أعمارًا قصيرة + رموز تحديث. ملاحظة: الـ JWT موقَّع، لا مُعمّى؛ لا تضع أسرارًا في حمولته.</span> ",
-  " 4.\n<span>ما ثغرة 'alg: none' في JWT؟</span> ",
-  " <span>يغيّر مهاجم ترويسة خوارزمية الرمز إلى 'none' (أو HS256 حين يتوقّع الخادم RS256)، خادعًا مُتحقِّقًا مهملًا ليقبل رمزًا غير موقَّع/مزوَّرًا</span> ",
-  " <span>JWTs بلا خوارزمية تعمل أسرع</span> ",
-  " <span>يضغط الرمز</span> ",
-  " <span>إنها ميزة للاختبار</span> ",
-  " <span>تاريخيًّا، وثقت المكتبات بترويسة 'alg' الخاصّة بالرمز. اضبطها 'none' فيتخطّى مُتحقِّق ساذج فحص التوقيع؛ أو بدّل RS256→HS256 كي يستخدم المُتحقِّق المفتاح العامّ كسرّ HMAC. والإصلاح: الخادم يثبّت الخوارزمية المتوقّعة ولا يدع الرمز يمليها أبدًا. استخدم مكتبة مصونة جيدًا وتحقّق من alg وexp وiss وaud صراحةً.</span> ",
-  " 5.\n<span>ماذا يعني التفويض بأقلّ امتياز (RBAC) عمليًّا؟</span> ",
-  " <span>كل دور/مستخدم يحصل على الصلاحيات التي يحتاجها فقط؛ وكل فعل حسّاس يفحص صلاحية المستدعي، وتُتحقَّق الملكية (هل يستطيع هذا المستخدم لمس هذا المورد)</span> ",
-  " <span>المديرون فقط يحتاجون فحوص صلاحية</span> ",
-  " <span>افحص أن المستخدم مُسجَّل واسمح بكل شيء بعدها</span> ",
-  " <span>أعطِ الجميع صلاحية مدير لتبسيط الأمور</span> ",
-  " <span>المصادقة وحدها ليست تفويضًا. RBAC يربط الأدوار بالصلاحيات ويفحصها لكل فعل؛ وأقلّ امتياز يعني منح الأدنى. والأهمّ، تحقّق أيضًا من الملكية على مستوى الكائن: مستخدم مُسجَّل يطلب /orders/123 يجب أن يملك الطلب 123 (IDOR — مرجع كائن مباشر غير آمن — هو فحص المصادقة لا الملكية). ارفض افتراضيًّا؛ واسمح صراحةً.</span> "
+ {
+  "en": "🎟️ Analogy",
+  "ar": "<span>🎟️ تشبيه</span>"
+ },
+ {
+  "en": "Authentication is showing your ID at the door — proving you’re you. Authorization is the wristband that says which areas you can enter — VIP, backstage, or just the lobby. Two different checks: the bouncer verifies the ID once, but security checks the wristband at every restricted door. A venue that checks IDs but never looks at wristbands lets anyone who got in the front door wander into the vault — which is exactly the “broken access control” bug at the top of every vulnerability list.",
+  "ar": "المصادقة إظهار هويّتك عند الباب — إثبات أنك <em>أنت</em>. والتفويض السوار الذي يقول أي مناطق تستطيع دخولها — VIP، أو خلف الكواليس، أو البهو فقط. فحصان مختلفان: الحارس يتحقّق من الهويّة مرّة، لكن الأمن يفحص السوار عند كل باب مقيَّد. ومكان يفحص الهويّات لكن لا ينظر إلى الأساور أبدًا يدع كل من دخل الباب الأماميّ يتجوّل إلى الخزنة — وهي بالضبط علّة «التحكّم المكسور بالوصول» على رأس كل قائمة ثغرات."
+ },
+ {
+  "en": "Two questions, in order",
+  "ar": "سؤالان، بترتيب"
+ },
+ {
+  "en": "Authentication establishes identity (password, token, certificate, MFA). Authorization decides if that identity may perform the action. You authenticate once; you authorize every sensitive operation. The classic, devastating mistake is doing the first and skipping the second.",
+  "ar": "<strong>المصادقة</strong> تُثبِت الهويّة (كلمة مرور، رمز، شهادة، MFA). و<strong>التفويض</strong> يقرّر هل تجوز لتلك الهويّة العملية. تصادق مرّة؛ وتفوّض <em>كل</em> عملية حسّاسة. والخطأ الكلاسيكيّ المُدمِّر فعل الأول وتخطّي الثاني."
+ },
+ {
+  "en": "Sessions vs tokens",
+  "ar": "الجلسات مقابل الرموز"
+ },
+ {
+  "en": "Two ways to remember a logged-in user:",
+  "ar": "طريقتان لتذكّر مستخدم مُسجَّل الدخول:"
+ },
+ {
+  "en": "Server-side sessions — a random session ID in a cookie maps to state you hold. Easy to revoke (delete it), but needs a session store. Set the cookie HttpOnly, Secure, SameSite.",
+  "ar": "<strong>جلسات من جانب الخادم</strong> — معرّف جلسة عشوائيّ في كعكة (cookie) يرتبط بحالة تحتفظ بها. سهل <strong>الإلغاء</strong> (احذفه)، لكنه يحتاج مخزن جلسات. اضبط الكعكة <code>HttpOnly</code> و<code>Secure</code> و<code>SameSite</code>."
+ },
+ {
+  "en": "Stateless JWTs — a signed token carrying claims the server verifies without a lookup. Scales statelessly (great for microservices), but is valid until it expires — early revocation needs short lifetimes + refresh tokens or a denylist. A JWT is signed, not encrypted: never put secrets in its payload.",
+  "ar": "<strong>JWTs عديمة الحالة</strong> — رمز موقَّع يحمل ادعاءات يتحقّق منها الخادم دون بحث. <strong>يتوسّع</strong> عديم الحالة (رائع للخدمات المصغّرة)، لكنه صالح حتى ينتهي — والإلغاء المبكر يحتاج أعمارًا قصيرة + رموز تحديث أو قائمة منع. والـ JWT <strong>موقَّع، لا مُعمّى</strong>: لا تضع أسرارًا في حمولته أبدًا."
+ },
+ {
+  "en": "See it: secure tokens and a constant-time check",
+  "ar": "شاهِده: رموز آمنة وفحص بزمن ثابت"
+ },
+ {
+  "en": "A session token must be unguessable, stored hashed, and compared in constant time. This runs here — output is booleans, so it’s deterministic despite the random token:",
+  "ar": "رمز الجلسة يجب أن يكون غير قابل للتخمين، مُخزَّنًا مُجزّأً، ومُقارَنًا بزمن ثابت. هذا يعمل هنا — المُخرَج قيم منطقية، فهو حتميّ رغم الرمز العشوائيّ:"
+ },
+ {
+  "en": "That’s the whole secure-token recipe: crypto/rand for unpredictability, hash-at-rest so a leaked database can’t be replayed, and subtle.ConstantTimeCompare so an attacker can’t recover the token byte-by-byte through timing. Password login follows the same shape but verifies against a bcrypt/argon2 hash.",
+  "ar": "ذلك وصفة الرمز الآمن كلها: <code>crypto/rand</code> لعدم القابلية للتنبّؤ، والتجزئة-أثناء-السكون كي لا يُعاد تشغيل قاعدة بيانات مسرَّبة، و<code>subtle.ConstantTimeCompare</code> كي لا يستطيع مهاجم استعادة الرمز بايتًا بايتًا عبر التوقيت. ودخول كلمة المرور يتبع الشكل نفسه لكنه يتحقّق مقابل <a href=\"/security/hashing-and-passwords/\">تجزئة bcrypt/argon2</a>."
+ },
+ {
+  "en": "See it: authorization with least privilege",
+  "ar": "شاهِده: التفويض بأقلّ امتياز"
+ },
+ {
+  "en": "Authentication tells you who; authorization checks may they. A small role→permission map, checked per action, with deny-by-default:",
+  "ar": "المصادقة تخبرك <em>من</em>؛ والتفويض يفحص <em>هل يجوز له</em>. خريطة دور←صلاحية صغيرة، تُفحَص لكل فعل، بالرفض-افتراضيًّا:"
+ },
+ {
+  "en": "viewer can’t delete; an unknown intruder role gets nothing — deny by default. Beyond role checks, also verify ownership: a logged-in user requesting /orders/123 must own order 123. Skipping that is IDOR (insecure direct object reference), a top web bug.",
+  "ar": "<code>viewer</code> لا يستطيع <code>delete</code>؛ ودور <code>intruder</code> مجهول لا يحصل على شيء — <strong>الرفض افتراضيًّا</strong>. وإلى جانب فحوص الأدوار، تحقّق أيضًا من <strong>الملكية</strong>: مستخدم مُسجَّل يطلب <code>/orders/123</code> يجب أن يملك الطلب 123. وتخطّي ذلك هو IDOR (مرجع كائن مباشر غير آمن)، علّة ويب من القمّة."
+ },
+ {
+  "en": "🐹 Don't roll your own auth crypto — but do enforce AuthZ yourself",
+  "ar": "<span>🐹 لا تصنع تعمية مصادقتك — لكن افرِض التفويض بنفسك</span>"
+ },
+ {
+  "en": "Use vetted libraries for the hard cryptographic parts — password hashing (argon2/bcrypt), JWT signing/verification, OAuth/OIDC flows. But authorization logic is your domain: deny by default, check permission on every sensitive action, verify object ownership (not just login), and centralize the checks (middleware) so you can’t forget one. Most breaches aren’t broken crypto — they’re a missing access-control check on one endpoint.",
+  "ar": "استخدم مكتبات مُدقَّقة للأجزاء التعموية الصعبة — تجزئة كلمات المرور (<a href=\"/security/hashing-and-passwords/\">argon2/bcrypt</a>)، وتوقيع/تحقّق JWT، وتدفّقات OAuth/OIDC. لكن <strong>منطق التفويض مجالك</strong>: ارفض افتراضيًّا، افحص الصلاحية على كل فعل حسّاس، تحقّق من ملكية الكائن (لا مجرّد الدخول)، ومركِز الفحوص (middleware) كي لا تنسى واحدًا. معظم الاختراقات ليست تعمية مكسورة — بل فحص تحكّم بالوصول مفقود على نقطة نهاية واحدة."
+ },
+ {
+  "en": "⚠️ Authenticated is not authorized (and trust the server, not the client)",
+  "ar": "<span>⚠️ المُصادَق ليس مُفوَّضًا (وثِق بالخادم، لا بالعميل)</span>"
+ },
+ {
+  "en": "Two recurring disasters. First, broken access control: verifying a user is logged in but not that they’re allowed to touch this resource — so user A reads user B’s data by changing an ID. Always check ownership/permission, not just authentication. Second, client-side trust: hiding an admin button in the UI while leaving the endpoint open, or trusting a role claim the client can edit. Every authorization decision must happen on the server against state the client can’t forge. For JWTs specifically, pin the expected alg and validate exp/iss/aud — never let the token choose its own verification.",
+  "ar": "كارثتان متكرّرتان. أولًا، <strong>التحكّم المكسور بالوصول</strong>: التحقّق أن مستخدمًا مُسجَّل لكن ليس أنه مسموح له لمس <em>هذا</em> المورد — فيقرأ المستخدم A بيانات المستخدم B بتغيير معرّف. تحقّق دائمًا من الملكية/الصلاحية، لا مجرّد المصادقة. ثانيًا، <strong>الثقة من جانب العميل</strong>: إخفاء زر مدير في الواجهة مع ترك النقطة مفتوحة، أو الثقة بادعاء دور يستطيع العميل تعديله. كل قرار تفويض يجب أن يحدث على الخادم مقابل حالة لا يستطيع العميل تزويرها. وللـ JWTs تحديدًا، ثبّت الـ <code>alg</code> المتوقّع وتحقّق من <code>exp</code>/<code>iss</code>/<code>aud</code> — لا تدع الرمز يختار تحقّقه أبدًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Hashing & passwords — verifying credentials at login.",
+  "ar": "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — التحقّق من بيانات الاعتماد عند الدخول."
+ },
+ {
+  "en": "Secrets management — where signing keys and session secrets live.",
+  "ar": "<a href=\"/security/secrets-management/\">إدارة الأسرار</a> — أين تعيش مفاتيح التوقيع وأسرار الجلسة."
+ },
+ {
+  "en": "Input validation & injection — the layer below access control.",
+  "ar": "<a href=\"/security/input-validation-and-injection/\">التحقّق من المدخلات والحقن</a> — الطبقة تحت التحكّم بالوصول."
+ },
+ {
+  "en": "Web security (web track) — cookies, CSRF, and session handling in net/http.",
+  "ar": "<a href=\"/web/web-security/\">أمن الويب (مسار الويب)</a> — الكعكات وCSRF ومعالجة الجلسات في net/http."
+ },
+ {
+  "en": "Next: keeping the keys, tokens, and credentials this all depends on out of your code — secrets management.",
+  "ar": "التالي: إبقاء المفاتيح والرموز وبيانات الاعتماد التي يعتمد كل هذا عليها خارج كودك — <a href=\"/security/secrets-management/\">إدارة الأسرار</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between authentication and authorization?",
+  "ar": " 1.\n<span>ما الفرق بين المصادقة والتفويض؟</span> "
+ },
+ {
+  "en": "Authentication proves WHO you are (identity); authorization decides WHAT you're allowed to do (permissions). AuthN comes first, then AuthZ",
+  "ar": " <span>المصادقة تُثبِت من أنت (الهويّة)؛ والتفويض يقرّر ما يُسمَح لك بفعله (الصلاحيات). المصادقة أولًا، ثم التفويض</span> "
+ },
+ {
+  "en": "They are two words for login",
+  "ar": " <span>إنهما كلمتان للدخول</span> "
+ },
+ {
+  "en": "Authorization happens before authentication",
+  "ar": " <span>التفويض يحدث قبل المصادقة</span> "
+ },
+ {
+  "en": "Authentication is for admins, authorization for users",
+  "ar": " <span>المصادقة للمديرين، والتفويض للمستخدمين</span> "
+ },
+ {
+  "en": "AuthN ('are you who you claim?') verifies identity via a password, token, certificate, or MFA. AuthZ ('may you do this?') checks whether that verified identity has permission for the action. You authenticate once, then authorize every sensitive operation. Confusing the two — e.g. authenticating a user but never checking they own the resource — is a top vulnerability class (broken access control).",
+  "ar": " <span>المصادقة ('هل أنت من تدّعي؟') تتحقّق من الهويّة عبر كلمة مرور أو رمز أو شهادة أو MFA. والتفويض ('هل يجوز لك هذا؟') يفحص هل لتلك الهويّة المُتحقَّق منها صلاحية للفعل. تصادق مرّة، ثم تفوّض كل عملية حسّاسة. والخلط بينهما — مثل مصادقة مستخدم لكن دون فحص ملكيته للمورد — فئة ثغرات من القمّة (تحكّم مكسور بالوصول).</span> "
+ },
+ {
+  "en": "2.How should a session token (or API key) be generated and compared?",
+  "ar": " 2.\n<span>كيف ينبغي توليد رمز جلسة (أو مفتاح واجهة) ومقارنته؟</span> "
+ },
+ {
+  "en": "Generate it from crypto/rand (unguessable), store only its hash, and compare with subtle.ConstantTimeCompare",
+  "ar": " <span>ولّده من crypto/rand (غير قابل للتخمين)، خزّن تجزئته فقط، وقارِن بـ subtle.ConstantTimeCompare</span> "
+ },
+ {
+  "en": "Use a sequential integer ID",
+  "ar": " <span>استخدم معرّفًا صحيحًا متسلسلًا</span> "
+ },
+ {
+  "en": "Generate it with math/rand and compare with ==",
+  "ar": " <span>ولّده بـ math/rand وقارِن بـ ==</span> "
+ },
+ {
+  "en": "Use the user's email as the token",
+  "ar": " <span>استخدم بريد المستخدم كرمز</span> "
+ },
+ {
+  "en": "A token must be unpredictable (crypto/rand, ≥128 bits), stored as a hash so a DB leak doesn't expose live sessions, and compared in constant time (subtle.ConstantTimeCompare) to avoid timing attacks. Sequential IDs are guessable, math/rand is predictable, and == leaks the matching prefix through timing.",
+  "ar": " <span>الرمز يجب أن يكون غير قابل للتنبّؤ (crypto/rand، ≥128 بت)، مُخزَّنًا كتجزئة كي لا يكشف تسريب قاعدة بيانات الجلسات الحيّة، ومُقارَنًا بزمن ثابت (subtle.ConstantTimeCompare) لتجنّب هجمات التوقيت. والمعرّفات المتسلسلة قابلة للتخمين، وmath/rand قابل للتنبّؤ، و== يسرّب البادئة المطابقة عبر التوقيت.</span> "
+ },
+ {
+  "en": "3.What is a key trade-off between server-side sessions and stateless JWTs?",
+  "ar": " 3.\n<span>ما المقايضة المفتاحية بين جلسات جانب الخادم وJWTs عديمة الحالة؟</span> "
+ },
+ {
+  "en": "Sessions are easy to revoke (delete server-side) but need server state; JWTs scale statelessly but are hard to revoke before they expire",
+  "ar": " <span>الجلسات سهلة الإلغاء (احذفها من الخادم) لكنها تحتاج حالة خادم؛ وJWTs تتوسّع عديمة الحالة لكنها صعبة الإلغاء قبل انتهائها</span> "
+ },
+ {
+  "en": "JWTs are always more secure than sessions",
+  "ar": " <span>JWTs أأمن دائمًا من الجلسات</span> "
+ },
+ {
+  "en": "Sessions cannot be used with cookies",
+  "ar": " <span>الجلسات لا يمكن استخدامها مع الكعكات</span> "
+ },
+ {
+  "en": "JWTs are encrypted by default",
+  "ar": " <span>JWTs مُعمّاة افتراضيًّا</span> "
+ },
+ {
+  "en": "A server-side session is a random ID mapping to state you control — instantly revocable by deleting it, but it requires a session store. A JWT carries signed claims the server verifies without a lookup (great for scale and microservices), but it's valid until expiry — revoking early needs a denylist or short lifetimes + refresh tokens. Note: a JWT is signed, not encrypted; don't put secrets in its payload.",
+  "ar": " <span>جلسة جانب الخادم معرّف عشوائيّ يرتبط بحالة تتحكّم بها — قابلة للإلغاء فورًا بحذفها، لكنها تتطلّب مخزن جلسات. وJWT يحمل ادعاءات موقَّعة يتحقّق منها الخادم دون بحث (رائع للتوسّع والخدمات المصغّرة)، لكنه صالح حتى الانتهاء — والإلغاء المبكر يحتاج قائمة منع أو أعمارًا قصيرة + رموز تحديث. ملاحظة: الـ JWT موقَّع، لا مُعمّى؛ لا تضع أسرارًا في حمولته.</span> "
+ },
+ {
+  "en": "4.What is the 'alg: none' JWT vulnerability?",
+  "ar": " 4.\n<span>ما ثغرة 'alg: none' في JWT؟</span> "
+ },
+ {
+  "en": "An attacker changes the token's algorithm header to 'none' (or HS256 when the server expects RS256), tricking a careless verifier into accepting an unsigned/forged token",
+  "ar": " <span>يغيّر مهاجم ترويسة خوارزمية الرمز إلى 'none' (أو HS256 حين يتوقّع الخادم RS256)، خادعًا مُتحقِّقًا مهملًا ليقبل رمزًا غير موقَّع/مزوَّرًا</span> "
+ },
+ {
+  "en": "JWTs with no algorithm run faster",
+  "ar": " <span>JWTs بلا خوارزمية تعمل أسرع</span> "
+ },
+ {
+  "en": "It compresses the token",
+  "ar": " <span>يضغط الرمز</span> "
+ },
+ {
+  "en": "It is a feature for testing",
+  "ar": " <span>إنها ميزة للاختبار</span> "
+ },
+ {
+  "en": "Historically, libraries trusted the token's own 'alg' header. Set it to 'none' and a naive verifier skips signature checking; or switch RS256→HS256 so the verifier uses the public key as an HMAC secret. The fix: the SERVER pins the expected algorithm and never lets the token dictate it. Use a well-maintained library and validate alg, exp, iss, and aud explicitly.",
+  "ar": " <span>تاريخيًّا، وثقت المكتبات بترويسة 'alg' الخاصّة بالرمز. اضبطها 'none' فيتخطّى مُتحقِّق ساذج فحص التوقيع؛ أو بدّل RS256→HS256 كي يستخدم المُتحقِّق المفتاح العامّ كسرّ HMAC. والإصلاح: الخادم يثبّت الخوارزمية المتوقّعة ولا يدع الرمز يمليها أبدًا. استخدم مكتبة مصونة جيدًا وتحقّق من alg وexp وiss وaud صراحةً.</span> "
+ },
+ {
+  "en": "5.What does least-privilege authorization (RBAC) mean in practice?",
+  "ar": " 5.\n<span>ماذا يعني التفويض بأقلّ امتياز (RBAC) عمليًّا؟</span> "
+ },
+ {
+  "en": "Each role/user gets only the permissions it needs; every sensitive action checks the caller's permission, and ownership is verified (can THIS user touch THIS resource)",
+  "ar": " <span>كل دور/مستخدم يحصل على الصلاحيات التي يحتاجها فقط؛ وكل فعل حسّاس يفحص صلاحية المستدعي، وتُتحقَّق الملكية (هل يستطيع هذا المستخدم لمس هذا المورد)</span> "
+ },
+ {
+  "en": "Only admins need permission checks",
+  "ar": " <span>المديرون فقط يحتاجون فحوص صلاحية</span> "
+ },
+ {
+  "en": "Check the user is logged in and allow everything after that",
+  "ar": " <span>افحص أن المستخدم مُسجَّل واسمح بكل شيء بعدها</span> "
+ },
+ {
+  "en": "Give everyone admin to keep things simple",
+  "ar": " <span>أعطِ الجميع صلاحية مدير لتبسيط الأمور</span> "
+ },
+ {
+  "en": "Authentication alone isn't authorization. RBAC maps roles to permissions and checks them per action; least privilege means granting the minimum. Crucially, also verify object-level ownership: a logged-in user requesting /orders/123 must own order 123 (IDOR — insecure direct object reference — is checking auth but not ownership). Deny by default; allow explicitly.",
+  "ar": " <span>المصادقة وحدها ليست تفويضًا. RBAC يربط الأدوار بالصلاحيات ويفحصها لكل فعل؛ وأقلّ امتياز يعني منح الأدنى. والأهمّ، تحقّق أيضًا من الملكية على مستوى الكائن: مستخدم مُسجَّل يطلب /orders/123 يجب أن يملك الطلب 123 (IDOR — مرجع كائن مباشر غير آمن — هو فحص المصادقة لا الملكية). ارفض افتراضيًّا؛ واسمح صراحةً.</span> "
+ }
 ]

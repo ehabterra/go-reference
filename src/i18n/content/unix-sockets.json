@@ -1,57 +1,222 @@
 [
-  "<span>🏠 تشبيه تقريبي</span>",
-  "اتصال TCP على <code>localhost</code> كإرسال رسالة بريدية إلى بيتك — تخرج إلى مكتب البريد (مكدّس TCP/IP الكامل) وتعود، رغم أن المستلِم في الغرفة المجاورة. أما <strong>مقبس Unix المجاليّ</strong> فجهاز اتصال داخليّ على الجدار: خطّ مباشر بين الغرف في المبنى نفسه، بلا نظام بريد. وهو أسرع (بلا طوابع ولا توجيه)، ولا يستطيع استعماله إلا من هم <em>داخل المبنى</em> (عمليّات على المضيف نفسه، بإذن لملفّ المقبس).",
-  "واجهة المقابس نفسها، عنوان محلّيّ",
-  "<strong>مقبس Unix المجاليّ (UDS)</strong> نقطة اتصال مُعنوَنة بـ <strong>مسار نظام ملفّات</strong> (<code>/tmp/app.sock</code>) بدل <code>IP:port</code>. ويمنح الاتصالات نفسها الكاملة الاتجاهين والمُوجَّهة بالتدفّق كـ TCP — لكن فقط بين عمليّات على <strong>الآلة نفسها</strong>، ويتخطّى مكدّس الشبكة كاملًا.",
-  "الجمال في Go: حزمة <code>net</code> تعامله كشبكة أخرى. غيّر <code>\"tcp\"</code> ← <code>\"unix\"</code> والعنوان، وكودك مطابق فيما عدا ذلك.",
-  "conn باتّجاهين، قابل للتشغيل",
-  "UDS الحقيقيّ يحتاج مقبس نظام ملفّات لا يستطيع الصندوق الرمليّ إنشاءه، فإليك <strong>نموذج طلب/استجابة <code>net.Conn</code> نفسه</strong> فوق <code>net.Pipe</code> في الذاكرة — الواجهة نفسها بالضبط التي يمنحك إيّاها مقبس Unix:",
-  "فوق مقبس Unix حقيقيّ، الفرق الوحيد هو كيف <em>تحصل</em> على الـ conn — <code>Listen</code>/<code>Accept</code>/<code>Dial</code> على مسار — لا كيف تستعمله.",
-  "خادم وعميل مقبس Unix حقيقيّان",
-  "على آلة فعلية:",
-  "قيّد من يستطيع الاتصال بأذونات ملفّ المقبس:",
-  "HTTP فوق مقبس Unix",
-  "لأن <code>http.Serve</code> يقبل أي <code>net.Listener</code>، تستطيع التحدّث بـ HTTP فوق ملفّ مقبس — النمط الذي يستعمله <strong>daemon Docker</strong>، ونقاط الإدارة/المقاييس، والمساعِدات الجانبية التي لا ينبغي أن تكون على الشبكة:",
-  "<span>🐹 الخيار الافتراضيّ للخدمات على المضيف نفسه</span>",
-  "حين تحتاج عمليّتان على صندوق واحد للتحدّث، مقبس Unix عادةً هو الجواب الصحيح على TCP عبر <code>localhost</code>: أسرع، والوصول مضبوط بأذونات نظام الملفّات بدل أن يكون قابلًا للوصول من أي شيء يستطيع فتح منفذ. ولهذا تتخلّف PostgreSQL وMySQL وRedis وDocker إلى (أو تعرض) ملفّ مقبس محلّيًّا. ولأن <code>net</code> في Go تجرّد النقل، يمكنك عرض <strong>كليهما</strong> — الإنصات على مقبس Unix للإدارة المحلّية وTCP للعملاء البعيدين — بالمعالِجات نفسها. راجع <a href=\"/web/tcp-sockets/\">صفحة مقابس TCP</a> لواجهة <code>net</code> نفسها عبر الشبكة.",
-  "<span>⚠️ ملفّات المقابس المتبقّية، والأذونات، وحدود المسار</span>",
-  "ثلاث حافّات. <strong>نظّف ملفّ المقبس</strong> — إن انهار الخادم بلا <code>Close</code>، يبقى المسار ويُخفِق <code>Listen</code> التالي بـ «address already in use»؛ و<code>os.Remove(path)</code> عند البدء (وعند الإغلاق) يصلحه. <strong>الأذونات هي تحكّمك في الوصول</strong> — مقبس قابل للكتابة من الجميع يدع أي مستخدم محلّيّ يتّصل، فـ <code>Chmod</code>ه (وانتبه لأذونات <em>المجلّد</em> أيضًا). و<strong>مسارات المقابس قصيرة</strong> — يحدّها نظام التشغيل (~104 بايت على macOS، ~108 على Linux)، فلا تدفن المقابس تحت مسارات مؤقّتة عميقة؛ ومجال Linux <em>المجرّد</em> (بادئة <code>@</code>/NUL) يتفادى نظام الملفّات كليًّا إن لم تحتج ملفًّا حقيقيًّا.",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/pipes/\">الأنابيب</a> — IPC محلّيّ أبسط أحاديّ الاتّجاه.",
-  "<a href=\"/web/tcp-sockets/\">مقابس TCP (الويب)</a> — واجهة <code>net</code> نفسها عبر الشبكة.",
-  "<a href=\"/web/udp-sockets/\">مقابس UDP (الويب)</a> — مخطّطات بيانات بلا اتصال.",
-  "<a href=\"/systems/memory-mapping/\">الملفّات المُسقَطة في الذاكرة</a> — حيلة مشاركة محلّية أخرى بلا نسخ.",
-  "التالي: مشاركة ملفّ كذاكرة، بلا نسخ — <a href=\"/systems/memory-mapping/\">الملفّات المُسقَطة في الذاكرة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو مقبس Unix المجاليّ؟</span> ",
-  " <span>نقطة IPC باتّجاهين مُعنوَنة بمسار نظام ملفّات (أو اسم مجرّد)، للتواصل بين عمليّات على المضيف نفسه</span> ",
-  " <span>مقبس يعمل عبر الشبكة فقط</span> ",
-  " <span>نوع ملفّ تقرؤه بـ ReadFile</span> ",
-  " <span>مقطع ذاكرة مشتركة</span> ",
-  " <span>مقبس Unix المجاليّ (UDS) مقبس عنوانه مسار كـ /tmp/app.sock بدل IP:port. ويمنح IPC كامل الاتجاهين مُوجَّهًا بالاتصال (أو بمخطّطات البيانات) بين عمليّات على الآلة نفسها، عبر واجهة المقابس التي تعرفها أصلًا من net.</span> ",
-  " 2.\n<span>لماذا تختار مقبس Unix على TCP على localhost؟</span> ",
-  " <span>أسرع (بلا مكدّس TCP/IP أو checksums أو كلفة loopback) وأأمن (أذونات نظام الملفّات تتحكّم في الوصول؛ ولا شيء مكشوف على الشبكة)</span> ",
-  " <span>يعمل عبر آلات مختلفة</span> ",
-  " <span>إنه الطريقة الوحيدة لـ IPC</span> ",
-  " <span>TCP لا يستطيع استعمال localhost</span> ",
-  " <span>UDS يتخطّى آليّة TCP/IP كاملةً، فهو أدنى زمن استجابة وأعلى إنتاجية من 127.0.0.1، ولا يلمس الشبكة أبدًا — الوصول مُسيَّج بأذونات Unix لملفّ المقبس. والمقايضة: المضيف نفسه فقط. وdaemon Docker وPostgreSQL وقواعد بيانات كثيرة تتخلّف إلى مقبس Unix محلّيًّا.</span> ",
-  " 3.\n<span>كم القليل الذي يجب أن يتغيّر لاستعمال مقبس Unix بدل TCP في Go؟</span> ",
-  " <span>لا شيء تقريبًا — net.Listen(\"unix\", path) وnet.Dial(\"unix\", path)؛ والـ net.Conn المُرجَع له واجهة Read/Write نفسها</span> ",
-  " <span>يجب أن تعيد كتابة كل شيء بنداءات النظام</span> ",
-  " <span>مقابس Unix تستعمل حزمة مختلفة كليًّا</span> ",
-  " <span>تحتاج cgo</span> ",
-  " <span>حزمة net في Go تجرّد الشبكة: بدّل سلسلة الشبكة من \"tcp\" إلى \"unix\" والعنوان من \":8080\" إلى \"/tmp/app.sock\". والـ net.Listener والـ net.Conn اللذان تحصل عليهما يتصرّفان بشكل متطابق، فكود المعالِج نفسه يعمل على أي نقل.</span> ",
-  " 4.\n<span>أيمكنك تقديم HTTP فوق مقبس Unix؟</span> ",
-  " <span>نعم — net/http يعمل على أي net.Listener، فـ http.Serve(unixListener, handler) يقدّم HTTP على ملفّ مقبس؛ ويتّصل به العملاء بـ Transport مخصّص</span> ",
-  " <span>لا، HTTP يتطلّب TCP</span> ",
-  " <span>HTTP/2 فقط يستطيع</span> ",
-  " <span>بوكيل عكسيّ فقط</span> ",
-  " <span>http.Server.Serve يأخذ net.Listener؛ مرّر له واحدًا من net.Listen(\"unix\", ...) فلديك HTTP فوق UDS — النمط الذي تستعمله نقاط الإدارة/المقاييس وواجهة Docker. ويضبط العملاء http.Transport.DialContext للاتصال بمسار المقبس.</span> ",
-  " 5.\n<span>ما المزلق الشائع عند (إعادة) تشغيل خادم مقبس Unix؟</span> ",
-  " <span>ملفّ مقبس متبقٍّ من تشغيل سابق يجعل Listen يُخفِق بـ 'address already in use' — أزِل المسار المتبقّي (أو استعمل المسار نفسه) قبل الإنصات</span> ",
-  " <span>مقابس Unix لا يمكن إعادة تشغيلها</span> ",
-  " <span>المنفذ مأخوذ</span> ",
-  " <span>يجب أن تعيد التشغيل</span> ",
-  " <span>يبقى ملفّ المقبس إن لم تنظّف العملية. فيُخفِق net.Listen(\"unix\", path) لأن المسار موجود. أزِله أولًا (os.Remove(path)) عند البدء، وأزِله عند الإغلاق — وnet.UnixListener.SetUnlinkOnClose(true) (الافتراضيّ للمسارات التي أنشأها) يساعد.</span> "
+ {
+  "en": "🏠 Analogy",
+  "ar": "<span>🏠 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A TCP connection on localhost is like mailing a letter to your own house — it goes out to the post office (the full TCP/IP stack) and comes back, even though the recipient is in the next room. A Unix domain socket is an intercom on the wall: a direct line between rooms in the same building, with no postal system involved. It’s faster (no stamps, no routing), and only people inside the building (processes on the same host, with permission to the socket file) can use it.",
+  "ar": "اتصال TCP على <code>localhost</code> كإرسال رسالة بريدية إلى بيتك — تخرج إلى مكتب البريد (مكدّس TCP/IP الكامل) وتعود، رغم أن المستلِم في الغرفة المجاورة. أما <strong>مقبس Unix المجاليّ</strong> فجهاز اتصال داخليّ على الجدار: خطّ مباشر بين الغرف في المبنى نفسه، بلا نظام بريد. وهو أسرع (بلا طوابع ولا توجيه)، ولا يستطيع استعماله إلا من هم <em>داخل المبنى</em> (عمليّات على المضيف نفسه، بإذن لملفّ المقبس)."
+ },
+ {
+  "en": "Same socket API, local address",
+  "ar": "واجهة المقابس نفسها، عنوان محلّيّ"
+ },
+ {
+  "en": "A Unix domain socket (UDS) is a connection endpoint addressed by a filesystem path (/tmp/app.sock) rather than an IP:port. It gives the same full-duplex, stream-oriented connections as TCP — but only between processes on the same machine, and it skips the entire network stack.",
+  "ar": "<strong>مقبس Unix المجاليّ (UDS)</strong> نقطة اتصال مُعنوَنة بـ <strong>مسار نظام ملفّات</strong> (<code>/tmp/app.sock</code>) بدل <code>IP:port</code>. ويمنح الاتصالات نفسها الكاملة الاتجاهين والمُوجَّهة بالتدفّق كـ TCP — لكن فقط بين عمليّات على <strong>الآلة نفسها</strong>، ويتخطّى مكدّس الشبكة كاملًا."
+ },
+ {
+  "en": "The beauty in Go: the net package treats it as just another network. Change \"tcp\" → \"unix\" and the address, and your code is otherwise identical.",
+  "ar": "الجمال في Go: حزمة <code>net</code> تعامله كشبكة أخرى. غيّر <code>\"tcp\"</code> ← <code>\"unix\"</code> والعنوان، وكودك مطابق فيما عدا ذلك."
+ },
+ {
+  "en": "A bidirectional conn, runnable",
+  "ar": "conn باتّجاهين، قابل للتشغيل"
+ },
+ {
+  "en": "Real UDS needs a filesystem socket the sandbox can’t create, so here’s the same net.Conn request/response model over an in-memory net.Pipe — the exact interface a Unix socket gives you:",
+  "ar": "UDS الحقيقيّ يحتاج مقبس نظام ملفّات لا يستطيع الصندوق الرمليّ إنشاءه، فإليك <strong>نموذج طلب/استجابة <code>net.Conn</code> نفسه</strong> فوق <code>net.Pipe</code> في الذاكرة — الواجهة نفسها بالضبط التي يمنحك إيّاها مقبس Unix:"
+ },
+ {
+  "en": "Over a real Unix socket the only difference is how you obtain the conn — Listen/Accept/Dial on a path — not how you use it.",
+  "ar": "فوق مقبس Unix حقيقيّ، الفرق الوحيد هو كيف <em>تحصل</em> على الـ conn — <code>Listen</code>/<code>Accept</code>/<code>Dial</code> على مسار — لا كيف تستعمله."
+ },
+ {
+  "en": "A real Unix-socket server and client",
+  "ar": "خادم وعميل مقبس Unix حقيقيّان"
+ },
+ {
+  "en": "On an actual machine:",
+  "ar": "على آلة فعلية:"
+ },
+ {
+  "en": "Restrict who can connect with the socket file’s permissions:",
+  "ar": "قيّد من يستطيع الاتصال بأذونات ملفّ المقبس:"
+ },
+ {
+  "en": "HTTP over a Unix socket",
+  "ar": "HTTP فوق مقبس Unix"
+ },
+ {
+  "en": "Because http.Serve accepts any net.Listener, you can speak HTTP over a socket file — the pattern used by the Docker daemon, admin/metrics endpoints, and sidecars that shouldn’t be on the network:",
+  "ar": "لأن <code>http.Serve</code> يقبل أي <code>net.Listener</code>، تستطيع التحدّث بـ HTTP فوق ملفّ مقبس — النمط الذي يستعمله <strong>daemon Docker</strong>، ونقاط الإدارة/المقاييس، والمساعِدات الجانبية التي لا ينبغي أن تكون على الشبكة:"
+ },
+ {
+  "en": "🐹 The default choice for same-host services",
+  "ar": "<span>🐹 الخيار الافتراضيّ للخدمات على المضيف نفسه</span>"
+ },
+ {
+  "en": "When two processes on one box need to talk, a Unix socket is usually the right answer over localhost TCP: faster, and access is controlled by filesystem permissions instead of being reachable by anything that can open a port. It’s why PostgreSQL, MySQL, Redis, and Docker all default to (or offer) a socket file locally. And since Go’s net abstracts the transport, you can offer both — listen on a Unix socket for local admin and TCP for remote clients — with the same handlers. See the TCP sockets page for the same net API over the network.",
+  "ar": "حين تحتاج عمليّتان على صندوق واحد للتحدّث، مقبس Unix عادةً هو الجواب الصحيح على TCP عبر <code>localhost</code>: أسرع، والوصول مضبوط بأذونات نظام الملفّات بدل أن يكون قابلًا للوصول من أي شيء يستطيع فتح منفذ. ولهذا تتخلّف PostgreSQL وMySQL وRedis وDocker إلى (أو تعرض) ملفّ مقبس محلّيًّا. ولأن <code>net</code> في Go تجرّد النقل، يمكنك عرض <strong>كليهما</strong> — الإنصات على مقبس Unix للإدارة المحلّية وTCP للعملاء البعيدين — بالمعالِجات نفسها. راجع <a href=\"/web/tcp-sockets/\">صفحة مقابس TCP</a> لواجهة <code>net</code> نفسها عبر الشبكة."
+ },
+ {
+  "en": "⚠️ Stale socket files, permissions, and path limits",
+  "ar": "<span>⚠️ ملفّات المقابس المتبقّية، والأذونات، وحدود المسار</span>"
+ },
+ {
+  "en": "Three edges. Clean up the socket file — if the server crashes without Close, the path lingers and the next Listen fails with “address already in use”; os.Remove(path) on startup (and on shutdown) fixes it. Permissions are your access control — a world-writable socket lets any local user connect, so Chmod it (and mind the directory’s permissions too). And socket paths are short — the OS caps them (~104 bytes on macOS, ~108 on Linux), so don’t bury sockets under deep temp paths; Linux’s abstract namespace (a leading @/NUL) avoids the filesystem entirely if you don’t need a real file.",
+  "ar": "ثلاث حافّات. <strong>نظّف ملفّ المقبس</strong> — إن انهار الخادم بلا <code>Close</code>، يبقى المسار ويُخفِق <code>Listen</code> التالي بـ «address already in use»؛ و<code>os.Remove(path)</code> عند البدء (وعند الإغلاق) يصلحه. <strong>الأذونات هي تحكّمك في الوصول</strong> — مقبس قابل للكتابة من الجميع يدع أي مستخدم محلّيّ يتّصل، فـ <code>Chmod</code>ه (وانتبه لأذونات <em>المجلّد</em> أيضًا). و<strong>مسارات المقابس قصيرة</strong> — يحدّها نظام التشغيل (~104 بايت على macOS، ~108 على Linux)، فلا تدفن المقابس تحت مسارات مؤقّتة عميقة؛ ومجال Linux <em>المجرّد</em> (بادئة <code>@</code>/NUL) يتفادى نظام الملفّات كليًّا إن لم تحتج ملفًّا حقيقيًّا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "pipes — simpler, one-directional local IPC.",
+  "ar": "<a href=\"/systems/pipes/\">الأنابيب</a> — IPC محلّيّ أبسط أحاديّ الاتّجاه."
+ },
+ {
+  "en": "TCP sockets (web) — the same net API over the network.",
+  "ar": "<a href=\"/web/tcp-sockets/\">مقابس TCP (الويب)</a> — واجهة <code>net</code> نفسها عبر الشبكة."
+ },
+ {
+  "en": "UDP sockets (web) — connectionless datagrams.",
+  "ar": "<a href=\"/web/udp-sockets/\">مقابس UDP (الويب)</a> — مخطّطات بيانات بلا اتصال."
+ },
+ {
+  "en": "memory-mapped files — another zero-copy local sharing trick.",
+  "ar": "<a href=\"/systems/memory-mapping/\">الملفّات المُسقَطة في الذاكرة</a> — حيلة مشاركة محلّية أخرى بلا نسخ."
+ },
+ {
+  "en": "Next: sharing a file as memory, with no copies — memory-mapped files.",
+  "ar": "التالي: مشاركة ملفّ كذاكرة، بلا نسخ — <a href=\"/systems/memory-mapping/\">الملفّات المُسقَطة في الذاكرة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is a Unix domain socket?",
+  "ar": " 1.\n<span>ما هو مقبس Unix المجاليّ؟</span> "
+ },
+ {
+  "en": "A bidirectional IPC endpoint addressed by a filesystem path (or abstract name), for communication between processes on the same host",
+  "ar": " <span>نقطة IPC باتّجاهين مُعنوَنة بمسار نظام ملفّات (أو اسم مجرّد)، للتواصل بين عمليّات على المضيف نفسه</span> "
+ },
+ {
+  "en": "A socket that only works over the network",
+  "ar": " <span>مقبس يعمل عبر الشبكة فقط</span> "
+ },
+ {
+  "en": "A type of file you read with ReadFile",
+  "ar": " <span>نوع ملفّ تقرؤه بـ ReadFile</span> "
+ },
+ {
+  "en": "A shared memory segment",
+  "ar": " <span>مقطع ذاكرة مشتركة</span> "
+ },
+ {
+  "en": "A Unix domain socket (UDS) is a socket whose address is a path like /tmp/app.sock instead of an IP:port. It gives full-duplex, connection-oriented (or datagram) IPC between processes on the same machine, through the socket API you already know from net.",
+  "ar": " <span>مقبس Unix المجاليّ (UDS) مقبس عنوانه مسار كـ /tmp/app.sock بدل IP:port. ويمنح IPC كامل الاتجاهين مُوجَّهًا بالاتصال (أو بمخطّطات البيانات) بين عمليّات على الآلة نفسها، عبر واجهة المقابس التي تعرفها أصلًا من net.</span> "
+ },
+ {
+  "en": "2.Why choose a Unix socket over TCP on localhost?",
+  "ar": " 2.\n<span>لماذا تختار مقبس Unix على TCP على localhost؟</span> "
+ },
+ {
+  "en": "It's faster (no TCP/IP stack, checksums, or loopback overhead) and more secure (filesystem permissions control access; nothing is exposed on the network)",
+  "ar": " <span>أسرع (بلا مكدّس TCP/IP أو checksums أو كلفة loopback) وأأمن (أذونات نظام الملفّات تتحكّم في الوصول؛ ولا شيء مكشوف على الشبكة)</span> "
+ },
+ {
+  "en": "It works across different machines",
+  "ar": " <span>يعمل عبر آلات مختلفة</span> "
+ },
+ {
+  "en": "It's the only way to do IPC",
+  "ar": " <span>إنه الطريقة الوحيدة لـ IPC</span> "
+ },
+ {
+  "en": "TCP can't use localhost",
+  "ar": " <span>TCP لا يستطيع استعمال localhost</span> "
+ },
+ {
+  "en": "UDS skips the entire TCP/IP machinery, so it's lower-latency and higher-throughput than 127.0.0.1, and it never touches the network — access is gated by the socket file's Unix permissions. The trade-off: same-host only. Docker's daemon, PostgreSQL, and many databases default to a Unix socket locally.",
+  "ar": " <span>UDS يتخطّى آليّة TCP/IP كاملةً، فهو أدنى زمن استجابة وأعلى إنتاجية من 127.0.0.1، ولا يلمس الشبكة أبدًا — الوصول مُسيَّج بأذونات Unix لملفّ المقبس. والمقايضة: المضيف نفسه فقط. وdaemon Docker وPostgreSQL وقواعد بيانات كثيرة تتخلّف إلى مقبس Unix محلّيًّا.</span> "
+ },
+ {
+  "en": "3.How little has to change to use a Unix socket instead of TCP in Go?",
+  "ar": " 3.\n<span>كم القليل الذي يجب أن يتغيّر لاستعمال مقبس Unix بدل TCP في Go؟</span> "
+ },
+ {
+  "en": "Almost nothing — net.Listen(\"unix\", path) and net.Dial(\"unix\", path); the returned net.Conn has the same Read/Write interface",
+  "ar": " <span>لا شيء تقريبًا — net.Listen(\"unix\", path) وnet.Dial(\"unix\", path)؛ والـ net.Conn المُرجَع له واجهة Read/Write نفسها</span> "
+ },
+ {
+  "en": "You must rewrite everything with syscalls",
+  "ar": " <span>يجب أن تعيد كتابة كل شيء بنداءات النظام</span> "
+ },
+ {
+  "en": "Unix sockets use a different package entirely",
+  "ar": " <span>مقابس Unix تستعمل حزمة مختلفة كليًّا</span> "
+ },
+ {
+  "en": "You need cgo",
+  "ar": " <span>تحتاج cgo</span> "
+ },
+ {
+  "en": "Go's net package abstracts the network: swap the network string from \"tcp\" to \"unix\" and the address from \":8080\" to \"/tmp/app.sock\". The net.Listener and net.Conn you get back behave identically, so the same handler code works over either transport.",
+  "ar": " <span>حزمة net في Go تجرّد الشبكة: بدّل سلسلة الشبكة من \"tcp\" إلى \"unix\" والعنوان من \":8080\" إلى \"/tmp/app.sock\". والـ net.Listener والـ net.Conn اللذان تحصل عليهما يتصرّفان بشكل متطابق، فكود المعالِج نفسه يعمل على أي نقل.</span> "
+ },
+ {
+  "en": "4.Can you serve HTTP over a Unix socket?",
+  "ar": " 4.\n<span>أيمكنك تقديم HTTP فوق مقبس Unix؟</span> "
+ },
+ {
+  "en": "Yes — net/http works over any net.Listener, so http.Serve(unixListener, handler) serves HTTP on a socket file; clients dial it with a custom Transport",
+  "ar": " <span>نعم — net/http يعمل على أي net.Listener، فـ http.Serve(unixListener, handler) يقدّم HTTP على ملفّ مقبس؛ ويتّصل به العملاء بـ Transport مخصّص</span> "
+ },
+ {
+  "en": "No, HTTP requires TCP",
+  "ar": " <span>لا، HTTP يتطلّب TCP</span> "
+ },
+ {
+  "en": "Only HTTP/2 can",
+  "ar": " <span>HTTP/2 فقط يستطيع</span> "
+ },
+ {
+  "en": "Only with a reverse proxy",
+  "ar": " <span>بوكيل عكسيّ فقط</span> "
+ },
+ {
+  "en": "http.Server.Serve takes a net.Listener; pass it one from net.Listen(\"unix\", ...) and you have HTTP over UDS — the pattern admin/metrics endpoints and the Docker API use. Clients set http.Transport.DialContext to dial the socket path.",
+  "ar": " <span>http.Server.Serve يأخذ net.Listener؛ مرّر له واحدًا من net.Listen(\"unix\", ...) فلديك HTTP فوق UDS — النمط الذي تستعمله نقاط الإدارة/المقاييس وواجهة Docker. ويضبط العملاء http.Transport.DialContext للاتصال بمسار المقبس.</span> "
+ },
+ {
+  "en": "5.What's a common gotcha when (re)starting a Unix socket server?",
+  "ar": " 5.\n<span>ما المزلق الشائع عند (إعادة) تشغيل خادم مقبس Unix؟</span> "
+ },
+ {
+  "en": "A leftover socket file from a previous run makes Listen fail with 'address already in use' — remove the stale path (or use the same path) before listening",
+  "ar": " <span>ملفّ مقبس متبقٍّ من تشغيل سابق يجعل Listen يُخفِق بـ 'address already in use' — أزِل المسار المتبقّي (أو استعمل المسار نفسه) قبل الإنصات</span> "
+ },
+ {
+  "en": "Unix sockets can't be restarted",
+  "ar": " <span>مقابس Unix لا يمكن إعادة تشغيلها</span> "
+ },
+ {
+  "en": "The port is taken",
+  "ar": " <span>المنفذ مأخوذ</span> "
+ },
+ {
+  "en": "You must reboot",
+  "ar": " <span>يجب أن تعيد التشغيل</span> "
+ },
+ {
+  "en": "The socket file persists if the process didn't clean up. net.Listen(\"unix\", path) then fails because the path exists. Remove it first (os.Remove(path)) on startup, and remove it on shutdown — net.UnixListener.SetUnlinkOnClose(true) (the default for paths it created) helps.",
+  "ar": " <span>يبقى ملفّ المقبس إن لم تنظّف العملية. فيُخفِق net.Listen(\"unix\", path) لأن المسار موجود. أزِله أولًا (os.Remove(path)) عند البدء، وأزِله عند الإغلاق — وnet.UnixListener.SetUnlinkOnClose(true) (الافتراضيّ للمسارات التي أنشأها) يساعد.</span> "
+ }
 ]

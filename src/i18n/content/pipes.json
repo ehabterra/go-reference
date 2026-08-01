@@ -1,64 +1,250 @@
 [
-  "<span>🪈 تشبيه تقريبي</span>",
-  "الأنبوب هو بالضبط ما يبدو عليه: ماسورة يُصبّ الماء في طرفها فيخرج من الآخر. تستطيع الصبّ باتّجاه واحد فقط (أحاديّ الاتّجاه)، ولا «زجاجات» — مجرّد تدفّق متّصل من البايتات — والماسورة تسع قدرًا ثابتًا، فإن توقّف الطرف البعيد عن التصريف تراكم الصبّ ووجب أن تنتظر (ضغط خلفيّ). و<code>ls | grep go | wc -l</code> في الـ shell ثلاثة برامج موصولة بماسورتين كهذه، مخرَج كلٍّ يتدفّق إلى مُدخَل التالي.",
-  "ما هو الأنبوب",
-  "<strong>الأنبوب (pipe)</strong> أقدم وأبسط صورة لـ <strong>التواصل بين العمليّات (IPC)</strong> — المصطلح الجامع للآليّات التي يمنحها نظام التشغيل لعمليّات منفصلة كي تتبادل البيانات (الأنابيب، والمقابس، والذاكرة المشتركة، والإشارات). والأنبوب تحديدًا <strong>تيّار بايتات</strong> أحاديّ الاتجاه داخل النواة بـ <em>طرف كتابة</em> و<em>طرف قراءة</em>. البايتات المكتوبة لأحد الطرفين تخرج من الآخر، بالترتيب، بلا حدود رسائل. وله نكهتان:",
-  "<strong>أنبوب مجهول</strong> — بلا اسم؛ يُشارَك بتسليم واصف ملفّ لعملية ابنة. وهذا ما يبنيه <code>|</code> في الـ shell.",
-  "<strong>أنبوب مسمّى (FIFO)</strong> — له مسار في نظام الملفّات، فتستطيع عمليّات <em>غير مترابطة</em> الاتصال بفتحه.",
-  "Go تمنح أيضًا أنبوبًا خالص-Go داخل العملية (<code>io.Pipe</code>) للتدفيق بين الـ goroutines.",
-  "التدفيق داخل العملية: io.Pipe",
-  "<code>io.Pipe()</code> يصل <code>io.Reader</code> و<code>io.Writer</code> في الذاكرة — مثاليّ لتغذية مخرَج واجهة مباشرةً إلى مُدخَل أخرى دون مخزن مؤقّت. وهو متزامن (الكتابة تحجب حتى تستهلكها قراءة)، فيعمل على الملعب:",
-  "الاستعمال الكلاسيكيّ: تدفيق جسم استجابة كبير عبر تحويل (ضغط، hash، إعادة ترميز) إلى رافِع، بـ <strong>ذاكرة ثابتة</strong> — فالكاتب لا يستطيع تجاوز القارئ لأن كل <code>Write</code> ينتظر <code>Read</code>.",
-  "أنابيب النواة الحقيقية: os.Pipe",
-  "<code>os.Pipe()</code> يُعيد <code>*os.File</code>ين حقيقيّين مدعومين بأنبوب نواة فعليّ — فتستطيع تسليم طرف الكتابة لـ <strong>عملية ابنة</strong>:",
-  "كثيرًا ما لا تحتاج <code>os.Pipe</code> مباشرةً حتى: <code>exec</code> يوصّل الأنابيب نيابةً عنك حين تصل الأوامر.",
-  "يمكنك أيضًا استعمال الطرفين في عملية واحدة — هذا أنبوب نواة <em>حقيقيّ</em> (نداء <code>pipe(2)</code>)، بواصفات ملفّات فعلية، ويعمل هنا:",
-  "بخلاف <code>io.Pipe</code> (خالص-Go، داخل العملية)، هذه الواصفات حقيقية — يمكنك تمرير طرف الكتابة لعملية ابنة، وسيُظهر <code>strace</code> نداءات pipe2/read/write.",
-  "توصيل عمليّتين",
-  "لإعادة إنتاج <code>ls | wc -l</code> في Go، صِل <code>StdoutPipe</code> لأمرٍ بـ <code>Stdin</code> لآخر:",
-  "الأنابيب المسمّاة (FIFOs)",
-  "حين لا تكون العمليّات أبًا/ابنًا، أعطِ الأنبوب <strong>اسمًا</strong> في نظام الملفّات:",
-  "الـ FIFO يبدو كملفّ (<code>ls -l</code> يُظهر <code>p</code>) لكنه يتصرّف كأنبوب: <code>open</code> يحجب حتى يحضر قارئ وكاتب معًا، ويحمل تدفّقًا، لا محتوًى مخزَّنًا.",
-  "<span>🐹 الأنابيب عمود نموذج التدفيق في Go</span>",
-  "<code>io.Pipe</code> ابن العمّ داخل-العملية لـ <a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> القائم على القنوات: كلاهما يصل منتِجًا بمستهلك بضغط خلفيّ مدمج. الجأ إلى <code>io.Pipe</code> حين تجسر واجهتين <strong>قائمتين على <code>io</code></strong> (واحدة تريد <code>io.Writer</code>، والتالية تريد <code>io.Reader</code>) دون تخزين التدفّق كله في الذاكرة — تمامًا كما توجّه أرشيفًا عبر gzip إلى رفع HTTP. وللتحدّث إلى <em>برامج أخرى</em>، أنابيب <code>os/exec</code>؛ وللتحدّث إلى <em>عمليّات غير مترابطة</em>، FIFO أو <a href=\"/systems/unix-sockets/\">مقبس Unix</a>.",
-  "<span>⚠️ أغلق طرف الكتابة، وانتبه لـ SIGPIPE والجمود</span>",
-  "ثلاثة مزالق. <strong>القارئ يرى EOF فقط حين يُغلَق <em>كل</em> طرف كتابة</strong> — انسَ <code>pw.Close()</code> فيحجب <code>io.Copy</code> إلى الأبد. <strong>الكتابة إلى أنبوب أُغلِق كل قرّائه</strong> ترفع SIGPIPE/<code>EPIPE</code> — يظهر عادةً كخطأ كتابة في Go؛ عالِجه (إنه طبيعيّ حين يخرج لاحقٌ كـ <code>head</code> مبكرًا). و<strong>لا تتجمّد</strong>: مع <code>os/exec</code>، إن كتبت إلى أنبوب stdin ابن بينما هو محجوب يكتب إلى أنبوب stdout ممتلئ لا تقرؤه، يُعلَّق الطرفان — اقرأ المخرَج بالتزامن (أو استعمل <code>cmd.Output()</code>، الذي يديره نيابةً عنك).",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/unix-sockets/\">مقابس Unix</a> — IPC محلّيّ باتّجاهين حين لا تكفي الأنابيب.",
-  "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — توصيل الأنابيب بين الأوامر.",
-  "<a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> — النظير القائم على القنوات، داخل العملية.",
-  "<a href=\"/stdlib/fmt-and-io/\">fmt وio (المكتبة القياسية)</a> — واجهتا <code>io.Reader</code>/<code>io.Writer</code> اللتان تطبّقهما الأنابيب.",
-  "التالي: IPC محلّيّ باتّجاهين — <a href=\"/systems/unix-sockets/\">مقابس Unix</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو الأنبوب، بمصطلحات نظام التشغيل؟</span> ",
-  " <span>تدفّق بايتات داخل النواة أحاديّ الاتّجاه بطرف قراءة وطرف كتابة — ما تكتبه في طرف تقرؤه من الآخر</span> ",
-  " <span>ملفّ على القرص</span> ",
-  " <span>مقبس شبكة</span> ",
-  " <span>منطقة ذاكرة مشتركة</span> ",
-  " <span>الأنبوب مخزن نواة بواصفَي ملفّ: تكتب إلى طرف-الكتابة، وتقرأ من طرف-القراءة. وهو أحاديّ الاتّجاه ومُوجَّه بالتدفّق (بلا حدود رسائل). و`a | b` في الـ shell يوصّل stdout لـ a بـ stdin لـ b عبر هذا بالضبط.</span> ",
-  " 2.\n<span>ما الفرق بين os.Pipe وio.Pipe؟</span> ",
-  " <span>os.Pipe أنبوب نواة حقيقيّ (*os.File‏ان بواصفات حقيقية، صالحان عبر العمليّات)؛ وio.Pipe أنبوب متزامن في الذاكرة داخل العملية بين الـ goroutines</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>io.Pipe يستعمل النواة؛ وos.Pipe في الذاكرة</span> ",
-  " <span>os.Pipe للشبكات فقط</span> ",
-  " <span>os.Pipe() يُعيد واصفات أنبوب OS حقيقية — تستطيع تسليم طرف الكتابة لعملية ابنة. وio.Pipe() خالص-Go: زوج io.Reader/io.Writer متزامن داخل العملية يصل الـ goroutines، بلا تدخّل نواة (ممتاز للتدفيق بين الواجهات دون مخزن مؤقّت).</span> ",
-  " 3.\n<span>ما هو الأنبوب المسمّى (FIFO)؟</span> ",
-  " <span>أنبوب باسم في نظام الملفّات (يُنشَأ بـ mkfifo)، فتستطيع عمليّات غير مترابطة فتحه بالمسار للتواصل</span> ",
-  " <span>أنبوب يحفظ ترتيب الرسائل فقط</span> ",
-  " <span>أنبوب مجهول أسرع</span> ",
-  " <span>أنبوب محدود بعملية واحدة</span> ",
-  " <span>الأنبوب المجهول يُشارَك بتمرير الواصف لابن. والـ FIFO (mkfifo /tmp/myfifo) له مسار في نظام الملفّات، فتستطيع أي عملية open(\"/tmp/myfifo\") — واحدة للكتابة، وأخرى للقراءة — للتحدّث، حتى بلا علاقة أب/ابن. وهو يتصرّف كأنبوب، لا كملفّ عاديّ.</span> ",
-  " 4.\n<span>ماذا يحدث حين يمتلئ مخزن أنبوب ولا أحد يقرأ؟</span> ",
-  " <span>الكاتب يحجب حتى يصرّفه قارئ — ضغط خلفيّ طبيعيّ يحدّ الذاكرة</span> ",
-  " <span>تُسقَط البيانات بصمت</span> ",
-  " <span>يحصل الكاتب على خطأ فورًا</span> ",
-  " <span>ينمو المخزن بلا حدّ</span> ",
-  " <span>للأنبوب مخزن نواة ثابت (غالبًا 64 كيلوبايت). وحين يمتلئ، يحجب write() حتى يُفسِح قارئ مكانًا — فلا يستطيع منتِج سريع تجاوز مستهلك بطيء، مُبقيًا الذاكرة محدودة. (وبالعكس، قراءة أنبوب فارغ تحجب حتى تصل بيانات أو تُغلَق كل أطراف الكتابة ← EOF.)</span> ",
-  " 5.\n<span>أي إشارة قد يحصل عليها كاتب إن أُغلِق كل قرّاء أنبوب؟</span> ",
-  " <span>SIGPIPE — الكتابة إلى أنبوب بلا قرّاء ترفع SIGPIPE (أو تُرجِع EPIPE)؛ ولهذا `cmd | head` لا يُخطئ بضجيج</span> ",
-  " <span>SIGKILL</span> ",
-  " <span>SIGCHLD</span> ",
-  " <span>لا إشارة أبدًا</span> ",
-  " <span>إن أُغلِق كل طرف قراءة وكتبت، ترسل النواة SIGPIPE (الافتراضيّ: إنهاء) أو، إن تُجوهِل، تُرجِع write الخطأ EPIPE. وبرامج Go عادةً تحصل على خطأ EPIPE بدل الموت، لكنه الآليّة وراء توقّف pipeline حين يخرج لاحقٌ كـ `head` مبكرًا.</span> "
+ {
+  "en": "🪈 Analogy",
+  "ar": "<span>🪈 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A pipe is exactly what it sounds like: a tube with water poured in one end coming out the other. You can only pour one way (it’s unidirectional), there are no “bottles” — just a continuous stream of bytes — and the tube holds a fixed amount, so if the far end stops draining, the pouring backs up and you have to wait (back-pressure). The shell’s ls | grep go | wc -l is three programs joined by two such tubes, each one’s output flowing into the next one’s input.",
+  "ar": "الأنبوب هو بالضبط ما يبدو عليه: ماسورة يُصبّ الماء في طرفها فيخرج من الآخر. تستطيع الصبّ باتّجاه واحد فقط (أحاديّ الاتّجاه)، ولا «زجاجات» — مجرّد تدفّق متّصل من البايتات — والماسورة تسع قدرًا ثابتًا، فإن توقّف الطرف البعيد عن التصريف تراكم الصبّ ووجب أن تنتظر (ضغط خلفيّ). و<code>ls | grep go | wc -l</code> في الـ shell ثلاثة برامج موصولة بماسورتين كهذه، مخرَج كلٍّ يتدفّق إلى مُدخَل التالي."
+ },
+ {
+  "en": "What a pipe is",
+  "ar": "ما هو الأنبوب"
+ },
+ {
+  "en": "A pipe is the oldest, simplest form of inter-process communication (IPC) — the umbrella term for the OS mechanisms that let separate processes exchange data (pipes, sockets, shared memory, signals). A pipe specifically is a one-directional, in-kernel byte stream with a write end and a read end. Bytes written to one end come out the other, in order, with no message boundaries. There are two flavors:",
+  "ar": "<strong>الأنبوب (pipe)</strong> أقدم وأبسط صورة لـ <strong>التواصل بين العمليّات (IPC)</strong> — المصطلح الجامع للآليّات التي يمنحها نظام التشغيل لعمليّات منفصلة كي تتبادل البيانات (الأنابيب، والمقابس، والذاكرة المشتركة، والإشارات). والأنبوب تحديدًا <strong>تيّار بايتات</strong> أحاديّ الاتجاه داخل النواة بـ <em>طرف كتابة</em> و<em>طرف قراءة</em>. البايتات المكتوبة لأحد الطرفين تخرج من الآخر، بالترتيب، بلا حدود رسائل. وله نكهتان:"
+ },
+ {
+  "en": "Anonymous pipe — no name; shared by handing a file descriptor to a child process. This is what the shell’s | builds.",
+  "ar": "<strong>أنبوب مجهول</strong> — بلا اسم؛ يُشارَك بتسليم واصف ملفّ لعملية ابنة. وهذا ما يبنيه <code>|</code> في الـ shell."
+ },
+ {
+  "en": "Named pipe (FIFO) — has a filesystem path, so unrelated processes can connect by opening it.",
+  "ar": "<strong>أنبوب مسمّى (FIFO)</strong> — له مسار في نظام الملفّات، فتستطيع عمليّات <em>غير مترابطة</em> الاتصال بفتحه."
+ },
+ {
+  "en": "Go also gives a pure-Go, in-process pipe (io.Pipe) for streaming between goroutines.",
+  "ar": "Go تمنح أيضًا أنبوبًا خالص-Go داخل العملية (<code>io.Pipe</code>) للتدفيق بين الـ goroutines."
+ },
+ {
+  "en": "In-process streaming: io.Pipe",
+  "ar": "التدفيق داخل العملية: io.Pipe"
+ },
+ {
+  "en": "io.Pipe() connects an io.Reader and io.Writer in memory — perfect for feeding one API’s output straight into another’s input without a temp buffer. It’s synchronous (a write blocks until a read consumes it), so it runs on the playground:",
+  "ar": "<code>io.Pipe()</code> يصل <code>io.Reader</code> و<code>io.Writer</code> في الذاكرة — مثاليّ لتغذية مخرَج واجهة مباشرةً إلى مُدخَل أخرى دون مخزن مؤقّت. وهو متزامن (الكتابة تحجب حتى تستهلكها قراءة)، فيعمل على الملعب:"
+ },
+ {
+  "en": "The classic use: stream a large response body through a transform (compress, hash, re-encode) into an uploader, with constant memory — the writer can’t outrun the reader because each Write waits for a Read.",
+  "ar": "الاستعمال الكلاسيكيّ: تدفيق جسم استجابة كبير عبر تحويل (ضغط، hash، إعادة ترميز) إلى رافِع، بـ <strong>ذاكرة ثابتة</strong> — فالكاتب لا يستطيع تجاوز القارئ لأن كل <code>Write</code> ينتظر <code>Read</code>."
+ },
+ {
+  "en": "Real kernel pipes: os.Pipe",
+  "ar": "أنابيب النواة الحقيقية: os.Pipe"
+ },
+ {
+  "en": "os.Pipe() returns two real *os.Files backed by an actual kernel pipe — so you can hand the write end to a child process:",
+  "ar": "<code>os.Pipe()</code> يُعيد <code>*os.File</code>ين حقيقيّين مدعومين بأنبوب نواة فعليّ — فتستطيع تسليم طرف الكتابة لـ <strong>عملية ابنة</strong>:"
+ },
+ {
+  "en": "Often you don’t even need os.Pipe directly: exec wires pipes for you when you connect commands.",
+  "ar": "كثيرًا ما لا تحتاج <code>os.Pipe</code> مباشرةً حتى: <code>exec</code> يوصّل الأنابيب نيابةً عنك حين تصل الأوامر."
+ },
+ {
+  "en": "You can also use the two ends in one process — this is a real kernel pipe (the pipe(2) syscall), with actual file descriptors, and it runs here:",
+  "ar": "يمكنك أيضًا استعمال الطرفين في عملية واحدة — هذا أنبوب نواة <em>حقيقيّ</em> (نداء <code>pipe(2)</code>)، بواصفات ملفّات فعلية، ويعمل هنا:"
+ },
+ {
+  "en": "Unlike io.Pipe (pure Go, in-process), these fds are real — you could pass the write end to a child process, and strace would show the pipe2/read/write calls.",
+  "ar": "بخلاف <code>io.Pipe</code> (خالص-Go، داخل العملية)، هذه الواصفات حقيقية — يمكنك تمرير طرف الكتابة لعملية ابنة، وسيُظهر <code>strace</code> نداءات pipe2/read/write."
+ },
+ {
+  "en": "Connecting two processes",
+  "ar": "توصيل عمليّتين"
+ },
+ {
+  "en": "To reproduce ls | wc -l in Go, connect one command’s StdoutPipe to another’s Stdin:",
+  "ar": "لإعادة إنتاج <code>ls | wc -l</code> في Go، صِل <code>StdoutPipe</code> لأمرٍ بـ <code>Stdin</code> لآخر:"
+ },
+ {
+  "en": "Named pipes (FIFOs)",
+  "ar": "الأنابيب المسمّاة (FIFOs)"
+ },
+ {
+  "en": "When the processes aren’t parent/child, give the pipe a name in the filesystem:",
+  "ar": "حين لا تكون العمليّات أبًا/ابنًا، أعطِ الأنبوب <strong>اسمًا</strong> في نظام الملفّات:"
+ },
+ {
+  "en": "A FIFO looks like a file (ls -l shows a p) but behaves like a pipe: open blocks until both a reader and writer are present, and it carries a stream, not stored contents.",
+  "ar": "الـ FIFO يبدو كملفّ (<code>ls -l</code> يُظهر <code>p</code>) لكنه يتصرّف كأنبوب: <code>open</code> يحجب حتى يحضر قارئ وكاتب معًا، ويحمل تدفّقًا، لا محتوًى مخزَّنًا."
+ },
+ {
+  "en": "🐹 Pipes are the spine of Go's streaming model",
+  "ar": "<span>🐹 الأنابيب عمود نموذج التدفيق في Go</span>"
+ },
+ {
+  "en": "io.Pipe is the in-process cousin of the channel-based pipeline pattern: both connect a producer to a consumer with built-in back-pressure. Reach for io.Pipe when you’re bridging two io-based APIs (one wants an io.Writer, the next wants an io.Reader) without buffering the whole stream in memory — exactly how you’d pipe an archive through gzip into an HTTP upload. For talking to other programs, os/exec’s pipes; for talking to unrelated processes, a FIFO or a Unix socket.",
+  "ar": "<code>io.Pipe</code> ابن العمّ داخل-العملية لـ <a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> القائم على القنوات: كلاهما يصل منتِجًا بمستهلك بضغط خلفيّ مدمج. الجأ إلى <code>io.Pipe</code> حين تجسر واجهتين <strong>قائمتين على <code>io</code></strong> (واحدة تريد <code>io.Writer</code>، والتالية تريد <code>io.Reader</code>) دون تخزين التدفّق كله في الذاكرة — تمامًا كما توجّه أرشيفًا عبر gzip إلى رفع HTTP. وللتحدّث إلى <em>برامج أخرى</em>، أنابيب <code>os/exec</code>؛ وللتحدّث إلى <em>عمليّات غير مترابطة</em>، FIFO أو <a href=\"/systems/unix-sockets/\">مقبس Unix</a>."
+ },
+ {
+  "en": "⚠️ Close the write end, mind SIGPIPE and deadlocks",
+  "ar": "<span>⚠️ أغلق طرف الكتابة، وانتبه لـ SIGPIPE والجمود</span>"
+ },
+ {
+  "en": "Three traps. The reader only sees EOF when every write end is closed — forget pw.Close() and io.Copy blocks forever. Writing to a pipe whose readers all closed raises SIGPIPE/EPIPE — usually surfaced as a write error in Go; handle it (it’s normal when a downstream like head exits early). And don’t deadlock: with os/exec, if you write to a child’s stdin pipe while it’s blocked writing a full stdout pipe you’re not reading, both hang — read output concurrently (or use cmd.Output(), which manages this for you).",
+  "ar": "ثلاثة مزالق. <strong>القارئ يرى EOF فقط حين يُغلَق <em>كل</em> طرف كتابة</strong> — انسَ <code>pw.Close()</code> فيحجب <code>io.Copy</code> إلى الأبد. <strong>الكتابة إلى أنبوب أُغلِق كل قرّائه</strong> ترفع SIGPIPE/<code>EPIPE</code> — يظهر عادةً كخطأ كتابة في Go؛ عالِجه (إنه طبيعيّ حين يخرج لاحقٌ كـ <code>head</code> مبكرًا). و<strong>لا تتجمّد</strong>: مع <code>os/exec</code>، إن كتبت إلى أنبوب stdin ابن بينما هو محجوب يكتب إلى أنبوب stdout ممتلئ لا تقرؤه، يُعلَّق الطرفان — اقرأ المخرَج بالتزامن (أو استعمل <code>cmd.Output()</code>، الذي يديره نيابةً عنك)."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Unix sockets — bidirectional local IPC when pipes aren’t enough.",
+  "ar": "<a href=\"/systems/unix-sockets/\">مقابس Unix</a> — IPC محلّيّ باتّجاهين حين لا تكفي الأنابيب."
+ },
+ {
+  "en": "processes & exec — wiring pipes between commands.",
+  "ar": "<a href=\"/systems/processes-and-exec/\">العمليّات وexec</a> — توصيل الأنابيب بين الأوامر."
+ },
+ {
+  "en": "the pipeline pattern — the channel-based, in-process analog.",
+  "ar": "<a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> — النظير القائم على القنوات، داخل العملية."
+ },
+ {
+  "en": "fmt & io (stdlib) — the io.Reader/io.Writer interfaces pipes implement.",
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt وio (المكتبة القياسية)</a> — واجهتا <code>io.Reader</code>/<code>io.Writer</code> اللتان تطبّقهما الأنابيب."
+ },
+ {
+  "en": "Next: bidirectional local IPC — Unix sockets.",
+  "ar": "التالي: IPC محلّيّ باتّجاهين — <a href=\"/systems/unix-sockets/\">مقابس Unix</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is a pipe, in OS terms?",
+  "ar": " 1.\n<span>ما هو الأنبوب، بمصطلحات نظام التشغيل؟</span> "
+ },
+ {
+  "en": "A unidirectional in-kernel byte stream with a read end and a write end — what you write to one end you read from the other",
+  "ar": " <span>تدفّق بايتات داخل النواة أحاديّ الاتّجاه بطرف قراءة وطرف كتابة — ما تكتبه في طرف تقرؤه من الآخر</span> "
+ },
+ {
+  "en": "A file on disk",
+  "ar": " <span>ملفّ على القرص</span> "
+ },
+ {
+  "en": "A network socket",
+  "ar": " <span>مقبس شبكة</span> "
+ },
+ {
+  "en": "A shared memory region",
+  "ar": " <span>منطقة ذاكرة مشتركة</span> "
+ },
+ {
+  "en": "A pipe is a kernel buffer with two file descriptors: write to the write-end, read from the read-end. It's one-directional and stream-oriented (no message boundaries). The shell's `a | b` wires a's stdout to b's stdin through exactly this.",
+  "ar": " <span>الأنبوب مخزن نواة بواصفَي ملفّ: تكتب إلى طرف-الكتابة، وتقرأ من طرف-القراءة. وهو أحاديّ الاتّجاه ومُوجَّه بالتدفّق (بلا حدود رسائل). و`a | b` في الـ shell يوصّل stdout لـ a بـ stdin لـ b عبر هذا بالضبط.</span> "
+ },
+ {
+  "en": "2.What's the difference between os.Pipe and io.Pipe?",
+  "ar": " 2.\n<span>ما الفرق بين os.Pipe وio.Pipe؟</span> "
+ },
+ {
+  "en": "os.Pipe is a real kernel pipe (two *os.File with real fds, usable across processes); io.Pipe is an in-memory, in-process synchronous pipe between goroutines",
+  "ar": " <span>os.Pipe أنبوب نواة حقيقيّ (اثنان من *os.File بواصفات حقيقية، صالحان عبر العمليّات)؛ وio.Pipe أنبوب متزامن في الذاكرة داخل العملية بين الـ goroutines</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "io.Pipe uses the kernel; os.Pipe is in-memory",
+  "ar": " <span>io.Pipe يستعمل النواة؛ وos.Pipe في الذاكرة</span> "
+ },
+ {
+  "en": "os.Pipe is for networking only",
+  "ar": " <span>os.Pipe للشبكات فقط</span> "
+ },
+ {
+  "en": "os.Pipe() returns real OS pipe fds — you can hand the write end to a child process. io.Pipe() is pure Go: an in-process, synchronous io.Reader/io.Writer pair connecting goroutines, with no kernel involvement (great for streaming between APIs without a temp buffer).",
+  "ar": " <span>os.Pipe() يُعيد واصفات أنبوب OS حقيقية — تستطيع تسليم طرف الكتابة لعملية ابنة. وio.Pipe() خالص-Go: زوج io.Reader/io.Writer متزامن داخل العملية يصل الـ goroutines، بلا تدخّل نواة (ممتاز للتدفيق بين الواجهات دون مخزن مؤقّت).</span> "
+ },
+ {
+  "en": "3.What is a named pipe (FIFO)?",
+  "ar": " 3.\n<span>ما هو الأنبوب المسمّى (FIFO)؟</span> "
+ },
+ {
+  "en": "A pipe with a name in the filesystem (created with mkfifo), so unrelated processes can open it by path to communicate",
+  "ar": " <span>أنبوب باسم في نظام الملفّات (يُنشَأ بـ mkfifo)، فتستطيع عمليّات غير مترابطة فتحه بالمسار للتواصل</span> "
+ },
+ {
+  "en": "A pipe that preserves message order only",
+  "ar": " <span>أنبوب يحفظ ترتيب الرسائل فقط</span> "
+ },
+ {
+  "en": "A faster anonymous pipe",
+  "ar": " <span>أنبوب مجهول أسرع</span> "
+ },
+ {
+  "en": "A pipe limited to one process",
+  "ar": " <span>أنبوب محدود بعملية واحدة</span> "
+ },
+ {
+  "en": "An anonymous pipe is shared by passing the fd to a child. A FIFO (mkfifo /tmp/myfifo) has a filesystem path, so any process can open(\"/tmp/myfifo\") — one for writing, one for reading — to talk, even without a parent/child relationship. It behaves like a pipe, not a regular file.",
+  "ar": " <span>الأنبوب المجهول يُشارَك بتمرير الواصف لابن. والـ FIFO (mkfifo /tmp/myfifo) له مسار في نظام الملفّات، فتستطيع أي عملية open(\"/tmp/myfifo\") — واحدة للكتابة، وأخرى للقراءة — للتحدّث، حتى بلا علاقة أب/ابن. وهو يتصرّف كأنبوب، لا كملفّ عاديّ.</span> "
+ },
+ {
+  "en": "4.What happens when a pipe's buffer fills up and nobody is reading?",
+  "ar": " 4.\n<span>ماذا يحدث حين يمتلئ مخزن أنبوب ولا أحد يقرأ؟</span> "
+ },
+ {
+  "en": "The writer blocks until a reader drains it — natural back-pressure that bounds memory",
+  "ar": " <span>الكاتب يحجب حتى يصرّفه قارئ — ضغط خلفيّ طبيعيّ يحدّ الذاكرة</span> "
+ },
+ {
+  "en": "The data is silently dropped",
+  "ar": " <span>تُسقَط البيانات بصمت</span> "
+ },
+ {
+  "en": "The writer gets an error immediately",
+  "ar": " <span>يحصل الكاتب على خطأ فورًا</span> "
+ },
+ {
+  "en": "The buffer grows without limit",
+  "ar": " <span>ينمو المخزن بلا حدّ</span> "
+ },
+ {
+  "en": "A pipe has a fixed kernel buffer (often 64 KB). When it's full, write() blocks until a reader makes room — so a fast producer can't outrun a slow consumer, keeping memory bounded. (Conversely, reading an empty pipe blocks until data arrives or all write ends close → EOF.)",
+  "ar": " <span>للأنبوب مخزن نواة ثابت (غالبًا 64 كيلوبايت). وحين يمتلئ، يحجب write() حتى يُفسِح قارئ مكانًا — فلا يستطيع منتِج سريع تجاوز مستهلك بطيء، مُبقيًا الذاكرة محدودة. (وبالعكس، قراءة أنبوب فارغ تحجب حتى تصل بيانات أو تُغلَق كل أطراف الكتابة ← EOF.)</span> "
+ },
+ {
+  "en": "5.What signal can a writer get if all readers of a pipe have closed?",
+  "ar": " 5.\n<span>أي إشارة قد يحصل عليها كاتب إن أُغلِق كل قرّاء أنبوب؟</span> "
+ },
+ {
+  "en": "SIGPIPE — writing to a pipe with no readers raises SIGPIPE (or returns EPIPE); it's why `cmd | head` doesn't error noisily",
+  "ar": " <span>SIGPIPE — الكتابة إلى أنبوب بلا قرّاء ترفع SIGPIPE (أو تُرجِع EPIPE)؛ ولهذا `cmd | head` لا يُخطئ بضجيج</span> "
+ },
+ {
+  "en": "SIGKILL",
+  "ar": " <span>SIGKILL</span> "
+ },
+ {
+  "en": "SIGCHLD",
+  "ar": " <span>SIGCHLD</span> "
+ },
+ {
+  "en": "No signal ever",
+  "ar": " <span>لا إشارة أبدًا</span> "
+ },
+ {
+  "en": "If every read end is closed and you write, the kernel sends SIGPIPE (default: terminate) or, if ignored, write returns EPIPE. Go programs usually get the EPIPE error rather than dying, but it's the mechanism behind a pipeline stopping when a downstream like `head` exits early.",
+  "ar": " <span>إن أُغلِق كل طرف قراءة وكتبت، ترسل النواة SIGPIPE (الافتراضيّ: إنهاء) أو، إن تُجوهِل، تُرجِع write الخطأ EPIPE. وبرامج Go عادةً تحصل على خطأ EPIPE بدل الموت، لكنه الآليّة وراء توقّف pipeline حين يخرج لاحقٌ كـ `head` مبكرًا.</span> "
+ }
 ]

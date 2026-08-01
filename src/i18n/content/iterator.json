@@ -1,65 +1,254 @@
 [
-  " <span>📺 تشبيه</span> ",
-  "زر «القناة التالية» في جهاز التحكم بالتلفاز ينقلك عبر القنوات واحدةً تلو الأخرى. لا تحتاج أبدًا إلى معرفة ما إذا كانت القنوات مخزّنة في مصفوفة أو قائمة مرتبطة أو مجلوبة عبر الشبكة — فقط تستمر بالضغط على «التالي» حتى لا يتبقّى شيء. ذلك الزر هو iterator.",
-  "المشكلة",
-  "تخزّن المجموعات المختلفة عناصرها بطرق مختلفة — قائمة طعام في شريحة (slice)، ونظام ملفات في شجرة، ونتائج استعلام في مؤشر (cursor) قاعدة بيانات. وإذا حلّق المستدعون باستخدام الشكل الداخلي لكل مجموعة، فإنهم مرتبطون بذلك الشكل. يمنح Iterator كل مجموعة <strong>واجهة المرور (traversal interface) نفسها</strong>، بحيث يمكن للحاوية أن تتغير داخليًا دون كسر الشِفرة التي تمشّيها.",
-  "البنية",
-  "Go الاصطلاحية — الشكل الكلاسيكي",
-  "الشكل الكلاسيكي لـ GoF هو interface صغيرة باسم <code>Iterator</code> مع <code>HasNext</code>/<code>Next</code>. (إعادة نوع محدّد أفضل من <code>interface{}</code> ليتخطّى المستدعون تأكيدات الأنواع.) حرّر و<strong>شغّل</strong>:",
-  "Go الاصطلاحية — range-over-func (Go 1.23+)",
-  "تجعل Go الحديثة التكرار المخصّص من الدرجة الأولى. فدالة من النوع <code>iter.Seq[T]</code> يمكن تنفيذ range عليها مباشرة — دون <code>HasNext</code>/<code>Next</code>، ودون فهرس مكشوف:",
-  " <span>🐹 تمنحك Go ثلاثة iterators</span> ",
-  "لشريحة أو خريطة عادية، استخدم فقط <code>for range</code>. وللتسلسلات المخصّصة، فضّل <strong>range-over-func</strong> (<code>iter.Seq</code>). ولا تلجأ إلى interface الكلاسيكية <code>HasNext</code>/<code>Next</code> إلا حين تحتاج إلى كائن مؤشر (cursor) صريح تستطيع تمريره أو إيقافه مؤقتًا. والـ channels خيار رابع متزامن — انظر <a href=\"/patterns/generator/\">Generator</a>.",
-  "داخليّ مقابل خارجيّ — والمسؤولية الواحدة",
-  "يقسم GoF و<em>Head First</em> المكرّرات بطريقتين:",
-  "<strong>خارجيّ (نشِط)</strong> — المُستدعِي يقود: <code>for it.HasNext() { it.Next() }</code>. تحكّم أكثر (إيقاف مؤقّت، تشابك مرورين، تمرير المؤشّر).",
-  "<strong>داخليّ (سلبيّ)</strong> — المكرّر يقود ويدفع كل عنصر إلى رِدّ نداء (callback). وذلك بالضبط range-over-func في Go 1.23: دالة <code>iter.Seq</code> تُجري الحلقة وتستدعي <code>yield</code>. صياغة أقلّ، وإخفاء أكثر.",
-  "في الحالتين، النقطة الأعمق هي <strong>مبدأ المسؤولية الواحدة</strong>: تخزين العناصر واجتيازها مسؤوليّتان. اخبز كل اجتياز في المجموعة فتكون لها أسباب تغيير كثيرة؛ وانتزع الاجتياز في مكرّر فيؤدّي كل نوع عملًا واحدًا — وهو أيضًا ما يتيح تشغيل عدّة مرورات مستقلّة على البيانات نفسها في آن.",
-  "في المكتبة القياسية",
-  "<strong><code>bufio.Scanner</code></strong> — <code>Scan()</code> / <code>Text()</code> يمشّيان الرموز دون كشف الـ buffer.",
-  "<strong><code>sql.Rows</code></strong> — <code>Next()</code> / <code>Scan()</code> يكرّران نتائج الاستعلام.",
-  "<strong><code>slices.All</code>، <code>maps.Keys</code>، <code>strings.Lines</code></strong> (Go 1.23+) — تعيد قيم <code>iter.Seq</code>.",
-  "المزالق",
-  " <span>⚠️ لا تبالغ في هندسة شريحة</span> ",
-  "إن كانت بياناتك شريحة (slice) أصلًا، فإن iterator مخصّصًا يضيف لاتباشرًا بلا طائل — فـ <code>for range</code> هي الإجابة الاصطلاحية. ابنِ iterator حين تكون <em>البنية</em> غير تافهة (شجرة، API مُصفَّح، تدفق) أو حين تحتاج فعلًا إلى إخفائها.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استخدمه عندما",
-  "يجب أن يمشّي المستدعون مجموعةً دون معرفة ما إذا كانت شريحة أو شجرة أو ring buffer أو مؤشر قاعدة بيانات.",
-  "تريد واجهة مرور موحّدة واحدة عبر أنواع حاويات مختلفة.",
-  "تحتاج إلى أكثر من مرور مستقل واحد على البيانات نفسها في آنٍ واحد.",
-  "⛔ أعد التفكير عندما",
-  "يكون شريحة أو خريطة عادية — فـ `for range` أبسط من أيّ آلية iterator.",
-  "تكون ستبني إطار عمل iterator حيث تمنحك اللغة واحدًا بالفعل.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يخفي نمط Iterator عن المستدعي؟</span> ",
-  " <span>التمثيل الكامن للمجموعة (شريحة، شجرة، مؤشر…)</span> ",
-  " <span>عدد العناصر</span> ",
-  " <span>نوع العنصر</span> ",
-  " <span>لا شيء — إنه يضيف حلقة فقط</span> ",
-  " <span>يستخدم المستدعي HasNext/Next (أو `range`) دون الاعتماد على كيفية تخزين المجموعة لعناصرها، فيمكن للحاوية أن تتغير داخليًا دون كسر المستدعين.</span> ",
-  " 2.\n<span>ما الشكل الحديث المدمج لـ Iterator في Go (Go 1.23+)؟</span> ",
-  " <span>range-over-func — دالة func(yield) تستخدمها مباشرة في `for range`</span> ",
-  " <span>حزمة reflect</span> ",
-  " <span>قائمة مرتبطة في container/list</span> ",
-  " <span>goroutines فقط</span> ",
-  " <span>أضافت Go 1.23 ميزة range-over-func: دالة من النوع iter.Seq[T] يمكن تنفيذ range عليها مباشرة، فيصبح التكرار المخصّص من الدرجة الأولى دون عبء HasNext/Next.</span> ",
-  " 3.\n<span>أيٌّ من التالي iterator في المكتبة القياسية؟</span> ",
-  " <span>bufio.Scanner (Scan/Text على الرموز)</span> ",
-  " <span>fmt.Sprintf</span> ",
-  " <span>sync.Once</span> ",
-  " <span>os.Getenv</span> ",
-  " <span>يمشّي bufio.Scanner الرموز (الأسطر، الكلمات) واحدًا تلو الآخر عبر Scan()/Text() دون كشف الـ buffer من تحته — iterator نموذجي. وsql.Rows مثال آخر.</span> ",
-  " 4.\n<span>داخليّ مقابل خارجيّ — أيّهما range-over-func؟</span> ",
-  " <span>داخليّ — المكرّر يتحكّم في الحلقة ويستدعي yield لكل عنصر؛ والخارجيّ حين يقوده المُستدعِي بـ Next()</span> ",
-  " <span>خارجيّ — تستدعي yield بنفسك</span> ",
-  " <span>إنهما الشيء نفسه</span> ",
-  " <span>range-over-func ليس أيًّا منهما</span> ",
-  " <span>المكرّر الخارجيّ (HasNext/Next) يجعل المُستدعِي مسؤولًا عن التقدّم. والمكرّر الداخليّ يملك التكرار ويدفع كل عنصر إلى رِدّ نداء — تمامًا range-over-func، حيث تُجري دالة iter.Seq الحلقة وتستدعي yield. الداخليّ يُخفي أكثر؛ والخارجيّ يمنح تحكّمًا أدقّ (إيقاف، تشابك).</span> ",
-  " 5.\n<span>أي مبدأ تصميم يقول إن الاجتياز ينتمي إلى كائنه الخاصّ، لا مخبوزًا في المجموعة؟</span> ",
-  " <span>المسؤولية الواحدة — المجموعة تخزّن؛ والمكرّر يجتاز؛ لكلٍّ سبب تغيير واحد</span> ",
-  " <span>المفتوح/المغلق</span> ",
-  " <span>عكس الاعتمادية</span> ",
-  " <span>مبدأ هوليوود</span> ",
-  " <span>إن خزّنت المجموعة العناصر ونفّذت كل طرق اجتيازها معًا، فلها أسباب تغيير كثيرة. وانتزاع الاجتياز في مكرّر يمنح كل نوع مسؤوليةً واحدة — ويتيح تعايُش عدّة مرورات مستقلّة.</span> "
+ {
+  "en": "📺 Analogy",
+  "ar": " <span>📺 تشبيه</span> "
+ },
+ {
+  "en": "A TV remote’s “channel up” button steps you through channels one at a time. You never need to know whether channels are stored in an array, a linked list, or fetched over the network — you just keep pressing “next” until there’s nothing left. That button is an iterator.",
+  "ar": "زر «القناة التالية» في جهاز التحكم بالتلفاز ينقلك عبر القنوات واحدةً تلو الأخرى. لا تحتاج أبدًا إلى معرفة ما إذا كانت القنوات مخزّنة في مصفوفة أو قائمة مرتبطة أو مجلوبة عبر الشبكة — فقط تستمر بالضغط على «التالي» حتى لا يتبقّى شيء. ذلك الزر هو iterator."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "Different collections store their elements differently — a menu in a slice, a filesystem in a tree, query results in a database cursor. If callers loop using each collection’s internal shape, they’re coupled to that shape. Iterator gives every collection the same traversal interface, so the container can change internally without breaking the code that walks it.",
+  "ar": "تخزّن المجموعات المختلفة عناصرها بطرق مختلفة — قائمة طعام في شريحة (slice)، ونظام ملفات في شجرة، ونتائج استعلام في مؤشر (cursor) قاعدة بيانات. وإذا حلّق المستدعون باستخدام الشكل الداخلي لكل مجموعة، فإنهم مرتبطون بذلك الشكل. يمنح Iterator كل مجموعة <strong>واجهة المرور (traversal interface) نفسها</strong>، بحيث يمكن للحاوية أن تتغير داخليًا دون كسر الشِفرة التي تمشّيها."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go — the classic form",
+  "ar": "Go الاصطلاحية — الشكل الكلاسيكي"
+ },
+ {
+  "en": "The classic GoF form is a small Iterator interface with HasNext/Next. (Returning a concrete type beats interface{} so callers skip type assertions.) Edit and Run:",
+  "ar": "الشكل الكلاسيكي لـ GoF هو interface صغيرة باسم <code>Iterator</code> مع <code>HasNext</code>/<code>Next</code>. (إعادة نوع محدّد أفضل من <code>interface{}</code> ليتخطّى المستدعون تأكيدات الأنواع.) حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "Idiomatic Go — range-over-func (Go 1.23+)",
+  "ar": "Go الاصطلاحية — range-over-func (Go 1.23+)"
+ },
+ {
+  "en": "Modern Go makes custom iteration first-class. A function of type iter.Seq[T] can be ranged over directly — no HasNext/Next, no exposed index (the language feature is covered in depth in Iterators & range-over-func):",
+  "ar": "تجعل Go الحديثة التكرار المخصّص من الدرجة الأولى. فدالة من النوع <code>iter.Seq[T]</code> يمكن تنفيذ range عليها مباشرة — دون <code>HasNext</code>/<code>Next</code>، ودون فهرس مكشوف:"
+ },
+ {
+  "en": "🐹 Go gives you three iterators",
+  "ar": " <span>🐹 تمنحك Go ثلاثة iterators</span> "
+ },
+ {
+  "en": "For a plain slice or map, just use for range. For custom sequences, prefer range-over-func (iter.Seq). Reach for the classic HasNext/Next interface only when you need an explicit cursor object you can pass around or pause. Channels are a fourth, concurrent option — see Generator.",
+  "ar": "لشريحة أو خريطة عادية، استخدم فقط <code>for range</code>. وللتسلسلات المخصّصة، فضّل <strong>range-over-func</strong> (<code>iter.Seq</code>). ولا تلجأ إلى interface الكلاسيكية <code>HasNext</code>/<code>Next</code> إلا حين تحتاج إلى كائن مؤشر (cursor) صريح تستطيع تمريره أو إيقافه مؤقتًا. والـ channels خيار رابع متزامن — انظر <a href=\"/patterns/generator/\">Generator</a>."
+ },
+ {
+  "en": "Internal vs external — and Single Responsibility",
+  "ar": "داخليّ مقابل خارجيّ — والمسؤولية الواحدة"
+ },
+ {
+  "en": "GoF and Head First split iterators two ways:",
+  "ar": "يقسم GoF و<em>Head First</em> المكرّرات بطريقتين:"
+ },
+ {
+  "en": "External (active) — the caller drives: for it.HasNext() { it.Next() }. More control (pause, interleave two walks, hand the cursor around).",
+  "ar": "<strong>خارجيّ (نشِط)</strong> — المُستدعِي يقود: <code>for it.HasNext() { it.Next() }</code>. تحكّم أكثر (إيقاف مؤقّت، تشابك مرورين، تمرير المؤشّر)."
+ },
+ {
+  "en": "Internal (passive) — the iterator drives and pushes each element to a callback. That’s exactly Go 1.23 range-over-func: the iter.Seq function runs the loop and calls yield. Less boilerplate, hides more.",
+  "ar": "<strong>داخليّ (سلبيّ)</strong> — المكرّر يقود ويدفع كل عنصر إلى رِدّ نداء (callback). وذلك بالضبط range-over-func في Go 1.23: دالة <code>iter.Seq</code> تُجري الحلقة وتستدعي <code>yield</code>. صياغة أقلّ، وإخفاء أكثر."
+ },
+ {
+  "en": "Either way, the deeper point is the Single Responsibility Principle: storing elements and traversing them are two responsibilities. Bake every traversal into the collection and it has many reasons to change; extract traversal into an iterator and each type does one job — which is also what lets several independent walks run over the same data at once.",
+  "ar": "في الحالتين، النقطة الأعمق هي <strong>مبدأ المسؤولية الواحدة</strong>: تخزين العناصر واجتيازها مسؤوليّتان. اخبز كل اجتياز في المجموعة فتكون لها أسباب تغيير كثيرة؛ وانتزع الاجتياز في مكرّر فيؤدّي كل نوع عملًا واحدًا — وهو أيضًا ما يتيح تشغيل عدّة مرورات مستقلّة على البيانات نفسها في آن."
+ },
+ {
+  "en": "In the standard library",
+  "ar": "في المكتبة القياسية"
+ },
+ {
+  "en": "bufio.Scanner — Scan() / Text() walk tokens without exposing the buffer.",
+  "ar": "<strong><code>bufio.Scanner</code></strong> — <code>Scan()</code> / <code>Text()</code> يمشّيان الرموز دون كشف الـ buffer."
+ },
+ {
+  "en": "sql.Rows — Next() / Scan() iterate query results.",
+  "ar": "<strong><code>sql.Rows</code></strong> — <code>Next()</code> / <code>Scan()</code> يكرّران نتائج الاستعلام."
+ },
+ {
+  "en": "slices.All, maps.Keys, strings.Lines (Go 1.23+) — return iter.Seq values.",
+  "ar": "<strong><code>slices.All</code>، <code>maps.Keys</code>، <code>strings.Lines</code></strong> (Go 1.23+) — تعيد قيم <code>iter.Seq</code>."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Don't out-engineer a slice",
+  "ar": " <span>⚠️ لا تبالغ في هندسة شريحة</span> "
+ },
+ {
+  "en": "If your data is already a slice, a custom iterator adds indirection for nothing — for range is the idiomatic answer. Build an iterator when the structure is non-trivial (a tree, a paged API, a stream) or when you genuinely need to hide it.",
+  "ar": "إن كانت بياناتك شريحة (slice) أصلًا، فإن iterator مخصّصًا يضيف لاتباشرًا بلا طائل — فـ <code>for range</code> هي الإجابة الاصطلاحية. ابنِ iterator حين تكون <em>البنية</em> غير تافهة (شجرة، API مُصفَّح، تدفق) أو حين تحتاج فعلًا إلى إخفائها."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استخدمه عندما"
+ },
+ {
+  "en": "Callers should traverse a collection without knowing whether it's a slice, tree, ring buffer, or DB cursor.",
+  "ar": "يجب أن يمشّي المستدعون مجموعةً دون معرفة ما إذا كانت شريحة أو شجرة أو ring buffer أو مؤشر قاعدة بيانات."
+ },
+ {
+  "en": "You want one uniform traversal API across different container types.",
+  "ar": "تريد واجهة مرور موحّدة واحدة عبر أنواع حاويات مختلفة."
+ },
+ {
+  "en": "You need more than one independent walk over the same data at once.",
+  "ar": "تحتاج إلى أكثر من مرور مستقل واحد على البيانات نفسها في آنٍ واحد."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ أعد التفكير عندما"
+ },
+ {
+  "en": "It's a plain slice or map — a `for range` is simpler than any iterator machinery.",
+  "ar": "يكون شريحة أو خريطة عادية — فـ `for range` أبسط من أيّ آلية iterator."
+ },
+ {
+  "en": "You'd be building an iterator framework where the language already gives you one.",
+  "ar": "تكون ستبني إطار عمل iterator حيث تمنحك اللغة واحدًا بالفعل."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does the Iterator pattern hide from the caller?",
+  "ar": " 1.\n<span>ماذا يخفي نمط Iterator عن المستدعي؟</span> "
+ },
+ {
+  "en": "The collection's underlying representation (slice, tree, cursor…)",
+  "ar": " <span>التمثيل الكامن للمجموعة (شريحة، شجرة، مؤشر…)</span> "
+ },
+ {
+  "en": "The number of elements",
+  "ar": " <span>عدد العناصر</span> "
+ },
+ {
+  "en": "The element type",
+  "ar": " <span>نوع العنصر</span> "
+ },
+ {
+  "en": "Nothing — it just adds a loop",
+  "ar": " <span>لا شيء — إنه يضيف حلقة فقط</span> "
+ },
+ {
+  "en": "The caller uses HasNext/Next (or `range`) without depending on how the collection stores its elements, so the container can change internally without breaking callers.",
+  "ar": " <span>يستخدم المستدعي HasNext/Next (أو `range`) دون الاعتماد على كيفية تخزين المجموعة لعناصرها، فيمكن للحاوية أن تتغير داخليًا دون كسر المستدعين.</span> "
+ },
+ {
+  "en": "2.What is Go's modern, built-in form of Iterator (Go 1.23+)?",
+  "ar": " 2.\n<span>ما الشكل الحديث المدمج لـ Iterator في Go (Go 1.23+)؟</span> "
+ },
+ {
+  "en": "range-over-func — a func(yield) you can use directly in `for range`",
+  "ar": " <span>range-over-func — دالة func(yield) تستخدمها مباشرة في `for range`</span> "
+ },
+ {
+  "en": "The reflect package",
+  "ar": " <span>حزمة reflect</span> "
+ },
+ {
+  "en": "A linked list in container/list",
+  "ar": " <span>قائمة مرتبطة في container/list</span> "
+ },
+ {
+  "en": "goroutines only",
+  "ar": " <span>goroutines فقط</span> "
+ },
+ {
+  "en": "Go 1.23 added range-over-func: a function of type iter.Seq[T] can be ranged over directly, making custom iteration first-class without HasNext/Next boilerplate.",
+  "ar": " <span>أضافت Go 1.23 ميزة range-over-func: دالة من النوع iter.Seq[T] يمكن تنفيذ range عليها مباشرة، فيصبح التكرار المخصّص من الدرجة الأولى دون عبء HasNext/Next.</span> "
+ },
+ {
+  "en": "3.Which is a standard-library iterator?",
+  "ar": " 3.\n<span>أيٌّ من التالي iterator في المكتبة القياسية؟</span> "
+ },
+ {
+  "en": "bufio.Scanner (Scan/Text over tokens)",
+  "ar": " <span>bufio.Scanner (Scan/Text على الرموز)</span> "
+ },
+ {
+  "en": "fmt.Sprintf",
+  "ar": " <span>fmt.Sprintf</span> "
+ },
+ {
+  "en": "sync.Once",
+  "ar": " <span>sync.Once</span> "
+ },
+ {
+  "en": "os.Getenv",
+  "ar": " <span>os.Getenv</span> "
+ },
+ {
+  "en": "bufio.Scanner walks tokens (lines, words) one at a time via Scan()/Text() without revealing the buffer underneath — a textbook iterator. sql.Rows is another.",
+  "ar": " <span>يمشّي bufio.Scanner الرموز (الأسطر، الكلمات) واحدًا تلو الآخر عبر Scan()/Text() دون كشف الـ buffer من تحته — iterator نموذجي. وsql.Rows مثال آخر.</span> "
+ },
+ {
+  "en": "4.Internal vs external iterator — which is range-over-func?",
+  "ar": " 4.\n<span>داخليّ مقابل خارجيّ — أيّهما range-over-func؟</span> "
+ },
+ {
+  "en": "Internal — the iterator controls the loop and calls your yield for each element; external is when the caller drives it with Next()",
+  "ar": " <span>داخليّ — المكرّر يتحكّم في الحلقة ويستدعي yield لكل عنصر؛ والخارجيّ حين يقوده المُستدعِي بـ Next()</span> "
+ },
+ {
+  "en": "External — you call yield yourself",
+  "ar": " <span>خارجيّ — تستدعي yield بنفسك</span> "
+ },
+ {
+  "en": "They're the same",
+  "ar": " <span>إنهما الشيء نفسه</span> "
+ },
+ {
+  "en": "range-over-func is neither",
+  "ar": " <span>range-over-func ليس أيًّا منهما</span> "
+ },
+ {
+  "en": "An external iterator (HasNext/Next) puts the caller in charge of advancing. An internal iterator owns the iteration and pushes each element to a callback — exactly range-over-func, where the iter.Seq function runs the loop and invokes yield. Internal hides more; external gives finer control (pause, interleave).",
+  "ar": " <span>المكرّر الخارجيّ (HasNext/Next) يجعل المُستدعِي مسؤولًا عن التقدّم. والمكرّر الداخليّ يملك التكرار ويدفع كل عنصر إلى رِدّ نداء — تمامًا range-over-func، حيث تُجري دالة iter.Seq الحلقة وتستدعي yield. الداخليّ يُخفي أكثر؛ والخارجيّ يمنح تحكّمًا أدقّ (إيقاف، تشابك).</span> "
+ },
+ {
+  "en": "5.Which design principle says iteration belongs in its own object, not baked into the collection?",
+  "ar": " 5.\n<span>أي مبدأ تصميم يقول إن الاجتياز ينتمي إلى كائنه الخاصّ، لا مخبوزًا في المجموعة؟</span> "
+ },
+ {
+  "en": "Single Responsibility — the collection stores; the iterator traverses; each has one reason to change",
+  "ar": " <span>المسؤولية الواحدة — المجموعة تخزّن؛ والمكرّر يجتاز؛ لكلٍّ سبب تغيير واحد</span> "
+ },
+ {
+  "en": "Open/Closed",
+  "ar": " <span>المفتوح/المغلق</span> "
+ },
+ {
+  "en": "Dependency Inversion",
+  "ar": " <span>عكس الاعتمادية</span> "
+ },
+ {
+  "en": "The Hollywood Principle",
+  "ar": " <span>مبدأ هوليوود</span> "
+ },
+ {
+  "en": "If the collection both stores elements and implements every way to traverse them, it has many reasons to change. Extracting traversal into an iterator gives each type a single responsibility — and lets multiple independent walks coexist.",
+  "ar": " <span>إن خزّنت المجموعة العناصر ونفّذت كل طرق اجتيازها معًا، فلها أسباب تغيير كثيرة. وانتزاع الاجتياز في مكرّر يمنح كل نوع مسؤوليةً واحدة — ويتيح تعايُش عدّة مرورات مستقلّة.</span> "
+ }
 ]

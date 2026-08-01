@@ -1,56 +1,218 @@
 [
-  "<span>🗄️ تشبيه</span>",
-  "ذاكرة التخبئة كومة الملفّات كثيرة الاستخدام على مكتبك مقابل خزانة الملفّات عبر الغرفة. تفحص المكتب أولًا (سريع)؛ إن لم يكن هناك تمشي إلى الخزانة (بطيء)، تأخذه، وتترك نسخةً على المكتب للمرّة القادمة. للمكتب مساحة محدودة، فتُمسَح الملفّات القديمة (TTL/إخراج)، وحين يتغيّر ملفّ يجب أن ترمي نسخة المكتب وإلا قرأت القديمة. الخزانة دائمًا الحقيقة؛ والمكتب مجرّد موفّر وقت تعيد بناءه في أي وقت.",
-  "Cache-aside: النمط الافتراضيّ",
-  "<strong>Redis</strong> مخزن key–value في الذاكرة — البيانات تعيش في RAM، فالقراءات والكتابات دون الميلي ثانية — يُستخدَم شائعًا كذاكرة تخبئة أمام قاعدة بيانات أبطأ (وأيضًا للجلسات ومحدِّدات المعدّل والطوابير)؛ تعلّمها في <a href=\"https://redis.io/docs/latest/\" target=\"_blank\" rel=\"noopener\">redis.io</a>. وأشيع نمط تخبئة هو <strong>cache-aside (التحميل الكسول)</strong>: يفحص التطبيق ذاكرة التخبئة، وعند فقدان يحمّل من قاعدة البيانات ويملأ ذاكرة التخبئة.",
-  "ذاكرة التخبئة تمتلئ عند الطلب ببيانات ساخنة؛ وقاعدة البيانات تبقى مصدر الحقيقة. والتطبيق يملك مسؤوليتين: <strong>القراءة-المارّة</strong> (الملء عند الفقدان) و<strong>الإبطال</strong> (المسح عند الكتابة).",
-  "شاهِده: cache-aside مع محاسبة إصابة/فقدان",
-  "هذا يعمل هنا — طبقة cache-aside في الذاكرة تحمّل من «قاعدة بيانات» فقط عند فقدان، ثم تخدم الإصابات دون لمسها. المُخرَج حتميّ:",
-  "أربع قراءات لمفتاحين تكلّف تحميلين فقط من قاعدة البيانات؛ والباقي إصابات تخبئة. والإبطال عند الكتابة يفرض إعادة تحميل طازجة. وعميل Redis الحقيقيّ بالشكل نفسه (مُسيَّج — خارجيّ):",
-  "TTLs، والاندفاعات، والإبطال",
-  "<strong>TTL</strong> — كل مُدخَل ينتهي، مقيّدًا التقادم ومُستعيدًا الذاكرة. اختَره بقدر ما تتحمّل البيانات من تقادم.",
-  "<strong>الاندفاع (Stampede)</strong> — حين ينتهي مفتاح ساخن، <em>كل</em> الطلبات المتزامنة تفقد وتضرب قاعدة البيانات دفعةً واحدة، قفزة قد تُسقِطها. امنعه بـ <strong>single-flight</strong> (دمج الفقدانات المتزامنة فيحمّل طلب واحد وينتظر الباقي — <code>golang.org/x/sync/singleflight</code>)، أو <strong>TTLs مُهتزّة</strong> (كي لا تنتهي المفاتيح معًا)، أو تحديث استباقيّ.",
-  "<strong>الإبطال</strong> — عند الكتابة، احذف المفتاح (اكتب-قاعدة-البيانات-ثم-احذف) كي تعيد القراءة التالية الملء. لا يوجد إبطال خالٍ من السباق تمامًا، ولهذا يهمّ سند الـ TTL.",
-  "<span>🐹 خبّئ البيانات التي تتحمّل تقادمًا، واستخدم single-flight للمفاتيح الساخنة</span>",
-  "التخبئة مقايضة اتّساق: تقبل تقادمًا وجيزًا مقابل السرعة، فخبّئ قراءات قد تكون قديمة قليلًا (ملفّات تعريف، قوائم منتجات، مناظير محسوبة) — لا بيانات يجب أن تكون دقيقةً هذه اللحظة (رصيد مصرفيّ في منتصف معاملة). للمفاتيح الساخنة، لُفّ المُحمِّل في <code>singleflight.Group.Do</code> كي يُطلِق ألف فقدان متزامن تحميلًا واحدًا من قاعدة البيانات، لا ألفًا — هذا التغيير الوحيد يمنع معظم انقطاعات الاندفاع. وأضِف اهتزازًا لـ TTLs (<code>base + rand</code>) كي لا تنتهي دفعة مفاتيح مُخبَّأة معًا على الـ tick نفسه.",
-  "<span>⚠️ ذاكرة التخبئة قابلة للتخلّص — لا مصدر الحقيقة أبدًا</span>",
-  "ذاكرة التخبئة متطايرة: المُدخلات تُخرَج تحت ضغط الذاكرة، وتنتهي على TTL، وتختفي كليًّا عند إعادة تشغيل أو تحوّل فشل. إن خزّنت خدمتك النسخة الوحيدة من شيء في Redis، تفقده إعادة تشغيل. أبقِ دائمًا <strong>قاعدة البيانات مصدر الحقيقة</strong> وعامِل ذاكرة التخبئة كمُسرِّع قابل لإعادة البناء — يجب أن يبقى نظامك <em>صحيحًا</em> (أبطأ فقط) بذاكرة تخبئة باردة أو غير متاحة تمامًا. وذلك يعني أيضًا معالجة انقطاع ذاكرة التخبئة برشاقة (مرّ إلى قاعدة البيانات، ربما بـ <a href=\"/cloud/resilience-patterns/\">قاطع دارة</a>)، لا التعطّل حين تكون Redis مُعطَّلة.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — إبطال ذاكرات التخبئة عبر أحداث بين الخدمات.",
-  "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — النجاة من انقطاع ذاكرة تخبئة/مخزن بيانات.",
-  "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — مصدر الحقيقة وراء ذاكرة التخبئة.",
-  "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — قريب single-flight لتقييد الحِمل.",
-  "التالي: بناء خدمات تبقى قائمة حين تفشل الاعتماديات — <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما نمط cache-aside (التحميل الكسول)؟</span> ",
-  " <span>عند القراءة: افحص ذاكرة التخبئة؛ عند فقدان، حمّل من قاعدة البيانات، خزّنه في ذاكرة التخبئة، وأعِده — فتمتلئ ذاكرة التخبئة عند الطلب</span> ",
-  " <span>اكتب كل شيء إلى ذاكرة التخبئة ولا إلى قاعدة البيانات أبدًا</span> ",
-  " <span>قاعدة البيانات تكتب مباشرةً في ذاكرة التخبئة عند كل تغيير</span> ",
-  " <span>خبّئ قاعدة البيانات كلها عند البدء</span> ",
-  " <span>cache-aside: التطبيق يفحص ذاكرة التخبئة أولًا؛ الإصابة تعيد فورًا، والفقدان يمرّ إلى قاعدة البيانات، ثم تُكتَب النتيجة في ذاكرة التخبئة للمرّة القادمة. ذاكرة التخبئة تمتلئ كسولًا بما يُطلَب فعلًا. إنه الأشيع لأنه بسيط وذاكرة التخبئة تحمل بيانات ساخنة فقط — لكن التطبيق يملك منطق القراءة-المارّة والإبطال.</span> ",
-  " 2.\n<span>لماذا يجب أن يكون لمُدخلات ذاكرة التخبئة TTL (مدّة بقاء)؟</span> ",
-  " <span>لتقييد التقادم واستعادة الذاكرة — المُدخلات تنتهي فتعكس ذاكرة التخبئة التغييرات في النهاية ولا تنمو إلى الأبد ببيانات باردة</span> ",
-  " <span>الـ TTLs تجعل القراءات أبطأ</span> ",
-  " <span>Redis لا تستطيع تخزين بيانات بلا TTL</span> ",
-  " <span>لتعمية المُدخلات</span> ",
-  " <span>الـ TTL يحدّ كم تتقادم قيمة مُخبَّأة (بعد الانتهاء تُعاد تحميلًا طازجًا) ويتيح لذاكرة التخبئة إخراج المُدخلات القديمة/الباردة فتبقى الذاكرة مقيَّدة. اختَره بقدر ما تتحمّل البيانات من تقادم: ثوانٍ للبيانات سريعة التغيّر، ساعات لشبه الثابتة. والـ TTL شبكة أمانك حتى حين يُفوِّت الإبطال الصريح حالة.</span> ",
-  " 3.\n<span>ما اندفاع ذاكرة التخبئة (القطيع الهائج) وكيف تمنعه؟</span> ",
-  " <span>مفتاح شائع ينتهي فتفقد طلبات متزامنة كثيرة وتضرب قاعدة البيانات دفعةً واحدة؛ امنعه بـ single-flight (مُحمِّل واحد، الباقي ينتظر) أو تحديث مبكر/مُهتزّ</span> ",
-  " <span>مفاتيح كثيرة جدًّا في ذاكرة التخبئة</span> ",
-  " <span>تعطّل خادم ذاكرة التخبئة</span> ",
-  " <span>الكتابة إلى ذاكرة التخبئة بسرعة كبيرة</span> ",
-  " <span>حين ينتهي مفتاح ساخن، كل طلب متزامن يفقد بالتزامن ويندفع نحو قاعدة البيانات — قفزة حِمل قد تُسقِطها بالضبط حين يكون العنصر المُخبَّأ أشيع. الإصلاحات: single-flight (دمج الفقدانات المتزامنة فيحمّل طلب واحد فقط وينتظر الباقي نتيجته)، أضِف اهتزازًا لـ TTLs كي لا تنتهي المفاتيح معًا، أو حدّث استباقيًّا قبل الانتهاء.</span> ",
-  " 4.\n<span>عند الكتابة، كيف تمنع ذاكرة التخبئة من خدمة بيانات قديمة؟</span> ",
-  " <span>أبطِل (احذف) أو حدّث مُدخَل ذاكرة التخبئة حين تتغيّر البيانات الكامنة — شائعًا اكتب لقاعدة البيانات ثم احذف مفتاح ذاكرة التخبئة</span> ",
-  " <span>لا تكتب لقاعدة البيانات أبدًا</span> ",
-  " <span>دع الـ TTL يتولّاه وتجاهل الكتابات</span> ",
-  " <span>كتابات ذاكرة التخبئة مستحيلة</span> ",
-  " <span>مع cache-aside، الكتابة يجب أن تُبطِل النسخة المُخبَّأة وإلا خدمت القراءة التالية بيانات قديمة حتى ينتهي الـ TTL. والنهج الشائع اكتب-قاعدة-البيانات-ثم-احذف-المفتاح (فتعيد القراءة التالية الملء من بيانات طازجة)؛ وتحديث المفتاح في مكانه يخاطر بسباقات. لا يوجد إبطال مثاليّ خالٍ من السباق — ولهذا يهمّ سند الـ TTL ولماذا تخبّئ بيانات تتحمّل تقادمًا وجيزًا.</span> ",
-  " 5.\n<span>ماذا يحدث إن عاملت خدمتك ذاكرة التخبئة كمصدر الحقيقة؟</span> ",
-  " <span>فقدان/عدم اتّساق بيانات — ذاكرات التخبئة متطايرة (تُخرَج، تنتهي، أو تُمسَح عند إعادة التشغيل)، فيجب أن تبقى قاعدة البيانات مصدر الحقيقة وذاكرة التخبئة مُسرِّعًا قابلًا للتخلّص</span> ",
-  " <span>تصبح أسرع وأأمن</span> ",
-  " <span>لا شيء؛ ذاكرات التخبئة دائمة</span> ",
-  " <span>قاعدة البيانات تصبح غير ضرورية</span> ",
-  " <span>ذاكرة التخبئة متطايرة بالتصميم: المُدخلات تُخرَج تحت ضغط الذاكرة، وتنتهي على TTL، وتختفي عند إعادة تشغيل أو تحوّل فشل. إن حملت النسخة الوحيدة من البيانات، تفقدها. ذاكرة التخبئة مُسرِّع قابل للتخلّص أمام قاعدة البيانات الدائمة؛ ويجب أن يعمل نظامك صحيحًا (أبطأ فقط) إن كانت ذاكرة التخبئة فارغةً تمامًا أو مُعطَّلة.</span> "
+ {
+  "en": "🗄️ Analogy",
+  "ar": "<span>🗄️ تشبيه</span>"
+ },
+ {
+  "en": "A cache is the stack of frequently-used files on your desk versus the filing cabinet across the room. You check the desk first (fast); if it’s not there you walk to the cabinet (slow), grab it, and leave a copy on the desk for next time. The desk has limited space, so old files get cleared (TTL/eviction), and when a file changes you must throw away the desk copy or you’ll read the old one. The cabinet is always the truth; the desk is just a time-saver you can rebuild any time.",
+  "ar": "ذاكرة التخبئة كومة الملفّات كثيرة الاستخدام على مكتبك مقابل خزانة الملفّات عبر الغرفة. تفحص المكتب أولًا (سريع)؛ إن لم يكن هناك تمشي إلى الخزانة (بطيء)، تأخذه، وتترك نسخةً على المكتب للمرّة القادمة. للمكتب مساحة محدودة، فتُمسَح الملفّات القديمة (TTL/إخراج)، وحين يتغيّر ملفّ يجب أن ترمي نسخة المكتب وإلا قرأت القديمة. الخزانة دائمًا الحقيقة؛ والمكتب مجرّد موفّر وقت تعيد بناءه في أي وقت."
+ },
+ {
+  "en": "Cache-aside: the default pattern",
+  "ar": "Cache-aside: النمط الافتراضيّ"
+ },
+ {
+  "en": "Redis is an in-memory key–value store — data lives in RAM, so reads and writes are sub-millisecond — commonly used as a cache in front of a slower database (and also for sessions, rate limiters, and queues); learn it at redis.io. The most common caching pattern is cache-aside (lazy loading): the app checks the cache, and on a miss loads from the database and populates the cache.",
+  "ar": "<strong>Redis</strong> مخزن key–value في الذاكرة — البيانات تعيش في RAM، فالقراءات والكتابات دون الميلي ثانية — يُستخدَم شائعًا كذاكرة تخبئة أمام قاعدة بيانات أبطأ (وأيضًا للجلسات ومحدِّدات المعدّل والطوابير)؛ تعلّمها في <a href=\"https://redis.io/docs/latest/\" target=\"_blank\" rel=\"noopener\">redis.io</a>. وأشيع نمط تخبئة هو <strong>cache-aside (التحميل الكسول)</strong>: يفحص التطبيق ذاكرة التخبئة، وعند فقدان يحمّل من قاعدة البيانات ويملأ ذاكرة التخبئة."
+ },
+ {
+  "en": "The cache fills on demand with hot data; the database stays the source of truth. The app owns two responsibilities: read-through (populate on miss) and invalidation (clear on write).",
+  "ar": "ذاكرة التخبئة تمتلئ عند الطلب ببيانات ساخنة؛ وقاعدة البيانات تبقى مصدر الحقيقة. والتطبيق يملك مسؤوليتين: <strong>القراءة-المارّة</strong> (الملء عند الفقدان) و<strong>الإبطال</strong> (المسح عند الكتابة)."
+ },
+ {
+  "en": "See it: cache-aside with hit/miss accounting",
+  "ar": "شاهِده: cache-aside مع محاسبة إصابة/فقدان"
+ },
+ {
+  "en": "This runs here — an in-memory cache-aside layer that loads from a “database” only on a miss, then serves hits without touching it. Output is deterministic:",
+  "ar": "هذا يعمل هنا — طبقة cache-aside في الذاكرة تحمّل من «قاعدة بيانات» فقط عند فقدان، ثم تخدم الإصابات دون لمسها. المُخرَج حتميّ:"
+ },
+ {
+  "en": "Four reads of two keys cost only two DB loads; the rest are cache hits. Invalidation on write forces a fresh reload. The real Redis client is the same shape (fenced — third-party):",
+  "ar": "أربع قراءات لمفتاحين تكلّف تحميلين فقط من قاعدة البيانات؛ والباقي إصابات تخبئة. والإبطال عند الكتابة يفرض إعادة تحميل طازجة. وعميل Redis الحقيقيّ بالشكل نفسه (مُسيَّج — خارجيّ):"
+ },
+ {
+  "en": "TTLs, stampedes, and invalidation",
+  "ar": "TTLs، والاندفاعات، والإبطال"
+ },
+ {
+  "en": "TTL — every entry expires, bounding staleness and reclaiming memory. Pick it by how much staleness the data tolerates.",
+  "ar": "<strong>TTL</strong> — كل مُدخَل ينتهي، مقيّدًا التقادم ومُستعيدًا الذاكرة. اختَره بقدر ما تتحمّل البيانات من تقادم."
+ },
+ {
+  "en": "Stampede — when a hot key expires, all concurrent requests miss and hit the database at once, a spike that can take it down. Prevent it with single-flight (coalesce concurrent misses so one request loads and the rest wait — golang.org/x/sync/singleflight), jittered TTLs (so keys don’t expire together), or proactive refresh.",
+  "ar": "<strong>الاندفاع (Stampede)</strong> — حين ينتهي مفتاح ساخن، <em>كل</em> الطلبات المتزامنة تفقد وتضرب قاعدة البيانات دفعةً واحدة، قفزة قد تُسقِطها. امنعه بـ <strong>single-flight</strong> (دمج الفقدانات المتزامنة فيحمّل طلب واحد وينتظر الباقي — <code>golang.org/x/sync/singleflight</code>)، أو <strong>TTLs مُهتزّة</strong> (كي لا تنتهي المفاتيح معًا)، أو تحديث استباقيّ."
+ },
+ {
+  "en": "Invalidation — on a write, delete the key (write-DB-then-delete) so the next read repopulates. There’s no perfectly race-free invalidation, which is why the TTL backstop matters.",
+  "ar": "<strong>الإبطال</strong> — عند الكتابة، احذف المفتاح (اكتب-قاعدة-البيانات-ثم-احذف) كي تعيد القراءة التالية الملء. لا يوجد إبطال خالٍ من السباق تمامًا، ولهذا يهمّ سند الـ TTL."
+ },
+ {
+  "en": "🐹 Cache data that tolerates staleness, and use single-flight for hot keys",
+  "ar": "<span>🐹 خبّئ البيانات التي تتحمّل تقادمًا، واستخدم single-flight للمفاتيح الساخنة</span>"
+ },
+ {
+  "en": "Caching is a consistency trade: you accept brief staleness for speed, so cache reads that can be slightly old (profiles, product listings, computed views) — not data that must be exact this instant (a bank balance mid-transaction). For hot keys, wrap the loader in singleflight.Group.Do so a thousand simultaneous misses trigger one database load, not a thousand — this single change prevents most stampede outages. And add jitter to TTLs (base + rand) so a batch of keys cached together doesn’t all expire on the same tick.",
+  "ar": "التخبئة مقايضة اتّساق: تقبل تقادمًا وجيزًا مقابل السرعة، فخبّئ قراءات قد تكون قديمة قليلًا (ملفّات تعريف، قوائم منتجات، مناظير محسوبة) — لا بيانات يجب أن تكون دقيقةً هذه اللحظة (رصيد مصرفيّ في منتصف معاملة). للمفاتيح الساخنة، لُفّ المُحمِّل في <code>singleflight.Group.Do</code> كي يُطلِق ألف فقدان متزامن تحميلًا واحدًا من قاعدة البيانات، لا ألفًا — هذا التغيير الوحيد يمنع معظم انقطاعات الاندفاع. وأضِف اهتزازًا لـ TTLs (<code>base + rand</code>) كي لا تنتهي دفعة مفاتيح مُخبَّأة معًا على الـ tick نفسه."
+ },
+ {
+  "en": "⚠️ The cache is disposable — never the source of truth",
+  "ar": "<span>⚠️ ذاكرة التخبئة قابلة للتخلّص — لا مصدر الحقيقة أبدًا</span>"
+ },
+ {
+  "en": "A cache is volatile: entries are evicted under memory pressure, expire on TTL, and vanish entirely on a restart or failover. If your service stores the only copy of something in Redis, a restart loses it. Always keep the database as the source of truth and treat the cache as a rebuildable accelerator — your system must remain correct (just slower) with a completely cold or unavailable cache. That also means handling a cache outage gracefully (fall through to the DB, maybe with a circuit breaker), not crashing when Redis is down.",
+  "ar": "ذاكرة التخبئة متطايرة: المُدخلات تُخرَج تحت ضغط الذاكرة، وتنتهي على TTL، وتختفي كليًّا عند إعادة تشغيل أو تحوّل فشل. إن خزّنت خدمتك النسخة الوحيدة من شيء في Redis، تفقده إعادة تشغيل. أبقِ دائمًا <strong>قاعدة البيانات مصدر الحقيقة</strong> وعامِل ذاكرة التخبئة كمُسرِّع قابل لإعادة البناء — يجب أن يبقى نظامك <em>صحيحًا</em> (أبطأ فقط) بذاكرة تخبئة باردة أو غير متاحة تمامًا. وذلك يعني أيضًا معالجة انقطاع ذاكرة التخبئة برشاقة (مرّ إلى قاعدة البيانات، ربما بـ <a href=\"/cloud/resilience-patterns/\">قاطع دارة</a>)، لا التعطّل حين تكون Redis مُعطَّلة."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "Message queues — invalidating caches via events across services.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — إبطال ذاكرات التخبئة عبر أحداث بين الخدمات."
+ },
+ {
+  "en": "Resilience patterns — surviving a cache/datastore outage.",
+  "ar": "<a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a> — النجاة من انقطاع ذاكرة تخبئة/مخزن بيانات."
+ },
+ {
+  "en": "database/sql & transactions — the source of truth behind the cache.",
+  "ar": "<a href=\"/web/sql-transactions/\">database/sql والمعاملات</a> — مصدر الحقيقة وراء ذاكرة التخبئة."
+ },
+ {
+  "en": "Rate limiting (concurrency) — single-flight’s cousin for bounding load.",
+  "ar": "<a href=\"/concurrency/rate-limiting/\">تحديد المعدّل (التزامن)</a> — قريب single-flight لتقييد الحِمل."
+ },
+ {
+  "en": "Next: building services that stay up when dependencies fail — resilience patterns.",
+  "ar": "التالي: بناء خدمات تبقى قائمة حين تفشل الاعتماديات — <a href=\"/cloud/resilience-patterns/\">أنماط المرونة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the cache-aside (lazy loading) pattern?",
+  "ar": " 1.\n<span>ما نمط cache-aside (التحميل الكسول)؟</span> "
+ },
+ {
+  "en": "On read: check the cache; on a miss, load from the database, store it in the cache, and return it — so the cache fills on demand",
+  "ar": " <span>عند القراءة: افحص ذاكرة التخبئة؛ عند فقدان، حمّل من قاعدة البيانات، خزّنه في ذاكرة التخبئة، وأعِده — فتمتلئ ذاكرة التخبئة عند الطلب</span> "
+ },
+ {
+  "en": "Write everything to the cache and never to the database",
+  "ar": " <span>اكتب كل شيء إلى ذاكرة التخبئة ولا إلى قاعدة البيانات أبدًا</span> "
+ },
+ {
+  "en": "The database writes directly into the cache on every change",
+  "ar": " <span>قاعدة البيانات تكتب مباشرةً في ذاكرة التخبئة عند كل تغيير</span> "
+ },
+ {
+  "en": "Cache the entire database at startup",
+  "ar": " <span>خبّئ قاعدة البيانات كلها عند البدء</span> "
+ },
+ {
+  "en": "Cache-aside: the application checks the cache first; a hit returns immediately, a miss falls through to the database, then the result is written to the cache for next time. The cache fills lazily with what's actually requested. It's the most common pattern because it's simple and the cache only holds hot data — but the app owns the read-through and invalidation logic.",
+  "ar": " <span>cache-aside: التطبيق يفحص ذاكرة التخبئة أولًا؛ الإصابة تعيد فورًا، والفقدان يمرّ إلى قاعدة البيانات، ثم تُكتَب النتيجة في ذاكرة التخبئة للمرّة القادمة. ذاكرة التخبئة تمتلئ كسولًا بما يُطلَب فعلًا. إنه الأشيع لأنه بسيط وذاكرة التخبئة تحمل بيانات ساخنة فقط — لكن التطبيق يملك منطق القراءة-المارّة والإبطال.</span> "
+ },
+ {
+  "en": "2.Why must cache entries have a TTL (time to live)?",
+  "ar": " 2.\n<span>لماذا يجب أن يكون لمُدخلات ذاكرة التخبئة TTL (مدّة بقاء)؟</span> "
+ },
+ {
+  "en": "To bound staleness and reclaim memory — entries expire so the cache eventually reflects changes and doesn't grow forever with cold data",
+  "ar": " <span>لتقييد التقادم واستعادة الذاكرة — المُدخلات تنتهي فتعكس ذاكرة التخبئة التغييرات في النهاية ولا تنمو إلى الأبد ببيانات باردة</span> "
+ },
+ {
+  "en": "TTLs make reads slower",
+  "ar": " <span>الـ TTLs تجعل القراءات أبطأ</span> "
+ },
+ {
+  "en": "Redis can't store data without a TTL",
+  "ar": " <span>Redis لا تستطيع تخزين بيانات بلا TTL</span> "
+ },
+ {
+  "en": "To encrypt the entries",
+  "ar": " <span>لتعمية المُدخلات</span> "
+ },
+ {
+  "en": "A TTL caps how stale a cached value can get (after expiry it's reloaded fresh) and lets the cache evict old/cold entries so memory stays bounded. Choose it by how much staleness the data tolerates: seconds for fast-changing data, hours for near-static. TTL is your safety net even when explicit invalidation misses a case.",
+  "ar": " <span>الـ TTL يحدّ كم تتقادم قيمة مُخبَّأة (بعد الانتهاء تُعاد تحميلًا طازجًا) ويتيح لذاكرة التخبئة إخراج المُدخلات القديمة/الباردة فتبقى الذاكرة مقيَّدة. اختَره بقدر ما تتحمّل البيانات من تقادم: ثوانٍ للبيانات سريعة التغيّر، ساعات لشبه الثابتة. والـ TTL شبكة أمانك حتى حين يُفوِّت الإبطال الصريح حالة.</span> "
+ },
+ {
+  "en": "3.What is a cache stampede (thundering herd) and how do you prevent it?",
+  "ar": " 3.\n<span>ما اندفاع ذاكرة التخبئة (القطيع الهائج) وكيف تمنعه؟</span> "
+ },
+ {
+  "en": "A popular key expires and many concurrent requests all miss and hit the database at once; prevent it with single-flight (one loader, others wait) or early/jittered refresh",
+  "ar": " <span>مفتاح شائع ينتهي فتفقد طلبات متزامنة كثيرة وتضرب قاعدة البيانات دفعةً واحدة؛ امنعه بـ single-flight (مُحمِّل واحد، الباقي ينتظر) أو تحديث مبكر/مُهتزّ</span> "
+ },
+ {
+  "en": "Too many keys in the cache",
+  "ar": " <span>مفاتيح كثيرة جدًّا في ذاكرة التخبئة</span> "
+ },
+ {
+  "en": "The cache server crashing",
+  "ar": " <span>تعطّل خادم ذاكرة التخبئة</span> "
+ },
+ {
+  "en": "Writing to the cache too fast",
+  "ar": " <span>الكتابة إلى ذاكرة التخبئة بسرعة كبيرة</span> "
+ },
+ {
+  "en": "When a hot key expires, every concurrent request misses simultaneously and stampedes the database — a load spike that can take it down right when the cached item is most popular. Fixes: single-flight (coalesce concurrent misses so only ONE request loads and the rest wait for its result), add jitter to TTLs so keys don't expire together, or refresh proactively before expiry.",
+  "ar": " <span>حين ينتهي مفتاح ساخن، كل طلب متزامن يفقد بالتزامن ويندفع نحو قاعدة البيانات — قفزة حِمل قد تُسقِطها بالضبط حين يكون العنصر المُخبَّأ أشيع. الإصلاحات: single-flight (دمج الفقدانات المتزامنة فيحمّل طلب واحد فقط وينتظر الباقي نتيجته)، أضِف اهتزازًا لـ TTLs كي لا تنتهي المفاتيح معًا، أو حدّث استباقيًّا قبل الانتهاء.</span> "
+ },
+ {
+  "en": "4.On a write, how do you keep the cache from serving stale data?",
+  "ar": " 4.\n<span>عند الكتابة، كيف تمنع ذاكرة التخبئة من خدمة بيانات قديمة؟</span> "
+ },
+ {
+  "en": "Invalidate (delete) or update the cache entry when the underlying data changes — commonly write to the DB then delete the cache key",
+  "ar": " <span>أبطِل (احذف) أو حدّث مُدخَل ذاكرة التخبئة حين تتغيّر البيانات الكامنة — شائعًا اكتب لقاعدة البيانات ثم احذف مفتاح ذاكرة التخبئة</span> "
+ },
+ {
+  "en": "Never write to the database",
+  "ar": " <span>لا تكتب لقاعدة البيانات أبدًا</span> "
+ },
+ {
+  "en": "Let the TTL handle it and ignore writes",
+  "ar": " <span>دع الـ TTL يتولّاه وتجاهل الكتابات</span> "
+ },
+ {
+  "en": "Cache writes are impossible",
+  "ar": " <span>كتابات ذاكرة التخبئة مستحيلة</span> "
+ },
+ {
+  "en": "With cache-aside, a write must invalidate the cached copy or the next read serves stale data until the TTL expires. The common approach is write-DB-then-delete-key (so the next read repopulates from fresh data); updating the key in place risks races. There's no perfect, race-free invalidation — which is why a TTL backstop matters and why you cache data that tolerates brief staleness.",
+  "ar": " <span>مع cache-aside، الكتابة يجب أن تُبطِل النسخة المُخبَّأة وإلا خدمت القراءة التالية بيانات قديمة حتى ينتهي الـ TTL. والنهج الشائع اكتب-قاعدة-البيانات-ثم-احذف-المفتاح (فتعيد القراءة التالية الملء من بيانات طازجة)؛ وتحديث المفتاح في مكانه يخاطر بسباقات. لا يوجد إبطال مثاليّ خالٍ من السباق — ولهذا يهمّ سند الـ TTL ولماذا تخبّئ بيانات تتحمّل تقادمًا وجيزًا.</span> "
+ },
+ {
+  "en": "5.What happens if your service treats the cache as the source of truth?",
+  "ar": " 5.\n<span>ماذا يحدث إن عاملت خدمتك ذاكرة التخبئة كمصدر الحقيقة؟</span> "
+ },
+ {
+  "en": "Data loss/inconsistency — caches are volatile (evicted, expired, or wiped on restart), so the database must remain the source of truth and the cache a disposable accelerator",
+  "ar": " <span>فقدان/عدم اتّساق بيانات — ذاكرات التخبئة متطايرة (تُخرَج، تنتهي، أو تُمسَح عند إعادة التشغيل)، فيجب أن تبقى قاعدة البيانات مصدر الحقيقة وذاكرة التخبئة مُسرِّعًا قابلًا للتخلّص</span> "
+ },
+ {
+  "en": "It becomes faster and safer",
+  "ar": " <span>تصبح أسرع وأأمن</span> "
+ },
+ {
+  "en": "Nothing; caches are durable",
+  "ar": " <span>لا شيء؛ ذاكرات التخبئة دائمة</span> "
+ },
+ {
+  "en": "The database becomes unnecessary",
+  "ar": " <span>قاعدة البيانات تصبح غير ضرورية</span> "
+ },
+ {
+  "en": "A cache is volatile by design: entries are evicted under memory pressure, expire on TTL, and vanish on a restart or failover. If it holds the only copy of data, you lose it. The cache is a disposable accelerator in front of the durable database; your system must work correctly (just slower) if the cache is completely empty or down.",
+  "ar": " <span>ذاكرة التخبئة متطايرة بالتصميم: المُدخلات تُخرَج تحت ضغط الذاكرة، وتنتهي على TTL، وتختفي عند إعادة تشغيل أو تحوّل فشل. إن حملت النسخة الوحيدة من البيانات، تفقدها. ذاكرة التخبئة مُسرِّع قابل للتخلّص أمام قاعدة البيانات الدائمة؛ ويجب أن يعمل نظامك صحيحًا (أبطأ فقط) إن كانت ذاكرة التخبئة فارغةً تمامًا أو مُعطَّلة.</span> "
+ }
 ]

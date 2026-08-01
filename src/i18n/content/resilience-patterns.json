@@ -1,57 +1,222 @@
 [
-  "<span>⚡ تشبيه</span>",
-  "أنماط المرونة هي السلامة الكهربائية في بيتك. <strong>المهلة</strong> هي عدم ترك الصنبور يجري إلى الأبد. و<strong>إعادات المحاولة بتراجع</strong> هي قلب مفتاح قاطع — لكن مع انتظار، وعدم قلبه تشغيلًا وإطفاءً بعنف. و<strong>قاطع الدارة</strong> هو ذلك بالضبط: حين يظل دارة تتعطّل، يقطع ويبقى مُطفأً كي لا يحرق العطل البيت، ثم يدعك تختبره لاحقًا. و<strong>الحواجز (Bulkheads)</strong> فيوزات منفصلة لكل غرفة، فقصور في المطبخ لا يقتل الأنوار في كل مكان. لا شيء منها يمنع الأعطال — بل يمنع عطلًا واحدًا من أن يصير حريقًا.",
-  "الدفاعات المُطبَّقة",
-  "في نظام موزّع، الاعتماديات <em>ستفشل</em>. والمرونة طبقات دفاعات تُبقي فشلًا واحدًا محتوًى:",
-  "<strong>مهلة</strong> — الأساس: كل استدعاء بعيد يحصل على <a href=\"/concurrency/context/\">موعد context</a> كي لا يربط تعلّق goroutine.",
-  "<strong>إعادة محاولة بتراجع + اهتزاز</strong> — أعِد محاولة الأخطاء <em>العابرة</em> على عمليّات <em>عديمة-التأثّر-بالتكرار</em>، بتأخيرات متنامية عشوائية.",
-  "<strong>قاطع دارة</strong> — بعد إخفاقات متكرّرة، توقّف عن استدعاء اعتمادية ميتة وافشل سريعًا.",
-  "<strong>حاجز (Bulkhead)</strong> — أعطِ كل اعتمادية مجمعها المقيَّد كي لا يُجوّع بطيء واحد الباقي.",
-  "<strong>احتياطيّ (Fallback)</strong> — حين يفشل كل شيء آخر، تدهور برشاقة (قيمة مُخبَّأة، افتراض، رد جزئيّ).",
-  "شاهِده: قاطع دارة",
-  "هذا يعمل هنا — قاطع يفتح بعد 3 إخفاقات متتالية (فاشلًا سريعًا بدل استدعاء اعتمادية ميتة)، ثم نصف-يفتح لاختبار التعافي. المُخرَج حتميّ:",
-  "بعد 3 إخفاقات يفتح القاطع والاستدعاء التالي يعيد <code>ErrOpen</code> <em>دون</em> لمس الاعتمادية الميتة — حاميًا الجانبين. ومحاولة ناجحة في نصف-مفتوح تُغلقه. والقواطع الإنتاجية (مثل <code>sony/gobreaker</code>) تضيف مؤقتات ونِسَب نجاح ومقاييس.",
-  "إعادات محاولة آمنة",
-  "<span>🐹 المهلات أولًا، ثم اطبق طبقات — وأعِد محاولة الآمن فقط</span>",
-  "ضع <strong>المهلات</strong> على كل استدعاء بعيد قبل أي شيء؛ بدونها لا نمط آخر يساعد، لأن النمط الفاشل (الـ goroutines تتكدّس على اعتمادية معلّقة) قاتل أصلًا. ثم أضِف إعادات محاولة — لكن فقط للأخطاء <strong>العابرة</strong> (مهلات، 503) على عمليّات <strong>عديمة-التأثّر-بالتكرار</strong>، بتراجع + اهتزاز وسقف. لُفّ الاعتماديات المتقلّبة في <strong>قاطع دارة</strong> كي تتوقّف عن طرق ميتة، واعزلها بـ <strong>حواجز</strong> (سيمافور/مجمع لكل اعتمادية). و<code>context</code> وchannels وgoroutines في Go تجعل كلها أسطرًا قليلة — الانضباط تطبيقها على كل استدعاء خارجيّ، لا التطبيق.",
-  "<span>⚠️ إعادات المحاولة الساذجة تُضخّم انقطاعًا (عواصف إعادة محاولة)</span>",
-  "إعادات المحاولة أكثر نمط يُرجَّح أن <em>يسبّب</em> الانقطاع الذي يُفترَض أن ينجو منه. حين تبطئ اعتمادية، كل مُستدعٍ يعيد المحاولة فورًا يضاعف الحِمل عليها — طلب واحد يصير 3، عبر آلاف العملاء، والحركة الإضافية تُبقيها مُعطَّلة ('عاصفة إعادة محاولة'). والأسوأ، إعادات المحاولة تتراكم عبر الطبقات: A تعيد B التي تعيد C، فطلب مستخدم واحد يصير عشرات استدعاءات الخلفية. دافِع بتراجع + اهتزاز، وسقف صارم لإعادة المحاولة، وقاطع دارة لإيقاف إعادات المحاولة حين تكون اعتمادية مُعطَّلة بوضوح، ومثاليًّا ميزانيات إعادة محاولة (حُدّ إعادات المحاولة كنسبة من الحركة الكلية). إعادة المحاولة بقوّة أكبر ليست إعادة محاولة أذكى.",
-  "اطّلع أيضًا",
-  "<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — الاستدعاءات التي تحميها هذه الأنماط.",
-  "<a href=\"/cloud/rate-limiting-and-load/\">تحديد المعدّل وإسقاط الحِمل</a> — حماية نفسك من حركة كثيرة جدًّا.",
-  "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — المرونة لسيور عمل متعدّدة الخطوات.",
-  "<a href=\"/concurrency/context/\">context (التزامن)</a> — المهلات والإلغاء تحتها.",
-  "التالي: حماية خدمة من حِمل كثير جدًّا — <a href=\"/cloud/rate-limiting-and-load/\">تحديد المعدّل وإسقاط الحِمل</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا المهلة على كل استدعاء بعيد أكثر أنماط المرونة جوهرية؟</span> ",
-  " <span>بدونها، اعتمادية بطيئة/معلّقة تحجب goroutine المُستدعِي إلى أجل غير مسمّى؛ وتحت الحِمل تتكدّس هذه وتُتالي إلى انقطاع كامل. والموعد يقيّد الانتظار ويحرّر الموارد</span> ",
-  " <span>المهلات تجعل الاستدعاءات أسرع</span> ",
-  " <span>تعمّي الاتصال</span> ",
-  " <span>تُحتاج لقواعد البيانات فقط</span> ",
-  " <span>استدعاء غير مقيَّد جذر الفشل المتتالي: اعتمادية بطيئة واحدة تجعل المُستدعِين ينتظرون، وتتكدّس goroutineاتهم/اتصالاتهم، فيبطئون، ويتكدّس مُستدعوهم، وينتشر الانقطاع للأعلى. وموعد context على كل استدعاء بعيد يقيّد الانتظار، ويحرّر الـ goroutine/الاتصال، ويحوّل تعلّقًا إلى خطأ سريع قابل للمعالجة. وكل نمط آخر يفترض أن المهلات موجودة أصلًا.</span> ",
-  " 2.\n<span>لماذا تضيف تراجعًا أُسّيًّا واهتزازًا لإعادات المحاولة؟</span> ",
-  " <span>التراجع يزيد الانتظار بين المحاولات كي لا تطرق خدمةً متعثّرة؛ والاهتزاز يُعشوِيه كي لا يعيد عملاء كثيرون المحاولة في موجات متزامنة (القطيع الهائج)</span> ",
-  " <span>الاهتزاز يجعل إعادات المحاولة أسرع</span> ",
-  " <span>التراجع للمحاولة الأولى فقط</span> ",
-  " <span>يمنعان الحاجة للمهلات</span> ",
-  " <span>إعادات محاولة فورية ثابتة تطرق اعتمادية متعثّرة أصلًا وقد تُبقيها مُعطَّلة. والتراجع الأُسّيّ (1ث، 2ث، 4ث…) يعطيها مجالًا للتعافي. لكن إن تراجع كل عميل على الجدول نفسه، يعيدون المحاولة في قفزات متزامنة — فأضِف اهتزازًا (عشوِ التأخير) لنشرهم. والتراجع + الاهتزاز + سقف إعادة محاولة هي إعادة المحاولة الآمنة القياسية.</span> ",
-  " 3.\n<span>ماذا ينبغي ألّا تعيد محاولته؟</span> ",
-  " <span>العمليّات عديمة-التأثّر-بالتكرار (ما لم يحرسها مفتاح idempotency) والأخطاء غير العابرة (4xx كـ 400/401/404) — إعادة محاولتها تكرّر آثارًا أو تهدر محاولات على إخفاقات دائمة</span> ",
-  " <span>أي طلب فاشل — أعِد محاولة كل شيء دائمًا</span> ",
-  " <span>الطلبات للقراءة فقط</span> ",
-  " <span>الطلبات التي انتهت مهلتها</span> ",
-  " <span>أعِد محاولة الإخفاقات العابرة فقط (مهلات، 503، إعادات ضبط اتصال) على عمليّات عديمة-التأثّر-بالتكرار. إعادة محاولة 400/401/404 تهدر محاولات فقط — الإدخال خاطئ، لا التوقيت. وإعادة محاولة كتابة عديمة-التأثّر-بالتكرار (دفعة) بلا مفتاح idempotency قد تشحن مرّتين. لذا: صنّف الأخطاء (أعِد محاولة العابرة، افشل سريعًا على الدائمة)، وأعِد محاولة الكتابات عديمة-التأثّر-بالتكرار فقط.</span> ",
-  " 4.\n<span>ماذا يفعل قاطع الدارة؟</span> ",
-  " <span>بعد N إخفاق متتالٍ 'يفتح' ويفشل سريعًا (رافضًا الاستدعاءات دون محاولة) لفترة تهدئة، ثم 'نصف-يفتح' لاختبار التعافي — حاميًا المُستدعِي والاعتمادية الفاشلة معًا</span> ",
-  " <span>يعيد المحاولة إلى الأبد حتى تتعافى الاعتمادية</span> ",
-  " <span>يوازن الحِمل عبر النُسَخ</span> ",
-  " <span>يخبّئ الردود</span> ",
-  " <span>قاطع الدارة يتتبّع الإخفاقات لاعتمادية. مغلق = الاستدعاءات تتدفّق عاديًّا. بعد عتبة إخفاق يقطع إلى مفتوح = الاستدعاءات تفشل سريعًا فورًا (بلا انتظار على خدمة معروفة-الموت، مُعطيًا إياها مجالًا للتعافي). بعد تهدئة يذهب إلى نصف-مفتوح = يدع استدعاء محاولة يمرّ؛ النجاح يُغلقه، والفشل يعيد فتحه. يمنع اعتمادية ميتة من ربط المُستدعِي ويمنع المُستدعِي من ضربها.</span> ",
-  " 5.\n<span>ما نمط الحاجز (bulkhead)؟</span> ",
-  " <span>عزل الموارد (مجمعات اتصال / حدود تزامن منفصلة لكل اعتمادية) كي لا تستهلك اعتمادية فاشلة/بطيئة كل الموارد وتُغرِق الخدمة كلها</span> ",
-  " <span>تعمية الحركة بين الخدمات</span> ",
-  " <span>نوع من موازِنات الحِمل</span> ",
-  " <span>تخزين البيانات في قواعد بيانات متعدّدة</span> ",
-  " <span>مُسمّى تيمّنًا بالحجرات المانعة للماء في سفينة: قسّم الموارد كي لا يُغرِق فيضان في واحدة السفينة. إن تشاركت كل الاعتماديات مجمع goroutine/اتصال واحدًا، يستنزفه بطيء واحد ويُجوّع استدعاءات الاعتماديات الصحيحة أيضًا. أعطِ كل اعتمادية مجمعها/حدّ تزامنها المقيَّد (سيمافور) كي يبقى الفشل محتوًى في ذلك المسار الواحد.</span> "
+ {
+  "en": "⚡ Analogy",
+  "ar": "<span>⚡ تشبيه</span>"
+ },
+ {
+  "en": "Resilience patterns are the electrical safety in your house. A timeout is not leaving the tap running forever. Retries with backoff are flipping a tripped switch — but waiting, and not slamming it on and off. The circuit breaker is exactly that: when a circuit keeps faulting, it trips and stays off so the fault can’t burn the house down, then lets you test it later. Bulkheads are separate fuses per room, so a short in the kitchen doesn’t kill the lights everywhere. None of it prevents faults — it stops one fault from becoming a fire.",
+  "ar": "أنماط المرونة هي السلامة الكهربائية في بيتك. <strong>المهلة</strong> هي عدم ترك الصنبور يجري إلى الأبد. و<strong>إعادات المحاولة بتراجع</strong> هي قلب مفتاح قاطع — لكن مع انتظار، وعدم قلبه تشغيلًا وإطفاءً بعنف. و<strong>قاطع الدارة</strong> هو ذلك بالضبط: حين يظل دارة تتعطّل، يقطع ويبقى مُطفأً كي لا يحرق العطل البيت، ثم يدعك تختبره لاحقًا. و<strong>الحواجز (Bulkheads)</strong> فيوزات منفصلة لكل غرفة، فقصور في المطبخ لا يقتل الأنوار في كل مكان. لا شيء منها يمنع الأعطال — بل يمنع عطلًا واحدًا من أن يصير حريقًا."
+ },
+ {
+  "en": "The layered defenses",
+  "ar": "الدفاعات المُطبَّقة"
+ },
+ {
+  "en": "In a distributed system, dependencies will fail. Resilience is layering defenses so one failure stays contained:",
+  "ar": "في نظام موزّع، الاعتماديات <em>ستفشل</em>. والمرونة طبقات دفاعات تُبقي فشلًا واحدًا محتوًى:"
+ },
+ {
+  "en": "Timeout — the foundation: every remote call gets a context deadline so a hang can’t tie up a goroutine.",
+  "ar": "<strong>مهلة</strong> — الأساس: كل استدعاء بعيد يحصل على <a href=\"/concurrency/context/\">موعد context</a> كي لا يربط تعلّق goroutine."
+ },
+ {
+  "en": "Retry with backoff + jitter — retry transient errors on idempotent ops, with growing, randomized delays.",
+  "ar": "<strong>إعادة محاولة بتراجع + اهتزاز</strong> — أعِد محاولة الأخطاء <em>العابرة</em> على عمليّات <em>عديمة-التأثّر-بالتكرار</em>، بتأخيرات متنامية عشوائية."
+ },
+ {
+  "en": "Circuit breaker — after repeated failures, stop calling a dead dependency and fail fast.",
+  "ar": "<strong>قاطع دارة</strong> — بعد إخفاقات متكرّرة، توقّف عن استدعاء اعتمادية ميتة وافشل سريعًا."
+ },
+ {
+  "en": "Bulkhead — give each dependency its own bounded pool so one slow one can’t starve the rest.",
+  "ar": "<strong>حاجز (Bulkhead)</strong> — أعطِ كل اعتمادية مجمعها المقيَّد كي لا يُجوّع بطيء واحد الباقي."
+ },
+ {
+  "en": "Fallback — when all else fails, degrade gracefully (cached value, default, partial response).",
+  "ar": "<strong>احتياطيّ (Fallback)</strong> — حين يفشل كل شيء آخر، تدهور برشاقة (قيمة مُخبَّأة، افتراض، رد جزئيّ)."
+ },
+ {
+  "en": "See it: a circuit breaker",
+  "ar": "شاهِده: قاطع دارة"
+ },
+ {
+  "en": "This runs here — a breaker that opens after 3 consecutive failures (failing fast instead of calling a dead dependency), then half-opens to test recovery. Output is deterministic:",
+  "ar": "هذا يعمل هنا — قاطع يفتح بعد 3 إخفاقات متتالية (فاشلًا سريعًا بدل استدعاء اعتمادية ميتة)، ثم نصف-يفتح لاختبار التعافي. المُخرَج حتميّ:"
+ },
+ {
+  "en": "After 3 failures the breaker opens and the next call returns ErrOpen without touching the dead dependency — protecting both sides. A successful trial in half-open closes it. Production breakers (e.g. sony/gobreaker) add timers, success ratios, and metrics.",
+  "ar": "بعد 3 إخفاقات يفتح القاطع والاستدعاء التالي يعيد <code>ErrOpen</code> <em>دون</em> لمس الاعتمادية الميتة — حاميًا الجانبين. ومحاولة ناجحة في نصف-مفتوح تُغلقه. والقواطع الإنتاجية (مثل <code>sony/gobreaker</code>) تضيف مؤقتات ونِسَب نجاح ومقاييس."
+ },
+ {
+  "en": "Safe retries",
+  "ar": "إعادات محاولة آمنة"
+ },
+ {
+  "en": "🐹 Timeouts first, then layer up — and retry only what's safe",
+  "ar": "<span>🐹 المهلات أولًا، ثم اطبق طبقات — وأعِد محاولة الآمن فقط</span>"
+ },
+ {
+  "en": "Get timeouts on every remote call before anything else; without them no other pattern helps, because the failure mode (goroutines piling up on a hung dependency) is already fatal. Then add retries — but only for transient errors (timeouts, 503s) on idempotent operations, with backoff + jitter and a cap. Wrap flaky dependencies in a circuit breaker so you stop hammering a dead one, and isolate them with bulkheads (a per-dependency semaphore / pool). Go’s context, channels, and goroutines make all of these a few lines — the discipline is applying them to every external call, not the implementation.",
+  "ar": "ضع <strong>المهلات</strong> على كل استدعاء بعيد قبل أي شيء؛ بدونها لا نمط آخر يساعد، لأن النمط الفاشل (الـ goroutines تتكدّس على اعتمادية معلّقة) قاتل أصلًا. ثم أضِف إعادات محاولة — لكن فقط للأخطاء <strong>العابرة</strong> (مهلات، 503) على عمليّات <strong>عديمة-التأثّر-بالتكرار</strong>، بتراجع + اهتزاز وسقف. لُفّ الاعتماديات المتقلّبة في <strong>قاطع دارة</strong> كي تتوقّف عن طرق ميتة، واعزلها بـ <strong>حواجز</strong> (سيمافور/مجمع لكل اعتمادية). و<code>context</code> وchannels وgoroutines في Go تجعل كلها أسطرًا قليلة — الانضباط تطبيقها على كل استدعاء خارجيّ، لا التطبيق."
+ },
+ {
+  "en": "⚠️ Naive retries amplify an outage (retry storms)",
+  "ar": "<span>⚠️ إعادات المحاولة الساذجة تُضخّم انقطاعًا (عواصف إعادة محاولة)</span>"
+ },
+ {
+  "en": "Retries are the pattern most likely to cause the outage they’re meant to survive. When a dependency slows down, every caller retrying immediately multiplies the load on it — 1 request becomes 3, across thousands of clients, and the extra traffic keeps it down (a ‘retry storm’). Worse, retries stack across layers: A retries B which retries C, so one user request becomes dozens of backend calls. Defend with backoff + jitter, a strict retry cap, a circuit breaker to halt retries when a dependency is clearly down, and ideally retry budgets (cap retries as a fraction of total traffic). Retrying harder is not retrying smarter.",
+  "ar": "إعادات المحاولة أكثر نمط يُرجَّح أن <em>يسبّب</em> الانقطاع الذي يُفترَض أن ينجو منه. حين تبطئ اعتمادية، كل مُستدعٍ يعيد المحاولة فورًا يضاعف الحِمل عليها — طلب واحد يصير 3، عبر آلاف العملاء، والحركة الإضافية تُبقيها مُعطَّلة ('عاصفة إعادة محاولة'). والأسوأ، إعادات المحاولة تتراكم عبر الطبقات: A تعيد B التي تعيد C، فطلب مستخدم واحد يصير عشرات استدعاءات الخلفية. دافِع بتراجع + اهتزاز، وسقف صارم لإعادة المحاولة، وقاطع دارة لإيقاف إعادات المحاولة حين تكون اعتمادية مُعطَّلة بوضوح، ومثاليًّا ميزانيات إعادة محاولة (حُدّ إعادات المحاولة كنسبة من الحركة الكلية). إعادة المحاولة بقوّة أكبر ليست إعادة محاولة أذكى."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "gRPC & service comms — the calls these patterns protect.",
+  "ar": "<a href=\"/cloud/grpc-and-service-comms/\">gRPC وتواصل الخدمات</a> — الاستدعاءات التي تحميها هذه الأنماط."
+ },
+ {
+  "en": "Rate limiting & load shedding — protecting yourself from too much traffic.",
+  "ar": "<a href=\"/cloud/rate-limiting-and-load/\">تحديد المعدّل وإسقاط الحِمل</a> — حماية نفسك من حركة كثيرة جدًّا."
+ },
+ {
+  "en": "Distributed transactions — resilience for multi-step workflows.",
+  "ar": "<a href=\"/cloud/distributed-transactions/\">المعاملات الموزّعة</a> — المرونة لسيور عمل متعدّدة الخطوات."
+ },
+ {
+  "en": "context (concurrency) — the timeouts and cancellation underneath.",
+  "ar": "<a href=\"/concurrency/context/\">context (التزامن)</a> — المهلات والإلغاء تحتها."
+ },
+ {
+  "en": "Next: protecting a service from too much load — rate limiting & load shedding.",
+  "ar": "التالي: حماية خدمة من حِمل كثير جدًّا — <a href=\"/cloud/rate-limiting-and-load/\">تحديد المعدّل وإسقاط الحِمل</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why is a timeout on every remote call the most fundamental resilience pattern?",
+  "ar": " 1.\n<span>لماذا المهلة على كل استدعاء بعيد أكثر أنماط المرونة جوهرية؟</span> "
+ },
+ {
+  "en": "Without one, a slow/hung dependency blocks the caller's goroutine indefinitely; under load these pile up and cascade into a full outage. A deadline bounds the wait and frees resources",
+  "ar": " <span>بدونها، اعتمادية بطيئة/معلّقة تحجب goroutine المُستدعِي إلى أجل غير مسمّى؛ وتحت الحِمل تتكدّس هذه وتُتالي إلى انقطاع كامل. والموعد يقيّد الانتظار ويحرّر الموارد</span> "
+ },
+ {
+  "en": "Timeouts make calls faster",
+  "ar": " <span>المهلات تجعل الاستدعاءات أسرع</span> "
+ },
+ {
+  "en": "They encrypt the connection",
+  "ar": " <span>تعمّي الاتصال</span> "
+ },
+ {
+  "en": "They are only needed for databases",
+  "ar": " <span>تُحتاج لقواعد البيانات فقط</span> "
+ },
+ {
+  "en": "An unbounded call is the root of cascading failure: one slow dependency causes callers to wait, their goroutines/connections pile up, they slow down, their callers pile up, and the outage propagates upstream. A context deadline on every remote call caps the wait, releases the goroutine/connection, and turns a hang into a fast, handleable error. Every other pattern assumes timeouts are already in place.",
+  "ar": " <span>استدعاء غير مقيَّد جذر الفشل المتتالي: اعتمادية بطيئة واحدة تجعل المُستدعِين ينتظرون، وتتكدّس لديهم الـ goroutines والاتصالات، فيبطئون، ويتكدّس مُستدعوهم، وينتشر الانقطاع للأعلى. وموعد context على كل استدعاء بعيد يقيّد الانتظار، ويحرّر الـ goroutine/الاتصال، ويحوّل تعلّقًا إلى خطأ سريع قابل للمعالجة. وكل نمط آخر يفترض أن المهلات موجودة أصلًا.</span> "
+ },
+ {
+  "en": "2.Why add exponential backoff AND jitter to retries?",
+  "ar": " 2.\n<span>لماذا تضيف تراجعًا أُسّيًّا واهتزازًا لإعادات المحاولة؟</span> "
+ },
+ {
+  "en": "Backoff increases the wait between attempts so you don't hammer a struggling service; jitter randomizes it so many clients don't retry in synchronized waves (the thundering herd)",
+  "ar": " <span>التراجع يزيد الانتظار بين المحاولات كي لا تطرق خدمةً متعثّرة؛ والاهتزاز يُعشوِيه كي لا يعيد عملاء كثيرون المحاولة في موجات متزامنة (القطيع الهائج)</span> "
+ },
+ {
+  "en": "Jitter makes retries faster",
+  "ar": " <span>الاهتزاز يجعل إعادات المحاولة أسرع</span> "
+ },
+ {
+  "en": "Backoff is only for the first retry",
+  "ar": " <span>التراجع للمحاولة الأولى فقط</span> "
+ },
+ {
+  "en": "They prevent the need for timeouts",
+  "ar": " <span>يمنعان الحاجة للمهلات</span> "
+ },
+ {
+  "en": "Immediate, fixed retries hammer an already-struggling dependency and can keep it down. Exponential backoff (1s, 2s, 4s…) gives it room to recover. But if every client backs off on the same schedule, they retry in synchronized spikes — so add jitter (randomize the delay) to spread them out. Backoff + jitter + a retry cap is the standard safe retry.",
+  "ar": " <span>إعادات محاولة فورية ثابتة تطرق اعتمادية متعثّرة أصلًا وقد تُبقيها مُعطَّلة. والتراجع الأُسّيّ (1ث، 2ث، 4ث…) يعطيها مجالًا للتعافي. لكن إن تراجع كل عميل على الجدول نفسه، يعيدون المحاولة في قفزات متزامنة — فأضِف اهتزازًا (عشوِ التأخير) لنشرهم. والتراجع + الاهتزاز + سقف إعادة محاولة هي إعادة المحاولة الآمنة القياسية.</span> "
+ },
+ {
+  "en": "3.What should you NOT retry?",
+  "ar": " 3.\n<span>ماذا ينبغي ألّا تعيد محاولته؟</span> "
+ },
+ {
+  "en": "Non-idempotent operations (unless guarded by an idempotency key) and non-transient errors (4xx like 400/401/404) — retrying those duplicates effects or wastes attempts on permanent failures",
+  "ar": " <span>العمليّات عديمة-التأثّر-بالتكرار (ما لم يحرسها مفتاح idempotency) والأخطاء غير العابرة (4xx كـ 400/401/404) — إعادة محاولتها تكرّر آثارًا أو تهدر محاولات على إخفاقات دائمة</span> "
+ },
+ {
+  "en": "Any failed request — always retry everything",
+  "ar": " <span>أي طلب فاشل — أعِد محاولة كل شيء دائمًا</span> "
+ },
+ {
+  "en": "Read-only requests",
+  "ar": " <span>الطلبات للقراءة فقط</span> "
+ },
+ {
+  "en": "Requests that timed out",
+  "ar": " <span>الطلبات التي انتهت مهلتها</span> "
+ },
+ {
+  "en": "Retry only transient failures (timeouts, 503s, connection resets) on idempotent operations. Retrying a 400/401/404 just wastes attempts — the input is wrong, not the timing. Retrying a non-idempotent write (a payment) without an idempotency key can charge twice. So: classify errors (retry transient, fail fast on permanent), and only retry writes that are idempotent.",
+  "ar": " <span>أعِد محاولة الإخفاقات العابرة فقط (مهلات، 503، إعادات ضبط اتصال) على عمليّات عديمة-التأثّر-بالتكرار. إعادة محاولة 400/401/404 تهدر محاولات فقط — الإدخال خاطئ، لا التوقيت. وإعادة محاولة كتابة عديمة-التأثّر-بالتكرار (دفعة) بلا مفتاح idempotency قد تشحن مرّتين. لذا: صنّف الأخطاء (أعِد محاولة العابرة، افشل سريعًا على الدائمة)، وأعِد محاولة الكتابات عديمة-التأثّر-بالتكرار فقط.</span> "
+ },
+ {
+  "en": "4.What does a circuit breaker do?",
+  "ar": " 4.\n<span>ماذا يفعل قاطع الدارة؟</span> "
+ },
+ {
+  "en": "After N consecutive failures it 'opens' and fails fast (rejecting calls without trying) for a cooldown, then 'half-opens' to test recovery — protecting both the caller and the failing dependency",
+  "ar": " <span>بعد N إخفاق متتالٍ 'يفتح' ويفشل سريعًا (رافضًا الاستدعاءات دون محاولة) لفترة تهدئة، ثم 'نصف-يفتح' لاختبار التعافي — حاميًا المُستدعِي والاعتمادية الفاشلة معًا</span> "
+ },
+ {
+  "en": "It retries forever until the dependency recovers",
+  "ar": " <span>يعيد المحاولة إلى الأبد حتى تتعافى الاعتمادية</span> "
+ },
+ {
+  "en": "It load-balances across replicas",
+  "ar": " <span>يوازن الحِمل عبر النُسَخ</span> "
+ },
+ {
+  "en": "It caches responses",
+  "ar": " <span>يخبّئ الردود</span> "
+ },
+ {
+  "en": "A circuit breaker tracks failures to a dependency. Closed = calls flow normally. After a failure threshold it trips Open = calls fail fast immediately (no waiting on a known-dead service, giving it room to recover). After a cooldown it goes Half-Open = lets a trial call through; success closes it, failure re-opens it. It stops a dead dependency from tying up the caller and stops the caller from pummeling it.",
+  "ar": " <span>قاطع الدارة يتتبّع الإخفاقات لاعتمادية. مغلق = الاستدعاءات تتدفّق عاديًّا. بعد عتبة إخفاق يقطع إلى مفتوح = الاستدعاءات تفشل سريعًا فورًا (بلا انتظار على خدمة معروفة-الموت، مُعطيًا إياها مجالًا للتعافي). بعد تهدئة يذهب إلى نصف-مفتوح = يدع استدعاء محاولة يمرّ؛ النجاح يُغلقه، والفشل يعيد فتحه. يمنع اعتمادية ميتة من ربط المُستدعِي ويمنع المُستدعِي من ضربها.</span> "
+ },
+ {
+  "en": "5.What is the bulkhead pattern?",
+  "ar": " 5.\n<span>ما نمط الحاجز (bulkhead)؟</span> "
+ },
+ {
+  "en": "Isolating resources (separate connection pools / concurrency limits per dependency) so one failing/slow dependency can't consume all resources and sink the whole service",
+  "ar": " <span>عزل الموارد (مجمعات اتصال / حدود تزامن منفصلة لكل اعتمادية) كي لا تستهلك اعتمادية فاشلة/بطيئة كل الموارد وتُغرِق الخدمة كلها</span> "
+ },
+ {
+  "en": "Encrypting traffic between services",
+  "ar": " <span>تعمية الحركة بين الخدمات</span> "
+ },
+ {
+  "en": "A type of load balancer",
+  "ar": " <span>نوع من موازِنات الحِمل</span> "
+ },
+ {
+  "en": "Storing data in multiple databases",
+  "ar": " <span>تخزين البيانات في قواعد بيانات متعدّدة</span> "
+ },
+ {
+  "en": "Named after a ship's watertight compartments: partition resources so a flood in one doesn't sink the ship. If all dependencies share one goroutine/connection pool, a slow one exhausts it and starves calls to healthy dependencies too. Give each dependency its own bounded pool / concurrency limit (a semaphore) so a failure stays contained to that one path.",
+  "ar": " <span>مُسمّى تيمّنًا بالحجرات المانعة للماء في سفينة: قسّم الموارد كي لا يُغرِق فيضان في واحدة السفينة. إن تشاركت كل الاعتماديات مجمع goroutine/اتصال واحدًا، يستنزفه بطيء واحد ويُجوّع استدعاءات الاعتماديات الصحيحة أيضًا. أعطِ كل اعتمادية مجمعها/حدّ تزامنها المقيَّد (سيمافور) كي يبقى الفشل محتوًى في ذلك المسار الواحد.</span> "
+ }
 ]

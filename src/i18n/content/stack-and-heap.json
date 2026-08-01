@@ -1,65 +1,254 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخيّل <strong>الـ stack</strong> كومةً من الملاحظات اللاصقة على مكتبك: تضيف ملاحظة لكل مهمّة تبدؤها، تخربش عليها، وتمزّقها لحظة انتهاء المهمّة — فوريّ، منظّم، بلا طاقم تنظيف. أما <strong>الـ heap</strong> فمستودع مشترك: أي شيء يجب أن يعيش أطول من المهمّة التي أنشأته يُرفّ هناك، وعامل نظافة (جامع المهملات) يجوب الممرّات دوريًا رامِيًا ما لم يعد أحد يشير إليه. ذاكرة الـ stack تُستردّ مجّانًا عند العودة؛ وذاكرة الـ heap يجب أن تُوجَد وتُستردّ لاحقًا.",
-  "مكانان يمكن أن تحيا فيهما القيمة",
-  "كل قيمة ينشئها برنامجك تحيا في إحدى منطقتين:",
-  "<strong>الـ stack</strong> — منطقة متّصلة لكل goroutine تنمو وتتقلّص مع استدعاءات الدوال. كل استدعاء يدفع <strong>إطارًا (frame)</strong> (معاملاته ومحلّياته)؛ والعودة تنبثقه. والتخصيص مجرّد دفعة مؤشّر واحدة؛ والتحرير تلقائيّ.",
-  "<strong>الـ heap</strong> — منطقة على مستوى العملية للقيم التي يجب أن <strong>تعيش أطول</strong> من الدالة التي أنشأتها. التخصيص يمرّ عبر <a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a>، والاسترداد مهمّة <a href=\"/internals/garbage-collector/\">جامع المهملات</a>.",
-  "الحقيقة الجوهرية في Go: <strong>أنت لا تختار.</strong> لا يوجد <code>malloc</code>، ولا كلمة مفتاحية <code>stack</code>/<code>heap</code>. المُصرِّف يقرّر أثناء <a href=\"/internals/escape-analysis/\">escape analysis</a>، و<code>new(T)</code> أو <code>&amp;x</code> <em>لا</em> يفرض الـ heap.",
-  "الـ stack: إطار لكل استدعاء",
-  "حين تستدعي goroutine دالةً، يدفع الـ runtime إطارًا يحمل محلّيات ذلك الاستدعاء ومعاملاته. وحين تعود الدالة، يُنبثَق الإطار — فيختفي كل محلّيّ فيه دفعةً واحدة، مجّانًا. لا مسك دفاتر، ولا تدخّل من الـ GC.",
-  "هذا البرنامج يُظهر الانضباط: كلما اتّجهت أعمق في الاستدعاء تراكمت إطارات أكثر، وتنفكّ بالترتيب العكسيّ تمامًا.",
-  "الـ stacks تنمو — ولذلك الـ goroutines رخيصة",
-  "خيط نظام التشغيل يحجز stack كبيرًا (غالبًا ~1 ميغابايت) عند إنشائه. أما الـ goroutine فتبدأ بـ <strong>stack صغير ~2 كيلوبايت</strong> وتنمو عند الطلب. وحين يكون استدعاءٌ ما سيفيض الـ stack الحاليّ، يقوم الـ runtime بـ:",
-  "تخصيص مقطع stack أكبر،",
-  "<strong>نسخ</strong> الإطارات الموجودة إليه،",
-  "إعادة كتابة كل مؤشّر كان يشير إلى الـ stack القديم،",
-  "والمتابعة كأن شيئًا لم يحدث.",
-  "لأن الـ stacks صغيرة عند الولادة، يمكنك إطلاق مئات الآلاف من الـ goroutines؛ ولأنها تنمو، يظلّ التعاود العميق يعمل. (النمو ليس مجّانيًا — النسخ هو O(حجم الـ stack) — لكنه نادر ومُستهلَك.) والآليّة نفسها تقلّص الـ stacks التي صارت كبيرة جدًا، مُعيدةً الذاكرة إلى الـ runtime.",
-  "<span>🐹 'إرجاع مؤشّر إلى محلّيّ' آمن في Go — وذلك escape analysis في العمل</span>",
-  "في C، <code>return &amp;local;</code> عطب كلاسيكيّ: يختفي الإطار ويتدلّى المؤشّر. أما في Go فهو اصطلاحيّ وآمن — <code>return &amp;T{}</code> في كل مكان. والسبب أن المُصرِّف <em>يلاحظ</em> أن العنوان يهرب من الدالة فيخصّص القيمة بهدوء على الـ <strong>heap</strong> بدل الـ stack. تحصل على صياغة شبيهة بـ C مع أمان جمع المهملات. والثمن تخصيص heap ربما لم تقصده — وهو بالضبط ما يتيح لك <a href=\"/internals/escape-analysis/\">escape analysis</a> رؤيته وتجنّبه.",
-  "مراقبة حركة الـ heap",
-  "لا يمكنك رصد قرار stack مقابل heap منفردًا مباشرةً في زمن التشغيل، لكن <em>يمكنك</em> مراقبة نموّ الـ heap كلما تراكمت التخصيصات الهاربة. و<code>runtime.ReadMemStats</code> يبلّغ عن نشاط الـ heap التراكميّ:",
-  "إرجاع <code>*Point</code> يجبر كل <code>Point</code> على الـ heap، فيرتفع <code>Mallocs</code> بنحو 1000. ابنِ الـ slice كـ <code>[]Point</code> من القيم بدلًا من ذلك فتختفي معظم تلك الحركة على الـ heap — وهي الرافعة التي يشدّها كل دليل أداء في Go.",
-  "مرجع",
-  "<span>⚠️ ‏new() و&amp; لا يعنيان 'heap'؛ والـ heap ليس دائمًا أبطأ بالنسبة لك</span>",
-  "خرافتان يجب إسقاطهما. أولًا، <strong><code>new(T)</code> و<code>&amp;T{}</code> لا يفرضان تخصيص heap</strong> — إن لم تهرب النتيجة فهي تحيا سعيدةً على الـ stack. والكلمة المفتاحية التي تخصّص على الـ heap هي… لا شيء؛ escape analysis وحده يقرّر. ثانيًا، <strong>لا تُفرِط في التحسين بالغريزة.</strong> تخصيص الـ heap رخيص بمفرده؛ والكلفة تظهر كـ <em>ضغط GC</em> حين تُجري الملايين منها. حلّل بـ <a href=\"/stdlib/profiling-pprof/\">pprof</a> واقرأ <code>-gcflags=-m</code> قبل إعادة هيكلة الكود لتفادي الهروب — فضبط التحرير المبكر يؤذي القابلية للقراءة بلا مكسب قابل للقياس.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/escape-analysis/\">escape analysis</a> — مرور المُصرِّف الذي يحسم قرار stack مقابل heap.",
-  "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ما يخدم فعليًا تخصيص الـ heap.",
-  "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — كيف تُستردّ ذاكرة الـ heap.",
-  "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والـ stacks وescape analysis (التزامن)</a> — القصّة نفسها من زاوية كلفة الـ goroutine.",
-  "التالي: كيف يقرّر المُصرِّف فعلًا ما يهرب — <a href=\"/internals/escape-analysis/\">escape analysis</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>في Go، من يقرّر أتذهب القيمة إلى الـ stack أم الـ heap؟</span> ",
-  " <span>المُصرِّف، عبر escape analysis — لا توجد كلمة مفتاحية stack/heap</span> ",
-  " <span>أنت، بـ new() للـ heap وvar للـ stack</span> ",
-  " <span>جامع المهملات في زمن التشغيل</span> ",
-  " <span>نظام التشغيل</span> ",
-  "<span>لا يوجد في Go ‏malloc/free ولا تعليقات stack/heap. المُصرِّف يُجري escape analysis في وقت البناء: إن أمكن إثبات أن القيمة لا تعيش أطول من دالتها فهي على الـ stack؛ وإلا تهرب إلى الـ heap. و&amp; وnew() لا يفرضان الـ heap — فـ &amp;x قد تبقى على الـ stack إن لم تهرب.</span>",
-  " 2.\n<span>ما الفرق الجوهريّ في الكلفة بين تخصيص الـ stack والـ heap؟</span> ",
-  " <span>تخصيص الـ stack دفعة مؤشّر ويتحرّر تلقائيًا عند العودة؛ وتخصيص الـ heap يكلّف عمل المُخصِّص ويجب أن يستردّه الـ GC</span> ",
-  " <span>الـ heap دائمًا أسرع لأنه أكبر</span> ",
-  " <span>ذاكرة الـ stack يستردّها الـ GC، وذاكرة الـ heap لا</span> ",
-  " <span>لا فرق في الأداء</span> ",
-  "<span>تخصيص الـ stack مجرّد تحريك لمؤشّر الـ stack، ويتحرّر الإطار كله فورًا عند عودة الدالة. أما تخصيص الـ heap فيُشرِك المُخصِّص ثم علامة/كنس الـ GC لاحقًا. ولذلك تقليل الهروب (تخصيصات heap أقلّ) تحسينٌ شائع في Go.</span>",
-  " 3.\n<span>ماذا يحدث حين ينفد فضاء stack الـ goroutine؟</span> ",
-  " <span>يخصّص الـ runtime ‏stack أكبر، وينسخ القديم إليه، ويصحّح المؤشّرات — فالـ stacks قابلة للنمو</span> ",
-  " <span>ينهار البرنامج فورًا بـ stack overflow</span> ",
-  " <span>ينمّي نظام التشغيل ‏stack الخيط</span> ",
-  " <span>لا شيء — ‏stacks Go ثابتة بحجم 1 ميغابايت</span> ",
-  "<span>تبدأ الـ goroutines بـ stack متّصل صغير (~2 كيلوبايت). وحين يفيضه استدعاء دالة، يخصّص الـ runtime مقطعًا أكبر، وينسخ الإطارات الموجودة، ويعيد كتابة المؤشّرات إلى الـ stack، ويتابع. وهذا النسخ-عند-النمو هو سبب رخص بدء الـ goroutines مع قدرتها على التعاود العميق.</span>",
-  " 4.\n<span>لماذا إنشاء ‏stacks الـ goroutines رخيص جدًا مقارنةً بخيوط نظام التشغيل؟</span> ",
-  " <span>تبدأ بـ ~2 كيلوبايت وتنمو عند الطلب، بدل حجز ~1 ميغابايت مقدّمًا كخيط نظام التشغيل</span> ",
-  " <span>لا تستعمل أي ذاكرة إطلاقًا</span> ",
-  " <span>تتشارك stack عالميًّا واحدًا</span> ",
-  " <span>نظام التشغيل يخصّصها مسبقًا</span> ",
-  "<span>خيط نظام التشغيل يحجز عادةً نحو 1 ميغابايت من الـ stack. أما الـ goroutine فتبدأ بـ stack قابل للنمو بحجم ~2 كيلوبايت يديره runtime Go، فإطلاق مئات الآلاف منها واقعيّ. والـ stack ينمو (ويمكن أن يتقلّص) بحسب حاجة الـ goroutine.</span>",
-  " 5.\n<span>دالة تُرجِع &amp;localStruct{}. ماذا يستنتج escape analysis؟</span> ",
-  " <span>القيمة تهرب إلى الـ heap — المؤشّر يعيش أطول من الدالة، فلا يمكن أن تحيا على الـ stack</span> ",
-  " <span>تبقى على الـ stack لأنها متغيّر محلّيّ</span> ",
-  " <span>ينهار لأنك لا تستطيع إرجاع مؤشّر إلى محلّيّ</span> ",
-  " <span>يعتمد على GOGC</span> ",
-  "<span>إرجاع عنوان محلّيّ يعني أن القيمة يجب أن تبقى صالحة بعد زوال الإطار، فلا يمكن أن تحيا على الـ stack — تهرب إلى الـ heap. (بخلاف C، هذا آمن في Go تحديدًا لأن المُصرِّف يخصّص المحلّيات الهاربة على الـ heap.)</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Think of the stack as a stack of sticky notes on your desk: you add a note for each task you start, scribble on it, and tear it off the instant the task finishes — instant, orderly, no cleanup crew needed. The heap is a shared warehouse: anything that has to outlive the task that made it gets shelved there, and a janitor (the garbage collector) periodically walks the aisles throwing out what nobody references anymore. Stack memory is reclaimed for free on return; heap memory has to be found and reclaimed later.",
+  "ar": "تخيّل <strong>الـ stack</strong> كومةً من الملاحظات اللاصقة على مكتبك: تضيف ملاحظة لكل مهمّة تبدؤها، تخربش عليها، وتمزّقها لحظة انتهاء المهمّة — فوريّ، منظّم، بلا طاقم تنظيف. أما <strong>الـ heap</strong> فمستودع مشترك: أي شيء يجب أن يعيش أطول من المهمّة التي أنشأته يُرفّ هناك، وعامل نظافة (جامع المهملات) يجوب الممرّات دوريًا رامِيًا ما لم يعد أحد يشير إليه. ذاكرة الـ stack تُستردّ مجّانًا عند العودة؛ وذاكرة الـ heap يجب أن تُوجَد وتُستردّ لاحقًا."
+ },
+ {
+  "en": "Two places a value can live",
+  "ar": "مكانان يمكن أن تحيا فيهما القيمة"
+ },
+ {
+  "en": "Every value your program creates lives in one of two regions:",
+  "ar": "كل قيمة ينشئها برنامجك تحيا في إحدى منطقتين:"
+ },
+ {
+  "en": "The stack — a contiguous, per-goroutine region that grows and shrinks with function calls. Each call pushes a frame (its parameters and locals); returning pops it. Allocation is a single pointer bump; deallocation is automatic.",
+  "ar": "<strong>الـ stack</strong> — منطقة متّصلة لكل goroutine تنمو وتتقلّص مع استدعاءات الدوال. كل استدعاء يدفع <strong>إطارًا (frame)</strong> (معاملاته ومحلّياته)؛ والعودة تنبثقه. والتخصيص مجرّد دفعة مؤشّر واحدة؛ والتحرير تلقائيّ."
+ },
+ {
+  "en": "The heap — a process-wide region for values that must outlive the function that created them. Allocation goes through the memory allocator, and reclamation is the job of the garbage collector.",
+  "ar": "<strong>الـ heap</strong> — منطقة على مستوى العملية للقيم التي يجب أن <strong>تعيش أطول</strong> من الدالة التي أنشأتها. التخصيص يمرّ عبر <a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a>، والاسترداد مهمّة <a href=\"/internals/garbage-collector/\">جامع المهملات</a>."
+ },
+ {
+  "en": "The crucial Go fact: you don’t choose. There is no malloc, no stack/heap keyword. The compiler decides during escape analysis, and new(T) or &x does not force the heap.",
+  "ar": "الحقيقة الجوهرية في Go: <strong>أنت لا تختار.</strong> لا يوجد <code>malloc</code>، ولا كلمة مفتاحية <code>stack</code>/<code>heap</code>. المُصرِّف يقرّر أثناء <a href=\"/internals/escape-analysis/\">escape analysis</a>، و<code>new(T)</code> أو <code>&amp;x</code> <em>لا</em> يفرض الـ heap."
+ },
+ {
+  "en": "The stack: a frame per call",
+  "ar": "الـ stack: إطار لكل استدعاء"
+ },
+ {
+  "en": "When a goroutine calls a function, the runtime pushes a frame holding that call’s locals and arguments. When the function returns, the frame is popped — every local in it is gone at once, for free. No bookkeeping, no GC involvement.",
+  "ar": "حين تستدعي goroutine دالةً، يدفع الـ runtime إطارًا يحمل محلّيات ذلك الاستدعاء ومعاملاته. وحين تعود الدالة، يُنبثَق الإطار — فيختفي كل محلّيّ فيه دفعةً واحدة، مجّانًا. لا مسك دفاتر، ولا تدخّل من الـ GC."
+ },
+ {
+  "en": "This program shows the discipline: the deeper you call, the more frames stack up, and they unwind in exactly reverse order.",
+  "ar": "هذا البرنامج يُظهر الانضباط: كلما اتّجهت أعمق في الاستدعاء تراكمت إطارات أكثر، وتنفكّ بالترتيب العكسيّ تمامًا."
+ },
+ {
+  "en": "Stacks grow — that’s why goroutines are cheap",
+  "ar": "الـ stacks تنمو — ولذلك الـ goroutines رخيصة"
+ },
+ {
+  "en": "An OS thread reserves a big stack (often ~1 MB) when it’s created. A goroutine starts with a tiny ~2 KB stack and grows on demand. When a call would overflow the current stack, the runtime:",
+  "ar": "خيط نظام التشغيل يحجز stack كبيرًا (غالبًا ~1 ميغابايت) عند إنشائه. أما الـ goroutine فتبدأ بـ <strong>stack صغير ~2 كيلوبايت</strong> وتنمو عند الطلب. وحين يكون استدعاءٌ ما سيفيض الـ stack الحاليّ، يقوم الـ runtime بـ:"
+ },
+ {
+  "en": "allocates a larger stack segment,",
+  "ar": "تخصيص مقطع stack أكبر،"
+ },
+ {
+  "en": "copies the existing frames into it,",
+  "ar": "<strong>نسخ</strong> الإطارات الموجودة إليه،"
+ },
+ {
+  "en": "rewrites every pointer that referred into the old stack,",
+  "ar": "إعادة كتابة كل مؤشّر كان يشير إلى الـ stack القديم،"
+ },
+ {
+  "en": "and resumes as if nothing happened.",
+  "ar": "والمتابعة كأن شيئًا لم يحدث."
+ },
+ {
+  "en": "Because stacks are small at birth, you can spawn hundreds of thousands of goroutines; because they grow, deep recursion still works. (Growth isn’t free — the copy is O(stack size) — but it’s rare and amortized.) The same machinery shrinks stacks that have become over-large, returning memory to the runtime.",
+  "ar": "لأن الـ stacks صغيرة عند الولادة، يمكنك إطلاق مئات الآلاف من الـ goroutines؛ ولأنها تنمو، يظلّ التعاود العميق يعمل. (النمو ليس مجّانيًا — النسخ هو O(حجم الـ stack) — لكنه نادر ومُستهلَك.) والآليّة نفسها تقلّص الـ stacks التي صارت كبيرة جدًا، مُعيدةً الذاكرة إلى الـ runtime."
+ },
+ {
+  "en": "🐹 'Returning a pointer to a local' is safe in Go — and that's escape analysis at work",
+  "ar": "<span>🐹 'إرجاع مؤشّر إلى محلّيّ' آمن في Go — وذلك escape analysis في العمل</span>"
+ },
+ {
+  "en": "In C, return &local; is a classic bug: the frame vanishes and the pointer dangles. In Go it’s idiomatic and safe — return &T{} is everywhere. The reason is that the compiler notices the address escapes the function and quietly allocates the value on the heap instead of the stack. You get C-like syntax with garbage-collected safety. The cost is a heap allocation you may not have intended — which is exactly what escape analysis lets you see and avoid.",
+  "ar": "في C، <code>return &amp;local;</code> عطب كلاسيكيّ: يختفي الإطار ويتدلّى المؤشّر. أما في Go فهو اصطلاحيّ وآمن — <code>return &amp;T{}</code> في كل مكان. والسبب أن المُصرِّف <em>يلاحظ</em> أن العنوان يهرب من الدالة فيخصّص القيمة بهدوء على الـ <strong>heap</strong> بدل الـ stack. تحصل على صياغة شبيهة بـ C مع أمان جمع المهملات. والثمن تخصيص heap ربما لم تقصده — وهو بالضبط ما يتيح لك <a href=\"/internals/escape-analysis/\">escape analysis</a> رؤيته وتجنّبه."
+ },
+ {
+  "en": "Watching the heap move",
+  "ar": "مراقبة حركة الـ heap"
+ },
+ {
+  "en": "You can’t directly observe an individual stack vs heap decision at runtime, but you can watch the heap grow as escaping allocations pile up. runtime.ReadMemStats reports cumulative heap activity:",
+  "ar": "لا يمكنك رصد قرار stack مقابل heap منفردًا مباشرةً في زمن التشغيل، لكن <em>يمكنك</em> مراقبة نموّ الـ heap كلما تراكمت التخصيصات الهاربة. و<code>runtime.ReadMemStats</code> يبلّغ عن نشاط الـ heap التراكميّ:"
+ },
+ {
+  "en": "Returning *Point forces each Point onto the heap, so Mallocs climbs by ~1000. Build the slice as []Point of values instead and most of that heap traffic disappears — the lever every Go performance guide pulls.",
+  "ar": "إرجاع <code>*Point</code> يجبر كل <code>Point</code> على الـ heap، فيرتفع <code>Mallocs</code> بنحو 1000. ابنِ الـ slice كـ <code>[]Point</code> من القيم بدلًا من ذلك فتختفي معظم تلك الحركة على الـ heap — وهي الرافعة التي يشدّها كل دليل أداء في Go."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ new() and & don't mean 'heap'; the heap isn't always slower-to-you",
+  "ar": "<span>⚠️ ‏new() و&amp; لا يعنيان 'heap'؛ والـ heap ليس دائمًا أبطأ بالنسبة لك</span>"
+ },
+ {
+  "en": "Two myths to drop. First, new(T) and &T{} do not force a heap allocation — if the result doesn’t escape, it lives happily on the stack. The keyword that allocates on the heap is… none; only escape analysis decides. Second, don’t over-optimize on instinct. A heap allocation is cheap in isolation; the cost shows up as GC pressure when you make millions of them. Profile with pprof and read -gcflags=-m before restructuring code to avoid escapes — premature de-allocation-tuning hurts readability for no measurable gain.",
+  "ar": "خرافتان يجب إسقاطهما. أولًا، <strong><code>new(T)</code> و<code>&amp;T{}</code> لا يفرضان تخصيص heap</strong> — إن لم تهرب النتيجة فهي تحيا سعيدةً على الـ stack. والكلمة المفتاحية التي تخصّص على الـ heap هي… لا شيء؛ escape analysis وحده يقرّر. ثانيًا، <strong>لا تُفرِط في التحسين بالغريزة.</strong> تخصيص الـ heap رخيص بمفرده؛ والكلفة تظهر كـ <em>ضغط GC</em> حين تُجري الملايين منها. حلّل بـ <a href=\"/stdlib/profiling-pprof/\">pprof</a> واقرأ <code>-gcflags=-m</code> قبل إعادة هيكلة الكود لتفادي الهروب — فضبط التحرير المبكر يؤذي القابلية للقراءة بلا مكسب قابل للقياس."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "escape analysis — the compiler pass that makes the stack-vs-heap call.",
+  "ar": "<a href=\"/internals/escape-analysis/\">escape analysis</a> — مرور المُصرِّف الذي يحسم قرار stack مقابل heap."
+ },
+ {
+  "en": "the memory allocator — what actually services a heap allocation.",
+  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ما يخدم فعليًا تخصيص الـ heap."
+ },
+ {
+  "en": "the garbage collector — how heap memory is reclaimed.",
+  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — كيف تُستردّ ذاكرة الـ heap."
+ },
+ {
+  "en": "GC, stacks & escape analysis (concurrency) — the same story from the goroutine-cost angle.",
+  "ar": "<a href=\"/concurrency/gc-and-stacks/\">الـ GC والـ stacks وescape analysis (التزامن)</a> — القصّة نفسها من زاوية كلفة الـ goroutine."
+ },
+ {
+  "en": "Next: how the compiler actually decides what escapes — escape analysis.",
+  "ar": "التالي: كيف يقرّر المُصرِّف فعلًا ما يهرب — <a href=\"/internals/escape-analysis/\">escape analysis</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.In Go, who decides whether a value goes on the stack or the heap?",
+  "ar": " 1.\n<span>في Go، من يقرّر أتذهب القيمة إلى الـ stack أم الـ heap؟</span> "
+ },
+ {
+  "en": "The compiler, via escape analysis — there is no stack/heap keyword",
+  "ar": " <span>المُصرِّف، عبر escape analysis — لا توجد كلمة مفتاحية stack/heap</span> "
+ },
+ {
+  "en": "You do, with new() for heap and var for stack",
+  "ar": " <span>أنت، بـ new() للـ heap وvar للـ stack</span> "
+ },
+ {
+  "en": "The garbage collector at runtime",
+  "ar": " <span>جامع المهملات في زمن التشغيل</span> "
+ },
+ {
+  "en": "The operating system",
+  "ar": " <span>نظام التشغيل</span> "
+ },
+ {
+  "en": "Go has no malloc/free and no stack/heap annotations. The compiler runs escape analysis at build time: if a value can be proven not to outlive its function, it lives on the stack; otherwise it escapes to the heap. new() and & don't force the heap — &x can stay on the stack if it doesn't escape.",
+  "ar": "<span>لا يوجد في Go ‏malloc/free ولا تعليقات stack/heap. المُصرِّف يُجري escape analysis في وقت البناء: إن أمكن إثبات أن القيمة لا تعيش أطول من دالتها فهي على الـ stack؛ وإلا تهرب إلى الـ heap. و&amp; وnew() لا يفرضان الـ heap — فـ &amp;x قد تبقى على الـ stack إن لم تهرب.</span>"
+ },
+ {
+  "en": "2.What's the key cost difference between stack and heap allocation?",
+  "ar": " 2.\n<span>ما الفرق الجوهريّ في الكلفة بين تخصيص الـ stack والـ heap؟</span> "
+ },
+ {
+  "en": "Stack alloc is a pointer bump and frees automatically on return; heap alloc costs allocator work and must be reclaimed by the GC",
+  "ar": " <span>تخصيص الـ stack دفعة مؤشّر ويتحرّر تلقائيًا عند العودة؛ وتخصيص الـ heap يكلّف عمل المُخصِّص ويجب أن يستردّه الـ GC</span> "
+ },
+ {
+  "en": "The heap is always faster because it's bigger",
+  "ar": " <span>الـ heap دائمًا أسرع لأنه أكبر</span> "
+ },
+ {
+  "en": "Stack memory is reclaimed by the GC, heap memory is not",
+  "ar": " <span>ذاكرة الـ stack يستردّها الـ GC، وذاكرة الـ heap لا</span> "
+ },
+ {
+  "en": "There is no performance difference",
+  "ar": " <span>لا فرق في الأداء</span> "
+ },
+ {
+  "en": "A stack allocation just moves the stack pointer, and the whole frame is freed instantly when the function returns. A heap allocation involves the allocator and later GC marking/sweeping. That's why reducing escapes (fewer heap allocations) is a common Go optimization.",
+  "ar": "<span>تخصيص الـ stack مجرّد تحريك لمؤشّر الـ stack، ويتحرّر الإطار كله فورًا عند عودة الدالة. أما تخصيص الـ heap فيُشرِك المُخصِّص ثم علامة/كنس الـ GC لاحقًا. ولذلك تقليل الهروب (تخصيصات heap أقلّ) تحسينٌ شائع في Go.</span>"
+ },
+ {
+  "en": "3.What happens when a goroutine's stack runs out of space?",
+  "ar": " 3.\n<span>ماذا يحدث حين ينفد فضاء stack الـ goroutine؟</span> "
+ },
+ {
+  "en": "The runtime allocates a bigger stack, copies the old one over, and fixes up pointers — stacks are growable",
+  "ar": " <span>يخصّص الـ runtime ‏stack أكبر، وينسخ القديم إليه، ويصحّح المؤشّرات — فالـ stacks قابلة للنمو</span> "
+ },
+ {
+  "en": "The program panics with stack overflow immediately",
+  "ar": " <span>ينهار البرنامج فورًا بـ stack overflow</span> "
+ },
+ {
+  "en": "The OS grows the thread stack",
+  "ar": " <span>ينمّي نظام التشغيل ‏stack الخيط</span> "
+ },
+ {
+  "en": "Nothing — Go stacks are a fixed 1 MB",
+  "ar": " <span>لا شيء — ‏stacks Go ثابتة بحجم 1 ميغابايت</span> "
+ },
+ {
+  "en": "Goroutines start with a tiny (~2 KB) contiguous stack. When a function call would overflow it, the runtime allocates a larger segment, copies the existing frames, rewrites pointers into the stack, and continues. This copy-on-grow is why goroutines are cheap to start yet can recurse deeply.",
+  "ar": "<span>تبدأ الـ goroutines بـ stack متّصل صغير (~2 كيلوبايت). وحين يفيضه استدعاء دالة، يخصّص الـ runtime مقطعًا أكبر، وينسخ الإطارات الموجودة، ويعيد كتابة المؤشّرات إلى الـ stack، ويتابع. وهذا النسخ-عند-النمو هو سبب رخص بدء الـ goroutines مع قدرتها على التعاود العميق.</span>"
+ },
+ {
+  "en": "4.Why are goroutine stacks so cheap to create compared to OS threads?",
+  "ar": " 4.\n<span>لماذا إنشاء ‏stacks الـ goroutines رخيص جدًا مقارنةً بخيوط نظام التشغيل؟</span> "
+ },
+ {
+  "en": "They start at ~2 KB and grow on demand, instead of reserving ~1 MB up front like an OS thread",
+  "ar": " <span>تبدأ بـ ~2 كيلوبايت وتنمو عند الطلب، بدل حجز ~1 ميغابايت مقدّمًا كخيط نظام التشغيل</span> "
+ },
+ {
+  "en": "They don't use any memory at all",
+  "ar": " <span>لا تستعمل أي ذاكرة إطلاقًا</span> "
+ },
+ {
+  "en": "They share one global stack",
+  "ar": " <span>تتشارك stack عالميًّا واحدًا</span> "
+ },
+ {
+  "en": "The OS pre-allocates them",
+  "ar": " <span>نظام التشغيل يخصّصها مسبقًا</span> "
+ },
+ {
+  "en": "An OS thread typically reserves around 1 MB of stack. A goroutine starts with a ~2 KB growable stack managed by the Go runtime, so spawning hundreds of thousands of them is realistic. The stack grows (and can shrink) as the goroutine needs.",
+  "ar": "<span>خيط نظام التشغيل يحجز عادةً نحو 1 ميغابايت من الـ stack. أما الـ goroutine فتبدأ بـ stack قابل للنمو بحجم ~2 كيلوبايت يديره runtime Go، فإطلاق مئات الآلاف منها واقعيّ. والـ stack ينمو (ويمكن أن يتقلّص) بحسب حاجة الـ goroutine.</span>"
+ },
+ {
+  "en": "5.A function returns &localStruct{}. What does escape analysis conclude?",
+  "ar": " 5.\n<span>دالة تُرجِع &amp;localStruct{}. ماذا يستنتج escape analysis؟</span> "
+ },
+ {
+  "en": "The value escapes to the heap — the pointer outlives the function, so it can't live on the stack",
+  "ar": " <span>القيمة تهرب إلى الـ heap — المؤشّر يعيش أطول من الدالة، فلا يمكن أن تحيا على الـ stack</span> "
+ },
+ {
+  "en": "It stays on the stack because it's a local variable",
+  "ar": " <span>تبقى على الـ stack لأنها متغيّر محلّيّ</span> "
+ },
+ {
+  "en": "It panics because you can't return a pointer to a local",
+  "ar": " <span>ينهار لأنك لا تستطيع إرجاع مؤشّر إلى محلّيّ</span> "
+ },
+ {
+  "en": "It depends on GOGC",
+  "ar": " <span>يعتمد على GOGC</span> "
+ },
+ {
+  "en": "Returning the address of a local means the value must remain valid after the frame is gone, so it can't live on the stack — it escapes to the heap. (Unlike C, this is safe in Go precisely because the compiler heap-allocates escaping locals.)",
+  "ar": "<span>إرجاع عنوان محلّيّ يعني أن القيمة يجب أن تبقى صالحة بعد زوال الإطار، فلا يمكن أن تحيا على الـ stack — تهرب إلى الـ heap. (بخلاف C، هذا آمن في Go تحديدًا لأن المُصرِّف يخصّص المحلّيات الهاربة على الـ heap.)</span>"
+ }
 ]

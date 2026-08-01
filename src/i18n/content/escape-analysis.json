@@ -1,61 +1,238 @@
 [
-  "<span>📖 تشبيه تقريبي</span>",
-  "تخيّل ورشةً يُفترَض أن تعود فيها كل أداة تمسكها أثناء عمل إلى الدرج لحظة انتهاء العمل. يراقب رئيس العمّال كل أداة ويسأل سؤالًا واحدًا: <em>«هل سيحتاجها أحد بعد انتهاء العمل؟»</em> إن كان الجواب لا بشكل قابل للإثبات، تبقى الأداة عند طاولتك (الـ <strong>stack</strong>) وتُنظَّف فورًا حين تنتهي. وإن كانت قد تُسلَّم لشخص آخر، أو تُرسَل، أو تُخزَّن لاحقًا، فلا يمكن تنظيفها مع طاولتك — تذهب إلى المخزن المشترك (الـ <strong>heap</strong>) ليستردّها عامل النظافة في النهاية. ذلك الرئيس هو <strong>escape analysis</strong>، والسؤال دائمًا واحد: <em>هل تعيش هذه القيمة أطول من دالتها؟</em>",
-  "سؤال المُصرِّف عن مدّة الحياة",
-  "لا تمنحك Go أي تحكّم في stack مقابل heap — وذلك متعمَّد. في وقت التصريف، يُجري المُصرِّف لكل قيمة <strong>escape analysis</strong>: يحاول أن <em>يثبت</em> أن القيمة لا يمكن الإشارة إليها بعد عودة دالتها. إن نجح البرهان، تحيا القيمة على الـ <a href=\"/internals/stack-and-heap/\">stack</a> ولا تكلّف شيئًا لاستردادها. وإن عجز المُصرِّف عن الإثبات، <strong>تهرب</strong> القيمة إلى الـ heap وتصير مشكلة <a href=\"/internals/garbage-collector/\">جامع المهملات</a>.",
-  "لاحظ عدم التماثل: escape analysis <strong>محافظ</strong>. وعند الشكّ يخصّص على الـ heap. وهروب القيمة لا يعني أنها <em>ستُستعمَل</em> لاحقًا — بل فقط أن المُصرِّف لم يستطع استبعاد ذلك.",
-  "رؤية القرارات: <code>-gcflags=-m</code>",
-  "القرارات غير مرئية في زمن التشغيل، لكن المُصرِّف يخبرك بها في وقت البناء. مرّر <code>-m</code> فيطبع ما يبقى وما يهرب:",
-  "اقرأه هكذا:",
-  "<strong><code>escapes to heap</code> / <code>moved to heap</code></strong> — هذه القيمة مُخصَّصة على الـ heap.",
-  "<strong><code>does not escape</code></strong> — بقيت على الـ stack. جيّد.",
-  "أضِف <code>-m</code> ثانيًا (<code>-gcflags='-m -m'</code>) لرؤية <em>تعليل</em> المُصرِّف — أي إسناد أو استدعاء فرض الهروب.",
-  "مفاجأة شائعة: <code>fmt.Println(x)</code> يجعل <code>x</code> يهرب، لأن <code>Println</code> يأخذ <code>...interface{}</code> فيجب على المُصرِّف أخذ عنوان <code>x</code> لتعليبه في interface.",
-  "الأنماط التي تهرب",
-  "حفنة من التراكيب تدفع القيمة إلى الـ heap بشكل موثوق. هذا البرنامج القابل للتشغيل يمرّنها، ثم يستعمل <code>MemStats</code> لتأكيد أن حركة الـ heap حقيقية — مع أن <em>قرار</em> الهروب نفسه حدث في وقت التصريف:",
-  "الحلقة الأولى تكاد لا تحرّك <code>Mallocs</code>؛ والثانية تضيف ~100,000. كودٌ متشابه المظهر، وسلوك تخصيص معاكس — و<code>-gcflags=-m</code> كان سيخبرك أيّهما أيّ قبل أن تشغّله.",
-  "مُطلِقات الهروب الشائعة",
-  "<span>🐹 الـ interfaces وfmt هما المتّهمان المعتادان</span>",
-  "الجواب الأكثر شيوعًا لـ «لماذا هرب هذا؟» هو <strong>الـ interfaces</strong>. تخزين قيمة concrete في <code>interface{}</code> (أو أي interface) يحتاج عمومًا عنوانها، فتهرب القيمة. ولذلك تظهر <code>fmt.Print*</code> و<code>encoding/json</code> و<code>log</code> وأي شيء يأخذ <code>...any</code> في كل مخرجات <code>-m</code>. نادرًا ما يستحقّ ليّ الكود لتجنّبها — لكن في حلقة ساخنة، استبدال استدعاء تسجيل أو معامل interface بنوع concrete قد يمحو قدرًا مفاجئًا من التخصيص. راجع <a href=\"/internals/interfaces-itab-eface/\">الـ interfaces تحت الغطاء</a> لمعرفة <em>لماذا</em> العنوان مطلوب.",
-  "مرجع",
-  "<span>⚠️ الهروب شأن أداء، لا شأن صحّة</span>",
-  "هروب القيمة لا يجعل برنامجك <em>خاطئًا</em> أبدًا — Go تخصّص على الـ heap تحديدًا كي يبقى إرجاع <code>&amp;local</code> آمنًا. فلا تُعِد هيكلة الكود حول مخرجات <code>-m</code> انعكاسيًا. فخّان: <strong>الـ inlining يتفاعل مع escape analysis</strong> (دالة لا تهرب حين تُدمَج قد تهرب حين لا تُدمَج، فتتغيّر نتائج <code>-m</code> مع التحسين)، و<strong>الـ micro-benchmarks تكذب</strong> إن تركت المُصرِّف يُلغي التخصيص كليًّا (استعمل <code>b.ReportAllocs()</code> واستهلِك النتيجة). قِس بـ <a href=\"/stdlib/benchmarks/\">benchmarks</a> و<a href=\"/stdlib/profiling-pprof/\">pprof</a>؛ وحسّن الهروب فقط حيث يؤذي معدّل التخصيص فعلًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/internals/stack-and-heap/\">الـ stack والـ heap</a> — الوجهتان اللتان يختار escape analysis بينهما.",
-  "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ما يخدم تخصيصات الـ heap التي يُنشئها الهروب.",
-  "<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a> — لماذا إسناد interface يفرض الهروب.",
-  "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — قياس التخصيصات بـ <code>-benchmem</code> / <code>ReportAllocs</code>.",
-  "التالي: أين تحطّ القيمة الهاربة فعلًا — <a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما هو escape analysis؟</span> ",
-  " <span>تحليل في وقت التصريف يثبت أتستطيع القيمة البقاء على الـ stack أم يجب تخصيصها على الـ heap لأنها تعيش أطول من دالتها</span> ",
-  " <span>فحص في زمن التشغيل ينقل القيم من الـ stack إلى الـ heap حين تنمو</span> ",
-  " <span>جامع المهملات يقرّر ما يحرّره</span> ",
-  " <span>تحسين رابط يزيل الكود غير المستعمَل</span> ",
-  "<span>‏escape analysis يعمل في المُصرِّف. يسأل لكل قيمة: أيمكنني إثبات أنها لا تعيش أبدًا أطول من الدالة التي أنشأتها؟ إن نعم، تذهب إلى الـ stack (مجّانيّة التخصيص والاسترداد). وإن لم يستطع إثبات ذلك — 'تهرب' القيمة — فتُخصَّص على الـ heap وتُترَك للـ GC.</span>",
-  " 2.\n<span>كيف ترى قرارات الهروب لدى المُصرِّف؟</span> ",
-  " <span>‏go build -gcflags=-m (أضِف -m آخر لمزيد من التفصيل)</span> ",
-  " <span>‏go vet -escape</span> ",
-  " <span>‏GODEBUG=escape=1 في زمن التشغيل</span> ",
-  " <span>‏go tool pprof -escape</span> ",
-  "<span>راية -m تجعل المُصرِّف يطبع قرارات تحسينه، بما فيها سطور 'escapes to heap' و'moved to heap' وما إذا كانت قيمة 'does not escape'. و-m -m (أو -m=2) يطبع تعليلًا أكثر. وهي راية وقت بناء، لا زمن تشغيل.</span>",
-  " 3.\n<span>أيّ ممّا يلي يفرض عادةً هروب قيمة إلى الـ heap؟</span> ",
-  " <span>إرجاع عنوانها، أو تخزينها في interface، أو التقاطها في closure يعيش أطول من الاستدعاء</span> ",
-  " <span>قراءة القيمة</span> ",
-  " <span>تمريرها بالقيمة إلى دالة أخرى</span> ",
-  " <span>التصريح عنها بـ var</span> ",
-  "<span>تهرب القيمة حين يعجز المُصرِّف عن تحديد مدّة حياتها داخل الإطار: إرجاع &amp;x، أو إسنادها إلى interface (يحمل مؤشّرًا)، أو التقاطها في closure هارب، أو إرسالها على channel، أو تخزينها في كائن heap. أما التمرير بالقيمة أو مجرّد القراءة فلا يسبّب هروبًا بذاته.</span>",
-  " 4.\n<span>لماذا قد يسبّب إسناد قيمة concrete إلى متغيّر interface هروبها؟</span> ",
-  " <span>الـ interface يحمل مؤشّرًا إلى القيمة الأساسية، فيجب أن تحيا حيث يبلغها المؤشّر بعد الاستدعاء — غالبًا الـ heap</span> ",
-  " <span>الـ interfaces دائمًا أبطأ</span> ",
-  " <span>المُصرِّف لا يرى أنواع الـ interface</span> ",
-  " <span>لا يفعل — الـ interfaces لا تسبّب هروبًا أبدًا</span> ",
-  "<span>قيمة الـ interface زوج (نوع، مؤشّر). ولتخزين قيمة concrete في interface يحتاج المُصرِّف عادةً عنوانها، وإن عاش ذلك الـ interface أطول من الدالة فيجب أن تعيش القيمة المُشار إليها كذلك — فتُخصَّص على الـ heap. ولهذا غالبًا ما يُظهر fmt.Println(x) هروب x في مخرجات -m.</span>",
-  " 5.\n<span>ما المكسب العمليّ من تقليل الهروب؟</span> ",
-  " <span>تخصيصات heap أقلّ تعني ضغط GC أقلّ وغالبًا زمن استجابة أدنى — لكن حسّن فقط حيث يُظهر المحلّل أهمّيته</span> ",
-  " <span>ملفّات ثنائية أصغر</span> ",
-  " <span>يغيّر مخرجات البرنامج</span> ",
-  " <span>يعطّل جامع المهملات</span> ",
-  "<span>تخصيصات الـ stack مجّانية الاسترداد؛ وتخصيصات الـ heap تضيف إلى عبء الـ GC. تقليص الهروب في المسارات الساخنة يخفّض معدّل التخصيص وتوقّفات الـ GC. لكن الهروب غير مرئيّ للصحّة، فلا تطارده إلا حيث تشير benchmarks/pprof — لا بالغريزة.</span>"
+ {
+  "en": "📖 Analogy",
+  "ar": "<span>📖 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Imagine a workshop where every tool you grab during a job is supposed to go back in the drawer the moment the job ends. The foreman watches each tool and asks one question: “Will anyone still need this after the job is over?” If the answer is provably no, the tool stays at your bench (the stack) and is cleared instantly when you finish. If the tool might be handed to someone else, mailed out, or stored for later, it can’t be cleared with your bench — it goes to the shared storeroom (the heap) for the janitor to reclaim eventually. That foreman is escape analysis, and the question is always the same: does this value outlive its function?",
+  "ar": "تخيّل ورشةً يُفترَض أن تعود فيها كل أداة تمسكها أثناء عمل إلى الدرج لحظة انتهاء العمل. يراقب رئيس العمّال كل أداة ويسأل سؤالًا واحدًا: <em>«هل سيحتاجها أحد بعد انتهاء العمل؟»</em> إن كان الجواب لا بشكل قابل للإثبات، تبقى الأداة عند طاولتك (الـ <strong>stack</strong>) وتُنظَّف فورًا حين تنتهي. وإن كانت قد تُسلَّم لشخص آخر، أو تُرسَل، أو تُخزَّن لاحقًا، فلا يمكن تنظيفها مع طاولتك — تذهب إلى المخزن المشترك (الـ <strong>heap</strong>) ليستردّها عامل النظافة في النهاية. ذلك الرئيس هو <strong>escape analysis</strong>، والسؤال دائمًا واحد: <em>هل تعيش هذه القيمة أطول من دالتها؟</em>"
+ },
+ {
+  "en": "The compiler’s lifetime question",
+  "ar": "سؤال المُصرِّف عن مدّة الحياة"
+ },
+ {
+  "en": "Go gives you no control over stack vs heap — and that’s deliberate. At compile time, for every value the compiler performs escape analysis: it tries to prove the value cannot be referenced after its function returns. If the proof succeeds, the value lives on the stack and costs nothing to reclaim. If the compiler can’t prove it, the value escapes to the heap and becomes the garbage collector’s problem.",
+  "ar": "لا تمنحك Go أي تحكّم في stack مقابل heap — وذلك متعمَّد. في وقت التصريف، يُجري المُصرِّف لكل قيمة <strong>escape analysis</strong>: يحاول أن <em>يثبت</em> أن القيمة لا يمكن الإشارة إليها بعد عودة دالتها. إن نجح البرهان، تحيا القيمة على الـ <a href=\"/internals/stack-and-heap/\">stack</a> ولا تكلّف شيئًا لاستردادها. وإن عجز المُصرِّف عن الإثبات، <strong>تهرب</strong> القيمة إلى الـ heap وتصير مشكلة <a href=\"/internals/garbage-collector/\">جامع المهملات</a>."
+ },
+ {
+  "en": "Note the asymmetry: escape analysis is conservative. When in doubt, it heap-allocates. A value escaping doesn’t mean it will be used later — only that the compiler couldn’t rule it out.",
+  "ar": "لاحظ عدم التماثل: escape analysis <strong>محافظ</strong>. وعند الشكّ يخصّص على الـ heap. وهروب القيمة لا يعني أنها <em>ستُستعمَل</em> لاحقًا — بل فقط أن المُصرِّف لم يستطع استبعاد ذلك."
+ },
+ {
+  "en": "Seeing the decisions: -gcflags=-m",
+  "ar": "رؤية القرارات: <code>-gcflags=-m</code>"
+ },
+ {
+  "en": "The decisions are invisible at runtime, but the compiler will tell you at build time. Pass -m and it prints what stays and what escapes:",
+  "ar": "القرارات غير مرئية في زمن التشغيل، لكن المُصرِّف يخبرك بها في وقت البناء. مرّر <code>-m</code> فيطبع ما يبقى وما يهرب:"
+ },
+ {
+  "en": "Read it like this:",
+  "ar": "اقرأه هكذا:"
+ },
+ {
+  "en": "escapes to heap / moved to heap — this value is heap-allocated.",
+  "ar": "<strong><code>escapes to heap</code> / <code>moved to heap</code></strong> — هذه القيمة مُخصَّصة على الـ heap."
+ },
+ {
+  "en": "does not escape — it stayed on the stack. Good.",
+  "ar": "<strong><code>does not escape</code></strong> — بقيت على الـ stack. جيّد."
+ },
+ {
+  "en": "Add a second -m (-gcflags='-m -m') for the compiler’s reasoning — which assignment or call forced the escape.",
+  "ar": "أضِف <code>-m</code> ثانيًا (<code>-gcflags='-m -m'</code>) لرؤية <em>تعليل</em> المُصرِّف — أي إسناد أو استدعاء فرض الهروب."
+ },
+ {
+  "en": "A common surprise: fmt.Println(x) makes x escape, because Println takes ...interface{} and the compiler must take x’s address to box it into an interface.",
+  "ar": "مفاجأة شائعة: <code>fmt.Println(x)</code> يجعل <code>x</code> يهرب، لأن <code>Println</code> يأخذ <code>...interface{}</code> فيجب على المُصرِّف أخذ عنوان <code>x</code> لتعليبه في interface."
+ },
+ {
+  "en": "The patterns that escape",
+  "ar": "الأنماط التي تهرب"
+ },
+ {
+  "en": "A handful of constructs reliably push a value to the heap. This runnable program exercises them, then uses MemStats to confirm the heap traffic is real — even though the escape decision itself happened at compile time:",
+  "ar": "حفنة من التراكيب تدفع القيمة إلى الـ heap بشكل موثوق. هذا البرنامج القابل للتشغيل يمرّنها، ثم يستعمل <code>MemStats</code> لتأكيد أن حركة الـ heap حقيقية — مع أن <em>قرار</em> الهروب نفسه حدث في وقت التصريف:"
+ },
+ {
+  "en": "The first loop barely moves Mallocs; the second adds ~100,000. Same-looking code, opposite allocation behavior — and -gcflags=-m would have told you which is which before you ran it.",
+  "ar": "الحلقة الأولى تكاد لا تحرّك <code>Mallocs</code>؛ والثانية تضيف ~100,000. كودٌ متشابه المظهر، وسلوك تخصيص معاكس — و<code>-gcflags=-m</code> كان سيخبرك أيّهما أيّ قبل أن تشغّله."
+ },
+ {
+  "en": "Common escape triggers",
+  "ar": "مُطلِقات الهروب الشائعة"
+ },
+ {
+  "en": "🐹 Interfaces and fmt are the usual suspects",
+  "ar": "<span>🐹 الـ interfaces وfmt هما المتّهمان المعتادان</span>"
+ },
+ {
+  "en": "The single most common “why did this escape?” answer is interfaces. Storing a concrete value in an interface{} (or any interface) generally needs its address, so the value escapes. That’s why fmt.Print*, encoding/json, log, and anything taking ...any show up all over -m output. It’s rarely worth contorting code to avoid — but in a hot loop, swapping a logging call or an interface parameter for a concrete type can erase a surprising amount of allocation. See interfaces under the hood for why the address is needed.",
+  "ar": "الجواب الأكثر شيوعًا لـ «لماذا هرب هذا؟» هو <strong>الـ interfaces</strong>. تخزين قيمة concrete في <code>interface{}</code> (أو أي interface) يحتاج عمومًا عنوانها، فتهرب القيمة. ولذلك تظهر <code>fmt.Print*</code> و<code>encoding/json</code> و<code>log</code> وأي شيء يأخذ <code>...any</code> في كل مخرجات <code>-m</code>. نادرًا ما يستحقّ ليّ الكود لتجنّبها — لكن في حلقة ساخنة، استبدال استدعاء تسجيل أو معامل interface بنوع concrete قد يمحو قدرًا مفاجئًا من التخصيص. راجع <a href=\"/internals/interfaces-itab-eface/\">الـ interfaces تحت الغطاء</a> لمعرفة <em>لماذا</em> العنوان مطلوب."
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ Escapes are a performance concern, not a correctness one",
+  "ar": "<span>⚠️ الهروب شأن أداء، لا شأن صحّة</span>"
+ },
+ {
+  "en": "A value escaping never makes your program wrong — Go heap-allocates precisely so returning &local stays safe. So don’t restructure code around -m output reflexively. Two traps: inlining interacts with escape analysis (a function that doesn’t escape when inlined may escape when not, so -m results shift with optimization), and micro-benchmarks lie if they let the compiler optimize the allocation away entirely (use b.ReportAllocs() and consume the result). Measure with benchmarks and pprof; optimize escapes only where the allocation rate actually hurts.",
+  "ar": "هروب القيمة لا يجعل برنامجك <em>خاطئًا</em> أبدًا — Go تخصّص على الـ heap تحديدًا كي يبقى إرجاع <code>&amp;local</code> آمنًا. فلا تُعِد هيكلة الكود حول مخرجات <code>-m</code> انعكاسيًا. فخّان: <strong>الـ inlining يتفاعل مع escape analysis</strong> (دالة لا تهرب حين تُدمَج قد تهرب حين لا تُدمَج، فتتغيّر نتائج <code>-m</code> مع التحسين)، و<strong>الـ micro-benchmarks تكذب</strong> إن تركت المُصرِّف يُلغي التخصيص كليًّا (استعمل <code>b.ReportAllocs()</code> واستهلِك النتيجة). قِس بـ <a href=\"/stdlib/benchmarks/\">benchmarks</a> و<a href=\"/stdlib/profiling-pprof/\">pprof</a>؛ وحسّن الهروب فقط حيث يؤذي معدّل التخصيص فعلًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "the stack & the heap — the two destinations escape analysis chooses between.",
+  "ar": "<a href=\"/internals/stack-and-heap/\">الـ stack والـ heap</a> — الوجهتان اللتان يختار escape analysis بينهما."
+ },
+ {
+  "en": "the memory allocator — what services the heap allocations escapes create.",
+  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a> — ما يخدم تخصيصات الـ heap التي يُنشئها الهروب."
+ },
+ {
+  "en": "interfaces, itab & eface — why interface assignment forces escapes.",
+  "ar": "<a href=\"/internals/interfaces-itab-eface/\">الـ interfaces وitab وeface</a> — لماذا إسناد interface يفرض الهروب."
+ },
+ {
+  "en": "benchmarks — measuring allocations with -benchmem / ReportAllocs.",
+  "ar": "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — قياس التخصيصات بـ <code>-benchmem</code> / <code>ReportAllocs</code>."
+ },
+ {
+  "en": "Next: where an escaped value actually lands — the memory allocator.",
+  "ar": "التالي: أين تحطّ القيمة الهاربة فعلًا — <a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is escape analysis?",
+  "ar": " 1.\n<span>ما هو escape analysis؟</span> "
+ },
+ {
+  "en": "A compile-time analysis that proves whether a value can stay on the stack or must be heap-allocated because it outlives its function",
+  "ar": " <span>تحليل في وقت التصريف يثبت أتستطيع القيمة البقاء على الـ stack أم يجب تخصيصها على الـ heap لأنها تعيش أطول من دالتها</span> "
+ },
+ {
+  "en": "A runtime check that moves values from stack to heap when they grow",
+  "ar": " <span>فحص في زمن التشغيل ينقل القيم من الـ stack إلى الـ heap حين تنمو</span> "
+ },
+ {
+  "en": "The garbage collector deciding what to free",
+  "ar": " <span>جامع المهملات يقرّر ما يحرّره</span> "
+ },
+ {
+  "en": "A linker optimization that removes unused code",
+  "ar": " <span>تحسين رابط يزيل الكود غير المستعمَل</span> "
+ },
+ {
+  "en": "Escape analysis runs in the compiler. For each value it asks: can I prove this never outlives the function that created it? If yes, it goes on the stack (free to allocate and reclaim). If it can't prove that — the value 'escapes' — it's heap-allocated and left to the GC.",
+  "ar": "<span>‏escape analysis يعمل في المُصرِّف. يسأل لكل قيمة: أيمكنني إثبات أنها لا تعيش أبدًا أطول من الدالة التي أنشأتها؟ إن نعم، تذهب إلى الـ stack (مجّانيّة التخصيص والاسترداد). وإن لم يستطع إثبات ذلك — 'تهرب' القيمة — فتُخصَّص على الـ heap وتُترَك للـ GC.</span>"
+ },
+ {
+  "en": "2.How do you see the compiler's escape decisions?",
+  "ar": " 2.\n<span>كيف ترى قرارات الهروب لدى المُصرِّف؟</span> "
+ },
+ {
+  "en": "go build -gcflags=-m (add another -m for more detail)",
+  "ar": " <span>‏go build -gcflags=-m (أضِف -m آخر لمزيد من التفصيل)</span> "
+ },
+ {
+  "en": "go vet -escape",
+  "ar": " <span>‏go vet -escape</span> "
+ },
+ {
+  "en": "GODEBUG=escape=1 at runtime",
+  "ar": " <span>‏GODEBUG=escape=1 في زمن التشغيل</span> "
+ },
+ {
+  "en": "go tool pprof -escape",
+  "ar": " <span>‏go tool pprof -escape</span> "
+ },
+ {
+  "en": "The -m flag makes the compiler print its optimization decisions, including 'escapes to heap' and 'moved to heap' lines and whether a value 'does not escape'. -m -m (or -m=2) prints more reasoning. It's a build-time flag, not a runtime one.",
+  "ar": "<span>راية -m تجعل المُصرِّف يطبع قرارات تحسينه، بما فيها سطور 'escapes to heap' و'moved to heap' وما إذا كانت قيمة 'does not escape'. و-m -m (أو -m=2) يطبع تعليلًا أكثر. وهي راية وقت بناء، لا زمن تشغيل.</span>"
+ },
+ {
+  "en": "3.Which of these commonly forces a value to escape to the heap?",
+  "ar": " 3.\n<span>أيّ ممّا يلي يفرض عادةً هروب قيمة إلى الـ heap؟</span> "
+ },
+ {
+  "en": "Returning its address, storing it in an interface, or capturing it in a closure that outlives the call",
+  "ar": " <span>إرجاع عنوانها، أو تخزينها في interface، أو التقاطها في closure يعيش أطول من الاستدعاء</span> "
+ },
+ {
+  "en": "Reading the value",
+  "ar": " <span>قراءة القيمة</span> "
+ },
+ {
+  "en": "Passing it by value to another function",
+  "ar": " <span>تمريرها بالقيمة إلى دالة أخرى</span> "
+ },
+ {
+  "en": "Declaring it with var",
+  "ar": " <span>التصريح عنها بـ var</span> "
+ },
+ {
+  "en": "A value escapes when the compiler can't bound its lifetime to the frame: returning &x, assigning it to an interface (which holds a pointer), capturing it in an escaping closure, sending it on a channel, or storing it in a heap object. Passing by value or just reading it does not, by itself, cause an escape.",
+  "ar": "<span>تهرب القيمة حين يعجز المُصرِّف عن تحديد مدّة حياتها داخل الإطار: إرجاع &amp;x، أو إسنادها إلى interface (يحمل مؤشّرًا)، أو التقاطها في closure هارب، أو إرسالها على channel، أو تخزينها في كائن heap. أما التمرير بالقيمة أو مجرّد القراءة فلا يسبّب هروبًا بذاته.</span>"
+ },
+ {
+  "en": "4.Why can assigning a concrete value to an interface variable cause it to escape?",
+  "ar": " 4.\n<span>لماذا قد يسبّب إسناد قيمة concrete إلى متغيّر interface هروبها؟</span> "
+ },
+ {
+  "en": "An interface holds a pointer to the underlying value, so the value must live somewhere the pointer can reach after the call — typically the heap",
+  "ar": " <span>الـ interface يحمل مؤشّرًا إلى القيمة الأساسية، فيجب أن تحيا حيث يبلغها المؤشّر بعد الاستدعاء — غالبًا الـ heap</span> "
+ },
+ {
+  "en": "Interfaces are always slower",
+  "ar": " <span>الـ interfaces دائمًا أبطأ</span> "
+ },
+ {
+  "en": "The compiler can't see interface types",
+  "ar": " <span>المُصرِّف لا يرى أنواع الـ interface</span> "
+ },
+ {
+  "en": "It doesn't — interfaces never cause escapes",
+  "ar": " <span>لا يفعل — الـ interfaces لا تسبّب هروبًا أبدًا</span> "
+ },
+ {
+  "en": "An interface value is a (type, pointer) pair. To store a concrete value in an interface the compiler usually needs its address, and if that interface outlives the function, the pointed-to value must too — so it's heap-allocated. This is why fmt.Println(x) often shows x escaping in -m output.",
+  "ar": "<span>قيمة الـ interface زوج (نوع، مؤشّر). ولتخزين قيمة concrete في interface يحتاج المُصرِّف عادةً عنوانها، وإن عاش ذلك الـ interface أطول من الدالة فيجب أن تعيش القيمة المُشار إليها كذلك — فتُخصَّص على الـ heap. ولهذا غالبًا ما يُظهر fmt.Println(x) هروب x في مخرجات -m.</span>"
+ },
+ {
+  "en": "5.What's the practical payoff of reducing escapes?",
+  "ar": " 5.\n<span>ما المكسب العمليّ من تقليل الهروب؟</span> "
+ },
+ {
+  "en": "Fewer heap allocations means less GC pressure and often lower latency — but only optimize where a profiler shows it matters",
+  "ar": " <span>تخصيصات heap أقلّ تعني ضغط GC أقلّ وغالبًا زمن استجابة أدنى — لكن حسّن فقط حيث يُظهر المحلّل أهمّيته</span> "
+ },
+ {
+  "en": "Smaller binaries",
+  "ar": " <span>ملفّات ثنائية أصغر</span> "
+ },
+ {
+  "en": "It changes program output",
+  "ar": " <span>يغيّر مخرجات البرنامج</span> "
+ },
+ {
+  "en": "It disables the garbage collector",
+  "ar": " <span>يعطّل جامع المهملات</span> "
+ },
+ {
+  "en": "Stack allocations are free to reclaim; heap allocations add to the GC's workload. Cutting escapes in hot paths reduces allocation rate and GC pauses. But escapes are invisible to correctness, so chase them only where benchmarks/pprof point — not on instinct.",
+  "ar": "<span>تخصيصات الـ stack مجّانية الاسترداد؛ وتخصيصات الـ heap تضيف إلى عبء الـ GC. تقليص الهروب في المسارات الساخنة يخفّض معدّل التخصيص وتوقّفات الـ GC. لكن الهروب غير مرئيّ للصحّة، فلا تطارده إلا حيث تشير benchmarks/pprof — لا بالغريزة.</span>"
+ }
 ]

@@ -1,1 +1,210 @@
-["<span>📦 تشبيه</span>","التجميعة طردٌ مختوم. لا تمدّ يدك داخل طلبِ أحدهم لتعيد ترتيب بنوده يدويًّا — بل تناوِل الطلبَ الطلبَ («أضِف هذا الصنف»)، و<em>هو</em> يقرّر أمشروعٌ ذلك ويُبقي إجماليّه صحيحًا. <strong>جذر التجميعة</strong> هو العنوان الوحيد على الطرد؛ وكل ما في الداخل يُبلَغ عبره. و<strong>المستودع</strong> هو المخزن: تطلب منه الطرد رقم #42 أو تناوِله طردًا ليخزّنه، ولا ترى نظام الرفوف أبدًا.","التجميعات: حدّ اتّساقٍ بباب واحد","في <a href=\"/architecture/domain-driven-design/\">DDD</a>، <strong>التجميعة</strong> عنقودٌ من الكيانات وكائنات القيمة يُعامَل كوحدةٍ واحدة للتغييرات. كيانٌ واحد هو <strong>جذر التجميعة</strong> — الكائن الوحيد الذي يجوز للكود الخارجيّ أن يمسك مرجعًا إليه — وهو يحرس <strong>ثوابت</strong> كل ما في الداخل. والتجميعة أيضًا <strong>حدّ المعاملة/الاتّساق</strong>: معاملةٌ واحدة تعدّل تجميعةً واحدة، وتصمد ثوابتها دائمًا بعدها.","القواعد عمليًّا: أشِر <strong>إلى الجذر فقط</strong> من الخارج؛ وعدِّل الكائنات الداخلية <strong>عبر مناهج الجذر فقط</strong>؛ وأبقِ التجميعة <strong>صغيرة</strong> (تُحمَّل وتُحفَظ ككلّ)؛ ودَع معاملةً واحدة تمسّ <strong>تجميعةً</strong> واحدة، مع معالجة الاتّساق عبر التجميعات <em>في النهاية</em> (مثلًا <a href=\"/cloud/message-queues/\">أحداث المجال / طابور رسائل</a>).","شاهِده: جذر تجميعة يفرض ثابتًا","يُبقي جذر <code>Order</code> قيمة <code>total</code> صحيحة ويرفض الانتقالات غير المشروعة (لا تستطيع إضافة بنود لطلبٍ شُحِن). والكود الخارجيّ لا يستطيع كسر الثابت لأن البنود غير مُصدَّرة للتعديل — فكل تغيير يمرّ عبر منهج:","لأن <code>lines</code> و<code>totalC</code> غير مُصدَّرَين ولا تمسّهما إلا المناهج، فإن الثابت <code>total == sum(lines)</code> <em>لا يستطيع</em> أن ينحرف — فلا سبيل لإلحاق بندٍ دون تحديث الإجماليّ. تلك غاية جذر التجميعة كلّها.","المستودعات: وهم مجموعةٍ فوق التخزين","<strong>المستودع</strong> يعطي المجال واجهةً شبيهة بمجموعة — <code>Save</code>، <code>FindByID</code> — لجذر تجميعة، مع إخفاء <em>كيف</em> يُخزَّن. والمهمّ: <strong>الواجهة تعيش في المجال</strong> (تعبّر عمّا يحتاجه المجال) و<strong>التنفيذ يعيش في البنية التحتية</strong> (Postgres، في الذاكرة، واجهة برمجية بعيدة). هذا <strong>عكسُ الاعتماد</strong> يُبقي المجال <strong>جاهلًا بالإبقاء (persistence-ignorant)</strong>: لا يستورد مُشغِّل قاعدة البيانات أبدًا.","<span>🐹 Go تجعل نمط المستودع شبه مجّانيّ</span>","لأن واجهات Go تُستوفى <em>ضمنيًّا</em>، فإن محوّل Postgres لا يستورد ولا «ينفّذ» واجهة المجال — بل يصادف أن لديه <code>Save</code> و<code>FindByID</code>. المجال يعلن الواجهة التي يحتاجها؛ والبنية التحتية تقدّم نوعًا بمناهج مطابقة؛ وأنت توصلهما في <code>main</code>. وهذا يعني أن منطق عملك وتجميعاتك قابلة لاختبار-الوحدة على المحوّل الذي في الذاكرة بلا قاعدة بيانات، ولا إطار محاكاة، ولا وسوم بناء — وهو بالضبط الفاصل الذي بُنيت عليه <a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية</a>. احتفِظ بمستودعٍ واحد لكل جذر تجميعة.","<span>⚠️ لا تجعل التجميعات ضخمة، ولا تمتدّ بها في معاملة واحدة</span>","خطآن كلاسيكيّان. أولًا، التجميعة العملاقة (<code>Customer</code> يحمل كل طلب وعنوان وفاتورة) تصير بطيئة التحميل وبؤرةَ تنازع — أبقِ التجميعات صغيرة وأشِر إلى التجميعات الأخرى <em>بالمعرّف</em>، لا بتضمينها. ثانيًا، تعديل عدّة تجميعات في معاملة واحدة يقرنها ويعرقل التوسّع: غيِّر تجميعةً واحدة لكل معاملة وانشُر إلى الأخرى <em>في النهاية</em> عبر <a href=\"/cloud/message-queues/\">أحداث المجال</a> / صندوق صادر (outbox). وإن وجدت نفسك تحتاج تجميعتَين متّسقتَين بقوّة معًا، فحدود تجميعاتك غالبًا خاطئة.","انظر أيضًا","<a href=\"/architecture/domain-driven-design/\">التصميم المُوجَّه بالمجال</a> — الكيانات وكائنات القيمة والسياقات المحدودة.","<a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a> — المنافذ والمحوّلات حول هذه المستودعات.","<a href=\"/architecture/project-layout/\">تخطيط المشروع</a> — أين يعيش كود المجال مقابل البنية التحتية.","<a href=\"/cloud/message-queues/\">طوابير الرسائل (سحابة)</a> — الاتّساق النهائيّ بين التجميعات.","التالي: المعمارية التي تنظّم المجال والمنافذ والمحوّلات — <a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a>.","مواضيع ذات صلة","<span>اختبر فهمك</span>"," 1.\n<span>ما جذر التجميعة (aggregate root)؟</span> "," <span>الكيان الوحيد الذي هو مدخل التجميعة — لا يجوز للكود الخارجيّ أن يشير إلا للجذر، وهو يفرض ثوابت كل ما في الداخل</span> "," <span>البنية الأساس التي يضمّنها كل كيان</span> "," <span>جذر هرميّة جداول قاعدة البيانات</span> "," <span>أول كائن يُنشأ عند البدء</span> ","<span>التجميعة عنقودٌ من الكائنات يُعامَل كوحدةٍ واحدة للتغييرات؛ وجذر التجميعة مدخلها الوحيد. الكود الخارجيّ يمسك مرجعًا للجذر فقط (لا للكيانات الداخلية مباشرةً)، وكل التعديلات تمرّ عبر الجذر كي يفرض ثوابت العنقود. مثال: Order هو الجذر؛ وOrderLines تعيش داخله، وتضيف بندًا عبر order.AddLine(...)، لا بتعديل الشريحة من الخارج.</span>"," 2.\n<span>ما المسؤولية الجوهرية للمستودع (Repository)؟</span> "," <span>أن يقدّم واجهةً شبيهة بمجموعة لتحميل وحفظ التجميعات الكاملة، مع إخفاء آليّة الإبقاء عن المجال</span> "," <span>أن يحمل مجمّع اتّصالات قاعدة البيانات</span> "," <span>أن يربط طلبات HTTP بالمعالِجات</span> "," <span>أن يخبّئ نتائج الاستعلامات</span> ","<span>المستودع يعطي المجال وهم مجموعةٍ — Save(order)، FindByID(id) — لتجميعة، مع إخفاء أهو Postgres أم خريطة في الذاكرة أم واجهة بعيدة. يُعرَّف كـ *واجهةٍ في طبقة المجال* ويُنفَّذ في طبقة البنية التحتية، فيبقى المجال جاهلًا بقاعدة البيانات. ومستودعٌ واحد لكل جذر تجميعة هو القاعدة العامّة.</span>"," 3.\n<span>ماذا يعني «الجهل بالإبقاء (persistence ignorance)» لنموذج المجال؟</span> "," <span>أنواع المجال لا تحوي شواغل قاعدة بيانات/ORM/تسلسل — لا وسوم SQL تقود السلوك، ولا معرفة بكيفية تخزينها؛ ذلك يعيش في طبقة البنية التحتية</span> "," <span>المجال لا يُحفَظ على القرص أبدًا</span> "," <span>لا تستعمل قاعدة بيانات إطلاقًا</span> "," <span>المستودع يتجاهل الأخطاء</span> ","<span>الجهل بالإبقاء يعني أن نموذج المجال منطق عملٍ صِرف — لا يستورد مُشغِّل قاعدة البيانات، ولا يشكّل نفسه حول أعمدة الجداول، ولا يعلم أيُحفَظ في SQL أم ملف أم ذاكرة. واجهة المستودع (في المجال) وتنفيذها الملموس (في البنية التحتية) يشكّلان الفاصل. وهذا يُبقي قواعد العمل قابلة للاختبار بلا قاعدة بيانات، ويتيح تبديل التخزين دون لمس المجال.</span>"," 4.\n<span>لماذا ينبغي أن تكون التجميعة حدّ الاتّساق لمعاملة؟</span> "," <span>يجب أن تصمد الثوابت داخل تجميعةٍ واحدة بشكل ذرّيّ؛ ينبغي أن تعدّل معاملةٌ واحدة تجميعةً واحدة، ويُعالَج الاتّساق عبر التجميعات في النهاية (مثلًا عبر الأحداث)</span> "," <span>المعاملات أسرع على الكائنات الصغيرة</span> "," <span>قواعد البيانات تتطلّب جدولًا واحدًا لكل معاملة</span> "," <span>التجميعات لا تستطيع امتداد عدّة جداول</span> ","<span>التجميعة تحدّد ما يجب أن يكون متّسقًا *معًا، الآن* — مثلًا إجماليّ Order يجب أن يساوي دائمًا مجموع بنوده. ويُفرَض ذلك الثابت بشكل ذرّيّ داخل معاملةٍ واحدة على تجميعةٍ واحدة. ومحاولة إبقاء عدّة تجميعات متّسقة بقوّة في معاملة واحدة تقرنها وتقتل قابلية التوسّع؛ بدلًا من ذلك، حدِّث تجميعةً واحدة لكل معاملة وانشُر للأخرى *في النهاية* (أحداث المجال، صندوق صادر). وهذه القاعدة هي ما يجعل التجميعات وحدةَ التوسّع والتجزئة (sharding) أيضًا.</span>"," 5.\n<span>أين تُعرَّف واجهة المستودع مقابل تنفيذها؟</span> "," <span>الواجهة تعيش في طبقة المجال (ما يحتاجه المجال)؛ والتنفيذ الملموس يعيش في البنية التحتية (Postgres، في الذاكرة) — عكسُ الاعتماد</span> "," <span>كلاهما يعيش في حزمة قاعدة البيانات</span> "," <span>كلاهما يعيش في معالِج HTTP</span> "," <span>الواجهة يولّدها الـ ORM</span> ","<span>هذا عكسُ الاعتماد: المجال يعلن الواجهة التي يحتاجها (OrderRepository بمنهجَي Save/FindByID)، والبنية التحتية تقدّم نوعًا ملموسًا يستوفيها. المجال يعتمد على التجريد، لا على Postgres. وفي Go هذا نظيفٌ بشكل خاصّ لأن الواجهات تُستوفى ضمنيًّا — فنوع Postgres لديه المناهج الصحيحة فحسب؛ لا يستورد ولا «ينفّذ» واجهة المجال صراحةً. انظر المعمارية السداسية للصورة الكاملة.</span>"]
+[
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه</span>"
+ },
+ {
+  "en": "An aggregate is a sealed parcel. You don’t reach inside someone’s order and shuffle the line items by hand — you hand the request to the order (“add this item”), and it decides whether that’s allowed and keeps its own total correct. The aggregate root is the only address on the parcel; everything inside is reached through it. A repository is the warehouse: you ask it for parcel #42 or hand it one to store, and you never see the shelving system.",
+  "ar": "التجميعة طردٌ مختوم. لا تمدّ يدك داخل طلبِ أحدهم لتعيد ترتيب بنوده يدويًّا — بل تناوِل الطلبَ الطلبَ («أضِف هذا الصنف»)، و<em>هو</em> يقرّر أمشروعٌ ذلك ويُبقي إجماليّه صحيحًا. <strong>جذر التجميعة</strong> هو العنوان الوحيد على الطرد؛ وكل ما في الداخل يُبلَغ عبره. و<strong>المستودع</strong> هو المخزن: تطلب منه الطرد رقم #42 أو تناوِله طردًا ليخزّنه، ولا ترى نظام الرفوف أبدًا."
+ },
+ {
+  "en": "Aggregates: a consistency boundary with one door",
+  "ar": "التجميعات: حدّ اتّساقٍ بباب واحد"
+ },
+ {
+  "en": "In DDD, an aggregate is a cluster of entities and value objects treated as a single unit for changes. One entity is the aggregate root — the only object outside code may hold a reference to — and it guards the invariants of everything inside. The aggregate is also the transaction/consistency boundary: one transaction modifies one aggregate, and its invariants always hold afterwards.",
+  "ar": "في <a href=\"/architecture/domain-driven-design/\">DDD</a>، <strong>التجميعة</strong> عنقودٌ من الكيانات وكائنات القيمة يُعامَل كوحدةٍ واحدة للتغييرات. كيانٌ واحد هو <strong>جذر التجميعة</strong> — الكائن الوحيد الذي يجوز للكود الخارجيّ أن يمسك مرجعًا إليه — وهو يحرس <strong>ثوابت</strong> كل ما في الداخل. والتجميعة أيضًا <strong>حدّ المعاملة/الاتّساق</strong>: معاملةٌ واحدة تعدّل تجميعةً واحدة، وتصمد ثوابتها دائمًا بعدها."
+ },
+ {
+  "en": "The rules in practice: reference only the root from outside; mutate inner objects only through root methods; keep one aggregate small (it’s loaded and saved as a whole); and let one transaction touch one aggregate, with cross-aggregate consistency handled eventually (e.g. domain events / a message queue).",
+  "ar": "القواعد عمليًّا: أشِر <strong>إلى الجذر فقط</strong> من الخارج؛ وعدِّل الكائنات الداخلية <strong>عبر مناهج الجذر فقط</strong>؛ وأبقِ التجميعة <strong>صغيرة</strong> (تُحمَّل وتُحفَظ ككلّ)؛ ودَع معاملةً واحدة تمسّ <strong>تجميعةً</strong> واحدة، مع معالجة الاتّساق عبر التجميعات <em>في النهاية</em> (مثلًا <a href=\"/cloud/message-queues/\">أحداث المجال / طابور رسائل</a>)."
+ },
+ {
+  "en": "See it: an aggregate root enforcing an invariant",
+  "ar": "شاهِده: جذر تجميعة يفرض ثابتًا"
+ },
+ {
+  "en": "The Order root keeps its total correct and refuses illegal transitions (you can’t add lines to a shipped order). Outside code can’t break the invariant because the lines aren’t exported for mutation — every change goes through a method:",
+  "ar": "يُبقي جذر <code>Order</code> قيمة <code>total</code> صحيحة ويرفض الانتقالات غير المشروعة (لا تستطيع إضافة بنود لطلبٍ شُحِن). والكود الخارجيّ لا يستطيع كسر الثابت لأن البنود غير مُصدَّرة للتعديل — فكل تغيير يمرّ عبر منهج:"
+ },
+ {
+  "en": "Because lines and totalC are unexported and only methods touch them, the total == sum(lines) invariant cannot drift — there’s no way to append a line without updating the total. That’s the whole point of an aggregate root.",
+  "ar": "لأن <code>lines</code> و<code>totalC</code> غير مُصدَّرَين ولا تمسّهما إلا المناهج، فإن الثابت <code>total == sum(lines)</code> <em>لا يستطيع</em> أن ينحرف — فلا سبيل لإلحاق بندٍ دون تحديث الإجماليّ. تلك غاية جذر التجميعة كلّها."
+ },
+ {
+  "en": "Repositories: a collection illusion over storage",
+  "ar": "المستودعات: وهم مجموعةٍ فوق التخزين"
+ },
+ {
+  "en": "A repository gives the domain a collection-like interface — Save, FindByID — for an aggregate root, while hiding how it’s stored. Crucially, the interface lives in the domain (it expresses what the domain needs) and the implementation lives in infrastructure (Postgres, in-memory, a remote API). This dependency inversion keeps the domain persistence-ignorant: it never imports the database driver.",
+  "ar": "<strong>المستودع</strong> يعطي المجال واجهةً شبيهة بمجموعة — <code>Save</code>، <code>FindByID</code> — لجذر تجميعة، مع إخفاء <em>كيف</em> يُخزَّن. والمهمّ: <strong>الواجهة تعيش في المجال</strong> (تعبّر عمّا يحتاجه المجال) و<strong>التنفيذ يعيش في البنية التحتية</strong> (Postgres، في الذاكرة، واجهة برمجية بعيدة). هذا <strong>عكسُ الاعتماد</strong> يُبقي المجال <strong>جاهلًا بالإبقاء (persistence-ignorant)</strong>: لا يستورد مُشغِّل قاعدة البيانات أبدًا."
+ },
+ {
+  "en": "🐹 Go makes the repository pattern almost free",
+  "ar": "<span>🐹 Go تجعل نمط المستودع شبه مجّانيّ</span>"
+ },
+ {
+  "en": "Because Go interfaces are satisfied implicitly, the Postgres adapter doesn’t import or “implement” the domain interface — it just happens to have Save and FindByID. The domain declares the interface it needs; infrastructure provides a type with matching methods; you wire them together in main. That means your business logic and aggregates are unit-testable against the in-memory adapter with no database, no mocks framework, and no build tags — exactly the seam hexagonal architecture is built on. Keep one repository per aggregate root.",
+  "ar": "لأن واجهات Go تُستوفى <em>ضمنيًّا</em>، فإن محوّل Postgres لا يستورد ولا «ينفّذ» واجهة المجال — بل يصادف أن لديه <code>Save</code> و<code>FindByID</code>. المجال يعلن الواجهة التي يحتاجها؛ والبنية التحتية تقدّم نوعًا بمناهج مطابقة؛ وأنت توصلهما في <code>main</code>. وهذا يعني أن منطق عملك وتجميعاتك قابلة لاختبار-الوحدة على المحوّل الذي في الذاكرة بلا قاعدة بيانات، ولا إطار محاكاة، ولا وسوم بناء — وهو بالضبط الفاصل الذي بُنيت عليه <a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية</a>. احتفِظ بمستودعٍ واحد لكل جذر تجميعة."
+ },
+ {
+  "en": "⚠️ Don't make aggregates huge, and don't span them in one transaction",
+  "ar": "<span>⚠️ لا تجعل التجميعات ضخمة، ولا تمتدّ بها في معاملة واحدة</span>"
+ },
+ {
+  "en": "Two classic mistakes. First, a giant aggregate (a Customer that holds every order, address, and invoice) becomes slow to load and a contention hotspot — keep aggregates small and reference other aggregates by ID, not by embedding them. Second, modifying multiple aggregates in one transaction couples them and blocks scaling: change one aggregate per transaction and propagate to others eventually via domain events / an outbox. If you find yourself needing two aggregates strongly consistent together, your aggregate boundaries are probably wrong.",
+  "ar": "خطآن كلاسيكيّان. أولًا، التجميعة العملاقة (<code>Customer</code> يحمل كل طلب وعنوان وفاتورة) تصير بطيئة التحميل وبؤرةَ تنازع — أبقِ التجميعات صغيرة وأشِر إلى التجميعات الأخرى <em>بالمعرّف</em>، لا بتضمينها. ثانيًا، تعديل عدّة تجميعات في معاملة واحدة يقرنها ويعرقل التوسّع: غيِّر تجميعةً واحدة لكل معاملة وانشُر إلى الأخرى <em>في النهاية</em> عبر <a href=\"/cloud/message-queues/\">أحداث المجال</a> / صندوق صادر (outbox). وإن وجدت نفسك تحتاج تجميعتَين متّسقتَين بقوّة معًا، فحدود تجميعاتك غالبًا خاطئة."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Domain-Driven Design — entities, value objects, bounded contexts.",
+  "ar": "<a href=\"/architecture/domain-driven-design/\">التصميم المُوجَّه بالمجال</a> — الكيانات وكائنات القيمة والسياقات المحدودة."
+ },
+ {
+  "en": "Hexagonal & clean architecture — ports & adapters around these repositories.",
+  "ar": "<a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a> — المنافذ والمحوّلات حول هذه المستودعات."
+ },
+ {
+  "en": "Project layout — where domain vs infrastructure code lives.",
+  "ar": "<a href=\"/architecture/project-layout/\">تخطيط المشروع</a> — أين يعيش كود المجال مقابل البنية التحتية."
+ },
+ {
+  "en": "Message queues (cloud) — eventual consistency between aggregates.",
+  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل (سحابة)</a> — الاتّساق النهائيّ بين التجميعات."
+ },
+ {
+  "en": "Next: the architecture that organizes domain, ports, and adapters — hexagonal & clean architecture.",
+  "ar": "التالي: المعمارية التي تنظّم المجال والمنافذ والمحوّلات — <a href=\"/architecture/hexagonal-and-clean-architecture/\">المعمارية السداسية والنظيفة</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is an aggregate root?",
+  "ar": " 1.\n<span>ما جذر التجميعة (aggregate root)؟</span> "
+ },
+ {
+  "en": "The single entity that is the entry point to an aggregate — outside code may only reference the root, and it enforces the invariants of everything inside",
+  "ar": " <span>الكيان الوحيد الذي هو مدخل التجميعة — لا يجوز للكود الخارجيّ أن يشير إلا للجذر، وهو يفرض ثوابت كل ما في الداخل</span> "
+ },
+ {
+  "en": "The base struct every entity embeds",
+  "ar": " <span>البنية الأساس التي يضمّنها كل كيان</span> "
+ },
+ {
+  "en": "The root of the database table hierarchy",
+  "ar": " <span>جذر هرميّة جداول قاعدة البيانات</span> "
+ },
+ {
+  "en": "The first object created at startup",
+  "ar": " <span>أول كائن يُنشأ عند البدء</span> "
+ },
+ {
+  "en": "An aggregate is a cluster of objects treated as one unit for changes; the aggregate root is its single entry point. External code holds a reference to the root only (never to inner entities directly), and all modifications go through the root so it can enforce the cluster's invariants. Example: an Order is the root; OrderLines live inside it, and you add a line via order.AddLine(...), never by mutating the slice from outside.",
+  "ar": "<span>التجميعة عنقودٌ من الكائنات يُعامَل كوحدةٍ واحدة للتغييرات؛ وجذر التجميعة مدخلها الوحيد. الكود الخارجيّ يمسك مرجعًا للجذر فقط (لا للكيانات الداخلية مباشرةً)، وكل التعديلات تمرّ عبر الجذر كي يفرض ثوابت العنقود. مثال: Order هو الجذر؛ وOrderLines تعيش داخله، وتضيف بندًا عبر order.AddLine(...)، لا بتعديل الشريحة من الخارج.</span>"
+ },
+ {
+  "en": "2.What is the core responsibility of a Repository?",
+  "ar": " 2.\n<span>ما المسؤولية الجوهرية للمستودع (Repository)؟</span> "
+ },
+ {
+  "en": "To provide a collection-like interface for loading and saving whole aggregates, hiding the persistence mechanism from the domain",
+  "ar": " <span>أن يقدّم واجهةً شبيهة بمجموعة لتحميل وحفظ التجميعات الكاملة، مع إخفاء آليّة الإبقاء عن المجال</span> "
+ },
+ {
+  "en": "To hold the database connection pool",
+  "ar": " <span>أن يحمل مجمّع اتّصالات قاعدة البيانات</span> "
+ },
+ {
+  "en": "To map HTTP requests to handlers",
+  "ar": " <span>أن يربط طلبات HTTP بالمعالِجات</span> "
+ },
+ {
+  "en": "To cache query results",
+  "ar": " <span>أن يخبّئ نتائج الاستعلامات</span> "
+ },
+ {
+  "en": "A repository gives the domain a collection-like illusion — Save(order), FindByID(id) — for an aggregate, while hiding whether that's Postgres, an in-memory map, or a remote API. It's defined as an *interface in the domain layer* and implemented in the infrastructure layer, so the domain stays ignorant of the database. One repository per aggregate root is the rule of thumb.",
+  "ar": "<span>المستودع يعطي المجال وهم مجموعةٍ — Save(order)، FindByID(id) — لتجميعة، مع إخفاء أهو Postgres أم خريطة في الذاكرة أم واجهة بعيدة. يُعرَّف كـ *واجهةٍ في طبقة المجال* ويُنفَّذ في طبقة البنية التحتية، فيبقى المجال جاهلًا بقاعدة البيانات. ومستودعٌ واحد لكل جذر تجميعة هو القاعدة العامّة.</span>"
+ },
+ {
+  "en": "3.What does 'persistence ignorance' mean for the domain model?",
+  "ar": " 3.\n<span>ماذا يعني «الجهل بالإبقاء (persistence ignorance)» لنموذج المجال؟</span> "
+ },
+ {
+  "en": "Domain types contain no database/ORM/serialization concerns — no SQL tags driving behavior, no knowledge of how they're stored; that lives in the infrastructure layer",
+  "ar": " <span>أنواع المجال لا تحوي شواغل قاعدة بيانات/ORM/تسلسل — لا وسوم SQL تقود السلوك، ولا معرفة بكيفية تخزينها؛ ذلك يعيش في طبقة البنية التحتية</span> "
+ },
+ {
+  "en": "The domain never gets saved to disk",
+  "ar": " <span>المجال لا يُحفَظ على القرص أبدًا</span> "
+ },
+ {
+  "en": "You don't use a database at all",
+  "ar": " <span>لا تستعمل قاعدة بيانات إطلاقًا</span> "
+ },
+ {
+  "en": "The repository ignores errors",
+  "ar": " <span>المستودع يتجاهل الأخطاء</span> "
+ },
+ {
+  "en": "Persistence ignorance means the domain model is pure business logic — it doesn't import the database driver, doesn't shape itself around table columns, and doesn't know if it's persisted to SQL, a file, or memory. The repository interface (in the domain) and its concrete implementation (in infrastructure) form the seam. This keeps business rules testable without a database and lets you swap storage without touching the domain.",
+  "ar": "<span>الجهل بالإبقاء يعني أن نموذج المجال منطق عملٍ صِرف — لا يستورد مُشغِّل قاعدة البيانات، ولا يشكّل نفسه حول أعمدة الجداول، ولا يعلم أيُحفَظ في SQL أم ملف أم ذاكرة. واجهة المستودع (في المجال) وتنفيذها الملموس (في البنية التحتية) يشكّلان الفاصل. وهذا يُبقي قواعد العمل قابلة للاختبار بلا قاعدة بيانات، ويتيح تبديل التخزين دون لمس المجال.</span>"
+ },
+ {
+  "en": "4.Why should an aggregate be the consistency boundary for a transaction?",
+  "ar": " 4.\n<span>لماذا ينبغي أن تكون التجميعة حدّ الاتّساق لمعاملة؟</span> "
+ },
+ {
+  "en": "Invariants must hold within one aggregate atomically; one transaction should modify one aggregate, and cross-aggregate consistency is handled eventually (e.g. via events)",
+  "ar": " <span>يجب أن تصمد الثوابت داخل تجميعةٍ واحدة بشكل ذرّيّ؛ ينبغي أن تعدّل معاملةٌ واحدة تجميعةً واحدة، ويُعالَج الاتّساق عبر التجميعات في النهاية (مثلًا عبر الأحداث)</span> "
+ },
+ {
+  "en": "Transactions are faster on small objects",
+  "ar": " <span>المعاملات أسرع على الكائنات الصغيرة</span> "
+ },
+ {
+  "en": "Databases require one table per transaction",
+  "ar": " <span>قواعد البيانات تتطلّب جدولًا واحدًا لكل معاملة</span> "
+ },
+ {
+  "en": "Aggregates cannot span tables",
+  "ar": " <span>التجميعات لا تستطيع امتداد عدّة جداول</span> "
+ },
+ {
+  "en": "An aggregate defines what must be consistent *together, right now* — e.g. an Order's total must always equal the sum of its lines. That invariant is enforced atomically within one transaction on one aggregate. Trying to keep multiple aggregates strongly consistent in one transaction couples them and kills scalability; instead, update one aggregate per transaction and propagate to others *eventually* (domain events, outbox). This rule is what makes aggregates the unit of scaling and sharding too.",
+  "ar": "<span>التجميعة تحدّد ما يجب أن يكون متّسقًا *معًا، الآن* — مثلًا إجماليّ Order يجب أن يساوي دائمًا مجموع بنوده. ويُفرَض ذلك الثابت بشكل ذرّيّ داخل معاملةٍ واحدة على تجميعةٍ واحدة. ومحاولة إبقاء عدّة تجميعات متّسقة بقوّة في معاملة واحدة تقرنها وتقتل قابلية التوسّع؛ بدلًا من ذلك، حدِّث تجميعةً واحدة لكل معاملة وانشُر للأخرى *في النهاية* (أحداث المجال، صندوق صادر). وهذه القاعدة هي ما يجعل التجميعات وحدةَ التوسّع والتجزئة (sharding) أيضًا.</span>"
+ },
+ {
+  "en": "5.Where is a repository INTERFACE defined vs its implementation?",
+  "ar": " 5.\n<span>أين تُعرَّف واجهة المستودع مقابل تنفيذها؟</span> "
+ },
+ {
+  "en": "The interface lives in the domain layer (what the domain needs); the concrete implementation lives in infrastructure (Postgres, in-memory) — dependency inversion",
+  "ar": " <span>الواجهة تعيش في طبقة المجال (ما يحتاجه المجال)؛ والتنفيذ الملموس يعيش في البنية التحتية (Postgres، في الذاكرة) — عكسُ الاعتماد</span> "
+ },
+ {
+  "en": "Both live in the database package",
+  "ar": " <span>كلاهما يعيش في حزمة قاعدة البيانات</span> "
+ },
+ {
+  "en": "Both live in the HTTP handler",
+  "ar": " <span>كلاهما يعيش في معالِج HTTP</span> "
+ },
+ {
+  "en": "The interface is generated by the ORM",
+  "ar": " <span>الواجهة يولّدها الـ ORM</span> "
+ },
+ {
+  "en": "This is dependency inversion: the domain declares the interface it needs (OrderRepository with Save/FindByID), and infrastructure provides a concrete type that satisfies it. The domain depends on the abstraction, not on Postgres. In Go this is especially clean because interfaces are satisfied implicitly — the Postgres type just has the right methods; it doesn't import or 'implement' the domain interface explicitly. See hexagonal architecture for the full picture.",
+  "ar": "<span>هذا عكسُ الاعتماد: المجال يعلن الواجهة التي يحتاجها (OrderRepository بمنهجَي Save/FindByID)، والبنية التحتية تقدّم نوعًا ملموسًا يستوفيها. المجال يعتمد على التجريد، لا على Postgres. وفي Go هذا نظيفٌ بشكل خاصّ لأن الواجهات تُستوفى ضمنيًّا — فنوع Postgres لديه المناهج الصحيحة فحسب؛ لا يستورد ولا «ينفّذ» واجهة المجال صراحةً. انظر المعمارية السداسية للصورة الكاملة.</span>"
+ }
+]

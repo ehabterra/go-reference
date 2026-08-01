@@ -1,52 +1,202 @@
 [
-  "<span>📋 تشبيه تقريبي</span>",
-  "الاختبار الجدوليّ <strong>قائمة تحقّق على حافظة</strong>. فبدلًا من كتابة فحص منفصل لكل عنصر، تسرد العناصر في صفوف — <em>اسم، مُدخل، متوقَّع</em> — وتُجري الفحص نفسه نزولًا في القائمة. أضِف صفًّا لتغطية حالة جديدة؛ والإجراء لا يتغيّر أبدًا. ويختم <code>t.Run</code> كل صفّ بنجاحه/فشله الخاص فتعرف بالضبط أيٌّ فشل.",
-  "النمط",
-  "الاختبار الجدوليّ شريحة من حالات بـ struct مجهول الاسم، مُكرَّرة بـ <code>t.Run</code> فيصبح كلٌّ <strong>اختبارًا فرعيًا مُسمّى</strong>:",
-  "تشغيله يُظهِر كل حالة بالاسم، ويمكن لـ <code>-run</code> استهداف صفّ واحد:",
-  "إليك الدالة قيد الاختبار تعمل على المُدخلات نفسها في <code>main</code>، طابعةً got مقابل want — تمامًا ما يفحصه الجدول، لكن بصيغة يمكنك تشغيلها وتحريرها:",
-  "الاختبارات الفرعية المتوازية",
-  "<code>t.Parallel()</code> يتيح للحالات المستقلّة العمل بتزامن. كل اختبار فرعي يُشير إلى أنه متوازٍ، ثم يتوقّف حتى يعود الأب فيعملون جميعًا معًا:",
-  "<span>⚠️ مزلق متغيّر الحلقة (ولماذا زال)</span>",
-  "مع الاختبارات الفرعية المتوازية على <strong>Go 1.21 وما قبله</strong>، كان كل closure يلتقط <em>الـ</em> <code>tc</code> نفسه، فبحلول تشغيل الاختبارات الفرعية المتوازية كانت جميعها ترى الحالة <strong>الأخيرة</strong>. وكان الحل نسخة <code>tc := tc</code> في أعلى الحلقة. واعتبارًا من <strong>Go 1.22</strong> صار متغيّر حلقة <code>for range</code> مُنطَّقًا لكل تكرار، فهذا المزلق مُصلَح ولم تعد النسخة لازمة — لكنك ستظلّ ترى <code>tc := tc</code> في الكود الأقدم، ولا ضرر منه.",
-  "الجداول: شريحة مقابل خريطة",
-  "<strong>الشريحة</strong> من الحالات تحفظ الترتيب وتتيح للحالات مشاركة حقل <code>name</code> — الخيار الافتراضي. أما <strong>الخريطة</strong> المُفهرَسة بالاسم فتفرض أسماءً فريدة وتُقرأ أنظف قليلًا، بثمن ترتيب تكرار عشوائيّ:",
-  "الجأ إلى صيغة الشريحة حين يهمّ الترتيب أو تريد مُخرَجًا حتميًا؛ وإلى صيغة الخريطة حين تكون كل حالة مستقلّة وتُقدّر ضمان التفرّد.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — عُدّة <code>t</code>، و<code>t.Run</code>، و<code>t.Cleanup</code>، و<code>t.TempDir</code>.",
-  "<a href=\"/stdlib/fuzzing/\">fuzzing</a> — ولّد المُدخلات تلقائيًا بعد أن يغطّي جدولك الحالات المعروفة.",
-  "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — فكرة الصفّ-لكل-حالة نفسها، مُقاسة بـ <code>b.N</code>.",
-  "التالي: قذف مُدخلات عشوائية على كودك لإيجاد الحالات التي لم تسردها — <a href=\"/stdlib/fuzzing/\">fuzzing</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>لماذا تغلّف كل حالة في t.Run(tc.name, ...) بدلًا من التأكيد في الحلقة مباشرةً؟</span> ",
-  " <span>تصبح كل حالة اختبارًا فرعيًا مُسمّى — تسمّي حالات الفشل الحالة، وتعمل كل الحالات، ويمكنك استهداف واحدة بـ -run</span> ",
-  " <span>يجعل الاختبار يعمل أسرع</span> ",
-  " <span>t.Run مطلوب لأي حلقة</span> ",
-  " <span>يُسكِت الأخطاء</span> ",
-  "<span>ينشئ t.Run اختبارًا فرعيًا معزولًا باسمه الخاص (مثل TestSplit/empty_string). وفشلٌ أو Fatalf في اختبار فرعي لا يوقف البقية، ويخبرك المُخرَج بالضبط أي حالة انكسرت، ويستطيع -run TestSplit/empty تشغيل تلك وحدها.</span>",
-  " 2.\n<span>حين تستدعي t.Parallel() داخل اختبار فرعي، ممّ يجب أن تحترز بشأن متغيّر الحلقة؟</span> ",
-  " <span>منذ Go 1.22 لكل تكرار متغيّره الخاص، فهو آمن — لكن على Go الأقدم كان عليك نسخ tc إلى جسم الحلقة</span> ",
-  " <span>لا شيء، الاختبارات الفرعية المتوازية لا تستطيع مشاركة المتغيّرات</span> ",
-  " <span>يجب استدعاء t.Parallel() قبل الحلقة</span> ",
-  " <span>الاختبارات الفرعية المتوازية تعمل دائمًا بترتيب الحالات</span> ",
-  "<span>تتوقّف الاختبارات الفرعية المتوازية حتى تعود دالة الاختبار الأب، ثم تعمل معًا. وفي Go 1.22+ متغيّر حلقة for range لكل تكرار، فالتقاط tc آمن. وعلى Go 1.21 وما قبله احتجت tc := tc لتتجنّب رؤية كل اختبار فرعي للحالة الأخيرة.</span>",
-  " 3.\n<span>ما السبب الرئيسي في أن الاختبارات الجدولية تتوسّع أفضل من دالة لكل حالة؟</span> ",
-  " <span>إضافة حالة هي literal struct واحد في الشريحة — ومنطق التأكيد يُكتَب مرّة ويُعاد استعماله</span> ",
-  " <span>تُصرَّف أسرع</span> ",
-  " <span>لا تحتاج ملفّ _test.go</span> ",
-  " <span>تعمل بلا go test</span> ",
-  "<span>يُكتَب الفحص مرّة واحدة؛ وكل سيناريو جديد مجرّد صفّ آخر في شريحة الحالات. وذلك يبقي التأكيدات متّسقة ويجعل مجموعة المُدخلات سهلة القراءة والتوسيع بنظرة واحدة.</span>",
-  " 4.\n<span>كيف تشغّل صفًّا واحدًا فقط من اختبار جدوليّ من سطر الأوامر؟</span> ",
-  " <span>go test -run 'TestName/case_name' — الاختبارات الفرعية قابلة للعنونة بمسار الأب/الفرع (المسافات تصبح شُرَطًا سفلية)</span> ",
-  " <span>لا يمكنك استهداف حالات جدولية فردية</span> ",
-  " <span>go test -case case_name</span> ",
-  " <span>علّق بقيّة الصفوف</span> ",
-  "<span>لأن t.Run يسمّي كل حالة كـ TestName/sub، يأخذ -run تعبيرًا نمطيًا مفصولًا بشرطة مائلة: go test -run TestReverse/unicode. وتستبدل حزمة testing المسافات في أسماء الاختبارات الفرعية بشُرَط سفلية، فاقتبس/هرّب وفقًا لذلك.</span>",
-  " 5.\n<span>متى قد تُفهرِس الحالات بخريطة بدلًا من شريحة — وما المقايضة؟</span> ",
-  " <span>الخريطة تعطي حالات فريدة الأسماء وتُقرأ بنظافة، لكنها تتكرّر بترتيب عشوائيّ، فاستعمل شريحة حين يهمّ ترتيب الحالات</span> ",
-  " <span>الخرائط تشغّل الحالات بالتوازي تلقائيًا</span> ",
-  " <span>الخرائط مفضّلة دائمًا</span> ",
-  " <span>الشرائح لا تستطيع حمل structs</span> ",
-  "<span>map[string]struct{...} يجعل الاسم هو المفتاح (فارضًا التفرّد ومُسقِطًا حقل 'name')، لكن Go يعشوِئ تكرار الخرائط، فتعمل الحالات بلا ترتيب ثابت. أما الشريحة فتحفظ الترتيب — اخترها حين ينبغي أن تعمل حالة قبل أخرى، أو لمُخرَج حتميّ.</span>"
+ {
+  "en": "📋 Analogy",
+  "ar": "<span>📋 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "A table test is a checklist on a clipboard. Instead of writing a separate inspection for every item, you list the items in rows — name, input, expected — and walk the same inspection down the list. Add a row to cover a new case; the procedure never changes. t.Run stamps each row with its own pass/fail so you know exactly which one failed.",
+  "ar": "الاختبار الجدوليّ <strong>قائمة تحقّق على حافظة</strong>. فبدلًا من كتابة فحص منفصل لكل عنصر، تسرد العناصر في صفوف — <em>اسم، مُدخل، متوقَّع</em> — وتُجري الفحص نفسه نزولًا في القائمة. أضِف صفًّا لتغطية حالة جديدة؛ والإجراء لا يتغيّر أبدًا. ويختم <code>t.Run</code> كل صفّ بنجاحه/فشله الخاص فتعرف بالضبط أيٌّ فشل."
+ },
+ {
+  "en": "The pattern",
+  "ar": "النمط"
+ },
+ {
+  "en": "A table test is a slice of anonymous-struct cases, looped with t.Run so each becomes a named subtest:",
+  "ar": "الاختبار الجدوليّ شريحة من حالات بـ struct مجهول الاسم، مُكرَّرة بـ <code>t.Run</code> فيصبح كلٌّ <strong>اختبارًا فرعيًا مُسمّى</strong>:"
+ },
+ {
+  "en": "Running it shows each case by name, and -run can target a single row:",
+  "ar": "تشغيله يُظهِر كل حالة بالاسم، ويمكن لـ <code>-run</code> استهداف صفّ واحد:"
+ },
+ {
+  "en": "Here is the function under test running over the same inputs in main, printing got vs want — exactly what the table checks, but in a form you can run and edit:",
+  "ar": "إليك الدالة قيد الاختبار تعمل على المُدخلات نفسها في <code>main</code>، طابعةً got مقابل want — تمامًا ما يفحصه الجدول، لكن بصيغة يمكنك تشغيلها وتحريرها:"
+ },
+ {
+  "en": "Parallel subtests",
+  "ar": "الاختبارات الفرعية المتوازية"
+ },
+ {
+  "en": "t.Parallel() lets independent cases run concurrently. Each subtest signals it’s parallel, then pauses until the parent returns and they all run together:",
+  "ar": "<code>t.Parallel()</code> يتيح للحالات المستقلّة العمل بتزامن. كل اختبار فرعي يُشير إلى أنه متوازٍ، ثم يتوقّف حتى يعود الأب فيعملون جميعًا معًا:"
+ },
+ {
+  "en": "⚠️ The loop-variable trap (and why it's gone)",
+  "ar": "<span>⚠️ مزلق متغيّر الحلقة (ولماذا زال)</span>"
+ },
+ {
+  "en": "With parallel subtests on Go 1.21 and earlier, every closure captured the same tc, so by the time the parallel subtests ran, all of them saw the last case. The fix was a tc := tc copy at the top of the loop. As of Go 1.22 the for range loop variable is scoped per iteration, so this footgun is fixed and the copy is no longer needed — but you’ll still see tc := tc in older code, and it does no harm.",
+  "ar": "مع الاختبارات الفرعية المتوازية على <strong>Go 1.21 وما قبله</strong>، كان كل closure يلتقط <em>الـ</em> <code>tc</code> نفسه، فبحلول تشغيل الاختبارات الفرعية المتوازية كانت جميعها ترى الحالة <strong>الأخيرة</strong>. وكان الحل نسخة <code>tc := tc</code> في أعلى الحلقة. واعتبارًا من <strong>Go 1.22</strong> صار متغيّر حلقة <code>for range</code> مُنطَّقًا لكل تكرار، فهذا المزلق مُصلَح ولم تعد النسخة لازمة — لكنك ستظلّ ترى <code>tc := tc</code> في الكود الأقدم، ولا ضرر منه."
+ },
+ {
+  "en": "Slice vs map tables",
+  "ar": "الجداول: شريحة مقابل خريطة"
+ },
+ {
+  "en": "A slice of cases preserves order and lets cases share a name field — the default choice. A map keyed by name enforces unique names and reads a little cleaner, at the cost of random iteration order:",
+  "ar": "<strong>الشريحة</strong> من الحالات تحفظ الترتيب وتتيح للحالات مشاركة حقل <code>name</code> — الخيار الافتراضي. أما <strong>الخريطة</strong> المُفهرَسة بالاسم فتفرض أسماءً فريدة وتُقرأ أنظف قليلًا، بثمن ترتيب تكرار عشوائيّ:"
+ },
+ {
+  "en": "Reach for the slice form when order matters or you want deterministic output; the map form when each case is independent and you value the uniqueness guarantee.",
+  "ar": "الجأ إلى صيغة الشريحة حين يهمّ الترتيب أو تريد مُخرَجًا حتميًا؛ وإلى صيغة الخريطة حين تكون كل حالة مستقلّة وتُقدّر ضمان التفرّد."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "testing basics — the t toolbox, t.Run, t.Cleanup, t.TempDir.",
+  "ar": "<a href=\"/stdlib/testing-basics/\">أساسيات الاختبار</a> — عُدّة <code>t</code>، و<code>t.Run</code>، و<code>t.Cleanup</code>، و<code>t.TempDir</code>."
+ },
+ {
+  "en": "fuzzing — generate inputs automatically once your table covers the known cases.",
+  "ar": "<a href=\"/stdlib/fuzzing/\">fuzzing</a> — ولّد المُدخلات تلقائيًا بعد أن يغطّي جدولك الحالات المعروفة."
+ },
+ {
+  "en": "benchmarks — the same row-per-case idea, measured with b.N.",
+  "ar": "<a href=\"/stdlib/benchmarks/\">benchmarks</a> — فكرة الصفّ-لكل-حالة نفسها، مُقاسة بـ <code>b.N</code>."
+ },
+ {
+  "en": "Next: throwing random inputs at your code to find the cases you didn’t list — fuzzing.",
+  "ar": "التالي: قذف مُدخلات عشوائية على كودك لإيجاد الحالات التي لم تسردها — <a href=\"/stdlib/fuzzing/\">fuzzing</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why wrap each case in t.Run(tc.name, ...) instead of asserting in the loop directly?",
+  "ar": " 1.\n<span>لماذا تغلّف كل حالة في t.Run(tc.name, ...) بدلًا من التأكيد في الحلقة مباشرةً؟</span> "
+ },
+ {
+  "en": "Each case becomes a named subtest — failures name the case, all cases run, and you can target one with -run",
+  "ar": " <span>تصبح كل حالة اختبارًا فرعيًا مُسمّى — تسمّي حالات الفشل الحالة، وتعمل كل الحالات، ويمكنك استهداف واحدة بـ -run</span> "
+ },
+ {
+  "en": "It makes the test run faster",
+  "ar": " <span>يجعل الاختبار يعمل أسرع</span> "
+ },
+ {
+  "en": "t.Run is required for any loop",
+  "ar": " <span>t.Run مطلوب لأي حلقة</span> "
+ },
+ {
+  "en": "It silences errors",
+  "ar": " <span>يُسكِت الأخطاء</span> "
+ },
+ {
+  "en": "t.Run creates an isolated subtest with its own name (e.g. TestSplit/empty_string). A failure or Fatalf in one subtest doesn't stop the others, the output tells you exactly which case broke, and -run TestSplit/empty can run just that one.",
+  "ar": "<span>ينشئ t.Run اختبارًا فرعيًا معزولًا باسمه الخاص (مثل TestSplit/empty_string). وفشلٌ أو Fatalf في اختبار فرعي لا يوقف البقية، ويخبرك المُخرَج بالضبط أي حالة انكسرت، ويستطيع -run TestSplit/empty تشغيل تلك وحدها.</span>"
+ },
+ {
+  "en": "2.When you call t.Parallel() inside a subtest, what should you watch out for with the loop variable?",
+  "ar": " 2.\n<span>حين تستدعي t.Parallel() داخل اختبار فرعي، ممّ يجب أن تحترز بشأن متغيّر الحلقة؟</span> "
+ },
+ {
+  "en": "Since Go 1.22 each iteration has its own variable, so it's safe — but on older Go you had to copy tc into the loop body",
+  "ar": " <span>منذ Go 1.22 لكل تكرار متغيّره الخاص، فهو آمن — لكن على Go الأقدم كان عليك نسخ tc إلى جسم الحلقة</span> "
+ },
+ {
+  "en": "Nothing, parallel subtests can't share variables",
+  "ar": " <span>لا شيء، الاختبارات الفرعية المتوازية لا تستطيع مشاركة المتغيّرات</span> "
+ },
+ {
+  "en": "You must call t.Parallel() before the loop",
+  "ar": " <span>يجب استدعاء t.Parallel() قبل الحلقة</span> "
+ },
+ {
+  "en": "Parallel subtests always run in case order",
+  "ar": " <span>الاختبارات الفرعية المتوازية تعمل دائمًا بترتيب الحالات</span> "
+ },
+ {
+  "en": "Parallel subtests pause until the parent test function returns, then run together. In Go 1.22+ the for range loop variable is per-iteration, so capturing tc is safe. On Go 1.21 and earlier you needed tc := tc to avoid every subtest seeing the last case.",
+  "ar": "<span>تتوقّف الاختبارات الفرعية المتوازية حتى تعود دالة الاختبار الأب، ثم تعمل معًا. وفي Go 1.22+ متغيّر حلقة for range لكل تكرار، فالتقاط tc آمن. وعلى Go 1.21 وما قبله احتجت tc := tc لتتجنّب رؤية كل اختبار فرعي للحالة الأخيرة.</span>"
+ },
+ {
+  "en": "3.What's the main reason table tests scale better than one function per case?",
+  "ar": " 3.\n<span>ما السبب الرئيسي في أن الاختبارات الجدولية تتوسّع أفضل من دالة لكل حالة؟</span> "
+ },
+ {
+  "en": "Adding a case is one struct literal in the slice — the assertion logic is written once and reused",
+  "ar": " <span>إضافة حالة هي literal struct واحد في الشريحة — ومنطق التأكيد يُكتَب مرّة ويُعاد استعماله</span> "
+ },
+ {
+  "en": "They compile faster",
+  "ar": " <span>تُصرَّف أسرع</span> "
+ },
+ {
+  "en": "They don't need a _test.go file",
+  "ar": " <span>لا تحتاج ملفّ _test.go</span> "
+ },
+ {
+  "en": "They run without go test",
+  "ar": " <span>تعمل بلا go test</span> "
+ },
+ {
+  "en": "The check is written a single time; each new scenario is just another row in the cases slice. That keeps the assertions consistent and makes the set of inputs easy to read and extend at a glance.",
+  "ar": "<span>يُكتَب الفحص مرّة واحدة؛ وكل سيناريو جديد مجرّد صفّ آخر في شريحة الحالات. وذلك يبقي التأكيدات متّسقة ويجعل مجموعة المُدخلات سهلة القراءة والتوسيع بنظرة واحدة.</span>"
+ },
+ {
+  "en": "4.How do you run just one row of a table test from the command line?",
+  "ar": " 4.\n<span>كيف تشغّل صفًّا واحدًا فقط من اختبار جدوليّ من سطر الأوامر؟</span> "
+ },
+ {
+  "en": "go test -run 'TestName/case_name' — subtests are addressable by the parent/sub path (spaces become underscores)",
+  "ar": " <span>go test -run 'TestName/case_name' — الاختبارات الفرعية قابلة للعنونة بمسار الأب/الفرع (المسافات تصبح شُرَطًا سفلية)</span> "
+ },
+ {
+  "en": "You can't target individual table cases",
+  "ar": " <span>لا يمكنك استهداف حالات جدولية فردية</span> "
+ },
+ {
+  "en": "go test -case case_name",
+  "ar": " <span>go test -case case_name</span> "
+ },
+ {
+  "en": "Comment out the other rows",
+  "ar": " <span>علّق بقيّة الصفوف</span> "
+ },
+ {
+  "en": "Because t.Run names each case as TestName/sub, -run takes a slash-separated regexp: go test -run TestReverse/unicode. The testing package replaces spaces in subtest names with underscores, so quote/escape accordingly.",
+  "ar": "<span>لأن t.Run يسمّي كل حالة كـ TestName/sub، يأخذ -run تعبيرًا نمطيًا مفصولًا بشرطة مائلة: go test -run TestReverse/unicode. وتستبدل حزمة testing المسافات في أسماء الاختبارات الفرعية بشُرَط سفلية، فاقتبس/هرّب وفقًا لذلك.</span>"
+ },
+ {
+  "en": "5.When might you key the cases by a map instead of a slice — and what's the trade-off?",
+  "ar": " 5.\n<span>متى قد تُفهرِس الحالات بخريطة بدلًا من شريحة — وما المقايضة؟</span> "
+ },
+ {
+  "en": "A map gives unique-named cases and reads cleanly, but iterates in random order, so use a slice when case order matters",
+  "ar": " <span>الخريطة تعطي حالات فريدة الأسماء وتُقرأ بنظافة، لكنها تتكرّر بترتيب عشوائيّ، فاستعمل شريحة حين يهمّ ترتيب الحالات</span> "
+ },
+ {
+  "en": "Maps run the cases in parallel automatically",
+  "ar": " <span>الخرائط تشغّل الحالات بالتوازي تلقائيًا</span> "
+ },
+ {
+  "en": "Maps are always preferred",
+  "ar": " <span>الخرائط مفضّلة دائمًا</span> "
+ },
+ {
+  "en": "Slices can't hold structs",
+  "ar": " <span>الشرائح لا تستطيع حمل structs</span> "
+ },
+ {
+  "en": "map[string]struct{...} makes the name the key (enforcing uniqueness and dropping a 'name' field), but Go randomizes map iteration, so cases run in no fixed order. A slice preserves order — pick it when one case should run before another, or for deterministic output.",
+  "ar": "<span>map[string]struct{...} يجعل الاسم هو المفتاح (فارضًا التفرّد ومُسقِطًا حقل 'name')، لكن Go يعشوِئ تكرار الخرائط، فتعمل الحالات بلا ترتيب ثابت. أما الشريحة فتحفظ الترتيب — اخترها حين ينبغي أن تعمل حالة قبل أخرى، أو لمُخرَج حتميّ.</span>"
+ }
 ]

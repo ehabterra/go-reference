@@ -1,79 +1,310 @@
 [
-  " <span>🧵 تشبيه</span> ",
-  "خيط نظام التشغيل (OS thread) موظّف بدوام كامل — مكلِّف التوظيف، ثقيل الإدارة. أما الـ goroutine فأقرب إلى مهمة على قائمة مهام مشتركة: لدى وقت تشغيل Go مجمع صغير من العمال (الخيوط) يسلّمهم goroutines لتشغيلها، مُوقِفاً ومستأنفاً إياها وهي تحجب. يمكنك إنشاء <em>مليون</em> مهمة؛ ووقت التشغيل يحدّد من يشغّلها.",
-  "بدء goroutine",
-  "الـ goroutine دالة تعمل <strong>بالتزامن</strong> مع بقية برنامجك. اسبق أي استدعاء بـ <code>go</code> فيعمل في فرعه المجدول باستقلال:",
-  "تعليمة <code>go</code> تعود <em>فوراً</em> — فهي <strong>لا</strong> تنتظر انتهاء الدالة، وليس لها قيمة مُعادة تعطيك إياها (نتيجة الـ goroutine يجب أن تعود عبر channel أو حالة مشتركة). سلوك أطلِق-وواصِل ذلك هو الغرض كله، وهو أيضاً مصدر كل فخّ goroutine: فالأب والـ goroutine الجديدة يتسابقان الآن قُدماً معاً، وعليك تدبير لقائهما ثانيةً.",
-  "نموذج fork-join",
-  "تعليمة <code>go</code> <strong>تشطر (forks)</strong> فرع تنفيذ جديداً. ولتتأكد أنه عمل فعلاً (وانتهى)، تحتاج <strong>نقطة التقاء (join point)</strong> — مكاناً ينتظر فيه الأب الفرع كي يعود وينضمّ. غالباً يكون ذلك <code>sync.WaitGroup.Wait()</code>، لكن استقبالاً على channel أو <code>errgroup.Wait()</code> يؤدّي الدور نفسه. وبلا نقطة التقاء، قد يعود <code>main</code> قبل أن تعمل الـ goroutine أصلاً — وحين يعود <code>main</code>، يخرج البرنامج كله، آخذاً معه كل goroutine، منتهية أو لا.",
-  "<code>sync.WaitGroup</code> عدّاد: <code>Add(n)</code> قبل أن تشطر، و<code>Done()</code> (مؤجّلة عادةً) مع انتهاء كل فرع، و<code>Wait()</code> يحجب حتى يبلغ العدّاد صفراً. حرّر و<strong>شغّل</strong>:",
-  " <span>🧪 Add قبل go، وDone بـ defer</span> ",
-  "استدعِ <code>wg.Add(1)</code> في الأب <em>قبل</em> تعليمة <code>go</code>، لا داخل الـ goroutine أبداً — وإلا فقد يعمل <code>Wait()</code> قبل <code>Add</code> ويُفوِّت الفرع كلياً. واستخدم دائماً <code>defer wg.Done()</code> كي يهبط العدّاد حتى لو عادت الـ goroutine مبكراً أو أُصيبت بـ panic-ثم-تعافت. ومرّر <code>*sync.WaitGroup</code> بـ <strong>المؤشر</strong>؛ فنسخ WaitGroup يكسره.",
-  "إنها رخيصة — لهذا يعمل النموذج",
-  "السبب في أن Go تستطيع منحك <code>go</code> كلمةً مفتاحية عابرة هو أن الـ goroutines أخفّ <em>بشكل هائل</em> من الخيوط:",
-  "المكدّس الابتدائي <strong>~2–4 كيلوبايت</strong> يُخصَّص من الكومة و<strong>ينمو ويتقلّص عند الطلب</strong> — ينسخ وقت التشغيل المكدّس إلى منطقة أكبر حين تحتاج goroutine المزيد، فلا تدفع مقدّماً ثمن تعاودٍ عميق.",
-  "<strong>تبديلات السياق رخيصة</strong> لأن وقت التشغيل، لا النواة، يجدوِلها: تبديل goroutines على الخيط نفسه يساوي تقريباً قدر استدعاء دالة، بلا رحلة إلى النواة.",
-  "النتيجة: إطلاق goroutine يكلّف بحدود <em>مئات النانوثوانٍ</em>، ويستطيع برنامج واحد تشغيل <strong>الملايين</strong> منها بأريحية. عامِل الـ goroutines كمورد شبه مجاني — لكن، كما يُظهر قسم التسريبات، ليس مورداً <em>مجانياً</em>.",
-  "هذا الـ Playground يُطلق 100,000 goroutine ويُظهر أنها عملت كلها فعلاً — شيء لن تجرؤ على محاولته أبداً بخيوط نظام التشغيل:",
-  "تحت الغطاء: جدولة M:N",
-  "الـ goroutines لا تتطابق واحدةً-لواحد مع الخيوط. يُضاعِف وقت التشغيل كثيراً من الـ goroutines (<strong>G</strong>) على عدد صغير من خيوط نظام التشغيل (<strong>M</strong>)، مُنسَّقةً عبر معالِجات منطقية (<strong>P</strong>) عددها <code>GOMAXPROCS</code>. هذا <strong>مجدوِل M:N</strong>: <em>M</em> goroutine تعمل على <em>N</em> خيطاً، مع <em>N</em> أصغر بكثير من <em>M</em>.",
-  "حين تحجب goroutine على channel أو mutex، يُوقِفها المجدوِل (<strong>parks</strong>) ويشغّل أخرى على الخيط نفسه — بلا تدخّل النواة، بلا خيط جالس عاطلاً. وحين تحجب goroutine على <em>استدعاء نظام</em> (انتظار I/O حقيقي)، يستطيع وقت التشغيل تسليم <strong>P</strong> الخاص بها إلى <strong>M</strong> آخر كي تبقى goroutines أخرى تعمل. والـ <strong>P</strong> العاطلة تسرق العمل من المشغولة. تلك الآلية — سرقة العمل، والاستباق، وتسليم استدعاء النظام — هي ما يجعل «فقط ابدأ goroutine» افتراضاً سليماً. الآلية الكاملة تعيش في <a href=\"/concurrency/scheduler/\">مجدوِل Go</a>.",
-  "النتيجة العملية لك: goroutine محجوبة تكلّف لا شيء تقريباً (إنها مُوقَفة فقط)، فالتصاميم التي تبدأ goroutine لكل اتصال أو لكل مهمة طبيعية واصطلاحية في Go.",
-  "تمرير الوسائط مقابل التقاط المتغيرات",
-  "goroutine تُشغّل إغلاقاً (closure) <em>تلتقط</em> المتغيرات التي تشير إليها — تشاركها مع الأب، وهو مصدر مفاجأة متكرر. الحالة الكلاسيكية حلقة. قبل <strong>Go 1.22</strong>، كان متغير الحلقة <strong>مشتركاً عبر التكرارات</strong>، فـ goroutine أُغلِقت عليه كثيراً ما رأت <em>القيمة النهائية</em> للحلقة بحلول وقت تشغيلها فعلاً:",
-  "غيّرت Go 1.22 دلالات <code>for</code> كي <strong>يحصل كل تكرار على نسخته الخاصة</strong> من متغير الحلقة، مُصلِحةً هذا للكود الحديث. لكن الدرس الكامن يتجاوز إصلاح الحلقة: <strong>الإغلاق يلتقط المتغيرات بالمرجعية، فمرّر أي شيء تريد لقطة ثابتة منه كوسيط صريح.</strong> تُقيَّم الوسائط عند تعليمة <code>go</code> وتُنسَخ، محصّنةً ضد تغيير لاحق:",
-  "تسريبات الـ goroutines وكيف تتجنّبها",
-  "الـ goroutine <strong>لا</strong> تُجمَع كمهملات وهي محجوبة — فالـ GC لا يستطيع استرجاع إلا goroutine <em>عادت</em>. وgoroutine عالقة إلى الأبد على إرسال أو استقبال على channel هي <strong>تسريب</strong>: تحتجز مكدّسها وكل ما التقطته (إغلاقات، عازِلات، مراجع) طوال عمر البرنامج. التسريبات صامتة — لا خطأ، لا انهيار — وتتراكم، مُستنزِفةً الذاكرة في النهاية في خادم طويل العمر.",
-  "القاعدة: <strong>كل goroutine تبدؤها يجب أن يكون لها مسار مضمون إلى الإنهاء.</strong> الآليتان القياسيتان هما <strong>channel للإنهاء <code>done</code></strong> تختار عليه الـ goroutine، أو <a href=\"/concurrency/context/\"><code>context.Context</code></a> يفعل channel <code>Done()</code> الخاص به الشيء نفسه. هنا يخرج عامل طويل العمر بنظافة عند الإشارة، بدل الحجب إلى الأبد:",
-  "لاحظ أن العامل يستطيع الخروج بطريقتين — إغلاق channel المهام <strong>أو</strong> إشارة <code>done</code>. ذلك «أكثر من مخرج واحد» هو قلب التصميم الخالي من التسريبات. للأنماط القابلة لإعادة الاستخدام، انظر <a href=\"/patterns/or-done-channel/\">Or-done channel</a> و<a href=\"/patterns/context-cancellation/\">Context والإلغاء</a>.",
-  " <span>⚠️ كل goroutine تحتاج مخرجاً</span> ",
-  "الـ goroutines <strong>لا</strong> تُجمَع كمهملات وهي محجوبة. goroutine تنتظر إلى الأبد على channel لا يستقبل قيمة أبداً هي <strong>تسريب</strong> — تحتجز مكدّسها وكل ما التقطته. القاعدة: كل goroutine تبدؤها يجب أن يكون لها مسار مضمون إلى الإنهاء، عادةً channel <code>done</code> أو <a href=\"/concurrency/context/\"><code>context</code></a> تختار عليه. تسريب شائع: بدء goroutine <em>تُرسل</em> على channel غير مخزّن غادر مستقبِله أصلاً — تحجب على الإرسال إلى الأبد. عند الشك، اسأل «إن اختفى المستهلِك، كيف تخرج هذه الـ goroutine؟».",
-  "panic في goroutine يُعطِّل البرنامج كله",
-  "هذا يفاجئ القادمين من لغات فيها عزل استثناءات لكل خيط. الـ <code>panic</code> يفُكّ مكدّس <strong>الـ goroutine المُصابة</strong> وحدها. وإن لم يعالجه <code>recover()</code> في استدعاء مؤجّل <em>في تلك الـ goroutine نفسها</em>، فإن وقت التشغيل <strong>يُنهي العملية بأكملها</strong> — تموت كل goroutine أخرى أيضاً. و<code>recover()</code> في <code>main</code>، أو في goroutine أخرى، <strong>لا يستطيع</strong> التقاط panic أُثير في مكان آخر.",
-  "الإصلاح هو التعافي <strong>داخل</strong> الـ goroutine التي قد تُصاب بـ panic — عادةً أول شيء تؤجّله — وتحويل الفشل إلى قيمة (خطأ على channel، رسالة مُسجَّلة) يستطيع بقية البرنامج معالجتها:",
-  "انظر <a href=\"/fundamentals/panic-recover/\">panic وrecover</a> للدلالات الكاملة، بما في ذلك لماذا ينبغي أن تتعافى فقط عند حدود معرّفة جيداً.",
-  "متى تستخدم goroutine",
-  "<strong>واحدة لكل نشاط مستقل.</strong> اتصال، طلب، مرحلة pipeline، استطلاع خلفي — أي شيء له دورة حياته الخاصة. هذه هي الوحدة الطبيعية.",
-  "<strong>لتداخُل الانتظار.</strong> بينما تحجب goroutine على I/O، تعمل أخريات. هنا يؤتي التزامن ثماره حتى على نواة واحدة — انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a>.",
-  "<strong>ليست لعمل معالج ضئيل.</strong> بدء goroutine لإجراء بضع ميكروثوانٍ من الحساب يكلّف في الجدولة أكثر مما يوفّر. اجمع العمل الصغير دُفعةً؛ واحفظ الـ goroutines لأشياء مستقلة فعلاً أو تحجب فعلاً.",
-  "<strong>دائماً مع مالك ومخرج.</strong> قبل أن تكتب <code>go</code>، أجِب عن سؤالين: <em>من يلتقي بهذه الـ goroutine؟</em> و<em>كيف تتوقف؟</em> إن لم تستطع الإجابة عن كليهما، فأنت تكتب تسريباً.",
-  "انظر أيضاً",
-  "<a href=\"/concurrency/channels/\">channels</a> — كيف تتواصل الـ goroutines وتسلّم ملكية البيانات.",
-  "<a href=\"/concurrency/select/\"><code>select</code></a> — انتظر على عدة channels دفعةً واحدة؛ أساس الإنهاء بـ channel <code>done</code>.",
-  "<a href=\"/concurrency/scheduler/\">مجدوِل Go</a> — آلية M:N التي تشغّل ملايين الـ goroutines على بضعة خيوط.",
-  "<a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a> — ماذا يشتري لك <code>go</code>، وماذا لا.",
-  "<a href=\"/patterns/worker-pool/\">مجمع العمال</a> — نمط goroutine النموذجي «توزيع مقيَّد».",
-  "التالي: كيف تتحدث الـ goroutines فعلاً بعضها مع بعض — <a href=\"/concurrency/channels/\">channels</a>.",
-  "مواضيع ذات صلة",
-  " <span>اختبر فهمك</span> ",
-  " 1.\n<span>ما هي «نقطة الالتقاء» في نموذج fork-join؟</span> ",
-  " <span>حيث ينتظر الأب الـ goroutines المشطورة كي تنتهي — عادةً sync.WaitGroup.Wait()</span> ",
-  " <span>تعليمة go</span> ",
-  " <span>عازِل الـ channel</span> ",
-  " <span>GOMAXPROCS</span> ",
-  " <span>`go` يشطر فرعاً؛ وبلا نقطة التقاء (Wait، استقبال على channel، إلخ) قد يخرج main قبل أن تعمل الـ goroutine. وWaitGroup.Wait() يجمع الفروع ثانيةً.</span> ",
-  " 2.\n<span>كم تكلّف الـ goroutine تقريباً؟</span> ",
-  " <span>بضعة كيلوبايت من المكدّس تنمو عند الطلب — يمكن أن يكون لديك الملايين</span> ",
-  " <span>نحو 1 ميغابايت لكل واحدة، كخيط نظام التشغيل</span> ",
-  " <span>خيط نظام تشغيل واحد لكل goroutine</span> ",
-  " <span>لا يمكن إنشاؤها في وقت التشغيل</span> ",
-  " <span>تبدأ الـ goroutine بمكدّس ~2–4 كيلوبايت ينمو حسب الحاجة، وتبديلات السياق أرخص بكثير من خيوط نظام التشغيل — فالملايين ممكنة.</span> ",
-  " 3.\n<span>ما خطر goroutine بلا طريقة للتوقف؟</span> ",
-  " <span>تسريب goroutine — تحجب إلى الأبد ولا تُجمَع كمهملات أبداً</span> ",
-  " <span>تُعطِّل البرنامج فوراً</span> ",
-  " <span>تستخدم خيط نظام تشغيل كاملاً</span> ",
-  " <span>لا شيء؛ يجمع الـ GC الـ goroutines المحجوبة</span> ",
-  " <span>الـ goroutines لا تُجمَع كمهملات وهي محجوبة. وواحدة عالقة على إرسال/استقبال على channel إلى الأبد تُسرّب مكدّسها وما تشير إليه. أعطِها دائماً مسار إنهاء (channel done أو context).</span> ",
-  " 4.\n<span>panic غير مُتعافى منه في goroutine — ماذا يحدث للبرنامج؟</span> ",
-  " <span>ينهار البرنامج كله؛ ولا يمكنك التعافي منه من goroutine أخرى</span> ",
-  " <span>تموت تلك الـ goroutine وحدها؛ وتستمر البقية</span> ",
-  " <span>يلتقطه recover() المؤجّل في main</span> ",
-  " <span>يُعيد المجدوِل تشغيل الـ goroutine تلقائياً</span> ",
-  " <span>الـ panic يفُكّ مكدّس goroutineته وحدها. وإن لم يعالجه recover() مؤجّل في تلك الـ goroutine، فإن وقت التشغيل يُنهي العملية بأكملها. وrecover() في main أو goroutine أخرى لا يستطيع التقاطه.</span> ",
-  " 5.\n<span>لماذا غيّرت Go 1.22 دلالات متغير حلقة for؟</span> ",
-  " <span>كي يحصل كل تكرار على متغير جديد، مُصلِحةً الـ goroutines التي التقطت كلها متغير الحلقة المشترك</span> ",
-  " <span>لجعل الحلقات تعمل بالتوازي تلقائياً</span> ",
-  " <span>للسماح بـ break داخل الـ goroutines</span> ",
-  " <span>لتسريع المرور بـ range على الأعداد الصحيحة</span> ",
-  " <span>قبل 1.22 كان متغير الحلقة مشتركاً عبر التكرارات، فـ goroutine أُغلِقت عليه كثيراً ما رأت القيمة النهائية. وتعطي Go 1.22 كل تكرار نسخته الخاصة، مزيلةً فخّ الالتقاط الكلاسيكي.</span> "
+ {
+  "en": "🧵 Analogy",
+  "ar": " <span>🧵 تشبيه</span> "
+ },
+ {
+  "en": "An OS thread is a full-time employee — expensive to hire, heavy to manage. A goroutine is more like a task on a shared to-do list: the Go runtime has a small pool of workers (threads) and hands them goroutines to run, parking and resuming them as they block. You can create a million tasks; the runtime figures out who runs them.",
+  "ar": "خيط نظام التشغيل (OS thread) موظّف بدوام كامل — مكلِّف التوظيف، ثقيل الإدارة. أما الـ goroutine فأقرب إلى مهمة على قائمة مهام مشتركة: لدى وقت تشغيل Go مجمع صغير من العمال (الخيوط) يسلّمهم goroutines لتشغيلها، مُوقِفاً ومستأنفاً إياها وهي تحجب. يمكنك إنشاء <em>مليون</em> مهمة؛ ووقت التشغيل يحدّد من يشغّلها."
+ },
+ {
+  "en": "Starting a goroutine",
+  "ar": "بدء goroutine"
+ },
+ {
+  "en": "A goroutine is a function running concurrently with the rest of your program. Prefix any call with go and it runs in its own independently-scheduled branch:",
+  "ar": "الـ goroutine دالة تعمل <strong>بالتزامن</strong> مع بقية برنامجك. اسبق أي استدعاء بـ <code>go</code> فيعمل في فرعه المجدول باستقلال:"
+ },
+ {
+  "en": "The go statement returns immediately — it does not wait for the function to finish, and it has no return value to give you (a goroutine’s result must come back through a channel or shared state). That fire-and-keep-going behavior is the whole point, and also the source of every goroutine pitfall: the parent and the new goroutine now race forward together, and you must arrange for them to meet again.",
+  "ar": "تعليمة <code>go</code> تعود <em>فوراً</em> — فهي <strong>لا</strong> تنتظر انتهاء الدالة، وليس لها قيمة مُعادة تعطيك إياها (نتيجة الـ goroutine يجب أن تعود عبر channel أو حالة مشتركة). سلوك أطلِق-وواصِل ذلك هو الغرض كله، وهو أيضاً مصدر كل فخّ goroutine: فالأب والـ goroutine الجديدة يتسابقان الآن قُدماً معاً، وعليك تدبير لقائهما ثانيةً."
+ },
+ {
+  "en": "The fork-join model",
+  "ar": "نموذج fork-join"
+ },
+ {
+  "en": "The go statement forks a new branch of execution. To be sure it actually ran (and finished), you need a join point — a place where the parent waits for the branch to rejoin. Most often that is sync.WaitGroup.Wait(), but a channel receive or errgroup.Wait() serves the same role. Without a join point, main can return before the goroutine ever runs — and when main returns, the whole program exits, taking every goroutine with it, finished or not.",
+  "ar": "تعليمة <code>go</code> <strong>تشطر (forks)</strong> فرع تنفيذ جديداً. ولتتأكد أنه عمل فعلاً (وانتهى)، تحتاج <strong>نقطة التقاء (join point)</strong> — مكاناً ينتظر فيه الأب الفرع كي يعود وينضمّ. غالباً يكون ذلك <code>sync.WaitGroup.Wait()</code>، لكن استقبالاً على channel أو <code>errgroup.Wait()</code> يؤدّي الدور نفسه. وبلا نقطة التقاء، قد يعود <code>main</code> قبل أن تعمل الـ goroutine أصلاً — وحين يعود <code>main</code>، يخرج البرنامج كله، آخذاً معه كل goroutine، منتهية أو لا."
+ },
+ {
+  "en": "sync.WaitGroup is a counter: Add(n) before you fork, Done() (usually deferred) as each branch finishes, and Wait() blocks until the counter hits zero. Edit and Run:",
+  "ar": "<code>sync.WaitGroup</code> عدّاد: <code>Add(n)</code> قبل أن تشطر، و<code>Done()</code> (مؤجّلة عادةً) مع انتهاء كل فرع، و<code>Wait()</code> يحجب حتى يبلغ العدّاد صفراً. حرّر و<strong>شغّل</strong>:"
+ },
+ {
+  "en": "🧪 Add before you go, Done with defer",
+  "ar": " <span>🧪 Add قبل go، وDone بـ defer</span> "
+ },
+ {
+  "en": "Call wg.Add(1) in the parent before the go statement, never inside the goroutine — otherwise Wait() may run before Add and miss the branch entirely. And always defer wg.Done() so the count drops even if the goroutine returns early or panics-then-recovers. Pass the *sync.WaitGroup by pointer; copying a WaitGroup breaks it.",
+  "ar": "استدعِ <code>wg.Add(1)</code> في الأب <em>قبل</em> تعليمة <code>go</code>، لا داخل الـ goroutine أبداً — وإلا فقد يعمل <code>Wait()</code> قبل <code>Add</code> ويُفوِّت الفرع كلياً. واستخدم دائماً <code>defer wg.Done()</code> كي يهبط العدّاد حتى لو عادت الـ goroutine مبكراً أو أُصيبت بـ panic-ثم-تعافت. ومرّر <code>*sync.WaitGroup</code> بـ <strong>المؤشر</strong>؛ فنسخ WaitGroup يكسره."
+ },
+ {
+  "en": "They’re cheap — that’s why the model works",
+  "ar": "إنها رخيصة — لهذا يعمل النموذج"
+ },
+ {
+  "en": "The reason Go can hand you go as a casual keyword is that goroutines are dramatically lighter than threads:",
+  "ar": "السبب في أن Go تستطيع منحك <code>go</code> كلمةً مفتاحية عابرة هو أن الـ goroutines أخفّ <em>بشكل هائل</em> من الخيوط:"
+ },
+ {
+  "en": "The ~2–4 KB initial stack is allocated from the heap and grows and shrinks on demand — the runtime copies the stack to a bigger region when a goroutine needs more, so you don’t pre-pay for deep recursion.",
+  "ar": "المكدّس الابتدائي <strong>~2–4 كيلوبايت</strong> يُخصَّص من الكومة و<strong>ينمو ويتقلّص عند الطلب</strong> — ينسخ وقت التشغيل المكدّس إلى منطقة أكبر حين تحتاج goroutine المزيد، فلا تدفع مقدّماً ثمن تعاودٍ عميق."
+ },
+ {
+  "en": "Context switches are cheap because the runtime, not the kernel, schedules them: switching goroutines on the same thread is roughly a function-call’s worth of work, with no trip into the kernel.",
+  "ar": "<strong>تبديلات السياق رخيصة</strong> لأن وقت التشغيل، لا النواة، يجدوِلها: تبديل goroutines على الخيط نفسه يساوي تقريباً قدر استدعاء دالة، بلا رحلة إلى النواة."
+ },
+ {
+  "en": "The result: spawning a goroutine costs on the order of hundreds of nanoseconds, and a single program can comfortably run millions of them. Treat goroutines as a near-free resource — but, as the leaks section shows, not a free one.",
+  "ar": "النتيجة: إطلاق goroutine يكلّف بحدود <em>مئات النانوثوانٍ</em>، ويستطيع برنامج واحد تشغيل <strong>الملايين</strong> منها بأريحية. عامِل الـ goroutines كمورد شبه مجاني — لكن، كما يُظهر قسم التسريبات، ليس مورداً <em>مجانياً</em>."
+ },
+ {
+  "en": "This Playground spins up 100,000 goroutines and shows they all really ran — something you would never attempt with OS threads:",
+  "ar": "هذا الـ Playground يُطلق 100,000 goroutine ويُظهر أنها عملت كلها فعلاً — شيء لن تجرؤ على محاولته أبداً بخيوط نظام التشغيل:"
+ },
+ {
+  "en": "Under the hood: M:N scheduling",
+  "ar": "تحت الغطاء: جدولة M:N"
+ },
+ {
+  "en": "Goroutines do not map one-to-one to threads. The runtime multiplexes many goroutines (G) onto a small number of OS threads (M), coordinated through logical processors (P) whose count is GOMAXPROCS. This is an M:N scheduler: M goroutines run on N threads, with N far smaller than M.",
+  "ar": "الـ goroutines لا تتطابق واحدةً-لواحد مع الخيوط. يُضاعِف وقت التشغيل كثيراً من الـ goroutines (<strong>G</strong>) على عدد صغير من خيوط نظام التشغيل (<strong>M</strong>)، مُنسَّقةً عبر معالِجات منطقية (<strong>P</strong>) عددها <code>GOMAXPROCS</code>. هذا <strong>مجدوِل M:N</strong>: <em>M</em> goroutine تعمل على <em>N</em> خيطاً، مع <em>N</em> أصغر بكثير من <em>M</em>."
+ },
+ {
+  "en": "When a goroutine blocks on a channel or a mutex, the scheduler parks it and runs another on the same thread — no kernel involvement, no thread sitting idle. When a goroutine blocks on a syscall (a real I/O wait), the runtime can hand its P to another M so other goroutines keep running. Idle Ps steal work from busy ones. That machinery — work-stealing, preemption, syscall handoff — is what makes “just start a goroutine” a sound default. The full mechanics live in the Go scheduler.",
+  "ar": "حين تحجب goroutine على channel أو mutex، يُوقِفها المجدوِل (<strong>parks</strong>) ويشغّل أخرى على الخيط نفسه — بلا تدخّل النواة، بلا خيط جالس عاطلاً. وحين تحجب goroutine على <em>استدعاء نظام</em> (انتظار I/O حقيقي)، يستطيع وقت التشغيل تسليم <strong>P</strong> الخاص بها إلى <strong>M</strong> آخر كي تبقى goroutines أخرى تعمل. والـ <strong>P</strong> العاطلة تسرق العمل من المشغولة. تلك الآلية — سرقة العمل، والاستباق، وتسليم استدعاء النظام — هي ما يجعل «فقط ابدأ goroutine» افتراضاً سليماً. الآلية الكاملة تعيش في <a href=\"/concurrency/scheduler/\">مجدوِل Go</a>."
+ },
+ {
+  "en": "The practical consequence for you: a blocked goroutine costs almost nothing (it’s just parked), so designs that start one goroutine per connection or per job are normal and idiomatic in Go.",
+  "ar": "النتيجة العملية لك: goroutine محجوبة تكلّف لا شيء تقريباً (إنها مُوقَفة فقط)، فالتصاميم التي تبدأ goroutine لكل اتصال أو لكل مهمة طبيعية واصطلاحية في Go."
+ },
+ {
+  "en": "Passing arguments vs capturing variables",
+  "ar": "تمرير الوسائط مقابل التقاط المتغيرات"
+ },
+ {
+  "en": "A goroutine running a closure captures the variables it references — it shares them with the parent, which is a frequent source of surprise. The classic case is a loop. Before Go 1.22, the loop variable was shared across iterations, so a goroutine that closed over it often saw the loop’s final value by the time it actually ran:",
+  "ar": "goroutine تُشغّل إغلاقاً (closure) <em>تلتقط</em> المتغيرات التي تشير إليها — تشاركها مع الأب، وهو مصدر مفاجأة متكرر. الحالة الكلاسيكية حلقة. قبل <strong>Go 1.22</strong>، كان متغير الحلقة <strong>مشتركاً عبر التكرارات</strong>، فـ goroutine أُغلِقت عليه كثيراً ما رأت <em>القيمة النهائية</em> للحلقة بحلول وقت تشغيلها فعلاً:"
+ },
+ {
+  "en": "Go 1.22 changed for semantics so each iteration gets its own copy of the loop variable, fixing this for modern code. But the underlying lesson outlives the loop fix: a closure captures variables by reference, so pass anything you want a stable snapshot of as an explicit argument. Arguments are evaluated at the go statement and copied in, immune to later mutation:",
+  "ar": "غيّرت Go 1.22 دلالات <code>for</code> كي <strong>يحصل كل تكرار على نسخته الخاصة</strong> من متغير الحلقة، مُصلِحةً هذا للكود الحديث. لكن الدرس الكامن يتجاوز إصلاح الحلقة: <strong>الإغلاق يلتقط المتغيرات بالمرجعية، فمرّر أي شيء تريد لقطة ثابتة منه كوسيط صريح.</strong> تُقيَّم الوسائط عند تعليمة <code>go</code> وتُنسَخ، محصّنةً ضد تغيير لاحق:"
+ },
+ {
+  "en": "Goroutine leaks and how to avoid them",
+  "ar": "تسريبات الـ goroutines وكيف تتجنّبها"
+ },
+ {
+  "en": "A goroutine is not garbage-collected while it is blocked — the GC can only reclaim a goroutine that has returned. A goroutine stuck forever on a channel send or receive is a leak: it holds its stack and everything it captured (closures, buffers, references) for the life of the program. Leaks are silent — no error, no crash — and they accumulate, eventually exhausting memory in a long-running server.",
+  "ar": "الـ goroutine <strong>لا</strong> تُجمَع كمهملات وهي محجوبة — فالـ GC لا يستطيع استرجاع إلا goroutine <em>عادت</em>. وgoroutine عالقة إلى الأبد على إرسال أو استقبال على channel هي <strong>تسريب</strong>: تحتجز مكدّسها وكل ما التقطته (إغلاقات، عازِلات، مراجع) طوال عمر البرنامج. التسريبات صامتة — لا خطأ، لا انهيار — وتتراكم، مُستنزِفةً الذاكرة في النهاية في خادم طويل العمر."
+ },
+ {
+  "en": "The rule: every goroutine you start must have a guaranteed path to termination. The two standard mechanisms are a done channel the goroutine selects on, or a context.Context whose Done() channel does the same. Here a long-lived worker exits cleanly when signaled, instead of blocking forever:",
+  "ar": "القاعدة: <strong>كل goroutine تبدؤها يجب أن يكون لها مسار مضمون إلى الإنهاء.</strong> الآليتان القياسيتان هما <strong>channel للإنهاء <code>done</code></strong> تختار عليه الـ goroutine، أو <a href=\"/concurrency/context/\"><code>context.Context</code></a> يفعل channel <code>Done()</code> الخاص به الشيء نفسه. هنا يخرج عامل طويل العمر بنظافة عند الإشارة، بدل الحجب إلى الأبد:"
+ },
+ {
+  "en": "Notice the worker can exit two ways — the jobs channel closing or the done signal. That “more than one way out” is the heart of leak-free design. For the reusable patterns, see Or-done channel and Context & cancellation.",
+  "ar": "لاحظ أن العامل يستطيع الخروج بطريقتين — إغلاق channel المهام <strong>أو</strong> إشارة <code>done</code>. ذلك «أكثر من مخرج واحد» هو قلب التصميم الخالي من التسريبات. للأنماط القابلة لإعادة الاستخدام، انظر <a href=\"/patterns/or-done-channel/\">Or-done channel</a> و<a href=\"/patterns/context-cancellation/\">Context والإلغاء</a>."
+ },
+ {
+  "en": "⚠️ Every goroutine needs an exit",
+  "ar": " <span>⚠️ كل goroutine تحتاج مخرجاً</span> "
+ },
+ {
+  "en": "Goroutines are not garbage-collected while blocked. A goroutine waiting forever on a channel that never receives a value is a leak — it holds its stack and everything it captured. The rule: every goroutine you start must have a guaranteed path to termination, usually a done channel or a context you select on. A common leak: starting a goroutine that sends on an unbuffered channel whose receiver has already gone away — it blocks on the send forever. When in doubt, ask “if the consumer disappears, how does this goroutine get out?”",
+  "ar": "الـ goroutines <strong>لا</strong> تُجمَع كمهملات وهي محجوبة. goroutine تنتظر إلى الأبد على channel لا يستقبل قيمة أبداً هي <strong>تسريب</strong> — تحتجز مكدّسها وكل ما التقطته. القاعدة: كل goroutine تبدؤها يجب أن يكون لها مسار مضمون إلى الإنهاء، عادةً channel <code>done</code> أو <a href=\"/concurrency/context/\"><code>context</code></a> تختار عليه. تسريب شائع: بدء goroutine <em>تُرسل</em> على channel غير مخزّن غادر مستقبِله أصلاً — تحجب على الإرسال إلى الأبد. عند الشك، اسأل «إن اختفى المستهلِك، كيف تخرج هذه الـ goroutine؟»."
+ },
+ {
+  "en": "A panic in a goroutine crashes the whole program",
+  "ar": "panic في goroutine يُعطِّل البرنامج كله"
+ },
+ {
+  "en": "This one surprises people coming from languages with per-thread exception isolation. A panic unwinds only the panicking goroutine’s stack. If no recover() in a deferred call in that same goroutine handles it, the runtime terminates the entire process — every other goroutine dies too. A recover() in main, or in some other goroutine, cannot catch a panic raised elsewhere.",
+  "ar": "هذا يفاجئ القادمين من لغات فيها عزل استثناءات لكل خيط. الـ <code>panic</code> يفُكّ مكدّس <strong>الـ goroutine المُصابة</strong> وحدها. وإن لم يعالجه <code>recover()</code> في استدعاء مؤجّل <em>في تلك الـ goroutine نفسها</em>، فإن وقت التشغيل <strong>يُنهي العملية بأكملها</strong> — تموت كل goroutine أخرى أيضاً. و<code>recover()</code> في <code>main</code>، أو في goroutine أخرى، <strong>لا يستطيع</strong> التقاط panic أُثير في مكان آخر."
+ },
+ {
+  "en": "The fix is to recover inside the goroutine that might panic — typically the first thing it defers — and turn the failure into a value (an error on a channel, a logged message) the rest of the program can handle:",
+  "ar": "الإصلاح هو التعافي <strong>داخل</strong> الـ goroutine التي قد تُصاب بـ panic — عادةً أول شيء تؤجّله — وتحويل الفشل إلى قيمة (خطأ على channel، رسالة مُسجَّلة) يستطيع بقية البرنامج معالجتها:"
+ },
+ {
+  "en": "See panic & recover for the full semantics, including why you should recover only at well-defined boundaries.",
+  "ar": "انظر <a href=\"/fundamentals/panic-recover/\">panic وrecover</a> للدلالات الكاملة، بما في ذلك لماذا ينبغي أن تتعافى فقط عند حدود معرّفة جيداً."
+ },
+ {
+  "en": "When to use a goroutine",
+  "ar": "متى تستخدم goroutine"
+ },
+ {
+  "en": "One per independent activity. A connection, a request, a pipeline stage, a background poll — anything that has its own lifecycle. This is the natural unit.",
+  "ar": "<strong>واحدة لكل نشاط مستقل.</strong> اتصال، طلب، مرحلة pipeline، استطلاع خلفي — أي شيء له دورة حياته الخاصة. هذه هي الوحدة الطبيعية."
+ },
+ {
+  "en": "To overlap waiting. While one goroutine blocks on I/O, others run. This is where concurrency pays off even on a single core — see concurrency vs parallelism.",
+  "ar": "<strong>لتداخُل الانتظار.</strong> بينما تحجب goroutine على I/O، تعمل أخريات. هنا يؤتي التزامن ثماره حتى على نواة واحدة — انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a>."
+ },
+ {
+  "en": "Not for tiny CPU work. Starting a goroutine to do a few microseconds of arithmetic costs more in scheduling than it saves. Batch small work; reserve goroutines for things that are genuinely independent or genuinely block.",
+  "ar": "<strong>ليست لعمل معالج ضئيل.</strong> بدء goroutine لإجراء بضع ميكروثوانٍ من الحساب يكلّف في الجدولة أكثر مما يوفّر. اجمع العمل الصغير دُفعةً؛ واحفظ الـ goroutines لأشياء مستقلة فعلاً أو تحجب فعلاً."
+ },
+ {
+  "en": "Always with an owner and an exit. Before you type go, answer two questions: who joins this goroutine? and how does it stop? If you can’t answer both, you’re writing a leak.",
+  "ar": "<strong>دائماً مع مالك ومخرج.</strong> قبل أن تكتب <code>go</code>، أجِب عن سؤالين: <em>من يلتقي بهذه الـ goroutine؟</em> و<em>كيف تتوقف؟</em> إن لم تستطع الإجابة عن كليهما، فأنت تكتب تسريباً."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضاً"
+ },
+ {
+  "en": "Channels — how goroutines communicate and hand off ownership of data.",
+  "ar": "<a href=\"/concurrency/channels/\">channels</a> — كيف تتواصل الـ goroutines وتسلّم ملكية البيانات."
+ },
+ {
+  "en": "select — wait on multiple channels at once; the basis of done-channel termination.",
+  "ar": "<a href=\"/concurrency/select/\"><code>select</code></a> — انتظر على عدة channels دفعةً واحدة؛ أساس الإنهاء بـ channel <code>done</code>."
+ },
+ {
+  "en": "The Go scheduler — the M:N machinery that runs millions of goroutines on a few threads.",
+  "ar": "<a href=\"/concurrency/scheduler/\">مجدوِل Go</a> — آلية M:N التي تشغّل ملايين الـ goroutines على بضعة خيوط."
+ },
+ {
+  "en": "Concurrency vs parallelism — what go buys you, and what it doesn’t.",
+  "ar": "<a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a> — ماذا يشتري لك <code>go</code>، وماذا لا."
+ },
+ {
+  "en": "Worker pool — the canonical “bounded fan-out” goroutine pattern.",
+  "ar": "<a href=\"/patterns/worker-pool/\">مجمع العمال</a> — نمط goroutine النموذجي «توزيع مقيَّد»."
+ },
+ {
+  "en": "Next: how goroutines actually talk to each other — channels.",
+  "ar": "التالي: كيف تتحدث الـ goroutines فعلاً بعضها مع بعض — <a href=\"/concurrency/channels/\">channels</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": " <span>اختبر فهمك</span> "
+ },
+ {
+  "en": "1.What is the 'join point' in the fork-join model?",
+  "ar": " 1.\n<span>ما هي «نقطة الالتقاء» في نموذج fork-join؟</span> "
+ },
+ {
+  "en": "Where the parent waits for forked goroutines to finish — typically sync.WaitGroup.Wait()",
+  "ar": " <span>حيث ينتظر الأب الـ goroutines المشطورة كي تنتهي — عادةً sync.WaitGroup.Wait()</span> "
+ },
+ {
+  "en": "The go statement",
+  "ar": " <span>تعليمة go</span> "
+ },
+ {
+  "en": "The channel buffer",
+  "ar": " <span>عازِل الـ channel</span> "
+ },
+ {
+  "en": "GOMAXPROCS",
+  "ar": " <span>GOMAXPROCS</span> "
+ },
+ {
+  "en": "`go` forks a branch; without a join point (Wait, a channel receive, etc.) main may exit before the goroutine runs. WaitGroup.Wait() reunites the branches.",
+  "ar": " <span>`go` يشطر فرعاً؛ وبلا نقطة التقاء (Wait، استقبال على channel، إلخ) قد يخرج main قبل أن تعمل الـ goroutine. وWaitGroup.Wait() يجمع الفروع ثانيةً.</span> "
+ },
+ {
+  "en": "2.Roughly how expensive is a goroutine?",
+  "ar": " 2.\n<span>كم تكلّف الـ goroutine تقريباً؟</span> "
+ },
+ {
+  "en": "A few KB of stack that grows on demand — you can have millions",
+  "ar": " <span>بضعة كيلوبايت من المكدّس تنمو عند الطلب — يمكن أن يكون لديك الملايين</span> "
+ },
+ {
+  "en": "About 1 MB each, like an OS thread",
+  "ar": " <span>نحو 1 ميغابايت لكل واحدة، كخيط نظام التشغيل</span> "
+ },
+ {
+  "en": "One OS thread per goroutine",
+  "ar": " <span>خيط نظام تشغيل واحد لكل goroutine</span> "
+ },
+ {
+  "en": "They can't be created at runtime",
+  "ar": " <span>لا يمكن إنشاؤها في وقت التشغيل</span> "
+ },
+ {
+  "en": "A goroutine starts with a ~2–4 KB stack that grows as needed, and context switches are far cheaper than OS threads — so millions are feasible.",
+  "ar": " <span>تبدأ الـ goroutine بمكدّس ~2–4 كيلوبايت ينمو حسب الحاجة، وتبديلات السياق أرخص بكثير من خيوط نظام التشغيل — فالملايين ممكنة.</span> "
+ },
+ {
+  "en": "3.What's the danger of a goroutine with no way to stop?",
+  "ar": " 3.\n<span>ما خطر goroutine بلا طريقة للتوقف؟</span> "
+ },
+ {
+  "en": "A goroutine leak — it blocks forever and is never garbage-collected",
+  "ar": " <span>تسريب goroutine — تحجب إلى الأبد ولا تُجمَع كمهملات أبداً</span> "
+ },
+ {
+  "en": "It crashes the program immediately",
+  "ar": " <span>تُعطِّل البرنامج فوراً</span> "
+ },
+ {
+  "en": "It uses a full OS thread",
+  "ar": " <span>تستخدم خيط نظام تشغيل كاملاً</span> "
+ },
+ {
+  "en": "Nothing; the GC collects blocked goroutines",
+  "ar": " <span>لا شيء؛ يجمع الـ GC الـ goroutines المحجوبة</span> "
+ },
+ {
+  "en": "Goroutines aren't GC'd while blocked. One stuck on a channel send/receive forever leaks its stack and whatever it references. Always give it a termination path (done channel or context).",
+  "ar": " <span>الـ goroutines لا تُجمَع كمهملات وهي محجوبة. وواحدة عالقة على إرسال/استقبال على channel إلى الأبد تُسرّب مكدّسها وما تشير إليه. أعطِها دائماً مسار إنهاء (channel done أو context).</span> "
+ },
+ {
+  "en": "4.An unrecovered panic in a goroutine — what happens to the program?",
+  "ar": " 4.\n<span>panic غير مُتعافى منه في goroutine — ماذا يحدث للبرنامج؟</span> "
+ },
+ {
+  "en": "The whole program crashes; you cannot recover it from another goroutine",
+  "ar": " <span>ينهار البرنامج كله؛ ولا يمكنك التعافي منه من goroutine أخرى</span> "
+ },
+ {
+  "en": "Only that goroutine dies; the rest keep running",
+  "ar": " <span>تموت تلك الـ goroutine وحدها؛ وتستمر البقية</span> "
+ },
+ {
+  "en": "main's deferred recover() catches it",
+  "ar": " <span>يلتقطه recover() المؤجّل في main</span> "
+ },
+ {
+  "en": "The scheduler restarts the goroutine automatically",
+  "ar": " <span>يُعيد المجدوِل تشغيل الـ goroutine تلقائياً</span> "
+ },
+ {
+  "en": "A panic unwinds only its own goroutine's stack. If no deferred recover() in THAT goroutine handles it, the runtime terminates the entire process. recover() in main or another goroutine cannot catch it.",
+  "ar": " <span>الـ panic يفُكّ مكدّس الـ goroutine التي حدث فيها وحدها. وإن لم يعالجه recover() مؤجّل في تلك الـ goroutine، فإن وقت التشغيل يُنهي العملية بأكملها. وrecover() في main أو goroutine أخرى لا يستطيع التقاطه.</span> "
+ },
+ {
+  "en": "5.Why did Go 1.22 change the for-loop variable semantics?",
+  "ar": " 5.\n<span>لماذا غيّرت Go 1.22 دلالات متغير حلقة for؟</span> "
+ },
+ {
+  "en": "So each iteration gets a fresh variable, fixing goroutines that all captured the shared loop variable",
+  "ar": " <span>كي يحصل كل تكرار على متغير جديد، مُصلِحةً الـ goroutines التي التقطت كلها متغير الحلقة المشترك</span> "
+ },
+ {
+  "en": "To make loops run in parallel automatically",
+  "ar": " <span>لجعل الحلقات تعمل بالتوازي تلقائياً</span> "
+ },
+ {
+  "en": "To allow break inside goroutines",
+  "ar": " <span>للسماح بـ break داخل الـ goroutines</span> "
+ },
+ {
+  "en": "To speed up range over integers",
+  "ar": " <span>لتسريع المرور بـ range على الأعداد الصحيحة</span> "
+ },
+ {
+  "en": "Pre-1.22 the loop variable was shared across iterations, so a goroutine closing over it often saw the final value. Go 1.22 gives each iteration its own copy, removing the classic capture bug.",
+  "ar": " <span>قبل 1.22 كان متغير الحلقة مشتركاً عبر التكرارات، فـ goroutine أُغلِقت عليه كثيراً ما رأت القيمة النهائية. وتعطي Go 1.22 كل تكرار نسخته الخاصة، مزيلةً فخّ الالتقاط الكلاسيكي.</span> "
+ }
 ]

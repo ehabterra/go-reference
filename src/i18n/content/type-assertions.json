@@ -1,66 +1,258 @@
 [
-  "<span>📦 تشبيه تقريبي</span>",
-  "قيمة الـ <a href=\"/fundamentals/interfaces/\">interface</a> صندوقٌ مختومٌ مُعنوَنٌ فقط بما <em>يستطيع</em> فعله. والـ <strong>type assertion</strong> هو سؤال «هل الشيء بالداخل قطّةٌ فعلًا؟» — افتحه فإمّا أن تحصل على القطّة، أو إن سألت بأدبٍ بصيغة comma-ok، تحصل على «لا» هادئةٍ بدلًا من غطاءٍ مكسور. هكذا تستعيد القيمة العيانية حين تحتاج إلى أكثر مما يعد به الـ interface — أو هكذا تسأل إن كان الصندوق يلائم <em>أيضًا</em> عنوانًا ثانيًا (interface آخر).",
-  "ما الذي يفحصه الـ assertion حقًّا",
-  "تذكّر النموذج من <a href=\"/fundamentals/interfaces/\">interfaces</a>: قيمة الـ interface هي <strong>زوج (نوع، قيمة)</strong> — <em>نوعٌ</em> ديناميكيٌّ (النوع العياني الذي تحمله) والبيانات. ويقرأ الـ type assertion نصف النوع ذاك. فـ <code>x.(T)</code> لا <em>يحوّل</em> شيئًا ولا يشغّل constructor؛ بل يتحقّق «هل النوع الديناميكي هو <code>T</code> بالضبط (لـ <code>T</code> عيانيٍّ)، أم يحقّق <code>T</code> (لـ <code>T</code> من نوع interface)؟»، وإن كان كذلك، أعاد القيمة الموجودة سلفًا داخل الصندوق. ولهذا هو رخيص — فحصُ هويةِ نوعٍ، لا تحويل.",
-  "توكيد نوعٍ مفرد",
-  "يدّعي <code>x.(T)</code> أنّ قيمة الـ interface <code>x</code> تحمل <code>T</code> ويُرجعها. وفي صيغته ذات <strong>النتيجة الواحدة</strong> يُحدِث <strong>panic</strong> إن كنت مخطئًا، فلا يكون آمنًا إلا حين يكون النوع مضمونًا. أما صيغة <strong>comma-ok</strong> فهي الافتراض الآمن — إذ لا تُحدِث panic أبدًا:",
-  "الـ type switch",
-  "حين تكون القيمة قد تكون أحد <em>عدّة</em> أنواع، يتفرّع الـ <strong>type switch</strong> حسب النوع العياني ويربط متغيّرًا صحيح النوع في كل حالة. إنه type assertion مفروشٌ عبر مرشّحين كثيرين، ويُقرأ أفضل بكثيرٍ من سلسلةِ <code>if</code>‏ات بصيغة comma-ok:",
-  "بضع آليّاتٍ يفيد أن تعرفها:",
-  "في <code>switch v := x.(type)</code>، يحمل <code>v</code> <strong>النوع المحدّد</strong> لكل حالةٍ مطابقة — <code>int</code> في حالة الـ <code>int</code>، و<code>string</code> في حالة الـ <code>string</code> — فتستعمله دون cast إضافيّ. وفي <code>default</code> (وفي حالةٍ متعدّدة الأنواع مثل <code>case int, int64:</code>) يحتفظ <code>v</code> بنوع الـ interface الأصليّ.",
-  "<strong><code>case nil</code></strong> يطابق الـ interface الـ nil حقًّا فقط (انظر الفخّ أدناه).",
-  "<strong>حالات الـ interface</strong> مثل <code>case error</code> أو <code>case fmt.Stringer</code> تطابق بالتحقيق، لا بالنوع المضبوط. والترتيب يهمّ: تفوز أول حالةٍ مطابقة، فأدرِج الحالات العيانية الأكثر تحديدًا <em>قبل</em> حالات الـ interface العريضة.",
-  "تُقيَّم الحالات من الأعلى إلى الأسفل؛ ولا يوجد fallthrough في الـ type switch.",
-  "التوكيد إلى interface",
-  "يمكن أن يكون هدف الـ type assertion نفسه <strong>interface</strong> — وهذا يسأل «هل <em>تُحقّق</em> القيمة الديناميكية هذا الـ interface؟». إنها الطريقة الاصطلاحية لاستكشاف <strong>سلوكٍ اختياريّ</strong>: لعلّ هذه القيمة تعرف أيضًا كيف <code>String()</code> نفسها، أو تنفّذ أيضًا <code>io.Closer</code>:",
-  "هذا النمط موجودٌ في كل مكانٍ من المكتبة القياسية: يفحص <code>fmt</code> الـ <code>x.(fmt.Stringer)</code> و<code>x.(error)</code> ليقرّر كيف يطبع قيمة، والشفرة التي تأخذ <code>io.Reader</code> كثيرًا ما تفعل <code>if c, ok := r.(io.Closer); ok { defer c.Close() }</code> لتنظّف فقط حين تدعم القيمة الأساسية ذلك.",
-  "العمل مع الـ <code>any</code>، والطريق إلى الـ reflection",
-  "الـ type assertions رفيقٌ طبيعيٌّ للـ <strong><code>any</code></strong>: فالشفرة التي تقبل <code>any</code> — مفكّك JSON، أو logger، أو cache — تخزّن القيم بشكلٍ معتم، ثم تستعمل assertion أو switch لتتصرّف وفق النوع الحقيقي حين تجب. ومن أقربائها في الواقع التحقّقُ مما إذا كان خطأٌ يلفّ نوعًا معيّنًا: فـ <code>errors.As(err, &amp;target)</code> يفعل بالضبط هذا النوع من الـ assertion عبر سلسلة اللفّ (انظر <a href=\"/fundamentals/errors/\">errors</a>).",
-  "حين تكون الأنواع المرشّحة <strong>معروفةً</strong>، فضّل الـ assertions والـ switches — فهي سريعةٌ ومفحوصةٌ في وقت الترجمة عند موضع الـ assertion. وحين تكون الأنواع <strong>مفتوحةً</strong> حقًّا (مُسلسِلٌ يجب أن يمشي عبر <em>أيّ</em> struct يُسلَّم إليه، يقرأ حقولًا وtags لا يستطيع تسميتها مسبقًا)، ارتقِ إلى الفحص في وقت التشغيل بحزمة <code>reflect</code> — انظر <a href=\"/fundamentals/reflection/\">reflection</a>. فالـ reflection أقوى صرامةً وأبطأ صرامةً وأقلّ أمانًا؛ فلا تلجأ إليه إلا حين يعجز type switch عن تعداد الحالات.",
-  "العلاقة بالـ generics",
-  "يجيب الـ type switch والـ generic function عن سؤالين مختلفين، وملاحظةُ أيِّهما تسأل تخبرك أيَّ ميزةٍ تستعمل:",
-  "الـ <strong>type switch</strong> يعمل في <em>وقت التشغيل</em> ويُتيح لك أن تتصرّف <em>تصرّفًا مختلفًا</em> حسب كل نوعٍ عيانيّ (الـ <code>int</code> يتضاعف، والـ <code>string</code> يُقاس طوله). وهو يحتاج إلى <code>any</code> ويمحو معلومات النوع السكوني عند الحدّ.",
-  "الـ <strong>generic function</strong> تشغّل الجسم <em>نفسه</em> لكل نوعٍ في constraint و<em>تحفظ</em> النوع السكوني من البداية إلى النهاية. ولا يوجد تفرّعٌ حسب النوع داخلها.",
-  "فإن فعل الـ switch لديك <em>الشيء نفسه</em> في كل ذراع — على أنواع عناصرٍ مختلفةٍ فحسب — فتلك رائحةٌ تدلّ على أنّ <a href=\"/fundamentals/generics/\">generic</a> بالـ constraint الصحيح سيكون أنظف وآمنَ نوعًا. لكن لحظةَ <em>تختلف</em> الأذرع اختلافًا حقيقيًّا (مُرمِّز JSON يصوغ الأعداد والـ strings والـ slices كلًّا بطريقته)، يكون الـ type switch صحيحًا تمامًا ولا يستطيع generic أن يحلّ محلّه.",
-  "<span>🐹 ذراع الـ typed-nil وفخاخٌ أخرى</span>",
-  "ثلاثة أمورٍ تعضّ هنا. <strong>أولًا</strong>، الـ <code>x.(T)</code> ذو النتيجة الواحدة يُحدِث <strong>panic</strong> عند النوع الخاطئ — استعمل دائمًا comma-ok ما لم تكن واثقًا. <strong>ثانيًا</strong>، أنت تؤكّد على <em>النوع الديناميكي</em>، فالـ interface غير الـ nil الذي يحمل <strong>typed nil</strong> (مؤشّر <code>*T</code> nil) <strong>لا</strong> يطابق <code>case nil</code> — إذ نصف نوعه مملوء، فيطابق حالة <code>*T</code> أو حالة interface بدلًا من ذلك. وهذا هو الفخّ نفسه الذي يجعل <code>err == nil</code> يكذب حين تُرجع function خطأً من typed nil. <strong>ثالثًا</strong>، التوكيد إلى interface يختبر <em>الـ method set</em>، فالقيمة ذات method بـ pointer receiver تحقّق الـ interface فقط حين يحمل الـ interface الـ <em>pointer</em> — <a href=\"/fundamentals/interfaces/\">قاعدة الـ method-set من interfaces</a> تنطبق على الـ assertions أيضًا.",
-  "انظر أيضًا",
-  "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — زوج (النوع، القيمة) الذي يقرأه الـ assertion، وقواعد الـ method-set التي تحكم توكيدات الـ interface.",
-  "<a href=\"/fundamentals/generics/\">الـ Generics</a> — متى ينبغي لـ type switch ذي السلوك نفسه في كل ذراعٍ أن يصير type parameter مقيَّدًا بدلًا من ذلك.",
-  "<a href=\"/fundamentals/reflection/\">الـ Reflection</a> — الأداة الأثقل للأنواع المفتوحة حقًّا.",
-  "<a href=\"/fundamentals/errors/\">الـ Errors</a> — الـ <code>errors.As</code> type assertion عبر سلسلة اللفّ، وفخّ الـ typed-nil أخطرُ ما يكون مع الأخطاء.",
-  "التالي: تحويل الفشل إلى قيمٍ عاديّة — <a href=\"/fundamentals/errors/\">errors</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا تفعل صيغة comma-ok ‏`v, ok := x.(int)` حين لا يحمل x قيمة int؟</span> ",
-  " <span>تضبط ok على false وv على القيمة الصفرية، دون panic</span> ",
-  " <span>تُحدِث panic فورًا</span> ",
-  " <span>تُرجع nil لكليهما</span> ",
-  " <span>تحوّل x إلى int</span> ",
-  "<span>الصيغة ذات النتيجة الواحدة `x.(int)` تُحدِث panic عند النوع الخاطئ. أما صيغة comma-ok ذات النتيجتين فآمنة: يبلّغ ok عن النجاح وتكون v القيمة الصفرية عند الفشل. استعمل comma-ok كلما لم يكن النوع مضمونًا.</span>",
-  " 2.\n<span>فيمَ يُستعمل الـ type switch؟</span> ",
-  " <span>التفرّع حسب النوع الديناميكي (العياني) الذي تحمله قيمة interface</span> ",
-  " <span>التحويل بين الأنواع العددية</span> ",
-  " <span>التبديل حسب محتوى قيمةٍ كـ switch عاديّ</span> ",
-  " <span>اختيار goroutine للتشغيل</span> ",
-  "<span>`switch v := x.(type) { case int: ...; case string: ... }` يفحص النوع العياني داخل interface ويربط v به في كل حالةٍ منوَّعًا تنويعًا مناسبًا. إنها الطريقة الاصطلاحية للتعامل مع قيمةٍ من عدّة أنواعٍ ممكنة.</span>",
-  " 3.\n<span>هل `x.(io.Writer)` type assertion صالح؟</span> ",
-  " <span>نعم — يمكنك التوكيد إلى interface، وهو ما يسأل إن كان method set الخاص بالقيمة يحقّق io.Writer</span> ",
-  " <span>لا — لا يمكنك التوكيد إلا إلى أنواعٍ عيانية</span> ",
-  " <span>فقط داخل type switch</span> ",
-  " <span>نعم، لكنه يُحدِث panic دائمًا</span> ",
-  "<span>التوكيد إلى نوع interface يتحقّق، في وقت التشغيل، مما إذا كانت القيمة الديناميكية تنفّذ ذلك الـ interface. ومع comma-ok هو الطريقة المعيارية لاستكشاف سلوكٍ اختياريّ — مثلًا، هل ينفّذ هذا الـ writer أيضًا io.Closer؟</span>",
-  " 4.\n<span>يحمل interface مؤشّر *T من نوع nil (typed nil). هل يطابق `case nil` في type switch؟</span> ",
-  " <span>لا — نوعه الديناميكي هو *T (غير nil)، فيطابق حالة *T أو حالة interface، لا case nil</span> ",
-  " <span>نعم — القيمة nil فيطابق case nil</span> ",
-  " <span>يُحدِث panic في الـ switch</span> ",
-  " <span>فقط إن لم يكن لـ *T أيّ methods</span> ",
-  "<span>case nil يطابق فقط الـ interface الـ nil حقًّا، حيث يكون نصفا النوع والقيمة كلاهما nil. أما مؤشّر *T من نوع nil فيملأ نصف النوع، فيكون الـ interface غير nil ويطابق بنوعه العياني. وهذا هو فخّ الـ typed-nil نفسه الذي يكسر `err == nil`.</span>",
-  " 5.\n<span>متى ينبغي أن تفضّل الـ reflection على type assertion أو type switch؟</span> ",
-  " <span>نادرًا — فقط حين تكون مجموعة الأنواع مفتوحةً أو غير معروفةٍ في وقت الترجمة</span> ",
-  " <span>دائمًا — فالـ reflection أسرع</span> ",
-  " <span>كلما استعملت نوع any</span> ",
-  " <span>أبدًا — فالـ reflection محظور</span> ",
-  "<span>الـ type assertions والـ switches أبسط وأسرع ومفحوصةٌ نوعًا، فلتفضّلها حين تعرف الأنواع المرشّحة. أما الـ reflection (حزمة reflect) فهي للحالات الديناميكية حقًّا كالمُسلسِلات الـ generic، حيث لا تكون الأنواع معروفةً مسبقًا.</span>"
+ {
+  "en": "📦 Analogy",
+  "ar": "<span>📦 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "An interface value is a sealed box labeled only with what it can do. A type assertion is asking “is the thing inside actually a Cat?” — open it and you either get the Cat or, if you ask politely with comma-ok, a quiet “nope” instead of a broken lid. It’s how you recover the concrete value when you need more than the interface promises — or how you ask whether the box also fits a second label (another interface).",
+  "ar": "قيمة الـ <a href=\"/fundamentals/interfaces/\">interface</a> صندوقٌ مختومٌ مُعنوَنٌ فقط بما <em>يستطيع</em> فعله. والـ <strong>type assertion</strong> هو سؤال «هل الشيء بالداخل قطّةٌ فعلًا؟» — افتحه فإمّا أن تحصل على القطّة، أو إن سألت بأدبٍ بصيغة comma-ok، تحصل على «لا» هادئةٍ بدلًا من غطاءٍ مكسور. هكذا تستعيد القيمة العيانية حين تحتاج إلى أكثر مما يعد به الـ interface — أو هكذا تسأل إن كان الصندوق يلائم <em>أيضًا</em> عنوانًا ثانيًا (interface آخر)."
+ },
+ {
+  "en": "What an assertion really inspects",
+  "ar": "ما الذي يفحصه الـ assertion حقًّا"
+ },
+ {
+  "en": "Recall the model from interfaces: an interface value is a (type, value) pair — a dynamic type (which concrete type it holds) and the data. A type assertion reads that type half. x.(T) does not convert anything and does not run a constructor; it checks “is the dynamic type exactly T (for a concrete T), or does it satisfy T (for an interface T)?” and, if so, hands back the value already inside the box. That’s why it’s cheap — a type-identity check, not a transformation.",
+  "ar": "تذكّر النموذج من <a href=\"/fundamentals/interfaces/\">interfaces</a>: قيمة الـ interface هي <strong>زوج (نوع، قيمة)</strong> — <em>نوعٌ</em> ديناميكيٌّ (النوع العياني الذي تحمله) والبيانات. ويقرأ الـ type assertion نصف النوع ذاك. فـ <code>x.(T)</code> لا <em>يحوّل</em> شيئًا ولا يشغّل constructor؛ بل يتحقّق «هل النوع الديناميكي هو <code>T</code> بالضبط (لـ <code>T</code> عيانيٍّ)، أم يحقّق <code>T</code> (لـ <code>T</code> من نوع interface)؟»، وإن كان كذلك، أعاد القيمة الموجودة سلفًا داخل الصندوق. ولهذا هو رخيص — فحصُ هويةِ نوعٍ، لا تحويل."
+ },
+ {
+  "en": "Asserting a single type",
+  "ar": "توكيد نوعٍ مفرد"
+ },
+ {
+  "en": "x.(T) claims the interface value x holds a T and returns it. In its one-result form it panics if you’re wrong, so it’s only safe when the type is guaranteed. The comma-ok form is the safe default — it never panics:",
+  "ar": "يدّعي <code>x.(T)</code> أنّ قيمة الـ interface <code>x</code> تحمل <code>T</code> ويُرجعها. وفي صيغته ذات <strong>النتيجة الواحدة</strong> يُحدِث <strong>panic</strong> إن كنت مخطئًا، فلا يكون آمنًا إلا حين يكون النوع مضمونًا. أما صيغة <strong>comma-ok</strong> فهي الافتراض الآمن — إذ لا تُحدِث panic أبدًا:"
+ },
+ {
+  "en": "The type switch",
+  "ar": "الـ type switch"
+ },
+ {
+  "en": "When a value could be one of several types, a type switch branches on the concrete type and binds a correctly-typed variable in each case. It’s a type assertion fanned out across many candidates, and it reads far better than a chain of comma-ok ifs:",
+  "ar": "حين تكون القيمة قد تكون أحد <em>عدّة</em> أنواع، يتفرّع الـ <strong>type switch</strong> حسب النوع العياني ويربط متغيّرًا صحيح النوع في كل حالة. إنه type assertion مفروشٌ عبر مرشّحين كثيرين، ويُقرأ أفضل بكثيرٍ من سلسلةِ <code>if</code>‏ات بصيغة comma-ok:"
+ },
+ {
+  "en": "A few mechanics that pay to know:",
+  "ar": "بضع آليّاتٍ يفيد أن تعرفها:"
+ },
+ {
+  "en": "In switch v := x.(type), v has the specific type of each matched case — an int in the int case, a string in the string case — so you use it without a further cast. In default (and in a multi-type case like case int, int64:) v keeps the original interface type.",
+  "ar": "في <code>switch v := x.(type)</code>، يحمل <code>v</code> <strong>النوع المحدّد</strong> لكل حالةٍ مطابقة — <code>int</code> في حالة الـ <code>int</code>، و<code>string</code> في حالة الـ <code>string</code> — فتستعمله دون cast إضافيّ. وفي <code>default</code> (وفي حالةٍ متعدّدة الأنواع مثل <code>case int, int64:</code>) يحتفظ <code>v</code> بنوع الـ interface الأصليّ."
+ },
+ {
+  "en": "case nil matches the genuinely nil interface only (see the trap below).",
+  "ar": "<strong><code>case nil</code></strong> يطابق الـ interface الـ nil حقًّا فقط (انظر الفخّ أدناه)."
+ },
+ {
+  "en": "Interface cases like case error or case fmt.Stringer match by satisfaction, not exact type. Order matters: the first matching case wins, so list more specific concrete cases before broad interface cases.",
+  "ar": "<strong>حالات الـ interface</strong> مثل <code>case error</code> أو <code>case fmt.Stringer</code> تطابق بالتحقيق، لا بالنوع المضبوط. والترتيب يهمّ: تفوز أول حالةٍ مطابقة، فأدرِج الحالات العيانية الأكثر تحديدًا <em>قبل</em> حالات الـ interface العريضة."
+ },
+ {
+  "en": "Cases are evaluated top to bottom; there’s no fallthrough in a type switch.",
+  "ar": "تُقيَّم الحالات من الأعلى إلى الأسفل؛ ولا يوجد fallthrough في الـ type switch."
+ },
+ {
+  "en": "Asserting to an interface",
+  "ar": "التوكيد إلى interface"
+ },
+ {
+  "en": "A type assertion’s target can itself be an interface — this asks “does the dynamic value satisfy this interface?” It’s the idiomatic way to probe for optional behavior: maybe this value also knows how to String() itself, or also implements io.Closer:",
+  "ar": "يمكن أن يكون هدف الـ type assertion نفسه <strong>interface</strong> — وهذا يسأل «هل <em>تُحقّق</em> القيمة الديناميكية هذا الـ interface؟». إنها الطريقة الاصطلاحية لاستكشاف <strong>سلوكٍ اختياريّ</strong>: لعلّ هذه القيمة تعرف أيضًا كيف <code>String()</code> نفسها، أو تنفّذ أيضًا <code>io.Closer</code>:"
+ },
+ {
+  "en": "This pattern is everywhere in the standard library: fmt checks x.(fmt.Stringer) and x.(error) to decide how to print a value, and code that takes an io.Reader often does if c, ok := r.(io.Closer); ok { defer c.Close() } to clean up only when the underlying value supports it.",
+  "ar": "هذا النمط موجودٌ في كل مكانٍ من المكتبة القياسية: يفحص <code>fmt</code> الـ <code>x.(fmt.Stringer)</code> و<code>x.(error)</code> ليقرّر كيف يطبع قيمة، والشفرة التي تأخذ <code>io.Reader</code> كثيرًا ما تفعل <code>if c, ok := r.(io.Closer); ok { defer c.Close() }</code> لتنظّف فقط حين تدعم القيمة الأساسية ذلك."
+ },
+ {
+  "en": "Working with any, and the road to reflection",
+  "ar": "العمل مع الـ <code>any</code>، والطريق إلى الـ reflection"
+ },
+ {
+  "en": "Type assertions are the natural companion to any: code that accepts any — a JSON decoder, a logger, a cache — stores values opaquely, then uses an assertion or switch to act on the real type when it must. A real-world cousin is checking whether an error wraps a specific type: errors.As(err, &target) does exactly this kind of assertion through the wrap chain (see errors).",
+  "ar": "الـ type assertions رفيقٌ طبيعيٌّ للـ <strong><code>any</code></strong>: فالشفرة التي تقبل <code>any</code> — مفكّك JSON، أو logger، أو cache — تخزّن القيم بشكلٍ معتم، ثم تستعمل assertion أو switch لتتصرّف وفق النوع الحقيقي حين تجب. ومن أقربائها في الواقع التحقّقُ مما إذا كان خطأٌ يلفّ نوعًا معيّنًا: فـ <code>errors.As(err, &amp;target)</code> يفعل بالضبط هذا النوع من الـ assertion عبر سلسلة اللفّ (انظر <a href=\"/fundamentals/errors/\">errors</a>)."
+ },
+ {
+  "en": "When the candidate types are known, prefer assertions and switches — they’re fast and compile-time checked at the assertion site. When the types are genuinely open-ended (a serializer that must walk any struct it’s handed, reading fields and tags it can’t name in advance), step up to runtime inspection with the reflect package — see reflection. Reflection is strictly more powerful and strictly slower and less safe; reach for it only when a type switch can’t enumerate the cases.",
+  "ar": "حين تكون الأنواع المرشّحة <strong>معروفةً</strong>، فضّل الـ assertions والـ switches — فهي سريعةٌ ومفحوصةٌ في وقت الترجمة عند موضع الـ assertion. وحين تكون الأنواع <strong>مفتوحةً</strong> حقًّا (مُسلسِلٌ يجب أن يمشي عبر <em>أيّ</em> struct يُسلَّم إليه، يقرأ حقولًا وtags لا يستطيع تسميتها مسبقًا)، ارتقِ إلى الفحص في وقت التشغيل بحزمة <code>reflect</code> — انظر <a href=\"/fundamentals/reflection/\">reflection</a>. فالـ reflection أقوى صرامةً وأبطأ صرامةً وأقلّ أمانًا؛ فلا تلجأ إليه إلا حين يعجز type switch عن تعداد الحالات."
+ },
+ {
+  "en": "Relationship to generics",
+  "ar": "العلاقة بالـ generics"
+ },
+ {
+  "en": "A type switch and a generic function answer two different questions, and noticing which you’re asking tells you which feature to use:",
+  "ar": "يجيب الـ type switch والـ generic function عن سؤالين مختلفين، وملاحظةُ أيِّهما تسأل تخبرك أيَّ ميزةٍ تستعمل:"
+ },
+ {
+  "en": "A type switch runs at run time and lets you behave differently per concrete type (int doubles, string measures length). It needs any and erases static type information at the boundary.",
+  "ar": "الـ <strong>type switch</strong> يعمل في <em>وقت التشغيل</em> ويُتيح لك أن تتصرّف <em>تصرّفًا مختلفًا</em> حسب كل نوعٍ عيانيّ (الـ <code>int</code> يتضاعف، والـ <code>string</code> يُقاس طوله). وهو يحتاج إلى <code>any</code> ويمحو معلومات النوع السكوني عند الحدّ."
+ },
+ {
+  "en": "A generic function runs the same body for every type in a constraint and preserves the static type end to end. There is no per-type branching inside it.",
+  "ar": "الـ <strong>generic function</strong> تشغّل الجسم <em>نفسه</em> لكل نوعٍ في constraint و<em>تحفظ</em> النوع السكوني من البداية إلى النهاية. ولا يوجد تفرّعٌ حسب النوع داخلها."
+ },
+ {
+  "en": "So if your switch does the same thing in every arm — just over different element types — that’s a smell that a generic with the right constraint would be cleaner and type-safe. But the moment the arms genuinely differ (a JSON encoder formatting numbers, strings, and slices each their own way), a type switch is exactly right and a generic cannot replace it.",
+  "ar": "فإن فعل الـ switch لديك <em>الشيء نفسه</em> في كل ذراع — على أنواع عناصرٍ مختلفةٍ فحسب — فتلك رائحةٌ تدلّ على أنّ <a href=\"/fundamentals/generics/\">generic</a> بالـ constraint الصحيح سيكون أنظف وآمنَ نوعًا. لكن لحظةَ <em>تختلف</em> الأذرع اختلافًا حقيقيًّا (مُرمِّز JSON يصوغ الأعداد والـ strings والـ slices كلًّا بطريقته)، يكون الـ type switch صحيحًا تمامًا ولا يستطيع generic أن يحلّ محلّه."
+ },
+ {
+  "en": "🐹 The typed-nil arm and other traps",
+  "ar": "<span>🐹 ذراع الـ typed-nil وفخاخٌ أخرى</span>"
+ },
+ {
+  "en": "Three things bite here. First, the single-result x.(T) panics on the wrong type — always use comma-ok unless you’re certain. Second, you assert against the dynamic type, so a non-nil interface holding a typed nil (a nil *T) does not match case nil — its type half is filled, so it matches a *T or interface case instead. This is the same trap that makes err == nil lie when a function returns a typed nil error. Third, asserting to an interface tests the method set, so a value with a pointer-receiver method satisfies the interface only when the interface holds the pointer — the method-set rule from interfaces applies to assertions too.",
+  "ar": "ثلاثة أمورٍ تعضّ هنا. <strong>أولًا</strong>، الـ <code>x.(T)</code> ذو النتيجة الواحدة يُحدِث <strong>panic</strong> عند النوع الخاطئ — استعمل دائمًا comma-ok ما لم تكن واثقًا. <strong>ثانيًا</strong>، أنت تؤكّد على <em>النوع الديناميكي</em>، فالـ interface غير الـ nil الذي يحمل <strong>typed nil</strong> (مؤشّر <code>*T</code> nil) <strong>لا</strong> يطابق <code>case nil</code> — إذ نصف نوعه مملوء، فيطابق حالة <code>*T</code> أو حالة interface بدلًا من ذلك. وهذا هو الفخّ نفسه الذي يجعل <code>err == nil</code> يكذب حين تُرجع function خطأً من typed nil. <strong>ثالثًا</strong>، التوكيد إلى interface يختبر <em>الـ method set</em>، فالقيمة ذات method بـ pointer receiver تحقّق الـ interface فقط حين يحمل الـ interface الـ <em>pointer</em> — <a href=\"/fundamentals/interfaces/\">قاعدة الـ method-set من interfaces</a> تنطبق على الـ assertions أيضًا."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Interfaces — the (type, value) pair an assertion reads, and the method-set rules that govern interface assertions.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">الـ Interfaces</a> — زوج (النوع، القيمة) الذي يقرأه الـ assertion، وقواعد الـ method-set التي تحكم توكيدات الـ interface."
+ },
+ {
+  "en": "Generics — when a same-in-every-arm type switch should become a constrained type parameter instead.",
+  "ar": "<a href=\"/fundamentals/generics/\">الـ Generics</a> — متى ينبغي لـ type switch ذي السلوك نفسه في كل ذراعٍ أن يصير type parameter مقيَّدًا بدلًا من ذلك."
+ },
+ {
+  "en": "Reflection — the heavier tool for genuinely open-ended types.",
+  "ar": "<a href=\"/fundamentals/reflection/\">الـ Reflection</a> — الأداة الأثقل للأنواع المفتوحة حقًّا."
+ },
+ {
+  "en": "Errors — errors.As is a type assertion through the wrap chain, and the typed-nil trap is most dangerous with errors.",
+  "ar": "<a href=\"/fundamentals/errors/\">الـ Errors</a> — الـ <code>errors.As</code> type assertion عبر سلسلة اللفّ، وفخّ الـ typed-nil أخطرُ ما يكون مع الأخطاء."
+ },
+ {
+  "en": "Next: turning failure into ordinary values — errors.",
+  "ar": "التالي: تحويل الفشل إلى قيمٍ عاديّة — <a href=\"/fundamentals/errors/\">errors</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does the comma-ok form `v, ok := x.(int)` do when x does not hold an int?",
+  "ar": " 1.\n<span>ماذا تفعل صيغة comma-ok ‏`v, ok := x.(int)` حين لا يحمل x قيمة int؟</span> "
+ },
+ {
+  "en": "Sets ok to false and v to the zero value, without panicking",
+  "ar": " <span>تضبط ok على false وv على القيمة الصفرية، دون panic</span> "
+ },
+ {
+  "en": "Panics immediately",
+  "ar": " <span>تُحدِث panic فورًا</span> "
+ },
+ {
+  "en": "Returns nil for both",
+  "ar": " <span>تُرجع nil لكليهما</span> "
+ },
+ {
+  "en": "Converts x to an int",
+  "ar": " <span>تحوّل x إلى int</span> "
+ },
+ {
+  "en": "The single-result form `x.(int)` panics on a wrong type. The two-result comma-ok form is safe: ok reports success and v is the zero value when it fails. Use comma-ok whenever the type isn't guaranteed.",
+  "ar": "<span>الصيغة ذات النتيجة الواحدة `x.(int)` تُحدِث panic عند النوع الخاطئ. أما صيغة comma-ok ذات النتيجتين فآمنة: يبلّغ ok عن النجاح وتكون v القيمة الصفرية عند الفشل. استعمل comma-ok كلما لم يكن النوع مضمونًا.</span>"
+ },
+ {
+  "en": "2.What is a type switch used for?",
+  "ar": " 2.\n<span>فيمَ يُستعمل الـ type switch؟</span> "
+ },
+ {
+  "en": "Branching on the dynamic (concrete) type held by an interface value",
+  "ar": " <span>التفرّع حسب النوع الديناميكي (العياني) الذي تحمله قيمة interface</span> "
+ },
+ {
+  "en": "Converting between numeric types",
+  "ar": " <span>التحويل بين الأنواع العددية</span> "
+ },
+ {
+  "en": "Switching on a value's contents like a normal switch",
+  "ar": " <span>التبديل حسب محتوى قيمةٍ كـ switch عاديّ</span> "
+ },
+ {
+  "en": "Choosing a goroutine to run",
+  "ar": " <span>اختيار goroutine للتشغيل</span> "
+ },
+ {
+  "en": "`switch v := x.(type) { case int: ...; case string: ... }` inspects the concrete type inside an interface and binds v to it in each case, typed appropriately. It is the idiomatic way to handle a value of several possible types.",
+  "ar": "<span>`switch v := x.(type) { case int: ...; case string: ... }` يفحص النوع العياني داخل interface ويربط v به في كل حالةٍ منوَّعًا تنويعًا مناسبًا. إنها الطريقة الاصطلاحية للتعامل مع قيمةٍ من عدّة أنواعٍ ممكنة.</span>"
+ },
+ {
+  "en": "3.Is `x.(io.Writer)` a valid type assertion?",
+  "ar": " 3.\n<span>هل `x.(io.Writer)` type assertion صالح؟</span> "
+ },
+ {
+  "en": "Yes — you can assert to an interface, which asks whether the value's method set satisfies io.Writer",
+  "ar": " <span>نعم — يمكنك التوكيد إلى interface، وهو ما يسأل إن كان method set الخاص بالقيمة يحقّق io.Writer</span> "
+ },
+ {
+  "en": "No — you can only assert to concrete types",
+  "ar": " <span>لا — لا يمكنك التوكيد إلا إلى أنواعٍ عيانية</span> "
+ },
+ {
+  "en": "Only inside a type switch",
+  "ar": " <span>فقط داخل type switch</span> "
+ },
+ {
+  "en": "Yes, but it always panics",
+  "ar": " <span>نعم، لكنه يُحدِث panic دائمًا</span> "
+ },
+ {
+  "en": "Asserting to an interface type checks, at run time, whether the dynamic value implements that interface. With comma-ok it is the standard way to probe for optional behavior — e.g. does this writer also implement io.Closer?",
+  "ar": "<span>التوكيد إلى نوع interface يتحقّق، في وقت التشغيل، مما إذا كانت القيمة الديناميكية تنفّذ ذلك الـ interface. ومع comma-ok هو الطريقة المعيارية لاستكشاف سلوكٍ اختياريّ — مثلًا، هل ينفّذ هذا الـ writer أيضًا io.Closer؟</span>"
+ },
+ {
+  "en": "4.An interface holds a nil *T (a typed nil). Does it match `case nil` in a type switch?",
+  "ar": " 4.\n<span>يحمل interface مؤشّر *T من نوع nil (typed nil). هل يطابق `case nil` في type switch؟</span> "
+ },
+ {
+  "en": "No — its dynamic type is *T (non-nil), so it matches a *T or interface case, not case nil",
+  "ar": " <span>لا — نوعه الديناميكي هو *T (غير nil)، فيطابق حالة *T أو حالة interface، لا case nil</span> "
+ },
+ {
+  "en": "Yes — the value is nil so case nil matches",
+  "ar": " <span>نعم — القيمة nil فيطابق case nil</span> "
+ },
+ {
+  "en": "It panics in the switch",
+  "ar": " <span>يُحدِث panic في الـ switch</span> "
+ },
+ {
+  "en": "Only if *T has no methods",
+  "ar": " <span>فقط إن لم يكن لـ *T أيّ methods</span> "
+ },
+ {
+  "en": "case nil matches only the genuinely nil interface, where both the type and value halves are nil. A nil *T fills the type half, so the interface is non-nil and matches by its concrete type. This is the same typed-nil trap that breaks `err == nil`.",
+  "ar": "<span>case nil يطابق فقط الـ interface الـ nil حقًّا، حيث يكون نصفا النوع والقيمة كلاهما nil. أما مؤشّر *T من نوع nil فيملأ نصف النوع، فيكون الـ interface غير nil ويطابق بنوعه العياني. وهذا هو فخّ الـ typed-nil نفسه الذي يكسر `err == nil`.</span>"
+ },
+ {
+  "en": "5.When should you prefer reflection over a type assertion or type switch?",
+  "ar": " 5.\n<span>متى ينبغي أن تفضّل الـ reflection على type assertion أو type switch؟</span> "
+ },
+ {
+  "en": "Rarely — only when the set of types is open-ended or unknown at compile time",
+  "ar": " <span>نادرًا — فقط حين تكون مجموعة الأنواع مفتوحةً أو غير معروفةٍ في وقت الترجمة</span> "
+ },
+ {
+  "en": "Always — reflection is faster",
+  "ar": " <span>دائمًا — فالـ reflection أسرع</span> "
+ },
+ {
+  "en": "Whenever you use the any type",
+  "ar": " <span>كلما استعملت نوع any</span> "
+ },
+ {
+  "en": "Never — reflection is forbidden",
+  "ar": " <span>أبدًا — فالـ reflection محظور</span> "
+ },
+ {
+  "en": "Type assertions and switches are simpler, faster, and type-checked, so prefer them when you know the candidate types. Reflection (the reflect package) is for genuinely dynamic cases like generic serializers, where the types aren't known in advance.",
+  "ar": "<span>الـ type assertions والـ switches أبسط وأسرع ومفحوصةٌ نوعًا، فلتفضّلها حين تعرف الأنواع المرشّحة. أما الـ reflection (حزمة reflect) فهي للحالات الديناميكية حقًّا كالمُسلسِلات الـ generic، حيث لا تكون الأنواع معروفةً مسبقًا.</span>"
+ }
 ]

@@ -1,55 +1,214 @@
 [
-  "<span>🔌 تشبيه تقريبي</span>",
-  "<code>database/sql</code> مُحوِّل طاقة عالميّ. يتّصل كودك بمقبس قياسيّ واحد — <code>Query</code>، <code>Exec</code>، <code>Scan</code> — و<strong>سائق (driver)</strong> خلفه يتحدّث لهجة أي قاعدة بيانات على الجدار (Postgres، MySQL، SQLite). بدّل قاعدة البيانات فتبدّل السائق؛ ويبقى كودك على القابس نفسه.",
-  "طبقة محايدة للسائق",
-  "<code>database/sql</code> هو <strong>واجهة</strong> SQL في المكتبة القياسية — يعرف عن المجمّعات والعبارات والصفوف والمعاملات، لكنه <strong>لا</strong> يعرف كيف يتحدّث إلى أي قاعدة بيانات بعينها. تلك المهمّة لـ <strong>سائق</strong> طرف ثالث تستورده لآثاره الجانبية (<code>_ \"github.com/jackc/pgx/v5/stdlib\"</code>)، فيسجّل نفسه بالاسم. وكود تطبيقك لا يمسّ إلا أنواع <code>database/sql</code>، فتبديل قواعد البيانات غالبًا تغيير سطر واحد.",
-  "sql.Open يعيد مجمّعًا، لا اتصالًا",
-  "هذه أكثر حقيقة يُساء فهمها عن الحزمة:",
-  "<code>*sql.DB</code> <strong>مجمّع اتصالات</strong> آمن للاستعمال المتزامن من goroutines كثيرة. افتحه <strong>مرّة</strong> عند البدء ومرّره (أو احقنه) — و<strong>لا</strong> تفتح <code>*sql.DB</code> جديدًا لكل طلب. المجمّع يفتح ويعيد استعمال ويُحيل الاتصالات الحقيقية نيابةً عنك.",
-  "الاستعلام، والمسح (Scan)، وأغلِق دائمًا",
-  "صفّ واحد بـ <code>QueryRow</code>، وصفوف كثيرة بـ <code>Query</code>، وبلا صفوف (INSERT/UPDATE/DELETE) بـ <code>Exec</code>. استعمل صيغ <code>…Context</code> كي يُلغي طلبٌ مُلغًى الاستعلام أيضًا:",
-  "كل عنصر نائب (<code>$1</code>، <code>$2</code>، … لـ Postgres؛ <code>?</code> لـ MySQL/SQLite) يُملأ من الوسائط اللاحقة. وتسافر القيم <strong>منفصلةً</strong> عن نصّ SQL، فتُخزَّن سلسلة خبيثة مثل <code>'; DROP TABLE users; --</code> كبيانات عادية، لا تُنفَّذ أبدًا.",
-  "قيم NULL وأنواع sql.Null",
-  "عمود SQL قد يكون <code>NULL</code> لن يُمسَح (<code>Scan</code>) إلى <code>string</code> أو <code>int</code> عاديّ. استعمل الأغلفة القابلة لـ null — <code>sql.NullString</code>، <code>sql.NullInt64</code>، <code>sql.NullTime</code>، ورفاقها (و Go 1.22+ لديه أيضًا <code>sql.Null[T]</code> العامّ):",
-  "مرجع",
-  "<span>⚠️ المجمّع حقيقيّ، والاتصال كسول — ولا تدمج SQL أبدًا</span>",
-  "ثلاثة مزالق تُمسِك الجميع. <strong>(1)</strong> <code>sql.Open</code> لا يتّصل — فـ <code>Open</code> ناجح بقاعدة بيانات غير قابلة للوصول لا يعيد خطأً حتى أول استعلام أو <code>Ping</code>. <strong>(2)</strong> تسريب الصفوف يجوّع المجمّع: انسَ <code>rows.Close()</code> فلا تعود الاتصالات أبدًا، فيتعلّق التطبيق في النهاية بانتظار اتصال حرّ. استعمل دائمًا <code>defer rows.Close()</code>. <strong>(3)</strong> <strong>لا</strong> تبنِ نصّ استعلام من مُدخل المستخدم بـ <code>fmt.Sprintf</code> أو <code>+</code> — استعمل عناصر نائبة كي يُبقي <a href=\"/web/postgres-and-redis/\">السائق</a> البيانات والكود منفصلين. هذه غير قابلة للتشغيل هنا لأنها تحتاج سائقًا وقاعدة بيانات حقيقيين؛ تحقّق منها محليًا.",
-  "اطّلع أيضًا",
-  "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — تجميع العبارات في وحدات الكلّ-أو-لا-شيء.",
-  "<a href=\"/web/postgres-and-redis/\">Postgres و Redis</a> — اختيار سائق ومخزن بيانات.",
-  "<a href=\"/web/web-security/\">أمان الويب</a> — الاستعلامات ذات المعاملات كدفاع ضد الحقن.",
-  "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — حقن <code>*sql.DB</code> في خدماتك.",
-  "التالي: تجميع عبارات يجب أن تنجح كلها أو تفشل كلها — <a href=\"/web/sql-transactions/\">معاملات SQL</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ماذا يعيد sql.Open؟</span> ",
-  " <span>*sql.DB وهو مجمّع اتصالات — لا يفتح اتصالًا بعد</span> ",
-  " <span>اتصالًا حيًّا واحدًا بقاعدة البيانات</span> ",
-  " <span>خطأً إن كانت قاعدة البيانات غير قابلة للوصول</span> ",
-  " <span>معاملة يجب أن تلتزمها</span> ",
-  "<span>يتحقّق sql.Open فقط من الوسائط ويُجهّز مجمّع *sql.DB؛ ويفتح الاتصالات كسولًا عند أول استعمال. استدعِ db.Ping (أو PingContext) إن احتجت التحقّق من الاتصال عند البدء، وأبقِ الـ *sql.DB لعمر البرنامج بدل فتح واحد لكل طلب.</span>",
-  " 2.\n<span>كيف تُضمّن قيمة من المستخدم في استعلام بأمان؟</span> ",
-  " <span>مرّرها كمعامل بعنصر نائب ($1 أو ?) — لا تدمجها كسلسلة أبدًا</span> ",
-  " <span>اهرب من علامات الاقتباس يدويًا بـ strings.ReplaceAll</span> ",
-  " <span>fmt.Sprintf القيمة في نصّ SQL</span> ",
-  " <span>رمّزها بـ base64 أولًا</span> ",
-  "<span>ترسل الاستعلامات ذات المعاملات الـ SQL والقيم على قنوات منفصلة، فلا يستطيع السائق أبدًا الخلط بين البيانات والكود — وهذا ما يمنع حقن SQL. ودمج أو Sprintf مُدخل المستخدم في نصّ الاستعلام هو ثغرة الحقن الكلاسيكية؛ والعناصر النائبة ($1/$2 لـ Postgres، ? لـ MySQL/SQLite) هي المسار الآمن الوحيد.</span>",
-  " 3.\n<span>بعد المرور على نتيجة db.Query، ماذا يجب أن تفعل؟</span> ",
-  " <span>أغلِق الصفوف (defer rows.Close()) وافحص rows.Err() بعد الحلقة</span> ",
-  " <span>لا شيء — تغلق الحلقة الصفوف تلقائيًا</span> ",
-  " <span>استدعِ db.Close() لتحرير الاتصال</span> ",
-  " <span>أعِد تشغيل الاستعلام للتأكّد من انتهائه</span> ",
-  "<span>عودة rows.Next() بـ false قد تعني نهاية البيانات أو خطأً في منتصف التكرار، فيجب فحص rows.Err() بعدها. ويجب Close() الصفوف لإعادة الاتصال إلى المجمّع — defer rows.Close() مباشرةً بعد فحص الخطأ. و db.Close() يُغلق المجمّع كله وهو لخروج البرنامج فقط.</span>",
-  " 4.\n<span>لماذا تفضّل طرق الاستعلام ...Context (QueryContext، ExecContext) على العادية؟</span> ",
-  " <span>إن أُلغي context الطلب أو انتهت مهلته، يُلغى الاستعلام أيضًا — مُحرِّرًا الاتصال بدل الحجب على عميل ميت</span> ",
-  " <span>إنها أسرع</span> ",
-  " <span>تعيد محاولة الاستعلامات الفاشلة تلقائيًا</span> ",
-  " <span>تهرب من الـ SQL نيابةً عنك</span> ",
-  "<span>تمرير context الطلب يتيح لطلب مُلغًى/منتهي المهلة إجهاض الاستعلام الجاري وإعادة اتصاله المُجمَّع، بدل احتجازه حتى تنتهي قاعدة البيانات. مرّر ctx دائمًا من المُعالِج نزولًا إلى QueryContext/ExecContext/QueryRowContext.</span>",
-  " 5.\n<span>كيف تمسح (Scan) عمودًا قد يكون NULL إلى قيمة Go؟</span> ",
-  " <span>استعمل غلافًا قابلًا لـ null — sql.NullString / sql.NullInt64 / sql.Null[T] — وافحص حقله .Valid</span> ",
-  " <span>امسح إلى string عاديّ؛ يصير NULL هو \"\"</span> ",
-  " <span>أعمدة NULL لا يمكن مسحها إطلاقًا</span> ",
-  " <span>استعمل *string وتجاهل nil</span> ",
-  "<span>مسح NULL في SQL إلى string/int عاديّ يخطئ. وتحمل أنواع sql.Null* (و sql.Null[T] العامّ في Go 1.22+) القيمة وقيمة منطقية Valid معًا: إن كان Valid هو false كان العمود NULL. ومؤشّر *string يعمل أيضًا (nil = NULL)، لكن أنواع Null أوضح.</span>"
+ {
+  "en": "🔌 Analogy",
+  "ar": "<span>🔌 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "database/sql is a universal power adapter. Your code plugs into one standard socket — Query, Exec, Scan — and a driver behind it speaks the dialect of whatever database is on the wall (Postgres, MySQL, SQLite). Swap the database and you swap the driver; your code keeps the same plug.",
+  "ar": "<code>database/sql</code> مُحوِّل طاقة عالميّ. يتّصل كودك بمقبس قياسيّ واحد — <code>Query</code>، <code>Exec</code>، <code>Scan</code> — و<strong>سائق (driver)</strong> خلفه يتحدّث لهجة أي قاعدة بيانات على الجدار (Postgres، MySQL، SQLite). بدّل قاعدة البيانات فتبدّل السائق؛ ويبقى كودك على القابس نفسه."
+ },
+ {
+  "en": "A driver-agnostic layer",
+  "ar": "طبقة محايدة للسائق"
+ },
+ {
+  "en": "database/sql is the standard library’s SQL interface — it knows about pools, statements, rows, and transactions, but it does not know how to talk to any specific database. That job belongs to a third-party driver you import for its side effects (_ \"github.com/jackc/pgx/v5/stdlib\"), which registers itself by name. Your application code only ever touches database/sql types, so switching databases is mostly a one-line change.",
+  "ar": "<code>database/sql</code> هو <strong>واجهة</strong> SQL في المكتبة القياسية — يعرف عن المجمّعات والعبارات والصفوف والمعاملات، لكنه <strong>لا</strong> يعرف كيف يتحدّث إلى أي قاعدة بيانات بعينها. تلك المهمّة لـ <strong>سائق</strong> طرف ثالث تستورده لآثاره الجانبية (<code>_ \"github.com/jackc/pgx/v5/stdlib\"</code>)، فيسجّل نفسه بالاسم. وكود تطبيقك لا يمسّ إلا أنواع <code>database/sql</code>، فتبديل قواعد البيانات غالبًا تغيير سطر واحد."
+ },
+ {
+  "en": "sql.Open returns a pool, not a connection",
+  "ar": "sql.Open يعيد مجمّعًا، لا اتصالًا"
+ },
+ {
+  "en": "This is the single most misunderstood fact about the package:",
+  "ar": "هذه أكثر حقيقة يُساء فهمها عن الحزمة:"
+ },
+ {
+  "en": "*sql.DB is a pool of connections that is safe for concurrent use by many goroutines. Open it once at startup and pass it around (or inject it) — do not open a new *sql.DB per request. The pool opens, reuses, and retires real connections for you.",
+  "ar": "<code>*sql.DB</code> <strong>مجمّع اتصالات</strong> آمن للاستعمال المتزامن من goroutines كثيرة. افتحه <strong>مرّة</strong> عند البدء ومرّره (أو احقنه) — و<strong>لا</strong> تفتح <code>*sql.DB</code> جديدًا لكل طلب. المجمّع يفتح ويعيد استعمال ويُحيل الاتصالات الحقيقية نيابةً عنك."
+ },
+ {
+  "en": "Query, scan, and always close",
+  "ar": "الاستعلام، والمسح (Scan)، وأغلِق دائمًا"
+ },
+ {
+  "en": "A single row with QueryRow, many rows with Query, and no rows (INSERT/UPDATE/DELETE) with Exec. Use the …Context variants so a cancelled request cancels the query too:",
+  "ar": "صفّ واحد بـ <code>QueryRow</code>، وصفوف كثيرة بـ <code>Query</code>، وبلا صفوف (INSERT/UPDATE/DELETE) بـ <code>Exec</code>. استعمل صيغ <code>…Context</code> كي يُلغي طلبٌ مُلغًى الاستعلام أيضًا:"
+ },
+ {
+  "en": "Each placeholder ($1, $2, … for Postgres; ? for MySQL/SQLite) is filled from the trailing arguments. The values travel separately from the SQL text, so a malicious string like '; DROP TABLE users; -- is stored as plain data, never executed.",
+  "ar": "كل عنصر نائب (<code>$1</code>، <code>$2</code>، … لـ Postgres؛ <code>?</code> لـ MySQL/SQLite) يُملأ من الوسائط اللاحقة. وتسافر القيم <strong>منفصلةً</strong> عن نصّ SQL، فتُخزَّن سلسلة خبيثة مثل <code>'; DROP TABLE users; --</code> كبيانات عادية، لا تُنفَّذ أبدًا."
+ },
+ {
+  "en": "NULLs and the sql.Null types",
+  "ar": "قيم NULL وأنواع sql.Null"
+ },
+ {
+  "en": "A SQL column that can be NULL won’t Scan into a plain string or int. Use the nullable wrappers — sql.NullString, sql.NullInt64, sql.NullTime, and friends (Go 1.22+ also has the generic sql.Null[T]):",
+  "ar": "عمود SQL قد يكون <code>NULL</code> لن يُمسَح (<code>Scan</code>) إلى <code>string</code> أو <code>int</code> عاديّ. استعمل الأغلفة القابلة لـ null — <code>sql.NullString</code>، <code>sql.NullInt64</code>، <code>sql.NullTime</code>، ورفاقها (و Go 1.22+ لديه أيضًا <code>sql.Null[T]</code> العامّ):"
+ },
+ {
+  "en": "Reference",
+  "ar": "مرجع"
+ },
+ {
+  "en": "⚠️ The pool is real, the connection is lazy — and never concatenate SQL",
+  "ar": "<span>⚠️ المجمّع حقيقيّ، والاتصال كسول — ولا تدمج SQL أبدًا</span>"
+ },
+ {
+  "en": "Three traps catch everyone. (1) sql.Open doesn’t connect — a successful Open with an unreachable database returns no error until the first query or Ping. (2) Leaking rows starves the pool: forget rows.Close() and connections never come back, so the app eventually hangs waiting for a free one. Always defer rows.Close(). (3) Never build query text from user input with fmt.Sprintf or + — use placeholders so the driver keeps data and code apart. These are unrunnable here because they need a real driver and database; verify them locally.",
+  "ar": "ثلاثة مزالق تُمسِك الجميع. <strong>(1)</strong> <code>sql.Open</code> لا يتّصل — فـ <code>Open</code> ناجح بقاعدة بيانات غير قابلة للوصول لا يعيد خطأً حتى أول استعلام أو <code>Ping</code>. <strong>(2)</strong> تسريب الصفوف يجوّع المجمّع: انسَ <code>rows.Close()</code> فلا تعود الاتصالات أبدًا، فيتعلّق التطبيق في النهاية بانتظار اتصال حرّ. استعمل دائمًا <code>defer rows.Close()</code>. <strong>(3)</strong> <strong>لا</strong> تبنِ نصّ استعلام من مُدخل المستخدم بـ <code>fmt.Sprintf</code> أو <code>+</code> — استعمل عناصر نائبة كي يُبقي <a href=\"/web/postgres-and-redis/\">السائق</a> البيانات والكود منفصلين. هذه غير قابلة للتشغيل هنا لأنها تحتاج سائقًا وقاعدة بيانات حقيقيين؛ تحقّق منها محليًا."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "SQL transactions — grouping statements into all-or-nothing units.",
+  "ar": "<a href=\"/web/sql-transactions/\">معاملات SQL</a> — تجميع العبارات في وحدات الكلّ-أو-لا-شيء."
+ },
+ {
+  "en": "Postgres & Redis — picking a driver and a datastore.",
+  "ar": "<a href=\"/web/postgres-and-redis/\">Postgres و Redis</a> — اختيار سائق ومخزن بيانات."
+ },
+ {
+  "en": "web security — parameterized queries as injection defense.",
+  "ar": "<a href=\"/web/web-security/\">أمان الويب</a> — الاستعلامات ذات المعاملات كدفاع ضد الحقن."
+ },
+ {
+  "en": "project layout & DI — injecting the *sql.DB into your services.",
+  "ar": "<a href=\"/web/project-layout-and-di/\">تخطيط المشروع و DI</a> — حقن <code>*sql.DB</code> في خدماتك."
+ },
+ {
+  "en": "Next: grouping statements that must all succeed or all fail — SQL Transactions.",
+  "ar": "التالي: تجميع عبارات يجب أن تنجح كلها أو تفشل كلها — <a href=\"/web/sql-transactions/\">معاملات SQL</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What does sql.Open return?",
+  "ar": " 1.\n<span>ماذا يعيد sql.Open؟</span> "
+ },
+ {
+  "en": "A *sql.DB that is a connection pool — it doesn't open a connection yet",
+  "ar": " <span>*sql.DB وهو مجمّع اتصالات — لا يفتح اتصالًا بعد</span> "
+ },
+ {
+  "en": "A single live connection to the database",
+  "ar": " <span>اتصالًا حيًّا واحدًا بقاعدة البيانات</span> "
+ },
+ {
+  "en": "An error if the database is unreachable",
+  "ar": " <span>خطأً إن كانت قاعدة البيانات غير قابلة للوصول</span> "
+ },
+ {
+  "en": "A transaction you must commit",
+  "ar": " <span>معاملة يجب أن تلتزمها</span> "
+ },
+ {
+  "en": "sql.Open just validates arguments and prepares a *sql.DB pool; it lazily opens connections on first use. Call db.Ping (or PingContext) if you need to verify connectivity at startup, and keep the *sql.DB for the program's lifetime instead of opening one per request.",
+  "ar": "<span>يتحقّق sql.Open فقط من الوسائط ويُجهّز مجمّع *sql.DB؛ ويفتح الاتصالات كسولًا عند أول استعمال. استدعِ db.Ping (أو PingContext) إن احتجت التحقّق من الاتصال عند البدء، وأبقِ الـ *sql.DB لعمر البرنامج بدل فتح واحد لكل طلب.</span>"
+ },
+ {
+  "en": "2.How do you safely include a user-supplied value in a query?",
+  "ar": " 2.\n<span>كيف تُضمّن قيمة من المستخدم في استعلام بأمان؟</span> "
+ },
+ {
+  "en": "Pass it as a parameter with a placeholder ($1 or ?) — never string-concatenate it in",
+  "ar": " <span>مرّرها كمعامل بعنصر نائب ($1 أو ?) — لا تدمجها كسلسلة أبدًا</span> "
+ },
+ {
+  "en": "Escape quotes manually with strings.ReplaceAll",
+  "ar": " <span>اهرب من علامات الاقتباس يدويًا بـ strings.ReplaceAll</span> "
+ },
+ {
+  "en": "fmt.Sprintf the value into the SQL text",
+  "ar": " <span>fmt.Sprintf القيمة في نصّ SQL</span> "
+ },
+ {
+  "en": "Base64-encode it first",
+  "ar": " <span>رمّزها بـ base64 أولًا</span> "
+ },
+ {
+  "en": "Parameterized queries send the SQL and the values on separate channels, so the driver can never confuse data for code — this is what prevents SQL injection. Concatenating or Sprintf-ing user input into query text is the classic injection hole; placeholders ($1/$2 for Postgres, ? for MySQL/SQLite) are the only safe path.",
+  "ar": "<span>ترسل الاستعلامات ذات المعاملات الـ SQL والقيم على قنوات منفصلة، فلا يستطيع السائق أبدًا الخلط بين البيانات والكود — وهذا ما يمنع حقن SQL. ودمج أو Sprintf مُدخل المستخدم في نصّ الاستعلام هو ثغرة الحقن الكلاسيكية؛ والعناصر النائبة ($1/$2 لـ Postgres، ? لـ MySQL/SQLite) هي المسار الآمن الوحيد.</span>"
+ },
+ {
+  "en": "3.After ranging over the result of db.Query, what must you do?",
+  "ar": " 3.\n<span>بعد المرور على نتيجة db.Query، ماذا يجب أن تفعل؟</span> "
+ },
+ {
+  "en": "Close rows (defer rows.Close()) and check rows.Err() after the loop",
+  "ar": " <span>أغلِق الصفوف (defer rows.Close()) وافحص rows.Err() بعد الحلقة</span> "
+ },
+ {
+  "en": "Nothing — the loop closes the rows automatically",
+  "ar": " <span>لا شيء — تغلق الحلقة الصفوف تلقائيًا</span> "
+ },
+ {
+  "en": "Call db.Close() to free the connection",
+  "ar": " <span>استدعِ db.Close() لتحرير الاتصال</span> "
+ },
+ {
+  "en": "Re-run the query to confirm it finished",
+  "ar": " <span>أعِد تشغيل الاستعلام للتأكّد من انتهائه</span> "
+ },
+ {
+  "en": "rows.Next() returning false can mean end-of-data OR an error mid-iteration, so you must check rows.Err() afterward. And you must Close() the rows to return the connection to the pool — defer rows.Close() right after the error check. db.Close() shuts the whole pool and is only for program exit.",
+  "ar": "<span>عودة rows.Next() بـ false قد تعني نهاية البيانات أو خطأً في منتصف التكرار، فيجب فحص rows.Err() بعدها. ويجب Close() الصفوف لإعادة الاتصال إلى المجمّع — defer rows.Close() مباشرةً بعد فحص الخطأ. و db.Close() يُغلق المجمّع كله وهو لخروج البرنامج فقط.</span>"
+ },
+ {
+  "en": "4.Why prefer the ...Context query methods (QueryContext, ExecContext) over the plain ones?",
+  "ar": " 4.\n<span>لماذا تفضّل طرق الاستعلام ...Context (QueryContext، ExecContext) على العادية؟</span> "
+ },
+ {
+  "en": "If the request's context is cancelled or times out, the query is cancelled too — freeing the connection instead of blocking on a dead client",
+  "ar": " <span>إن أُلغي context الطلب أو انتهت مهلته، يُلغى الاستعلام أيضًا — مُحرِّرًا الاتصال بدل الحجب على عميل ميت</span> "
+ },
+ {
+  "en": "They're faster",
+  "ar": " <span>إنها أسرع</span> "
+ },
+ {
+  "en": "They auto-retry failed queries",
+  "ar": " <span>تعيد محاولة الاستعلامات الفاشلة تلقائيًا</span> "
+ },
+ {
+  "en": "They escape the SQL for you",
+  "ar": " <span>تهرب من الـ SQL نيابةً عنك</span> "
+ },
+ {
+  "en": "Passing the request's context lets a cancelled/timed-out request abort the in-flight query and return its pooled connection, instead of holding it until the DB finishes. Always thread ctx from the handler down to QueryContext/ExecContext/QueryRowContext.",
+  "ar": "<span>تمرير context الطلب يتيح لطلب مُلغًى/منتهي المهلة إجهاض الاستعلام الجاري وإعادة اتصاله المُجمَّع، بدل احتجازه حتى تنتهي قاعدة البيانات. مرّر ctx دائمًا من المُعالِج نزولًا إلى QueryContext/ExecContext/QueryRowContext.</span>"
+ },
+ {
+  "en": "5.How do you Scan a column that might be NULL into a Go value?",
+  "ar": " 5.\n<span>كيف تمسح (Scan) عمودًا قد يكون NULL إلى قيمة Go؟</span> "
+ },
+ {
+  "en": "Use a nullable wrapper — sql.NullString / sql.NullInt64 / sql.Null[T] — and check its .Valid field",
+  "ar": " <span>استعمل غلافًا قابلًا لـ null — sql.NullString / sql.NullInt64 / sql.Null[T] — وافحص حقله .Valid</span> "
+ },
+ {
+  "en": "Scan into a plain string; NULL becomes \"\"",
+  "ar": " <span>امسح إلى string عاديّ؛ يصير NULL هو \"\"</span> "
+ },
+ {
+  "en": "NULL columns can't be scanned at all",
+  "ar": " <span>أعمدة NULL لا يمكن مسحها إطلاقًا</span> "
+ },
+ {
+  "en": "Use a *string and ignore nil",
+  "ar": " <span>استعمل *string وتجاهل nil</span> "
+ },
+ {
+  "en": "Scanning SQL NULL into a plain string/int errors. The sql.Null* types (and the generic sql.Null[T] in Go 1.22+) hold both the value and a Valid bool: if Valid is false the column was NULL. A *string pointer also works (nil = NULL), but the Null types are clearer.",
+  "ar": "<span>مسح NULL في SQL إلى string/int عاديّ يخطئ. وتحمل أنواع sql.Null* (و sql.Null[T] العامّ في Go 1.22+) القيمة وقيمة منطقية Valid معًا: إن كان Valid هو false كان العمود NULL. ومؤشّر *string يعمل أيضًا (nil = NULL)، لكن أنواع Null أوضح.</span>"
+ }
 ]

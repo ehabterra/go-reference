@@ -1,57 +1,222 @@
 [
-  " <span>🎧 تشبيه</span> ",
-  "تتصل بدعم العملاء. يحاول المستوى الأول مساعدتك؛ فإن جاوز الأمر قدرته، يصعّده إلى المستوى الثاني؛ وإن استعصى بعد، إلى مدير. لقد أجريت اتصالًا واحدًا — وكل مستوى إمّا يحلّ مشكلتك أو يمرّرها لأعلى. ولم يكن عليك قط أن تعرف من سيتولّاها في النهاية.",
-  "المشكلة",
-  "قد يعالج طلبًا ما واحدٌ من عدة معالجات، لكن لا ينبغي أن يكون المُرسِل موصولًا بمعالج بعينه. يربط Chain of Responsibility المعالجات معًا؛ فيحظى كلٌّ منها بفرصة فإمّا أن <strong>يعالج</strong> الطلب أو <strong>يمرّره</strong>. ولا تمسّ إضافة المعالجات أو إزالتها أو إعادة ترتيبها المُرسِل.",
-  "البنية",
-  "أسلوب Go المثالي",
-  "يعالج كل مُعتمِد المبالغ حتى حدّه، أو يحيلها إلى التالي. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 أنت تستخدم هذا بالفعل: HTTP middleware</span> ",
-  "إن أكثر سلاسل Go مثاليةً هي <code>func(next http.Handler) http.Handler</code>. فيمكن لكل middleware أن يؤدي عملًا ويستدعي <code>next.ServeHTTP</code> — أو أن يقصُر المسار (يرفض طلبًا غير مُصادَق عليه ولا يستدعي <code>next</code> أبدًا). وتركيب التسجيل والمصادقة وgzip والتعافي في معالج واحد هو Chain of Responsibility، وهو العمود الفقري لكل إطار ويب في Go.",
-  "بناء السلسلة من slice",
-  "صيغة القائمة المترابطة بـ <code>SetNext</code> هي شكل GoF، لكن Go الاصطلاحية عادةً تركّب السلسلة من <strong>slice من الـ middleware</strong>، مُطبَّقةً بالترتيب. وهذا ما يفعله <code>Use(...)</code> في كل موجّه (router):",
-  "النمط نفسه، بلا مؤشّرات <code>next</code> صريحة — فتعشيش الـ closures <em>هو</em> السلسلة. وترتيب التغليف هو ترتيب خطّ الأنابيب، فالخطأ فيه (مصادقة بعد تسجيل الجسم مثلًا) عطبٌ حقيقيّ — راجع <a href=\"/patterns/decorator/\">Decorator</a> لنفس تحذير الترتيب.",
-  "المزالق",
-  " <span>⚠️ انتبه إلى نهاية السلسلة</span> ",
-  "إن لم يقبل أي معالج الطلب، فقد يسقط بصمت عند النهاية. قرّر صراحةً ماذا يعني ذلك — معالجًا افتراضيًا، أو خطأً، أو panic — كما يفعل المثال بـ \"يحتاج إلى موافقة المجلس\". فالطلب الذي يختفي دون معالجة هو خطأ يصعب اكتشافه.",
-  "متى تستخدمه — ومتى لا",
-  "✅ الجأ إليه حين",
-  "قد يعالج الطلب أكثر من كائن، والمعالج غير معروف سلفًا.",
-  "تريد فصل المُرسِل عن المستقبِل الـ concrete.",
-  "ينبغي أن تكون مجموعة المعالجات أو ترتيبها قابلًا للضبط — middleware، أو خطوط أنابيب تحقق، أو مسارات موافقة.",
-  "⛔ فكّر مرتين حين",
-  "يعالج الطلبَ دائمًا كائنٌ واحد بعينه — فاستدعِه مباشرةً.",
-  "قد يسقط الطلب بصمت عند نهاية السلسلة دون معالجة وهذا خطأ.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>ماذا يفعل المعالج في السلسلة؟</span> ",
-  " <span>إمّا أن يعالج الطلب، أو يمرّره إلى المعالج التالي</span> ",
-  " <span>يعالج دائمًا ويتوقف</span> ",
-  " <span>يمرّره دائمًا</span> ",
-  " <span>يبثّه إلى كل المعالجات دفعةً واحدة</span> ",
-  " <span>يقرّر كل معالج: إن استطاع معالجة الطلب فعل (موقفًا السلسلة غالبًا)؛ وإلا أحاله إلى التالي.</span> ",
-  " 2.\n<span>أي اصطلاح في Go هو Chain of Responsibility؟</span> ",
-  " <span>net/http middleware — func(next http.Handler) http.Handler</span> ",
-  " <span>sync.Once</span> ",
-  " <span>json.Marshal</span> ",
-  " <span>make(chan int)</span> ",
-  " <span>يركّب HTTP middleware معالجات يمكن لكلٍّ منها أن يعمل ثم يستدعي next.ServeHTTP — أو يقصُر المسار — وهذا تمامًا هو chain of responsibility.</span> ",
-  " 3.\n<span>ماذا يفصل هذا النمط؟</span> ",
-  " <span>مُرسِل الطلب عن المعالج الذي ينتهي به الأمر إلى خدمته</span> ",
-  " <span>Goroutines عن channels</span> ",
-  " <span>Structs عن الواجهات</span> ",
-  " <span>المنتِجين عن المستهلكين</span> ",
-  " <span>يسلّم المُرسِل الطلب إلى مقدّمة السلسلة فحسب؛ ولا يحتاج قط إلى معرفة أي معالج (إن وُجد) سيعالجه.</span> ",
-  " 4.\n<span>Chain of Responsibility وDecorator كلاهما يغلّف/يربط كائنات. ما الفرق السلوكيّ الجوهريّ؟</span> ",
-  " <span>معالِج CoR قد يوقف السلسلة (يعالجها / يقصر الدائرة)؛ وDecorator يفوّض دائمًا ويضيف سلوكًا حول الاستدعاء فقط</span> ",
-  " <span>إنهما متطابقان</span> ",
-  " <span>Decorator يغيّر الواجهة</span> ",
-  " <span>CoR لا يستطيع استعمال الواجهات</span> ",
-  " <span>كلاهما يركّب كائنات من الواجهة نفسها. والمقصد يختلف: المُزيِّن يُثري ويُمرّر دائمًا؛ ومعالِج CoR يقرّر أيعالج (ويتوقّف) أم يُمرّر — فمصادقة middleware ترفض طلبًا هي قصر دائرة CoR، وهو ما لا يفعله مُزيِّن خالص.</span> ",
-  " 5.\n<span>ما الفرق بين سلسلة 'نقيّة' و'غير نقيّة'؟</span> ",
-  " <span>النقيّة: معالِج واحد بالضبط يعالج الطلب ثم يتوقّف. غير النقيّة: قد يعمل عدّة معالِجات (كلٌّ يفعل نصيبه ويُمرّر)</span> ",
-  " <span>السلاسل النقيّة تستعمل generics</span> ",
-  " <span>السلاسل غير النقيّة معطوبة دائمًا</span> ",
-  " <span>لا يوجد هذا التمييز</span> ",
-  " <span>في سلسلة نقيّة (مستويات الموافقة) يحلّها أول معالِج قادر ثم تنتهي السلسلة. وفي سلسلة غير نقيّة (middleware في HTTP) يعمل كل معالِج بالتتابع، كلٌّ يساهم — تسجيل، ثم مصادقة، ثم المسار. كلاهما CoR؛ فاعرف أيّهما تبني.</span> "
+ {
+  "en": "🎧 Analogy",
+  "ar": " <span>🎧 تشبيه</span> "
+ },
+ {
+  "en": "You call customer support. Tier-1 tries to help; if it’s beyond them, they escalate to tier-2; if still stuck, to a manager. You made one call — each level either resolves your issue or passes it up. You never had to know who’d ultimately handle it.",
+  "ar": "تتصل بدعم العملاء. يحاول المستوى الأول مساعدتك؛ فإن جاوز الأمر قدرته، يصعّده إلى المستوى الثاني؛ وإن استعصى بعد، إلى مدير. لقد أجريت اتصالًا واحدًا — وكل مستوى إمّا يحلّ مشكلتك أو يمرّرها لأعلى. ولم يكن عليك قط أن تعرف من سيتولّاها في النهاية."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "A request could be handled by one of several handlers, but the sender shouldn’t be wired to a specific one. Chain of Responsibility links handlers together; each gets a shot and either handles the request or passes it on. Adding, removing, or reordering handlers doesn’t touch the sender.",
+  "ar": "قد يعالج طلبًا ما واحدٌ من عدة معالجات، لكن لا ينبغي أن يكون المُرسِل موصولًا بمعالج بعينه. يربط Chain of Responsibility المعالجات معًا؛ فيحظى كلٌّ منها بفرصة فإمّا أن <strong>يعالج</strong> الطلب أو <strong>يمرّره</strong>. ولا تمسّ إضافة المعالجات أو إزالتها أو إعادة ترتيبها المُرسِل."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go المثالي"
+ },
+ {
+  "en": "Each approver handles amounts up to its limit, or forwards to the next. Edit and Run:",
+  "ar": "يعالج كل مُعتمِد المبالغ حتى حدّه، أو يحيلها إلى التالي. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 You already use this: HTTP middleware",
+  "ar": " <span>🐹 أنت تستخدم هذا بالفعل: HTTP middleware</span> "
+ },
+ {
+  "en": "The most idiomatic Go chain is func(next http.Handler) http.Handler. Each middleware can do work and call next.ServeHTTP — or short-circuit (reject an unauthenticated request and never call next). Composing logging, auth, gzip, and recovery into one handler is Chain of Responsibility, and it’s the backbone of every Go web framework.",
+  "ar": "إن أكثر سلاسل Go مثاليةً هي <code>func(next http.Handler) http.Handler</code>. فيمكن لكل middleware أن يؤدي عملًا ويستدعي <code>next.ServeHTTP</code> — أو أن يقصُر المسار (يرفض طلبًا غير مُصادَق عليه ولا يستدعي <code>next</code> أبدًا). وتركيب التسجيل والمصادقة وgzip والتعافي في معالج واحد هو Chain of Responsibility، وهو العمود الفقري لكل إطار ويب في Go."
+ },
+ {
+  "en": "Building the chain from a slice",
+  "ar": "بناء السلسلة من slice"
+ },
+ {
+  "en": "The linked-list-with-SetNext form is the GoF shape, but idiomatic Go usually composes the chain from a slice of middleware, applied in order. This is what every router’s Use(...) does:",
+  "ar": "صيغة القائمة المترابطة بـ <code>SetNext</code> هي شكل GoF، لكن Go الاصطلاحية عادةً تركّب السلسلة من <strong>slice من الـ middleware</strong>، مُطبَّقةً بالترتيب. وهذا ما يفعله <code>Use(...)</code> في كل موجّه (router):"
+ },
+ {
+  "en": "Same pattern, no explicit next pointers — the closure nesting is the chain. The wrapping order is the pipeline order, so a mistake there (auth after body-logging, say) is a real bug — see Decorator for the same ordering caution.",
+  "ar": "النمط نفسه، بلا مؤشّرات <code>next</code> صريحة — فتعشيش الـ closures <em>هو</em> السلسلة. وترتيب التغليف هو ترتيب خطّ الأنابيب، فالخطأ فيه (مصادقة بعد تسجيل الجسم مثلًا) عطبٌ حقيقيّ — راجع <a href=\"/patterns/decorator/\">Decorator</a> لنفس تحذير الترتيب."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Mind the end of the chain",
+  "ar": " <span>⚠️ انتبه إلى نهاية السلسلة</span> "
+ },
+ {
+  "en": "If no handler accepts the request, it can silently fall off the end. Decide explicitly what that means — a default handler, an error, or a panic — as the example does with “needs board approval.” A request that vanishes unhandled is a bug that’s hard to spot.",
+  "ar": "إن لم يقبل أي معالج الطلب، فقد يسقط بصمت عند النهاية. قرّر صراحةً ماذا يعني ذلك — معالجًا افتراضيًا، أو خطأً، أو panic — كما يفعل المثال بـ \"يحتاج إلى موافقة المجلس\". فالطلب الذي يختفي دون معالجة هو خطأ يصعب اكتشافه."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ الجأ إليه حين"
+ },
+ {
+  "en": "More than one object might handle a request, and the handler isn't known in advance.",
+  "ar": "قد يعالج الطلب أكثر من كائن، والمعالج غير معروف سلفًا."
+ },
+ {
+  "en": "You want to decouple the sender from the concrete receiver.",
+  "ar": "تريد فصل المُرسِل عن المستقبِل الـ concrete."
+ },
+ {
+  "en": "The set or order of handlers should be configurable — middleware, validation pipelines, approval flows.",
+  "ar": "ينبغي أن تكون مجموعة المعالجات أو ترتيبها قابلًا للضبط — middleware، أو خطوط أنابيب تحقق، أو مسارات موافقة."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ فكّر مرتين حين"
+ },
+ {
+  "en": "Exactly one object always handles the request — call it directly.",
+  "ar": "يعالج الطلبَ دائمًا كائنٌ واحد بعينه — فاستدعِه مباشرةً."
+ },
+ {
+  "en": "A request might silently fall off the end of the chain unhandled and that's a bug.",
+  "ar": "قد يسقط الطلب بصمت عند نهاية السلسلة دون معالجة وهذا خطأ."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.What does a handler in the chain do?",
+  "ar": " 1.\n<span>ماذا يفعل المعالج في السلسلة؟</span> "
+ },
+ {
+  "en": "Either handle the request, or pass it to the next handler",
+  "ar": " <span>إمّا أن يعالج الطلب، أو يمرّره إلى المعالج التالي</span> "
+ },
+ {
+  "en": "Always handle and stop",
+  "ar": " <span>يعالج دائمًا ويتوقف</span> "
+ },
+ {
+  "en": "Always pass it on",
+  "ar": " <span>يمرّره دائمًا</span> "
+ },
+ {
+  "en": "Broadcast it to all handlers at once",
+  "ar": " <span>يبثّه إلى كل المعالجات دفعةً واحدة</span> "
+ },
+ {
+  "en": "Each handler decides: if it can handle the request it does (often stopping the chain); otherwise it forwards to the next one.",
+  "ar": " <span>يقرّر كل معالج: إن استطاع معالجة الطلب فعل (موقفًا السلسلة غالبًا)؛ وإلا أحاله إلى التالي.</span> "
+ },
+ {
+  "en": "2.Which Go idiom IS Chain of Responsibility?",
+  "ar": " 2.\n<span>أي اصطلاح في Go هو Chain of Responsibility؟</span> "
+ },
+ {
+  "en": "net/http middleware — func(next http.Handler) http.Handler",
+  "ar": " <span>net/http middleware — func(next http.Handler) http.Handler</span> "
+ },
+ {
+  "en": "sync.Once",
+  "ar": " <span>sync.Once</span> "
+ },
+ {
+  "en": "json.Marshal",
+  "ar": " <span>json.Marshal</span> "
+ },
+ {
+  "en": "make(chan int)",
+  "ar": " <span>make(chan int)</span> "
+ },
+ {
+  "en": "HTTP middleware composes handlers where each can act and then call next.ServeHTTP — or short-circuit — which is exactly a chain of responsibility.",
+  "ar": " <span>يركّب HTTP middleware معالجات يمكن لكلٍّ منها أن يعمل ثم يستدعي next.ServeHTTP — أو يقصُر المسار — وهذا تمامًا هو chain of responsibility.</span> "
+ },
+ {
+  "en": "3.What does the pattern decouple?",
+  "ar": " 3.\n<span>ماذا يفصل هذا النمط؟</span> "
+ },
+ {
+  "en": "The sender of a request from whichever handler ends up servicing it",
+  "ar": " <span>مُرسِل الطلب عن المعالج الذي ينتهي به الأمر إلى خدمته</span> "
+ },
+ {
+  "en": "Goroutines from channels",
+  "ar": " <span>Goroutines عن channels</span> "
+ },
+ {
+  "en": "Structs from interfaces",
+  "ar": " <span>Structs عن الواجهات</span> "
+ },
+ {
+  "en": "Producers from consumers",
+  "ar": " <span>المنتِجين عن المستهلكين</span> "
+ },
+ {
+  "en": "The sender just hands the request to the front of the chain; it never needs to know which handler (if any) will process it.",
+  "ar": " <span>يسلّم المُرسِل الطلب إلى مقدّمة السلسلة فحسب؛ ولا يحتاج قط إلى معرفة أي معالج (إن وُجد) سيعالجه.</span> "
+ },
+ {
+  "en": "4.Chain of Responsibility and Decorator both wrap/link objects. What's the key behavioral difference?",
+  "ar": " 4.\n<span>Chain of Responsibility وDecorator كلاهما يغلّف/يربط كائنات. ما الفرق السلوكيّ الجوهريّ؟</span> "
+ },
+ {
+  "en": "A CoR handler may stop the chain (handle it / short-circuit); a Decorator always delegates and just adds behavior around the call",
+  "ar": " <span>معالِج CoR قد يوقف السلسلة (يعالجها / يقصر الدائرة)؛ وDecorator يفوّض دائمًا ويضيف سلوكًا حول الاستدعاء فقط</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنهما متطابقان</span> "
+ },
+ {
+  "en": "Decorator changes the interface",
+  "ar": " <span>Decorator يغيّر الواجهة</span> "
+ },
+ {
+  "en": "CoR can't use interfaces",
+  "ar": " <span>CoR لا يستطيع استعمال الواجهات</span> "
+ },
+ {
+  "en": "Both compose objects of the same interface. Intent differs: a decorator enriches and always passes through; a CoR handler decides whether to handle (and stop) or forward — auth middleware rejecting a request is CoR short-circuiting, which a pure decorator wouldn't do.",
+  "ar": " <span>كلاهما يركّب كائنات من الواجهة نفسها. والمقصد يختلف: المُزيِّن يُثري ويُمرّر دائمًا؛ ومعالِج CoR يقرّر أيعالج (ويتوقّف) أم يُمرّر — فمصادقة middleware ترفض طلبًا هي قصر دائرة CoR، وهو ما لا يفعله مُزيِّن خالص.</span> "
+ },
+ {
+  "en": "5.What's the difference between a 'pure' and 'impure' chain?",
+  "ar": " 5.\n<span>ما الفرق بين سلسلة 'نقيّة' و'غير نقيّة'؟</span> "
+ },
+ {
+  "en": "Pure: exactly one handler handles the request, then stops. Impure: multiple handlers may act (each does its bit and passes on)",
+  "ar": " <span>النقيّة: معالِج واحد بالضبط يعالج الطلب ثم يتوقّف. غير النقيّة: قد يعمل عدّة معالِجات (كلٌّ يفعل نصيبه ويُمرّر)</span> "
+ },
+ {
+  "en": "Pure chains use generics",
+  "ar": " <span>السلاسل النقيّة تستعمل generics</span> "
+ },
+ {
+  "en": "Impure chains are always buggy",
+  "ar": " <span>السلاسل غير النقيّة معطوبة دائمًا</span> "
+ },
+ {
+  "en": "There's no such distinction",
+  "ar": " <span>لا يوجد هذا التمييز</span> "
+ },
+ {
+  "en": "In a pure chain (approval levels) the first capable handler resolves it and the chain ends. In an impure chain (HTTP middleware) every handler runs in sequence, each contributing — logging, then auth, then the route. Both are CoR; know which you're building.",
+  "ar": " <span>في سلسلة نقيّة (مستويات الموافقة) يحلّها أول معالِج قادر ثم تنتهي السلسلة. وفي سلسلة غير نقيّة (middleware في HTTP) يعمل كل معالِج بالتتابع، كلٌّ يساهم — تسجيل، ثم مصادقة، ثم المسار. كلاهما CoR؛ فاعرف أيّهما تبني.</span> "
+ }
 ]

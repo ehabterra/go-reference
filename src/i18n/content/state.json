@@ -1,60 +1,234 @@
 [
-  " <span>🚦 تشبيه</span> ",
-  "البوّابة الدوّارة إما مقفلة وإما مفتوحة، و<em>الأفعال نفسها</em> تعني أشياء مختلفة بحسب أيِّهما. أدخِل عملة وهي مقفلة فتُفتح؛ ادفع وهي مفتوحة فتعبُر — ثم تُقفل من جديد. يتغير سلوك الكائن مع حالته، وكأنه صار للحظة آلةً مختلفة.",
-  "المشكلة",
-  "حين يعتمد السلوك على الحالة، ينبت الكود الساذج <code>switch state { … }</code> نفسه في كل طريقة، وإضافة حالة تعني تعديلها جميعًا. يجعل نمط State <strong>كل حالة نوعًا خاصًّا بها</strong> ينفّذ واجهة مشتركة. يفوّض الـ context إلى حالته الحالية، وتعرف كل حالة كيف تتصرف <em>وكذلك</em> إلامَ تنتقل.",
-  "البنية",
-  "كيف يعمل",
-  "أسلوب Go الاصطلاحي",
-  "كل حالة struct صغيرة تنفّذ <code>State</code>؛ والانتقالات مجرد إعادة إسناد لحقل <code>state</code> في البوّابة الدوّارة. عدّل ثم <strong>Run</strong>:",
-  " <span>🐹 State مقابل Strategy — من المتحكّم</span> ",
-  "هما بنيويًّا توأمان: context يفوّض إلى واجهة. الفرق هو <em>الوكالة</em>. الـ <strong>Strategy</strong> يُسلَّم إلى الكائن من الخارج وينفّذ فحسب. أما الـ <strong>State</strong> فيقود الآلة — هو من يقرر متى يقلب الـ context إلى الحالة التالية. في Go تكون كل حالة عادةً struct ضئيلة (غالبًا فارغة)، فتغدو الآلة كلّها مجرد حفنة طرائق وحقل <code>state</code>، تحلّ محل كومة من الشروط.",
-  "آلة الحالة الدالّية (function-based)",
-  "نادرًا ما تستعمل مكتبة Go القياسية struct-لكل-حالة. فمحلّلاتها اللفظية (text/template، go/scanner) تستعمل أسلوب <strong>stateFn</strong> لـ Rob Pike بدلًا من ذلك: الحالة <em>دالة</em> تُجري بعض العمل وتُعيد <strong>دالة الحالة التالية</strong>. والسائق حلقة من سطر واحد، ولا واجهة ولا struct سياق إطلاقًا:",
-  "آلة الحالة نفسها كالبوّابة الدوّارة أعلاه، بلا أنواع — مجرّد دوال تُعيد دوالّ. الجأ إلى شكل الـ struct حين تحمل الحالات بيانات؛ والجأ إلى stateFn للمحلّلات اللفظية/النحوية وحلقات الأحداث الضيّقة.",
-  "في الممارسة",
-  "آلات الحالة في كل مكان: حالات اتصال TCP، وتدفقات HTTP/2، ودورات حياة الطلب/الدفع، وحالات المحلّل/الماسح اللفظي (الماسح اللفظي في <code>text/template</code> آلة حالة كلاسيكية قائمة على الدوال)، ومنطق الألعاب.",
-  "المزالق",
-  " <span>⚠️ لا تصنع آلة حالة من قيمة منطقية</span> ",
-  "إذا كان لديك حالتان وانتقال واحد، فإن <code>bool</code> و<code>if</code> أوضح من بنيتين struct وواجهة. النمط يؤتي ثماره حين تتكاثر الحالات، وتحمل كلٌّ منها سلوكها الخاص، ويكون جدول الانتقالات مبعثَرًا لولا ذلك عبر كثير من جُمل <code>switch</code>.",
-  "متى تستخدمه — ومتى لا",
-  "✅ استعمله حين",
-  "يعتمد سلوك كائن على حالته، ولديك كتل switch/if كبيرة على حقل حالة مكرّرة عبر الطرائق.",
-  "هناك عدّة حالات لكلٍّ سلوكها وانتقالات واضحة بينها.",
-  "ينبغي أن تقرر الحالات حالتها التالية بنفسها.",
-  "⛔ تردّد حين",
-  "هناك حالتان تافهتان فقط — قيمة منطقية وswitch أبسط.",
-  "الانتقالات من البساطة بحيث لا تبرّر نوعًا لكل حالة.",
-  "أنماط ذات صلة",
-  "اختبر فهمك",
-  " 1.\n<span>كيف يختلف State عن Strategy؟</span> ",
-  " <span>تقود كائنات State عادةً انتقالاتها بنفسها؛ أما الـ Strategy فيُختار من الخارج ونادرًا ما يغيّر نفسه</span> ",
-  " <span>هما متطابقان</span> ",
-  " <span>State إنشائي</span> ",
-  " <span>لا يستطيع Strategy استخدام الواجهات</span> ",
-  " <span>كلاهما يبدّل السلوك خلف واجهة، لكن آلة الحالة تنقل نفسها بين الحالات، بينما يختار العميل الـ strategy ويبقى ثابتًا.</span> ",
-  " 2.\n<span>ما الذي يحلّ محلّه نمط State؟</span> ",
-  " <span>جُمل switch/if المتفشّية على حقل حالة، المكرّرة عبر الطرائق</span> ",
-  " <span>كل الواجهات</span> ",
-  " <span>الـ goroutines</span> ",
-  " <span>المُنشِئات</span> ",
-  " <span>تصبح كل حالة نوعًا خاصًّا بها ينفّذ واجهة مشتركة؛ ويفوّض الـ context إلى الحالة الحالية، فتختفي الشروط.</span> ",
-  " 3.\n<span>أين يقيم منطق الانتقال؟</span> ",
-  " <span>داخل كل حالة — تضبط الحالة التالية للـ context</span> ",
-  " <span>في دالة عامة</span> ",
-  " <span>في العميل فقط</span> ",
-  " <span>في لا مكان؛ الحالات لا تتغير أبدًا</span> ",
-  " <span>تعالج حالة محسوسة حدثًا وتُسند حقل `state` في الـ context إلى الحالة التالية، فيبقى كل انتقال محلّيًّا حيث يكون منطقيًّا.</span> ",
-  " 4.\n<span>ما هي آلة الحالة 'الدالّية' الاصطلاحية في Go (أسلوب محلّل Rob Pike)؟</span> ",
-  " <span>الحالة دالة تُجري عملًا وتُعيد الحالة التالية: type stateFn func(*M) stateFn</span> ",
-  " <span>goroutine لكل حالة</span> ",
-  " <span>خريطة عامّة من القيم المنطقية</span> ",
-  " <span>switch عملاق واحد بلا دوال</span> ",
-  " <span>بدل نوع لكل حالة، كل حالة دالة تُعيد دالة الحالة التالية؛ والسائق يدور `state = state(m)` حتى تُعيد nil. وtext/template وgo/scanner يستعملان هذا الشكل بالضبط — إنه آلة الحالة الأكثر أصالةً في Go.</span> ",
-  " 5.\n<span>متى يتفوّق struct-لكل-حالة (أو stateFn) على switch بسيط على حقل حالة؟</span> ",
-  " <span>حين تتكاثر الحالات، ويحمل كلٌّ سلوكه الخاصّ، ويكون منطق الانتقال مبعثرًا عبر switches طرق كثيرة</span> ",
-  " <span>دائمًا — الـ switches غير مقبولة أبدًا</span> ",
-  " <span>فقط لحالتين بالضبط</span> ",
-  " <span>أبدًا — الـ switch أفضل دائمًا</span> ",
-  " <span>لحالتين وانتقال واحد، bool + if يفوز. والنمط يستحقّ ثمنه حين ينمو السلوك-لكل-حالة ويتكرّر switch(state) نفسه عبر كل طريقة — فتوطين سلوك كل حالة وانتقالها في نوعها/دالتها الخاصة يزيل البعثرة.</span> "
+ {
+  "en": "🚦 Analogy",
+  "ar": " <span>🚦 تشبيه</span> "
+ },
+ {
+  "en": "A turnstile is either locked or unlocked, and the same actions mean different things depending on which. Insert a coin while locked and it unlocks; push while unlocked and you go through — and it locks again. The object’s behavior changes with its state, as if it briefly became a different machine.",
+  "ar": "البوّابة الدوّارة إما مقفلة وإما مفتوحة، و<em>الأفعال نفسها</em> تعني أشياء مختلفة بحسب أيِّهما. أدخِل عملة وهي مقفلة فتُفتح؛ ادفع وهي مفتوحة فتعبُر — ثم تُقفل من جديد. يتغير سلوك الكائن مع حالته، وكأنه صار للحظة آلةً مختلفة."
+ },
+ {
+  "en": "The problem",
+  "ar": "المشكلة"
+ },
+ {
+  "en": "When behavior depends on state, the naive code sprouts the same switch state { … } in every method, and adding a state means editing them all. The State pattern makes each state its own type implementing a shared interface. The context delegates to its current state, and each state knows how to behave and what to transition to.",
+  "ar": "حين يعتمد السلوك على الحالة، ينبت الكود الساذج <code>switch state { … }</code> نفسه في كل طريقة، وإضافة حالة تعني تعديلها جميعًا. يجعل نمط State <strong>كل حالة نوعًا خاصًّا بها</strong> ينفّذ واجهة مشتركة. يفوّض الـ context إلى حالته الحالية، وتعرف كل حالة كيف تتصرف <em>وكذلك</em> إلامَ تنتقل."
+ },
+ {
+  "en": "Structure",
+  "ar": "البنية"
+ },
+ {
+  "en": "How it works",
+  "ar": "كيف يعمل"
+ },
+ {
+  "en": "Idiomatic Go",
+  "ar": "أسلوب Go الاصطلاحي"
+ },
+ {
+  "en": "Each state is a small struct implementing State; transitions just reassign the turnstile’s state field. Edit and Run:",
+  "ar": "كل حالة struct صغيرة تنفّذ <code>State</code>؛ والانتقالات مجرد إعادة إسناد لحقل <code>state</code> في البوّابة الدوّارة. عدّل ثم <strong>Run</strong>:"
+ },
+ {
+  "en": "🐹 State vs Strategy — who's in charge",
+  "ar": " <span>🐹 State مقابل Strategy — من المتحكّم</span> "
+ },
+ {
+  "en": "Structurally they’re twins: a context delegating to an interface. The difference is agency. A Strategy is handed to the object from outside and just runs. A State drives the machine — it decides when to flip the context to the next state. In Go each state is usually a tiny (often empty) struct, so the whole machine is just a handful of methods and a state field, replacing a pile of conditionals.",
+  "ar": "هما بنيويًّا توأمان: context يفوّض إلى واجهة. الفرق هو <em>الوكالة</em>. الـ <strong>Strategy</strong> يُسلَّم إلى الكائن من الخارج وينفّذ فحسب. أما الـ <strong>State</strong> فيقود الآلة — هو من يقرر متى يقلب الـ context إلى الحالة التالية. في Go تكون كل حالة عادةً struct ضئيلة (غالبًا فارغة)، فتغدو الآلة كلّها مجرد حفنة طرائق وحقل <code>state</code>، تحلّ محل كومة من الشروط."
+ },
+ {
+  "en": "The function-based state machine",
+  "ar": "آلة الحالة الدالّية (function-based)"
+ },
+ {
+  "en": "Go’s standard library rarely uses a struct-per-state. Its lexers (text/template, go/scanner) use Rob Pike’s stateFn style instead: a state is a function that does some work and returns the next state function. The driver is a one-line loop, and there’s no interface or context struct at all:",
+  "ar": "نادرًا ما تستعمل مكتبة Go القياسية struct-لكل-حالة. فمحلّلاتها اللفظية (text/template، go/scanner) تستعمل أسلوب <strong>stateFn</strong> لـ Rob Pike بدلًا من ذلك: الحالة <em>دالة</em> تُجري بعض العمل وتُعيد <strong>دالة الحالة التالية</strong>. والسائق حلقة من سطر واحد، ولا واجهة ولا struct سياق إطلاقًا:"
+ },
+ {
+  "en": "Same state machine as the turnstile above, no types — just functions returning functions. Reach for the struct form when states carry data; reach for stateFn for lexers/parsers and tight event loops.",
+  "ar": "آلة الحالة نفسها كالبوّابة الدوّارة أعلاه، بلا أنواع — مجرّد دوال تُعيد دوالّ. الجأ إلى شكل الـ struct حين تحمل الحالات بيانات؛ والجأ إلى stateFn للمحلّلات اللفظية/النحوية وحلقات الأحداث الضيّقة."
+ },
+ {
+  "en": "In practice",
+  "ar": "في الممارسة"
+ },
+ {
+  "en": "State machines are everywhere: TCP connection states, HTTP/2 streams, order/payment lifecycles, parser/lexer states, and game logic.",
+  "ar": "آلات الحالة في كل مكان: حالات اتصال TCP، وتدفقات HTTP/2، ودورات حياة الطلب/الدفع، وحالات المحلّل/الماسح اللفظي (الماسح اللفظي في <code>text/template</code> آلة حالة كلاسيكية قائمة على الدوال)، ومنطق الألعاب."
+ },
+ {
+  "en": "Pitfalls",
+  "ar": "المزالق"
+ },
+ {
+  "en": "⚠️ Don't make a state machine out of a boolean",
+  "ar": " <span>⚠️ لا تصنع آلة حالة من قيمة منطقية</span> "
+ },
+ {
+  "en": "If you have two states and one transition, a bool and an if are clearer than two structs and an interface. The pattern pays off when states multiply, each carries its own behavior, and the transition table would otherwise be scattered across many switch statements.",
+  "ar": "إذا كان لديك حالتان وانتقال واحد، فإن <code>bool</code> و<code>if</code> أوضح من بنيتين struct وواجهة. النمط يؤتي ثماره حين تتكاثر الحالات، وتحمل كلٌّ منها سلوكها الخاص، ويكون جدول الانتقالات مبعثَرًا لولا ذلك عبر كثير من جُمل <code>switch</code>."
+ },
+ {
+  "en": "When to use it — and when not",
+  "ar": "متى تستخدمه — ومتى لا"
+ },
+ {
+  "en": "✅ Reach for it when",
+  "ar": "✅ استعمله حين"
+ },
+ {
+  "en": "An object's behavior depends on its state, and you have big switch/if blocks on a state field repeated across methods.",
+  "ar": "يعتمد سلوك كائن على حالته، ولديك كتل switch/if كبيرة على حقل حالة مكرّرة عبر الطرائق."
+ },
+ {
+  "en": "There are several states with their own behavior and clear transitions between them.",
+  "ar": "هناك عدّة حالات لكلٍّ سلوكها وانتقالات واضحة بينها."
+ },
+ {
+  "en": "States should decide their own next state.",
+  "ar": "ينبغي أن تقرر الحالات حالتها التالية بنفسها."
+ },
+ {
+  "en": "⛔ Think twice when",
+  "ar": "⛔ تردّد حين"
+ },
+ {
+  "en": "There are only two trivial states — a boolean and a switch is simpler.",
+  "ar": "هناك حالتان تافهتان فقط — قيمة منطقية وswitch أبسط."
+ },
+ {
+  "en": "Transitions are so simple they don't justify a type per state.",
+  "ar": "الانتقالات من البساطة بحيث لا تبرّر نوعًا لكل حالة."
+ },
+ {
+  "en": "Related patterns",
+  "ar": "أنماط ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "اختبر فهمك"
+ },
+ {
+  "en": "1.How does State differ from Strategy?",
+  "ar": " 1.\n<span>كيف يختلف State عن Strategy؟</span> "
+ },
+ {
+  "en": "State objects usually drive their own transitions; a Strategy is chosen from outside and rarely changes itself",
+  "ar": " <span>تقود كائنات State عادةً انتقالاتها بنفسها؛ أما الـ Strategy فيُختار من الخارج ونادرًا ما يغيّر نفسه</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>هما متطابقان</span> "
+ },
+ {
+  "en": "State is creational",
+  "ar": " <span>State إنشائي</span> "
+ },
+ {
+  "en": "Strategy can't use interfaces",
+  "ar": " <span>لا يستطيع Strategy استخدام الواجهات</span> "
+ },
+ {
+  "en": "Both swap behavior behind an interface, but a state machine moves itself between states, whereas a strategy is selected by the client and stays put.",
+  "ar": " <span>كلاهما يبدّل السلوك خلف واجهة، لكن آلة الحالة تنقل نفسها بين الحالات، بينما يختار العميل الـ strategy ويبقى ثابتًا.</span> "
+ },
+ {
+  "en": "2.What does the State pattern replace?",
+  "ar": " 2.\n<span>ما الذي يحلّ محلّه نمط State؟</span> "
+ },
+ {
+  "en": "Sprawling switch/if statements on a state field, repeated across methods",
+  "ar": " <span>جُمل switch/if المتفشّية على حقل حالة، المكرّرة عبر الطرائق</span> "
+ },
+ {
+  "en": "All interfaces",
+  "ar": " <span>كل الواجهات</span> "
+ },
+ {
+  "en": "Goroutines",
+  "ar": " <span>الـ goroutines</span> "
+ },
+ {
+  "en": "Constructors",
+  "ar": " <span>المُنشِئات</span> "
+ },
+ {
+  "en": "Each state becomes its own type implementing a shared interface; the context delegates to the current state, so the conditionals disappear.",
+  "ar": " <span>تصبح كل حالة نوعًا خاصًّا بها ينفّذ واجهة مشتركة؛ ويفوّض الـ context إلى الحالة الحالية، فتختفي الشروط.</span> "
+ },
+ {
+  "en": "3.Where does the transition logic live?",
+  "ar": " 3.\n<span>أين يقيم منطق الانتقال؟</span> "
+ },
+ {
+  "en": "Inside each state — it sets the context's next state",
+  "ar": " <span>داخل كل حالة — تضبط الحالة التالية للـ context</span> "
+ },
+ {
+  "en": "In a global function",
+  "ar": " <span>في دالة عامة</span> "
+ },
+ {
+  "en": "In the client only",
+  "ar": " <span>في العميل فقط</span> "
+ },
+ {
+  "en": "Nowhere; states never change",
+  "ar": " <span>في لا مكان؛ الحالات لا تتغير أبدًا</span> "
+ },
+ {
+  "en": "A concrete state handles an event and assigns the context's `state` field to the next state, keeping each transition local to where it makes sense.",
+  "ar": " <span>تعالج حالة محسوسة حدثًا وتُسند حقل `state` في الـ context إلى الحالة التالية، فيبقى كل انتقال محلّيًّا حيث يكون منطقيًّا.</span> "
+ },
+ {
+  "en": "4.What is the idiomatic 'function-based' state machine in Go (Rob Pike's lexer style)?",
+  "ar": " 4.\n<span>ما هي آلة الحالة 'الدالّية' الاصطلاحية في Go (أسلوب محلّل Rob Pike)؟</span> "
+ },
+ {
+  "en": "A state is a function that does work and returns the next state: type stateFn func(*M) stateFn",
+  "ar": " <span>الحالة دالة تُجري عملًا وتُعيد الحالة التالية: type stateFn func(*M) stateFn</span> "
+ },
+ {
+  "en": "A goroutine per state",
+  "ar": " <span>goroutine لكل حالة</span> "
+ },
+ {
+  "en": "A global map of booleans",
+  "ar": " <span>خريطة عامّة من القيم المنطقية</span> "
+ },
+ {
+  "en": "A single giant switch with no functions",
+  "ar": " <span>switch عملاق واحد بلا دوال</span> "
+ },
+ {
+  "en": "Instead of a type per state, each state is a function returning the next state function; the driver loops `state = state(m)` until it returns nil. text/template and go/scanner use this exact shape — it's the most Go-native State machine.",
+  "ar": " <span>بدل نوع لكل حالة، كل حالة دالة تُعيد دالة الحالة التالية؛ والسائق يدور `state = state(m)` حتى تُعيد nil. وtext/template وgo/scanner يستعملان هذا الشكل بالضبط — إنه آلة الحالة الأكثر أصالةً في Go.</span> "
+ },
+ {
+  "en": "5.When does a struct-per-state (or stateFn) beat a plain switch on a state field?",
+  "ar": " 5.\n<span>متى يتفوّق struct-لكل-حالة (أو stateFn) على switch بسيط على حقل حالة؟</span> "
+ },
+ {
+  "en": "When states multiply, each carries its own behavior, and the transition logic would otherwise be scattered across many methods' switches",
+  "ar": " <span>حين تتكاثر الحالات، ويحمل كلٌّ سلوكه الخاصّ، ويكون منطق الانتقال مبعثرًا عبر switches طرق كثيرة</span> "
+ },
+ {
+  "en": "Always — switches are never acceptable",
+  "ar": " <span>دائمًا — الـ switches غير مقبولة أبدًا</span> "
+ },
+ {
+  "en": "Only for exactly two states",
+  "ar": " <span>فقط لحالتين بالضبط</span> "
+ },
+ {
+  "en": "Never — a switch is always better",
+  "ar": " <span>أبدًا — الـ switch أفضل دائمًا</span> "
+ },
+ {
+  "en": "For two states and one transition, a bool + if wins. The pattern pays off when behavior-per-state grows and the same switch(state) would otherwise be duplicated across every method — then localizing each state's behavior and transition into its own type/function removes the scatter.",
+  "ar": " <span>لحالتين وانتقال واحد، bool + if يفوز. والنمط يستحقّ ثمنه حين ينمو السلوك-لكل-حالة ويتكرّر switch(state) نفسه عبر كل طريقة — فتوطين سلوك كل حالة وانتقالها في نوعها/دالتها الخاصة يزيل البعثرة.</span> "
+ }
 ]

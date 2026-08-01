@@ -1,64 +1,250 @@
 [
-  "<span>🧑‍🍳 تشبيه تقريبي</span>",
-  "أحيانًا يكون برنامجك رئيس الطهاة الذي لا يطبخ كل طبق بنفسه — بل يفوّض إلى طهاة خطّ متخصّصين (<code>git</code>، <code>ffmpeg</code>، <code>pg_dump</code>) ويجمع نتائجهم. <code>os/exec</code> هو ممرّ المطبخ: تكتب التذكرة (الأمر ومعاملاته)، وتقرّر كيف يعود الطبق (مُلتقَطًا دفعةً واحدة، أو مُتدفّقًا طبقًا طبقًا)، وتضبط مؤقّتًا كي يُسحَب طاهٍ بطيء، وتنظّف عند انتهاء الخدمة. والأهمّ، أنك تسلّم الطاهي <em>قائمة وسائط</em>، لا جملةً ليفسّرها — فلا فرصة لأن يصير طلبٌ غريب تعليمةً مدمّرة.",
-  "تشغيل برنامج خارجيّ",
-  "Go تستدعي الخارج عبر <strong><code>os/exec</code></strong>. وأبسط الصيغ تلتقط المخرَج:",
-  "الطرق الثلاث للإطلاق، بحسب قدر التحكّم الذي تريد:",
-  "توصيل التدفّقات والبيئة ومجلّد العمل",
-  "<code>*exec.Cmd</code> هو struct تهيّئه قبل الإطلاق — أعِد توجيه تدفّقاته إلى أي <code>io.Writer</code>/<code>io.Reader</code>، واضبط بيئته ومجلّده:",
-  "للأوامر طويلة العمر، تدفّق بدل التخزين:",
-  "المُهَل والإلغاء",
-  "لا تُشغّل أبدًا أمرًا خارجيًّا بلا مقود. <code>CommandContext</code> يقتل الابن حين يُلغى الـ context أو ينقضي وقته:",
-  "فحص العملية الحالية",
-  "لا تستطيع تفريخ برامج على الملعب، لكنك <em>تستطيع</em> فحص العملية الجارية — معرّفها (PID)، وأبيها، وبيئتها، ووسائطها. هذا يعمل في أي مكان:",
-  "حين تُطلِق (<code>Start</code>) ابنًا، فإنه <em>يرث</em> بيئة هذه العملية افتراضيًّا؛ اضبط <code>cmd.Env</code> لتغيير ذلك. ومعرّف الابن يعيش في <code>cmd.Process.Pid</code> بمجرّد إطلاقه.",
-  "تحت الغطاء: fork + exec",
-  "<code>exec.Command(...).Start()</code> نداءا نظام كلاسيكيّان متخفّيان:",
-  "<strong><code>fork</code></strong> يُضاعِف العملية المستدعِية، مانحًا ابنًا بنسخ من واصفاتها وذاكرتها (نسخ-عند-الكتابة).",
-  "<strong><code>execve</code></strong> ثم <em>يستبدل</em> صورة برنامج ذلك الابن بالملفّ الثنائيّ الجديد — المعرّف (PID) نفسه، كود جديد تمامًا.",
-  "<strong><code>wait</code></strong> يدع الأب يجمع حالة خروج الابن. وحتى يفعل، يكون الابن المنتهي <strong>زومبي</strong> يحتجز خانة في جدول العمليّات.",
-  "Go تُخفي الثلاثة: <code>Start</code> يُجري fork+exec، و<code>Wait</code> (أو <code>Run</code>/<code>Output</code>، اللذان يستدعيانه) يُجري الحصاد ويملأ <code>cmd.ProcessState</code>:",
-  "فـ «دائمًا <code>Wait()</code>» ليست نصيحة أسلوب — بل كيف تحصد الزومبي. ووراثة الابن للواصفات هي بالضبط ما يجعل <a href=\"/systems/pipes/\">الأنابيب</a> بين الأب والابن تعمل: طرف كتابة os.Pipe لدى الأب ينجو من الـ fork إلى الابن.",
-  "<span>🐹 لا shell يعني لا حقن shell — افتراضيًّا</span>",
-  "أهمّ خاصّية أمان منفردة: <code>exec.Command(name, args...)</code> يُشغّل الملفّ الثنائيّ <strong>مباشرةً بمصفوفة argv</strong> — لا تحليل shell، فوسيطٌ من المستخدم كـ <code>; rm -rf /</code> مجرّد سلسلة حرفية غير ضارّة تُمرَّر للبرنامج. وثغرة الحقن الكلاسيكية لا تنفتح إلا إن <em>اخترت</em> تشغيل <code>exec.Command(\"sh\", \"-c\", \"tool \"+userInput)</code>. تجنّب <code>sh -c</code> بمُدخل مُحقَن؛ ومرّر الوسائط منفصلةً فأنت آمن. (راجع المعالجة الأوسع في صفحة <a href=\"/stdlib/os-exec/\">os/exec</a> بالمكتبة القياسية.)",
-  "<span>⚠️ الزومبي والجمود والبحث</span>",
-  "ثلاث كلاسيكيّات. <strong>دائمًا <code>Wait()</code></strong> (أو استعمل <code>Run</code>) — ابنٌ <code>Start</code>ته ولم تنتظره يصير زومبي يبقى في جدول العمليّات. <strong>لا تتجمّد على الأنابيب</strong> — إن ضبطت <code>StdoutPipe</code> فيجب أن تقرأه <em>قبل</em> <code>Wait()</code>، وابنٌ يملأ مخزن أنبوب بينما أنت محجوب في مكان آخر يُعلّق الطرفين (استعمال <code>cmd.Output()</code> يتفادى هذا). و<strong><code>exec.Command</code> لا يُخطئ إن كان الملفّ الثنائيّ مفقودًا حتى تُشغّل</strong> — افحص الخطأ، الذي سيكون <code>exec.ErrNotFound</code> إن لم يكن على <code>PATH</code>.",
-  "اطّلع أيضًا",
-  "<a href=\"/systems/signals/\">الإشارات</a> — إرسال/معالجة الإشارات للتحكّم في العمليّات.",
-  "<a href=\"/systems/pipes/\">الأنابيب</a> — توصيل مخرَج عملية إلى مُدخَل أخرى.",
-  "<a href=\"/stdlib/os-exec/\">os/exec (المكتبة القياسية)</a> — الحزمة بتعمّق، بما فيها الأمان.",
-  "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — المقود لـ <code>CommandContext</code>.",
-  "التالي: كيف تتفاعل عملية مع العالم الخارجيّ — <a href=\"/systems/signals/\">الإشارات</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين cmd.Run() وcmd.Start() وcmd.Output()؟</span> ",
-  " <span>Run يُطلِق وينتظر؛ وStart يُطلِق ويعود فورًا (تنتظر لاحقًا بـ Wait)؛ وOutput يُشغّل ويُعيد stdout المُلتقَط</span> ",
-  " <span>إنها متطابقة</span> ",
-  " <span>Run وحده يُنفّذ البرنامج</span> ",
-  " <span>Output يُطلِق دون تشغيل</span> ",
-  " <span>Run = Start + Wait (يحجب حتى الانتهاء). Start يُطلِق العملية ويعود فورًا، فتنجز عملًا آخر وتستدعي Wait() عند الجاهزية. وOutput يُشغّل حتى الاكتمال ويُعيد stdout الابن كـ []byte (وCombinedOutput يضيف stderr).</span> ",
-  " 2.\n<span>لماذا ينبغي أن تفضّل exec.CommandContext على exec.Command؟</span> ",
-  " <span>يربط عمر الابن بـ context — ألغِ الـ context أو دعه ينقضي فتُقتَل العملية تلقائيًّا</span> ",
-  " <span>يعمل أسرع</span> ",
-  " <span>إنه الوحيد الذي يلتقط المخرَج</span> ",
-  " <span>Command مهجور</span> ",
-  " <span>exec.CommandContext(ctx, ...) يقتل العملية حين يُلغى ctx أو ينقضي موعده — أساسيّ لعدم تسريب أبناء جامحين. اقرنه بـ context.WithTimeout لتحديد كم يجوز أن يعمل أمر خارجيّ.</span> ",
-  " 3.\n<span>كيف تمرّر مُدخل المستخدم كوسيط لأمر بأمان؟</span> ",
-  " <span>كوسائط منفصلة لـ exec.Command (exec.Command(\"grep\", userInput)) — Go تُنفّذ الملفّ الثنائيّ مباشرةً، بلا shell، فلا حقن shell</span> ",
-  " <span>ابنِ سلسلة shell وشغّل sh -c عليها</span> ",
-  " <span>اربطه في اسم الأمر</span> ",
-  " <span>هرّبه يدويًا للـ shell</span> ",
-  " <span>exec.Command لا يستدعي shell — بل يُنفّذ البرنامج بمصفوفة argv، فالأحرف الخاصّة في userInput مجرّد نصّ وسيط حرفيّ، لا أوامر. وخطر الحقن لا يظهر إلا إن شغّلت عمدًا sh -c \"...\"+userInput. مرّر الوسائط منفصلةً فأنت آمن افتراضيًّا.</span> ",
-  " 4.\n<span>كيف تلتقط مخرَج عملية ابنة كتدفّق بدل دفعة واحدة؟</span> ",
-  " <span>cmd.StdoutPipe() يمنح io.Reader تقرؤه تدريجيًّا؛ ومع Output() تحصل على كل شيء مخزَّنًا بعد خروجها</span> ",
-  " <span>لا تستطيع تدفيق مخرَج الابن</span> ",
-  " <span>اضبط cmd.Stream = true</span> ",
-  " <span>اقرأ os.Stdout</span> ",
-  " <span>StdoutPipe()/StderrPipe() يُعيدان قرّاءً تستهلكهم بينما تعمل العملية (جيّد للأوامر طويلة العمر أو المخرَج الضخم). وOutput()/CombinedOutput() يخزّنان كل شيء ويُعيدانه بعد الخروج (أبسط للأوامر القصيرة). ويمكنك أيضًا ضبط cmd.Stdout إلى أي io.Writer لإعادة التوجيه مباشرةً.</span> ",
-  " 5.\n<span>على ملعب Go، أيمكنك تشغيل برامج خارجية بـ os/exec؟</span> ",
-  " <span>لا — للصندوق الرمليّ لا ملفّات ثنائية خارجية ولا تنفيذ عمليّات، فأمثلة os/exec للدراسة فقط (مُسيَّجة) هنا</span> ",
-  " <span>نعم، أي ملفّ ثنائيّ نظام يعمل</span> ",
-  " <span>برامج Go فقط</span> ",
-  " <span>بـ cgo فقط</span> ",
-  " <span>الصندوق الرمليّ للملعب يمنع إنشاء العمليّات وليس له /bin، فاستدعاءات os/exec تُخفِق هناك. الكود في هذه الصفحة صحيح لآلة حقيقية؛ ونعرض فحص العملية/البيئة قابلًا للتشغيل ونُبقي أمثلة exec في كتل مُسيَّجة.</span> "
+ {
+  "en": "🧑‍🍳 Analogy",
+  "ar": "<span>🧑‍🍳 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "Sometimes your program is the head chef who doesn’t cook every dish personally — it delegates to specialist line cooks (git, ffmpeg, pg_dump) and collects their results. os/exec is the kitchen pass: you write the ticket (the command and its arguments), decide how the dish comes back (captured all at once, or streamed plate by plate), set a timer so a slow cook gets pulled, and clean up when service ends. Crucially, you hand the cook an argument list, not a sentence to interpret — so there’s no chance a weird order becomes a destructive instruction.",
+  "ar": "أحيانًا يكون برنامجك رئيس الطهاة الذي لا يطبخ كل طبق بنفسه — بل يفوّض إلى طهاة خطّ متخصّصين (<code>git</code>، <code>ffmpeg</code>، <code>pg_dump</code>) ويجمع نتائجهم. <code>os/exec</code> هو ممرّ المطبخ: تكتب التذكرة (الأمر ومعاملاته)، وتقرّر كيف يعود الطبق (مُلتقَطًا دفعةً واحدة، أو مُتدفّقًا طبقًا طبقًا)، وتضبط مؤقّتًا كي يُسحَب طاهٍ بطيء، وتنظّف عند انتهاء الخدمة. والأهمّ، أنك تسلّم الطاهي <em>قائمة وسائط</em>، لا جملةً ليفسّرها — فلا فرصة لأن يصير طلبٌ غريب تعليمةً مدمّرة."
+ },
+ {
+  "en": "Running an external program",
+  "ar": "تشغيل برنامج خارجيّ"
+ },
+ {
+  "en": "Go shells out through os/exec. The simplest forms capture output:",
+  "ar": "Go تستدعي الخارج عبر <strong><code>os/exec</code></strong>. وأبسط الصيغ تلتقط المخرَج:"
+ },
+ {
+  "en": "The three ways to launch, by how much control you want:",
+  "ar": "الطرق الثلاث للإطلاق، بحسب قدر التحكّم الذي تريد:"
+ },
+ {
+  "en": "Wiring streams, environment, and working dir",
+  "ar": "توصيل التدفّقات والبيئة ومجلّد العمل"
+ },
+ {
+  "en": "A *exec.Cmd is a struct you configure before launching — redirect its streams to any io.Writer/io.Reader, set its environment and directory:",
+  "ar": "<code>*exec.Cmd</code> هو struct تهيّئه قبل الإطلاق — أعِد توجيه تدفّقاته إلى أي <code>io.Writer</code>/<code>io.Reader</code>، واضبط بيئته ومجلّده:"
+ },
+ {
+  "en": "For long-running commands, stream instead of buffering:",
+  "ar": "للأوامر طويلة العمر، تدفّق بدل التخزين:"
+ },
+ {
+  "en": "Timeouts and cancellation",
+  "ar": "المُهَل والإلغاء"
+ },
+ {
+  "en": "Never run an external command without a leash. CommandContext kills the child when the context is cancelled or times out:",
+  "ar": "لا تُشغّل أبدًا أمرًا خارجيًّا بلا مقود. <code>CommandContext</code> يقتل الابن حين يُلغى الـ context أو ينقضي وقته:"
+ },
+ {
+  "en": "Inspecting the current process",
+  "ar": "فحص العملية الحالية"
+ },
+ {
+  "en": "You can’t spawn programs on the playground, but you can introspect the running process — its PID, parent, environment, and arguments. This runs anywhere:",
+  "ar": "لا تستطيع تفريخ برامج على الملعب، لكنك <em>تستطيع</em> فحص العملية الجارية — معرّفها (PID)، وأبيها، وبيئتها، ووسائطها. هذا يعمل في أي مكان:"
+ },
+ {
+  "en": "When you Start a child, it inherits this process’s environment by default; set cmd.Env to change that. The child’s PID lives in cmd.Process.Pid once started.",
+  "ar": "حين تُطلِق (<code>Start</code>) ابنًا، فإنه <em>يرث</em> بيئة هذه العملية افتراضيًّا؛ اضبط <code>cmd.Env</code> لتغيير ذلك. ومعرّف الابن يعيش في <code>cmd.Process.Pid</code> بمجرّد إطلاقه."
+ },
+ {
+  "en": "Under the hood: fork + exec",
+  "ar": "تحت الغطاء: fork + exec"
+ },
+ {
+  "en": "exec.Command(...).Start() is two classic syscalls in a trench coat:",
+  "ar": "<code>exec.Command(...).Start()</code> نداءا نظام كلاسيكيّان متخفّيان:"
+ },
+ {
+  "en": "fork duplicates the calling process, giving a child with copies of its fds and memory (copy-on-write).",
+  "ar": "<strong><code>fork</code></strong> يُضاعِف العملية المستدعِية، مانحًا ابنًا بنسخ من واصفاتها وذاكرتها (نسخ-عند-الكتابة)."
+ },
+ {
+  "en": "execve then replaces that child’s program image with the new binary — same PID, brand-new code.",
+  "ar": "<strong><code>execve</code></strong> ثم <em>يستبدل</em> صورة برنامج ذلك الابن بالملفّ الثنائيّ الجديد — المعرّف (PID) نفسه، كود جديد تمامًا."
+ },
+ {
+  "en": "wait lets the parent collect the child’s exit status. Until it does, a finished child is a zombie holding a slot in the process table.",
+  "ar": "<strong><code>wait</code></strong> يدع الأب يجمع حالة خروج الابن. وحتى يفعل، يكون الابن المنتهي <strong>زومبي</strong> يحتجز خانة في جدول العمليّات."
+ },
+ {
+  "en": "Go hides all three: Start does the fork+exec, and Wait (or Run/Output, which call it) does the reaping and fills in cmd.ProcessState:",
+  "ar": "Go تُخفي الثلاثة: <code>Start</code> يُجري fork+exec، و<code>Wait</code> (أو <code>Run</code>/<code>Output</code>، اللذان يستدعيانه) يُجري الحصاد ويملأ <code>cmd.ProcessState</code>:"
+ },
+ {
+  "en": "So “always Wait()” isn’t style advice — it’s how you reap the zombie. And the child inheriting fds is exactly what makes pipes between parent and child work: the parent’s os.Pipe write end survives the fork into the child.",
+  "ar": "فـ «دائمًا <code>Wait()</code>» ليست نصيحة أسلوب — بل كيف تحصد الزومبي. ووراثة الابن للواصفات هي بالضبط ما يجعل <a href=\"/systems/pipes/\">الأنابيب</a> بين الأب والابن تعمل: طرف كتابة os.Pipe لدى الأب ينجو من الـ fork إلى الابن."
+ },
+ {
+  "en": "🐹 No shell means no shell-injection — by default",
+  "ar": "<span>🐹 لا shell يعني لا حقن shell — افتراضيًّا</span>"
+ },
+ {
+  "en": "The single most important safety property: exec.Command(name, args...) runs the binary directly with an argv array — there’s no shell parsing, so a user-supplied argument like ; rm -rf / is just a harmless literal string passed to the program. The classic injection hole only opens if you choose to run exec.Command(\"sh\", \"-c\", \"tool \"+userInput). Avoid sh -c with interpolated input; pass arguments separately and you’re safe. (See the broader treatment on the stdlib os/exec page.)",
+  "ar": "أهمّ خاصّية أمان منفردة: <code>exec.Command(name, args...)</code> يُشغّل الملفّ الثنائيّ <strong>مباشرةً بمصفوفة argv</strong> — لا تحليل shell، فوسيطٌ من المستخدم كـ <code>; rm -rf /</code> مجرّد سلسلة حرفية غير ضارّة تُمرَّر للبرنامج. وثغرة الحقن الكلاسيكية لا تنفتح إلا إن <em>اخترت</em> تشغيل <code>exec.Command(\"sh\", \"-c\", \"tool \"+userInput)</code>. تجنّب <code>sh -c</code> بمُدخل مُحقَن؛ ومرّر الوسائط منفصلةً فأنت آمن. (راجع المعالجة الأوسع في صفحة <a href=\"/stdlib/os-exec/\">os/exec</a> بالمكتبة القياسية.)"
+ },
+ {
+  "en": "⚠️ Zombies, deadlocks, and lookups",
+  "ar": "<span>⚠️ الزومبي والجمود والبحث</span>"
+ },
+ {
+  "en": "Three classics. Always Wait() (or use Run) — a Started child you never wait on becomes a zombie that lingers in the process table. Don’t deadlock on pipes — if you set StdoutPipe you must read it before Wait(), and a child that fills a pipe buffer while you’re blocked elsewhere hangs both sides (using cmd.Output() avoids this). And exec.Command doesn’t error if the binary is missing until you Run — check the error, which will be exec.ErrNotFound if it’s not on PATH.",
+  "ar": "ثلاث كلاسيكيّات. <strong>دائمًا <code>Wait()</code></strong> (أو استعمل <code>Run</code>) — ابنٌ <code>Start</code>ته ولم تنتظره يصير زومبي يبقى في جدول العمليّات. <strong>لا تتجمّد على الأنابيب</strong> — إن ضبطت <code>StdoutPipe</code> فيجب أن تقرأه <em>قبل</em> <code>Wait()</code>، وابنٌ يملأ مخزن أنبوب بينما أنت محجوب في مكان آخر يُعلّق الطرفين (استعمال <code>cmd.Output()</code> يتفادى هذا). و<strong><code>exec.Command</code> لا يُخطئ إن كان الملفّ الثنائيّ مفقودًا حتى تُشغّل</strong> — افحص الخطأ، الذي سيكون <code>exec.ErrNotFound</code> إن لم يكن على <code>PATH</code>."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "signals — sending/handling signals to control processes.",
+  "ar": "<a href=\"/systems/signals/\">الإشارات</a> — إرسال/معالجة الإشارات للتحكّم في العمليّات."
+ },
+ {
+  "en": "pipes — wiring one process’s output into another’s input.",
+  "ar": "<a href=\"/systems/pipes/\">الأنابيب</a> — توصيل مخرَج عملية إلى مُدخَل أخرى."
+ },
+ {
+  "en": "os/exec (stdlib) — the package in depth, including security.",
+  "ar": "<a href=\"/stdlib/os-exec/\">os/exec (المكتبة القياسية)</a> — الحزمة بتعمّق، بما فيها الأمان."
+ },
+ {
+  "en": "context & cancellation (patterns) — the leash for CommandContext.",
+  "ar": "<a href=\"/patterns/context-cancellation/\">context والإلغاء (الأنماط)</a> — المقود لـ <code>CommandContext</code>."
+ },
+ {
+  "en": "Next: how a process reacts to the outside world — signals.",
+  "ar": "التالي: كيف تتفاعل عملية مع العالم الخارجيّ — <a href=\"/systems/signals/\">الإشارات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between cmd.Run(), cmd.Start(), and cmd.Output()?",
+  "ar": " 1.\n<span>ما الفرق بين cmd.Run() وcmd.Start() وcmd.Output()؟</span> "
+ },
+ {
+  "en": "Run starts and waits; Start starts and returns immediately (you Wait later); Output runs and returns captured stdout",
+  "ar": " <span>Run يُطلِق وينتظر؛ وStart يُطلِق ويعود فورًا (تنتظر لاحقًا بـ Wait)؛ وOutput يُشغّل ويُعيد stdout المُلتقَط</span> "
+ },
+ {
+  "en": "They are identical",
+  "ar": " <span>إنها متطابقة</span> "
+ },
+ {
+  "en": "Only Run executes the program",
+  "ar": " <span>Run وحده يُنفّذ البرنامج</span> "
+ },
+ {
+  "en": "Output starts without running",
+  "ar": " <span>Output يُطلِق دون تشغيل</span> "
+ },
+ {
+  "en": "Run = Start + Wait (blocks until done). Start launches the process and returns right away, so you can do other work and call Wait() when ready. Output runs to completion and returns the child's stdout as []byte (CombinedOutput adds stderr).",
+  "ar": " <span>Run = Start + Wait (يحجب حتى الانتهاء). Start يُطلِق العملية ويعود فورًا، فتنجز عملًا آخر وتستدعي Wait() عند الجاهزية. وOutput يُشغّل حتى الاكتمال ويُعيد stdout الابن كـ []byte (وCombinedOutput يضيف stderr).</span> "
+ },
+ {
+  "en": "2.Why should you prefer exec.CommandContext over exec.Command?",
+  "ar": " 2.\n<span>لماذا ينبغي أن تفضّل exec.CommandContext على exec.Command؟</span> "
+ },
+ {
+  "en": "It ties the child's lifetime to a context — cancel or timeout the context and the process is killed automatically",
+  "ar": " <span>يربط عمر الابن بـ context — ألغِ الـ context أو دعه ينقضي فتُقتَل العملية تلقائيًّا</span> "
+ },
+ {
+  "en": "It runs faster",
+  "ar": " <span>يعمل أسرع</span> "
+ },
+ {
+  "en": "It's the only one that captures output",
+  "ar": " <span>إنه الوحيد الذي يلتقط المخرَج</span> "
+ },
+ {
+  "en": "Command is deprecated",
+  "ar": " <span>Command مهجور</span> "
+ },
+ {
+  "en": "exec.CommandContext(ctx, ...) kills the process when ctx is cancelled or its deadline passes — essential for not leaking runaway children. Pair it with context.WithTimeout to bound how long an external command may run.",
+  "ar": " <span>exec.CommandContext(ctx, ...) يقتل العملية حين يُلغى ctx أو ينقضي موعده — أساسيّ لعدم تسريب أبناء جامحين. اقرنه بـ context.WithTimeout لتحديد كم يجوز أن يعمل أمر خارجيّ.</span> "
+ },
+ {
+  "en": "3.How do you safely pass user input as an argument to a command?",
+  "ar": " 3.\n<span>كيف تمرّر مُدخل المستخدم كوسيط لأمر بأمان؟</span> "
+ },
+ {
+  "en": "As separate args to exec.Command (exec.Command(\"grep\", userInput)) — Go executes the binary directly, with no shell, so there's no shell-injection",
+  "ar": " <span>كوسائط منفصلة لـ exec.Command (exec.Command(\"grep\", userInput)) — Go تُنفّذ الملفّ الثنائيّ مباشرةً، بلا shell، فلا حقن shell</span> "
+ },
+ {
+  "en": "Build a shell string and run sh -c on it",
+  "ar": " <span>ابنِ سلسلة shell وشغّل sh -c عليها</span> "
+ },
+ {
+  "en": "Concatenate it into the command name",
+  "ar": " <span>اربطه في اسم الأمر</span> "
+ },
+ {
+  "en": "Escape it manually for the shell",
+  "ar": " <span>هرّبه يدويًا للـ shell</span> "
+ },
+ {
+  "en": "exec.Command does NOT invoke a shell — it execs the program with an argv array, so metacharacters in userInput are just literal argument text, not commands. The injection risk only appears if you deliberately run sh -c \"...\"+userInput. Pass args separately and you're safe by default.",
+  "ar": " <span>exec.Command لا يستدعي shell — بل يُنفّذ البرنامج بمصفوفة argv، فالأحرف الخاصّة في userInput مجرّد نصّ وسيط حرفيّ، لا أوامر. وخطر الحقن لا يظهر إلا إن شغّلت عمدًا sh -c \"...\"+userInput. مرّر الوسائط منفصلةً فأنت آمن افتراضيًّا.</span> "
+ },
+ {
+  "en": "4.How do you capture a child process's output as a stream rather than all at once?",
+  "ar": " 4.\n<span>كيف تلتقط مخرَج عملية ابنة كتدفّق بدل دفعة واحدة؟</span> "
+ },
+ {
+  "en": "cmd.StdoutPipe() gives an io.Reader you read incrementally; with Output() you get everything buffered after it exits",
+  "ar": " <span>cmd.StdoutPipe() يمنح io.Reader تقرؤه تدريجيًّا؛ ومع Output() تحصل على كل شيء مخزَّنًا بعد خروجها</span> "
+ },
+ {
+  "en": "You can't stream child output",
+  "ar": " <span>لا تستطيع تدفيق مخرَج الابن</span> "
+ },
+ {
+  "en": "Set cmd.Stream = true",
+  "ar": " <span>اضبط cmd.Stream = true</span> "
+ },
+ {
+  "en": "Read os.Stdout",
+  "ar": " <span>اقرأ os.Stdout</span> "
+ },
+ {
+  "en": "StdoutPipe()/StderrPipe() return readers you consume while the process runs (good for long-running commands or huge output). Output()/CombinedOutput() buffer everything and return it after exit (simpler for short commands). You can also set cmd.Stdout to any io.Writer to redirect directly.",
+  "ar": " <span>StdoutPipe()/StderrPipe() يُعيدان قرّاءً تستهلكهم بينما تعمل العملية (جيّد للأوامر طويلة العمر أو المخرَج الضخم). وOutput()/CombinedOutput() يخزّنان كل شيء ويُعيدانه بعد الخروج (أبسط للأوامر القصيرة). ويمكنك أيضًا ضبط cmd.Stdout إلى أي io.Writer لإعادة التوجيه مباشرةً.</span> "
+ },
+ {
+  "en": "5.On the Go Playground, can you run external programs with os/exec?",
+  "ar": " 5.\n<span>على ملعب Go، أيمكنك تشغيل برامج خارجية بـ os/exec؟</span> "
+ },
+ {
+  "en": "No — the sandbox has no external binaries or process execution, so os/exec examples are study-only (fenced) here",
+  "ar": " <span>لا — للصندوق الرمليّ لا ملفّات ثنائية خارجية ولا تنفيذ عمليّات، فأمثلة os/exec للدراسة فقط (مُسيَّجة) هنا</span> "
+ },
+ {
+  "en": "Yes, any system binary works",
+  "ar": " <span>نعم، أي ملفّ ثنائيّ نظام يعمل</span> "
+ },
+ {
+  "en": "Only Go programs",
+  "ar": " <span>برامج Go فقط</span> "
+ },
+ {
+  "en": "Only with cgo",
+  "ar": " <span>بـ cgo فقط</span> "
+ },
+ {
+  "en": "The playground sandbox blocks process creation and has no /bin, so os/exec calls fail there. The code on this page is correct for a real machine; we show process/env introspection runnably and keep the exec examples in fenced blocks.",
+  "ar": " <span>الصندوق الرمليّ للملعب يمنع إنشاء العمليّات وليس له /bin، فاستدعاءات os/exec تُخفِق هناك. الكود في هذه الصفحة صحيح لآلة حقيقية؛ ونعرض فحص العملية/البيئة قابلًا للتشغيل ونُبقي أمثلة exec في كتل مُسيَّجة.</span> "
+ }
 ]

@@ -1,67 +1,262 @@
 [
-  "<span>🔌 تشبيه تقريبي</span>",
-  "<code>fmt</code> هو صانع الملصقات: يحوّل القيم إلى نص قابل للقراءة. أما <code>io.Reader</code> و<code>io.Writer</code> فهما <strong>القابسان العالميان</strong> — كل مصدر للبايتات (ملف، أو مقبس، أو سلسلة نصية) هو Reader، وكل مصبّ (ملف، أو الطرفية، أو buffer) هو Writer، ولأن القابسين قياسيان فإن أي شيء يتصل بأي شيء. أتقِن هاتين الواجهتين فيلتئم معظم المكتبة القياسية فجأةً معًا.",
-  "الطباعة بـ fmt",
-  "لـ <code>fmt</code> ثلاث عائلات، واللاحقة تدلّك على الوجهة: الاسم المجرّد (<code>Print</code>، <code>Println</code>) يكتب إلى <code>os.Stdout</code>؛ والبادئة <code>S</code> (<code>Sprintf</code>) <strong>تعيد سلسلة نصية</strong>؛ والبادئة <code>F</code> (<code>Fprintf</code>) تكتب إلى <strong>أي <code>io.Writer</code></strong> تمرّره. وداخل كل عائلة، يأخذ <code>Printf</code> سلسلة تنسيق من <strong>verbs (محدِّدات)</strong>، ويفصل <code>Println</code> بين وسائطه بمسافات ويضيف سطرًا جديدًا، ويكتفي <code>Print</code> بالدمج.",
-  "مرجع الـ verbs",
-  "يمكنك أن تقطع شوطًا طويلًا بحفنة من الـ verbs. وهذه هي التي تستحق الحفظ:",
-  "العرض والدقّة والرايات",
-  "بين <code>%</code> والـ verb يمكنك وضع <strong>رايات، وعرض، ودقّة</strong> — بالنحو نفسه لـ <code>printf</code> في C. فالعرض يبطّن الحقل؛ والدقّة تتحكّم بالخانات العشرية (للأعداد العشرية) أو بأقصى طول (للسلاسل). و<code>-</code> يحاذي لليسار، و<code>0</code> يبطّن بأصفار، و<code>+</code> يُظهِر الإشارة دائمًا، و<code>*</code> يقرأ العرض/الدقّة من وسيط. وهذا ما يتيح المُخرَج المُحاذى الجدوليّ:",
-  "<span>🧪 يفحص go vet سلاسل التنسيق لديك</span>",
-  "verb خاطئ (<code>%d</code> لسلسلة، أو وسائط أقل من اللازم) يُصرَّف بلا مشكلة لكنه يطبع هراءً مثل <code>%!d(string=hi)</code> وقت التشغيل. و<code>go vet</code> — الذي يشغّله <code>go test</code> تلقائيًا — يفحص استدعاءات نمط <code>Printf</code> ساكنًا ويشير إلى التعارض قبل الشحن. وإن كتبت مُساعِد تنسيق خاصًّا بك، فسمِّ مُغلِّفه المتغيّر على نمط <code>Printf</code> وسيفحصه <code>vet</code> أيضًا.",
-  "Stringer: التحكّم في كيفية طباعة نوعك",
-  "حين يُنسّق <code>fmt</code> قيمةً بـ <code>%v</code> أو <code>%s</code> أو <code>Println</code>، يفحص أولًا ما إذا كان النوع يحقّق <strong><code>fmt.Stringer</code></strong> — دالة واحدة <code>String() string</code>. فإن كان كذلك، يستدعيها <code>fmt</code>. وهذه هي الطريقة الاصطلاحية لمنح نوع هيئةً قابلة للقراءة، وهي سبب طباعة <code>time.Duration</code> كـ <code>1h30m0s</code> بدلًا من عدّ نانوثانية خام.",
-  "<span>⚠️ دالة String() التي تستدعي fmt على نفسها تتكرّر إلى ما لا نهاية</span>",
-  "إن نسّقت <code>String()</code> المُستقبِل بـ <code>%v</code> (أو <code>Sprint(c)</code>)، يستدعي <code>fmt</code> دالة <code>String()</code> ثانيةً — تكرار لا نهائي، ثم طفح المكدّس. <strong>حوّل إلى النوع الأساسي أولًا</strong>: <code>fmt.Sprintf(\"%.1f°C\", float64(c))</code>، لا <code>fmt.Sprintf(\"%v°C\", c)</code>. وينطبق المزلق نفسه على دالة <code>Error() string</code> للنوع. وللمُخرَج بصيغة Go (<code>%#v</code>) حقّق <code>GoStringer</code>؛ وللتحكّم الكامل بالرايات والعرض حقّق <code>fmt.Formatter</code>.",
-  "واجهات io",
-  "تستند كل عمليات الإدخال/الإخراج في Go إلى واجهتين بدالة واحدة:",
-  "يملأ <code>Read</code> مخزن المُستدعي ويُبلِغ بعدد البايتات التي حصل عليها (مع <code>io.EOF</code> عند انتهاء التدفّق)؛ ويستهلك <code>Write</code> مخزنًا. هذا هو العقد كلّه. ولأن الملفّات واتصالات الشبكة و<code>strings.Reader</code> و<code>bytes.Buffer</code> و<code>os.Stdout</code> وتدفّقات gzip وأجسام HTTP جميعها تحقّقهما، فإن أي شيء يقرأ يمكن وصله بأي شيء يكتب:",
-  "والمكسب هو <code>io.Copy(dst, src)</code>: دالة واحدة تبثّ من <strong>أي</strong> Reader إلى <strong>أي</strong> Writer في مخزن ثابت الحجم، دون تحميل التدفّق كلّه في الذاكرة. وحولها تشحن حزمة <code>io</code> عُدّة صغيرة من المُحوِّلات — <code>io.MultiWriter</code> (توزيع إلى عدّة مصبّات دفعةً واحدة)، و<code>io.TeeReader</code> (القراءة مع نسخ قناة جانبية)، و<code>io.LimitReader</code> (تحديد كم يُقرأ)، و<code>io.ReadAll</code> (الابتلاع إلى الذاكرة حين تريد التدفّق كلّه فعلًا):",
-  "التخزين المؤقت بـ bufio",
-  "قد يعني <code>Read</code>/<code>Write</code> الخام نداء نظام لكل استدعاء — مقبول للقطع الكبيرة، مُهلِك للعمل بايتًا بايتًا. تغلّف <code>bufio</code> Reader أو Writer وتجمّع الإدخال/الإخراج الأساسي دفعاتٍ. وأشهر وجوهها <strong><code>bufio.Scanner</code></strong>، الطريقة الاصطلاحية لقراءة المُدخلات سطرًا سطرًا (أو كلمةً كلمة عبر <code>Split</code>):",
-  "في الإنتاج ستقرأ <code>os.Stdin</code> بالطريقة نفسها: <code>bufio.NewScanner(os.Stdin)</code>. وللإخراج، غلّف بـ <code>bufio.NewWriter(f)</code> وتذكّر استدعاء <strong><code>Flush()</code></strong> — فالبايتات المخزّنة تبقى في الذاكرة حتى تفعل.",
-  "تحت الغطاء: لماذا كل شيء Writer",
-  "ما <code>fmt.Println</code> إلا <code>fmt.Fprintln(os.Stdout, ...)</code>، و<code>os.Stdout</code> مجرّد <code>*os.File</code> عاديّ يصادف أنه يحقّق <code>io.Writer</code>. فلا شيء مميّز في «الشاشة» — إنها Writer بين كثيرين. ولهذا يستطيع استدعاء <code>fmt.Fprintf(w, ...)</code> نفسه أن يستهدف ملفًا، أو مقبس شبكة، أو <code>http.ResponseWriter</code>، أو <code>bytes.Buffer</code>، أو كاتب gzip، أو <code>io.Discard</code> (مثل <code>/dev/null</code> للكُتّاب) دون أن يعلم الكود المُستدعي أو يبالي. وداخليًا يعيد <code>fmt</code> استعمال مخزن مُجمَّع لبناء المُخرَج، ثم يجري <code>Write</code> واحدًا إلى الوجهة — فكلفة التنسيق تُدفَع في الذاكرة، ولا يرى المصبّ إلا بايتات جاهزة.",
-  "متى تستعمل ماذا",
-  "<span>🐹 اقبل io.Reader/Writer؛ وأعِد أنواعًا ملموسة</span>",
-  "مَثَل Go هو «اقبل الواجهات، وأعِد الـ structs». فالدالة التي <em>تنتج</em> نصًا ينبغي أن تأخذ <code>io.Writer</code> ليختار المُستدعي الوجهة؛ والدالة التي <em>تستهلك</em> مُدخلًا ينبغي أن تأخذ <code>io.Reader</code>. أبقِ دوالك على هذا المستوى فتتركّب مع المكتبة القياسية كلها مجانًا — قابلةً للاختبار بـ <code>bytes.Buffer</code>، وقابلةً لإعادة التوجيه إلى ملف أو مقبس، دون أي تغيير. ولا تُثبِّت <code>os.Stdout</code> في عمق منطقك.",
-  "اطّلع أيضًا",
-  "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — عُدّة النصوص، و<code>strings.Builder</code>، ومرآة <code>bytes</code> (<code>bytes.Buffer</code> هو <code>io.Writer</code>).",
-  "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يُبنى <code>Encoder</code>/<code>Decoder</code> مباشرةً على <code>io.Writer</code>/<code>io.Reader</code>.",
-  "<a href=\"/fundamentals/interfaces/\">interfaces</a> — لماذا الواجهات أحادية الدالة كـ Reader/Writer هي العمود الفقري لتصميم Go.",
-  "<a href=\"/fundamentals/errors/\">errors</a> — تغليف <code>%w</code> ودالة <code>Error() string</code> (شقيقة Stringer).",
-  "<a href=\"/stdlib/files-and-os/\">files و os</a> — <code>*os.File</code> هو الـ Reader والـ Writer النموذجيّ.",
-  "التالي: تقطيع النص وبناؤه — <a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a>.",
-  "مواضيع ذات صلة",
-  "<span>اختبر فهمك</span>",
-  " 1.\n<span>ما الفرق بين %v و %+v و %#v في fmt؟</span> ",
-  " <span>يطبع %v القيم؛ ويضيف %+v أسماء حقول الـ struct؛ ويطبع %#v صيغة Go (النوع + الحقول)</span> ",
-  " <span>%+v للمؤشرات، و %v للقيم، و %#v للخرائط</span> ",
-  " <span>إنها متطابقة</span> ",
-  " <span>يطبع %+v اسم النوع، و %#v العنوان</span> ",
-  "<span>%v هو الافتراضي؛ ويضيف %+v أسماء حقول الـ struct ({X:1 Y:2})؛ ويطبع %#v صيغة Go (main.Point{X:1, Y:2})؛ ويطبع %T النوع نفسه.</span>",
-  " 2.\n<span>لماذا يحتلّ io.Reader و io.Writer هذه المكانة المركزية في Go؟</span> ",
-  " <span>إنهما واجهتان صغيرتان بدالة واحدة، فتتبادل الملفّات واتصالات الشبكة والـ buffers والسلاسل النصية مواقعها جميعًا</span> ",
-  " <span>إنهما أسرع طريقة لإجراء الإدخال/الإخراج</span> ",
-  " <span>إنهما يعملان مع الملفّات فقط</span> ",
-  " <span>إنهما يُغنيان عن الحاجة إلى معالجة الأخطاء</span> ",
-  "<span>للـ Reader فقط Read([]byte) وللـ Writer فقط Write([]byte). ولأن أنواعًا كثيرة جدًا تنفّذهما، يستطيع io.Copy البثّ من أي مصدر إلى أي وجهة — ملفّات، ومقابس، وسلاسل نصية، و buffers.</span>",
-  " 3.\n<span>كيف يعرف fmt أن يطبع نوعًا مخصّصًا على هيئة \"36.6°C\"؟</span> ",
-  " <span>ينفّذ النوع واجهة Stringer (دالة String() string)، التي يستدعيها fmt تلقائيًا</span> ",
-  " <span>عليك تمرير دالة تنسيق إلى Println</span> ",
-  " <span>يخمّن fmt من أسماء الحقول</span> ",
-  " <span>لا يستطيع؛ عليك التنسيق يدويًا</span> ",
-  "<span>إن كان لنوع القيمة دالة String() string (واجهة fmt.Stringer)، يستعملها fmt مع %v و %s و Println. نفّذها لتتحكّم في كيفية طباعة نوعك.</span>",
-  " 4.\n<span>ما الذي يفعله fmt.Errorf(\"...: %w\", err) ولا يفعله %v؟</span> ",
-  " <span>يغلّف err بحيث تظلّ errors.Is / errors.As قادرتين على إيجاده في السلسلة</span> ",
-  " <span>لا شيء — %w و %v مترادفان</span> ",
-  " <span>يطبع أثر المكدّس</span> ",
-  " <span>يحوّل الخطأ إلى سلسلة نصية بشكل دائم</span> ",
-  "<span>يُضمّن %w الخطأ الأصلي في سلسلة الخطأ المُعاد، فتستطيع errors.Is/As فكّ تغليفه ومطابقته. أما %v فيُنسّق النص فقط، فاقدًا الخطأ المُغلَّف للمطابقة.</span>",
-  " 5.\n<span>دالة يُفترض أن تنتج نصًا قد يذهب إلى الشاشة، أو ملف، أو buffer اختبار. ماذا ينبغي أن تأخذ؟</span> ",
-  " <span>وسيط io.Writer (واستعمال fmt.Fprintf)، فتكون الوجهة من اختيار المُستدعي</span> ",
-  " <span>استدعِ fmt.Println مباشرةً دائمًا</span> ",
-  " <span>أعِد سلسلة عملاقة واحدة ودع المُستدعي يطبعها</span> ",
-  " <span>*os.File، لأنه الكاتب الحقيقي الوحيد</span> ",
-  "<span>قبول io.Writer يتيح للكود نفسه الكتابة إلى os.Stdout، أو ملف، أو http.ResponseWriter، أو bytes.Buffer في اختبار — دون تغيير. وذلك الفصل هو كامل الغاية من الواجهة.</span>"
+ {
+  "en": "🔌 Analogy",
+  "ar": "<span>🔌 تشبيه تقريبي</span>"
+ },
+ {
+  "en": "fmt is the label-maker: it turns values into readable text. io.Reader and io.Writer are the universal plugs — every source of bytes (a file, a socket, a string) is a Reader, every sink (a file, the terminal, a buffer) is a Writer, and because the plugs are standard, anything connects to anything. Master those two interfaces and most of the standard library suddenly fits together.",
+  "ar": "<code>fmt</code> هو صانع الملصقات: يحوّل القيم إلى نص قابل للقراءة. أما <code>io.Reader</code> و<code>io.Writer</code> فهما <strong>القابسان العالميان</strong> — كل مصدر للبايتات (ملف، أو مقبس، أو سلسلة نصية) هو Reader، وكل مصبّ (ملف، أو الطرفية، أو buffer) هو Writer، ولأن القابسين قياسيان فإن أي شيء يتصل بأي شيء. أتقِن هاتين الواجهتين فيلتئم معظم المكتبة القياسية فجأةً معًا."
+ },
+ {
+  "en": "Printing with fmt",
+  "ar": "الطباعة بـ fmt"
+ },
+ {
+  "en": "fmt has three families, and the suffix tells you the destination: the bare name (Print, Println) writes to os.Stdout; the S prefix (Sprintf) returns a string; the F prefix (Fprintf) writes to any io.Writer you pass. Within each family, Printf takes a format string of verbs, Println space-separates its arguments and adds a newline, and Print just concatenates.",
+  "ar": "لـ <code>fmt</code> ثلاث عائلات، واللاحقة تدلّك على الوجهة: الاسم المجرّد (<code>Print</code>، <code>Println</code>) يكتب إلى <code>os.Stdout</code>؛ والبادئة <code>S</code> (<code>Sprintf</code>) <strong>تعيد سلسلة نصية</strong>؛ والبادئة <code>F</code> (<code>Fprintf</code>) تكتب إلى <strong>أي <code>io.Writer</code></strong> تمرّره. وداخل كل عائلة، يأخذ <code>Printf</code> سلسلة تنسيق من <strong>verbs (محدِّدات)</strong>، ويفصل <code>Println</code> بين وسائطه بمسافات ويضيف سطرًا جديدًا، ويكتفي <code>Print</code> بالدمج."
+ },
+ {
+  "en": "The verb reference",
+  "ar": "مرجع الـ verbs"
+ },
+ {
+  "en": "You can get a long way with a handful of verbs. These are the ones worth memorizing:",
+  "ar": "يمكنك أن تقطع شوطًا طويلًا بحفنة من الـ verbs. وهذه هي التي تستحق الحفظ:"
+ },
+ {
+  "en": "Width, precision, and flags",
+  "ar": "العرض والدقّة والرايات"
+ },
+ {
+  "en": "Between the % and the verb you can put flags, a width, and a precision — the same grammar as C’s printf. Width pads the field; precision controls decimals (for floats) or max length (for strings). A - left-aligns, 0 zero-pads, + always shows the sign, and * reads the width/precision from an argument. This is what makes aligned, tabular output possible:",
+  "ar": "بين <code>%</code> والـ verb يمكنك وضع <strong>رايات، وعرض، ودقّة</strong> — بالنحو نفسه لـ <code>printf</code> في C. فالعرض يبطّن الحقل؛ والدقّة تتحكّم بالخانات العشرية (للأعداد العشرية) أو بأقصى طول (للسلاسل). و<code>-</code> يحاذي لليسار، و<code>0</code> يبطّن بأصفار، و<code>+</code> يُظهِر الإشارة دائمًا، و<code>*</code> يقرأ العرض/الدقّة من وسيط. وهذا ما يتيح المُخرَج المُحاذى الجدوليّ:"
+ },
+ {
+  "en": "🧪 go vet checks your format strings",
+  "ar": "<span>🧪 يفحص go vet سلاسل التنسيق لديك</span>"
+ },
+ {
+  "en": "A wrong verb (%d for a string, too few arguments) compiles fine but prints garbage like %!d(string=hi) at runtime. go vet — which go test runs automatically — statically checks Printf-style calls and flags the mismatch before it ships. If you write your own formatting helper, name its variadic Printf-style wrapper accordingly and vet will check it too.",
+  "ar": "verb خاطئ (<code>%d</code> لسلسلة، أو وسائط أقل من اللازم) يُصرَّف بلا مشكلة لكنه يطبع هراءً مثل <code>%!d(string=hi)</code> وقت التشغيل. و<code>go vet</code> — الذي يشغّله <code>go test</code> تلقائيًا — يفحص استدعاءات نمط <code>Printf</code> ساكنًا ويشير إلى التعارض قبل الشحن. وإن كتبت مُساعِد تنسيق خاصًّا بك، فسمِّ مُغلِّفه المتغيّر على نمط <code>Printf</code> وسيفحصه <code>vet</code> أيضًا."
+ },
+ {
+  "en": "Stringer: controlling how your type prints",
+  "ar": "Stringer: التحكّم في كيفية طباعة نوعك"
+ },
+ {
+  "en": "When fmt formats a value with %v, %s, or Println, it first checks whether the type implements fmt.Stringer — a single method String() string. If so, fmt calls it. This is the idiomatic way to give a type a human-readable form, and it’s why time.Duration prints as 1h30m0s instead of a raw nanosecond count.",
+  "ar": "حين يُنسّق <code>fmt</code> قيمةً بـ <code>%v</code> أو <code>%s</code> أو <code>Println</code>، يفحص أولًا ما إذا كان النوع يحقّق <strong><code>fmt.Stringer</code></strong> — دالة واحدة <code>String() string</code>. فإن كان كذلك، يستدعيها <code>fmt</code>. وهذه هي الطريقة الاصطلاحية لمنح نوع هيئةً قابلة للقراءة، وهي سبب طباعة <code>time.Duration</code> كـ <code>1h30m0s</code> بدلًا من عدّ نانوثانية خام."
+ },
+ {
+  "en": "⚠️ A String() that calls fmt on itself recurses forever",
+  "ar": "<span>⚠️ دالة String() التي تستدعي fmt على نفسها تتكرّر إلى ما لا نهاية</span>"
+ },
+ {
+  "en": "If String() formats the receiver with %v (or Sprint(c)), fmt calls String() again — infinite recursion, then a stack overflow. Convert to the underlying type first: fmt.Sprintf(\"%.1f°C\", float64(c)), not fmt.Sprintf(\"%v°C\", c). The same trap applies to a type’s Error() string method. For Go-syntax output (%#v) implement GoStringer; for full control over flags and width implement fmt.Formatter.",
+  "ar": "إن نسّقت <code>String()</code> المُستقبِل بـ <code>%v</code> (أو <code>Sprint(c)</code>)، يستدعي <code>fmt</code> دالة <code>String()</code> ثانيةً — تكرار لا نهائي، ثم طفح المكدّس. <strong>حوّل إلى النوع الأساسي أولًا</strong>: <code>fmt.Sprintf(\"%.1f°C\", float64(c))</code>، لا <code>fmt.Sprintf(\"%v°C\", c)</code>. وينطبق المزلق نفسه على دالة <code>Error() string</code> للنوع. وللمُخرَج بصيغة Go (<code>%#v</code>) حقّق <code>GoStringer</code>؛ وللتحكّم الكامل بالرايات والعرض حقّق <code>fmt.Formatter</code>."
+ },
+ {
+  "en": "The io interfaces",
+  "ar": "واجهات io"
+ },
+ {
+  "en": "Two one-method interfaces underpin all of Go’s I/O:",
+  "ar": "تستند كل عمليات الإدخال/الإخراج في Go إلى واجهتين بدالة واحدة:"
+ },
+ {
+  "en": "Read fills the caller’s buffer and reports how many bytes it got (plus io.EOF when the stream ends); Write consumes a buffer. That’s the entire contract. Because files, network connections, strings.Reader, bytes.Buffer, os.Stdout, gzip streams, and HTTP bodies all satisfy these, anything that reads can be connected to anything that writes:",
+  "ar": "يملأ <code>Read</code> مخزن المُستدعي ويُبلِغ بعدد البايتات التي حصل عليها (مع <code>io.EOF</code> عند انتهاء التدفّق)؛ ويستهلك <code>Write</code> مخزنًا. هذا هو العقد كلّه. ولأن الملفّات واتصالات الشبكة و<code>strings.Reader</code> و<code>bytes.Buffer</code> و<code>os.Stdout</code> وتدفّقات gzip وأجسام HTTP جميعها تحقّقهما، فإن أي شيء يقرأ يمكن وصله بأي شيء يكتب:"
+ },
+ {
+  "en": "The payoff is io.Copy(dst, src): a single function that streams from any Reader to any Writer in a fixed-size buffer, never loading the whole stream into memory. Around it, the io package ships a small kit of adapters — io.MultiWriter (tee to several sinks at once), io.TeeReader (read while copying a side-channel), io.LimitReader (cap how much is read), and io.ReadAll (slurp into memory when you really do want the whole thing):",
+  "ar": "والمكسب هو <code>io.Copy(dst, src)</code>: دالة واحدة تبثّ من <strong>أي</strong> Reader إلى <strong>أي</strong> Writer في مخزن ثابت الحجم، دون تحميل التدفّق كلّه في الذاكرة. وحولها تشحن حزمة <code>io</code> عُدّة صغيرة من المُحوِّلات — <code>io.MultiWriter</code> (توزيع إلى عدّة مصبّات دفعةً واحدة)، و<code>io.TeeReader</code> (القراءة مع نسخ قناة جانبية)، و<code>io.LimitReader</code> (تحديد كم يُقرأ)، و<code>io.ReadAll</code> (الابتلاع إلى الذاكرة حين تريد التدفّق كلّه فعلًا):"
+ },
+ {
+  "en": "Buffering with bufio",
+  "ar": "التخزين المؤقت بـ bufio"
+ },
+ {
+  "en": "A raw Read/Write can mean one syscall per call — fine for big chunks, ruinous for byte-at-a-time work. bufio wraps a Reader or Writer and batches the underlying I/O. The most common face of it is bufio.Scanner, the idiomatic way to read input line by line (or word by word, via Split):",
+  "ar": "قد يعني <code>Read</code>/<code>Write</code> الخام نداء نظام لكل استدعاء — مقبول للقطع الكبيرة، مُهلِك للعمل بايتًا بايتًا. تغلّف <code>bufio</code> Reader أو Writer وتجمّع الإدخال/الإخراج الأساسي دفعاتٍ. وأشهر وجوهها <strong><code>bufio.Scanner</code></strong>، الطريقة الاصطلاحية لقراءة المُدخلات سطرًا سطرًا (أو كلمةً كلمة عبر <code>Split</code>):"
+ },
+ {
+  "en": "In production you would read os.Stdin the same way: bufio.NewScanner(os.Stdin). For output, wrap with bufio.NewWriter(f) and remember to Flush() — buffered bytes sit in memory until you do.",
+  "ar": "في الإنتاج ستقرأ <code>os.Stdin</code> بالطريقة نفسها: <code>bufio.NewScanner(os.Stdin)</code>. وللإخراج، غلّف بـ <code>bufio.NewWriter(f)</code> وتذكّر استدعاء <strong><code>Flush()</code></strong> — فالبايتات المخزّنة تبقى في الذاكرة حتى تفعل."
+ },
+ {
+  "en": "Under the hood: why everything is a Writer",
+  "ar": "تحت الغطاء: لماذا كل شيء Writer"
+ },
+ {
+  "en": "fmt.Println is just fmt.Fprintln(os.Stdout, ...), and os.Stdout is an ordinary *os.File that happens to satisfy io.Writer. There is nothing special about “the screen” — it’s one Writer among many. That’s why the same fmt.Fprintf(w, ...) call can target a file, a network socket, an http.ResponseWriter, a bytes.Buffer, a gzip writer, or io.Discard (the /dev/null of writers) without the calling code knowing or caring. Internally fmt reuses a pooled buffer to build the output, then makes a single Write to the destination — so formatting cost is paid in memory, and the sink only sees finished bytes.",
+  "ar": "ما <code>fmt.Println</code> إلا <code>fmt.Fprintln(os.Stdout, ...)</code>، و<code>os.Stdout</code> مجرّد <code>*os.File</code> عاديّ يصادف أنه يحقّق <code>io.Writer</code>. فلا شيء مميّز في «الشاشة» — إنها Writer بين كثيرين. ولهذا يستطيع استدعاء <code>fmt.Fprintf(w, ...)</code> نفسه أن يستهدف ملفًا، أو مقبس شبكة، أو <code>http.ResponseWriter</code>، أو <code>bytes.Buffer</code>، أو كاتب gzip، أو <code>io.Discard</code> (مثل <code>/dev/null</code> للكُتّاب) دون أن يعلم الكود المُستدعي أو يبالي. وداخليًا يعيد <code>fmt</code> استعمال مخزن مُجمَّع لبناء المُخرَج، ثم يجري <code>Write</code> واحدًا إلى الوجهة — فكلفة التنسيق تُدفَع في الذاكرة، ولا يرى المصبّ إلا بايتات جاهزة."
+ },
+ {
+  "en": "When to use what",
+  "ar": "متى تستعمل ماذا"
+ },
+ {
+  "en": "🐹 Accept io.Reader/Writer; return concrete types",
+  "ar": "<span>🐹 اقبل io.Reader/Writer؛ وأعِد أنواعًا ملموسة</span>"
+ },
+ {
+  "en": "The Go proverb is “accept interfaces, return structs.” A function that produces text should take an io.Writer so the caller chooses the destination; a function that consumes input should take an io.Reader. Keep your own functions at that altitude and they compose with the entire standard library for free — testable with a bytes.Buffer, retargetable to a file or a socket, with zero changes. Don’t hard-code os.Stdout deep in your logic.",
+  "ar": "مَثَل Go هو «اقبل الواجهات، وأعِد الـ structs». فالدالة التي <em>تنتج</em> نصًا ينبغي أن تأخذ <code>io.Writer</code> ليختار المُستدعي الوجهة؛ والدالة التي <em>تستهلك</em> مُدخلًا ينبغي أن تأخذ <code>io.Reader</code>. أبقِ دوالك على هذا المستوى فتتركّب مع المكتبة القياسية كلها مجانًا — قابلةً للاختبار بـ <code>bytes.Buffer</code>، وقابلةً لإعادة التوجيه إلى ملف أو مقبس، دون أي تغيير. ولا تُثبِّت <code>os.Stdout</code> في عمق منطقك."
+ },
+ {
+  "en": "See also",
+  "ar": "اطّلع أيضًا"
+ },
+ {
+  "en": "strings & bytes — the text toolkit, strings.Builder, and the bytes mirror (bytes.Buffer is an io.Writer).",
+  "ar": "<a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a> — عُدّة النصوص، و<code>strings.Builder</code>، ومرآة <code>bytes</code> (<code>bytes.Buffer</code> هو <code>io.Writer</code>)."
+ },
+ {
+  "en": "encoding/json — Encoder/Decoder are built directly on io.Writer/io.Reader.",
+  "ar": "<a href=\"/stdlib/encoding-json/\">encoding/json</a> — يُبنى <code>Encoder</code>/<code>Decoder</code> مباشرةً على <code>io.Writer</code>/<code>io.Reader</code>."
+ },
+ {
+  "en": "interfaces — why one-method interfaces like Reader/Writer are the backbone of Go’s design.",
+  "ar": "<a href=\"/fundamentals/interfaces/\">interfaces</a> — لماذا الواجهات أحادية الدالة كـ Reader/Writer هي العمود الفقري لتصميم Go."
+ },
+ {
+  "en": "errors — %w wrapping and the Error() string method (a sibling of Stringer).",
+  "ar": "<a href=\"/fundamentals/errors/\">errors</a> — تغليف <code>%w</code> ودالة <code>Error() string</code> (شقيقة Stringer)."
+ },
+ {
+  "en": "files & os — *os.File is the canonical Reader and Writer.",
+  "ar": "<a href=\"/stdlib/files-and-os/\">files و os</a> — <code>*os.File</code> هو الـ Reader والـ Writer النموذجيّ."
+ },
+ {
+  "en": "Next: slicing and building text — strings & bytes.",
+  "ar": "التالي: تقطيع النص وبناؤه — <a href=\"/stdlib/strings-and-bytes/\">strings و bytes</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What's the difference between %v, %+v and %#v in fmt?",
+  "ar": " 1.\n<span>ما الفرق بين %v و %+v و %#v في fmt؟</span> "
+ },
+ {
+  "en": "%v prints values; %+v adds struct field names; %#v prints Go-syntax (type + fields)",
+  "ar": " <span>يطبع %v القيم؛ ويضيف %+v أسماء حقول الـ struct؛ ويطبع %#v صيغة Go (النوع + الحقول)</span> "
+ },
+ {
+  "en": "%+v is for pointers, %v for values, %#v for maps",
+  "ar": " <span>%+v للمؤشرات، و %v للقيم، و %#v للخرائط</span> "
+ },
+ {
+  "en": "They're identical",
+  "ar": " <span>إنها متطابقة</span> "
+ },
+ {
+  "en": "%+v prints the type name, %#v the address",
+  "ar": " <span>يطبع %+v اسم النوع، و %#v العنوان</span> "
+ },
+ {
+  "en": "%v is the default; %+v adds struct field names ({X:1 Y:2}); %#v prints Go-syntax (main.Point{X:1, Y:2}); and %T prints the type itself.",
+  "ar": "<span>%v هو الافتراضي؛ ويضيف %+v أسماء حقول الـ struct ({X:1 Y:2})؛ ويطبع %#v صيغة Go (main.Point{X:1, Y:2})؛ ويطبع %T النوع نفسه.</span>"
+ },
+ {
+  "en": "2.Why are io.Reader and io.Writer so central to Go?",
+  "ar": " 2.\n<span>لماذا يحتلّ io.Reader و io.Writer هذه المكانة المركزية في Go؟</span> "
+ },
+ {
+  "en": "They're tiny one-method interfaces, so files, network connections, buffers and strings all interchange",
+  "ar": " <span>إنهما واجهتان صغيرتان بدالة واحدة، فتتبادل الملفّات واتصالات الشبكة والـ buffers والسلاسل النصية مواقعها جميعًا</span> "
+ },
+ {
+  "en": "They're the fastest way to do I/O",
+  "ar": " <span>إنهما أسرع طريقة لإجراء الإدخال/الإخراج</span> "
+ },
+ {
+  "en": "They only work with files",
+  "ar": " <span>إنهما يعملان مع الملفّات فقط</span> "
+ },
+ {
+  "en": "They replace the need for error handling",
+  "ar": " <span>إنهما يُغنيان عن الحاجة إلى معالجة الأخطاء</span> "
+ },
+ {
+  "en": "Reader has just Read([]byte) and Writer just Write([]byte). Because so many types implement them, io.Copy can stream from any source to any destination — files, sockets, strings, buffers.",
+  "ar": "<span>للـ Reader فقط Read([]byte) وللـ Writer فقط Write([]byte). ولأن أنواعًا كثيرة جدًا تنفّذهما، يستطيع io.Copy البثّ من أي مصدر إلى أي وجهة — ملفّات، ومقابس، وسلاسل نصية، و buffers.</span>"
+ },
+ {
+  "en": "3.How does fmt know to print a custom type as \"36.6°C\"?",
+  "ar": " 3.\n<span>كيف يعرف fmt أن يطبع نوعًا مخصّصًا على هيئة \"36.6°C\"؟</span> "
+ },
+ {
+  "en": "The type implements the Stringer interface (a String() string method), which fmt calls automatically",
+  "ar": " <span>ينفّذ النوع واجهة Stringer (دالة String() string)، التي يستدعيها fmt تلقائيًا</span> "
+ },
+ {
+  "en": "You must pass a format function to Println",
+  "ar": " <span>عليك تمرير دالة تنسيق إلى Println</span> "
+ },
+ {
+  "en": "fmt guesses from the field names",
+  "ar": " <span>يخمّن fmt من أسماء الحقول</span> "
+ },
+ {
+  "en": "It can't; you must format manually",
+  "ar": " <span>لا يستطيع؛ عليك التنسيق يدويًا</span> "
+ },
+ {
+  "en": "If a value's type has a `String() string` method (the fmt.Stringer interface), fmt uses it for %v, %s and Println. Implement it to control how your type prints.",
+  "ar": "<span>إن كان لنوع القيمة دالة String() string (واجهة fmt.Stringer)، يستعملها fmt مع %v و %s و Println. نفّذها لتتحكّم في كيفية طباعة نوعك.</span>"
+ },
+ {
+  "en": "4.What does `fmt.Errorf(\"...: %w\", err)` do that `%v` does not?",
+  "ar": " 4.\n<span>ما الذي يفعله fmt.Errorf(\"...: %w\", err) ولا يفعله %v؟</span> "
+ },
+ {
+  "en": "It wraps err so errors.Is / errors.As can still find it in the chain",
+  "ar": " <span>يغلّف err بحيث تظلّ errors.Is / errors.As قادرتين على إيجاده في السلسلة</span> "
+ },
+ {
+  "en": "Nothing — %w and %v are aliases",
+  "ar": " <span>لا شيء — %w و %v مترادفان</span> "
+ },
+ {
+  "en": "It prints the stack trace",
+  "ar": " <span>يطبع أثر المكدّس</span> "
+ },
+ {
+  "en": "It converts the error to a string permanently",
+  "ar": " <span>يحوّل الخطأ إلى سلسلة نصية بشكل دائم</span> "
+ },
+ {
+  "en": "%w embeds the original error in the returned error's chain, so errors.Is/As can unwrap and match it. %v only formats the text, losing the wrapped error for matching.",
+  "ar": "<span>يُضمّن %w الخطأ الأصلي في سلسلة الخطأ المُعاد، فتستطيع errors.Is/As فكّ تغليفه ومطابقته. أما %v فيُنسّق النص فقط، فاقدًا الخطأ المُغلَّف للمطابقة.</span>"
+ },
+ {
+  "en": "5.A function should produce text that might go to the screen, a file, or a test buffer. What should it take?",
+  "ar": " 5.\n<span>دالة يُفترض أن تنتج نصًا قد يذهب إلى الشاشة، أو ملف، أو buffer اختبار. ماذا ينبغي أن تأخذ؟</span> "
+ },
+ {
+  "en": "An io.Writer parameter (and use fmt.Fprintf), so the destination is the caller's choice",
+  "ar": " <span>وسيط io.Writer (واستعمال fmt.Fprintf)، فتكون الوجهة من اختيار المُستدعي</span> "
+ },
+ {
+  "en": "Always call fmt.Println directly",
+  "ar": " <span>استدعِ fmt.Println مباشرةً دائمًا</span> "
+ },
+ {
+  "en": "Return one giant string and let the caller print it",
+  "ar": " <span>أعِد سلسلة عملاقة واحدة ودع المُستدعي يطبعها</span> "
+ },
+ {
+  "en": "A *os.File, since that's the only real writer",
+  "ar": " <span>*os.File، لأنه الكاتب الحقيقي الوحيد</span> "
+ },
+ {
+  "en": "Accepting an io.Writer lets the same code write to os.Stdout, a file, an http.ResponseWriter, or a bytes.Buffer in a test — no changes. That decoupling is the whole point of the interface.",
+  "ar": "<span>قبول io.Writer يتيح للكود نفسه الكتابة إلى os.Stdout، أو ملف، أو http.ResponseWriter، أو bytes.Buffer في اختبار — دون تغيير. وذلك الفصل هو كامل الغاية من الواجهة.</span>"
+ }
 ]
