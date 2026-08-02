@@ -83,9 +83,14 @@ Rules that bite:
 - **`category` must already exist** in the track's list in `src/lib/consts.ts`
   *and* in the `category` enum in `src/content.config.ts`. Adding a new category
   means editing both, plus a `data-i18n` string for its title.
-- **`order` is the reading order** and drives the Pager ("Previous / Next"). To
-  insert between existing pages, use a fraction (`union-find` is `10.5`) rather
-  than renumbering the track.
+- **`order` is the reading order** and drives the Pager ("Previous / Next").
+  Inserting **one** page between two others: use a fraction (`10.5`) and touch
+  nothing else. Inserting a **run** of pages: renumber the tail of the track to
+  keep integers, rather than stacking up `10.6, 10.7, 10.75, 10.8, …`. Renumbering
+  is safe — `order` is build-time metadata only, nothing persists it, and progress
+  and highlights key off slugs — but keep the *relative* order of existing pages
+  identical, or you must also rewrite the `Next:` line at the foot of each page
+  whose successor changed.
 - **`related` entries are collection ids.** A typo silently renders nothing.
 - `status: stub` replaces the body with a scaffold — only for deliberate placeholders.
 - `aka` is used on pattern pages for alternative names. `nutshell`, `source`,
@@ -99,7 +104,7 @@ Rules that bite:
 Every finished page follows the same shape. **Reference page: `src/content/dsa/graphs.mdx`.**
 Deviating makes a page feel foreign — match it.
 
-```mdx
+````mdx
 import Callout from '../../components/Callout.astro';
 import Mermaid from '../../components/Mermaid.astro';
 import Playground from '../../components/islands/Playground.tsx';
@@ -141,7 +146,7 @@ One paragraph framing the bug, ending: `Edit until **Run & check** matches.`
 - [heaps](/dsa/heaps/) — …
 
 Next: connectivity without traversal — [union-find](/dsa/union-find/).
-```
+````
 
 Conventions inside that shape:
 
@@ -307,6 +312,7 @@ The house style keeps Go vocabulary in Latin script and writes Arabic around it.
 2. **Never attach Arabic morphology to a Latin-script word.** `goroutineان`,
    `fieldsه`, `Pها`, `Loadت` are not words in either language. Carry number and
    possession in Arabic words *around* the term:
+
    | ✗ Wrong | ✓ Right |
    |---|---|
    | `goroutineان` / `goroutineين` | `اثنتان من الـ goroutines` / `اثنتين من الـ goroutines` |
@@ -314,6 +320,7 @@ The house style keeps Go vocabulary in Latin script and writes Arabic around it.
    | `fieldsه` / `fieldsها` | `الـ fields الخاصة به` / `الخاصة بها` |
    | `Pها` / `Mه` | `الـ P الخاص بها` / `الـ M التابع له` |
    | `Loadت` | `استخدمت Load` |
+
    Watch for a bidi mark (U+200F) hiding between the word and the suffix —
    `function‏تان` looks fine and is the same error.
 3. **Definite article is `الـ ` + space** before a Latin term: `الـ slice`.

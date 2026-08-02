@@ -22,7 +22,7 @@ quiz:
         correct: false
       - text: "It can, as long as you sort the adjacency lists"
         correct: false
-    explain: "BFS's layer-by-layer expansion is only a shortest path when every edge costs the same, because 'one more layer' means 'one more unit of cost'. One direct 100-mile road is two hops fewer than five 10-mile roads and five times the distance. Weights break the equivalence, so you need a frontier ordered by cost — a priority queue — not a FIFO."
+    explain: "BFS's layer-by-layer expansion is only a shortest path when every edge costs the same, because 'one more layer' means 'one more unit of cost'. One direct 100-mile road is four hops fewer than five 10-mile roads and twice the distance. Weights break the equivalence, so you need a frontier ordered by cost — a priority queue — not a FIFO."
   - q: "What does Dijkstra rely on that fails when an edge is negative?"
     options:
       - text: "That the cheapest unsettled vertex is final — extending any path can only add cost, never subtract it"
@@ -44,7 +44,7 @@ quiz:
         correct: false
       - text: "To leave one round spare for the priority queue"
         correct: false
-    explain: "After round k, every shortest path using at most k edges is correct. A shortest path never repeats a vertex (repeating would mean a non-negative cycle you could drop), so it spans at most V vertices and V-1 edges — V-1 rounds is enough to settle everything. A V-th round that still improves something proves a negative cycle."
+    explain: "After round k, every shortest path using at most k edges is correct. A shortest path never repeats a vertex (repeating would mean a non-negative cycle you could drop), so it spans at most V vertices and V-1 edges — V-1 rounds is enough to settle everything. A V-th round that still improves something proves a negative cycle reachable from the source — an unreachable one never relaxes anything, so this run cannot see it."
   - q: "In Go, why is `if alt < dist[v]` a bug when `dist` is a `map[string]int`?"
     options:
       - text: "A missing key reads back as 0, so an unvisited vertex looks like the cheapest thing in the graph and never gets relaxed"
@@ -226,9 +226,12 @@ and over, V-1 times. After round *k*, every shortest path that uses at most *k* 
 is correct, and no simple path uses more than V-1 edges — so V-1 rounds settle
 everything, in **O(V·E)**.
 
-The extra prize: run one more round. If anything still improves, some cycle has net
-negative weight, and you can lap it forever driving the cost to −∞. "Shortest path"
-has no meaning on such a graph, and Bellman-Ford is what tells you so.
+The extra prize: run one more round. If anything still improves, some cycle **reachable
+from the source** has net negative weight, and you can lap it forever driving the cost
+to −∞. "Shortest path" has no meaning along such a route, and Bellman-Ford is what
+tells you so. Note the qualifier: a negative cycle sitting in a part of the graph the
+source cannot reach never relaxes anything, so this run will not see it — to find every
+negative cycle, run from a virtual source with a zero-weight edge to every vertex.
 
 <Playground client:visible title="bellman_ford.go" code={String.raw`package main
 

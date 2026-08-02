@@ -33,7 +33,7 @@ quiz:
         correct: false
       - text: "It caps the maximum rank any page can reach"
         correct: false
-    explain: "Without teleporting, a group of pages linking only to each other is a rank sink: mass flows in, never leaves, and everything outside decays to zero. The 1-d teleport gives every page a floor and makes the transition matrix irreducible, which is exactly the condition that guarantees a unique converged answer. 0.85 is the conventional value."
+    explain: "Without teleporting, a group of pages linking only to each other is a rank sink: mass flows in, never leaves, and everything outside decays to zero. The 1-d teleport puts a non-zero entry everywhere, making the matrix both irreducible (a unique stationary distribution exists) and aperiodic (the iteration actually reaches it from any starting vector) — you need both. 0.85 is the conventional value."
   - q: "A page has no inbound links at all. What is its PageRank?"
     options:
       - text: "(1-d)/N — the teleport floor, small but never zero"
@@ -44,7 +44,7 @@ quiz:
         correct: false
       - text: "Undefined"
         correct: false
-    explain: "Every page receives its share of the teleport mass regardless of who links to it, because the random surfer can always land there by jumping. With d = 0.85 and 5 pages that floor is 0.15/5 = 0.03 exactly — which is what the unlinked `blog` page scores in the example below."
+    explain: "Every page receives its share of the teleport mass regardless of who links to it, because the random surfer can always land there by jumping. With d = 0.85 and 5 pages that floor is 0.15/5 = 0.03 exactly — which is precisely what the unlinked `blog` page scores in the Fix-the-bug graph at the end of this page. Add a dangling page to the graph and an unlinked page sits slightly above the bare floor, because it also takes a share of the redistributed dangling mass."
   - q: "Why must the rank of a page with no outgoing links be redistributed?"
     options:
       - text: "Otherwise its mass leaves the system each iteration and the ranks stop summing to 1"
@@ -382,12 +382,16 @@ func main() {
 	fmt.Printf("total  %.4f\n", total)
 }`} />
 
-Three things worth reading off that output. `docs` wins despite `home` having more
-inbound links, because its inbound links come from pages that are themselves important
-— that's the recursion doing its job. `blog` sits at the bottom: it votes for others
-and nobody votes for it, so it holds only its teleport floor. And the **total stays at
-exactly 1.0000**, because the dangling mass from `legal` is put back rather than
-dropped.
+Three things worth reading off that output. **Count inbound links and you cannot explain
+the middle of the table**: `api` and `about` have exactly one inbound link each, yet
+`api` scores 0.1662 against `about`'s 0.1167. The difference is entirely *whose* link it
+is — `api` is linked from `docs`, the highest-ranked page, which splits its vote two
+ways, while `about` is linked from `home`, which is slightly weaker and splits three
+ways. That is the recursion doing its job. `blog` sits at the bottom on 0.0415: nobody
+links to it at all, so it holds nothing but the base every page gets — the `(1-d)/N`
+teleport floor of 0.025 plus its share of the redistributed dangling mass. And the
+**total stays at exactly 1.0000**, because that dangling mass from `legal` is put back
+rather than dropped.
 
 Two variations worth knowing. **Personalized PageRank** teleports to a fixed set of
 seed pages instead of uniformly, which turns a global ranking into "important *relative
