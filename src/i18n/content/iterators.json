@@ -1,0 +1,230 @@
+[
+ {
+  "en": "🎚️ Analogy",
+  "ar": "<span>🎚️ تشبيه</span>"
+ },
+ {
+  "en": "Think of range as a universal remote. Before Go 1.23 it only spoke to a fixed set of devices — slices, maps, strings, channels, integers. An iterator function is a tiny adapter that lets any source — a tree walk, a paginated API, lines of a file, the keys of a map — speak the same for range language. You write the producer once; every consumer reads it with the loop they already know.",
+  "ar": "فكِّر في <code>range</code> كجهاز تحكّم عن بُعد شامل. فقبل Go 1.23 لم يكن يخاطب إلا طقمًا ثابتًا من الأجهزة — الـ slices، والـ maps، والسلاسل النصية، والـ channels، والأعداد الصحيحة. أما <strong>دالّة المكرِّر (iterator function)</strong> فمهايئ صغير يتيح لـ<em>أي</em> مصدر — مرور على شجرة، أو واجهة برمجية مقسَّمة إلى صفحات، أو أسطر ملفّ، أو مفاتيح map — أن يتكلّم لغة <code>for range</code> نفسها. تكتب المنتِج مرّةً واحدة؛ ويقرؤه كل مستهلِك بالحلقة التي يعرفها أصلًا."
+ },
+ {
+  "en": "The idea: a function the loop calls back",
+  "ar": "الفكرة: دالّة تستدعيها الحلقة رجوعًا"
+ },
+ {
+  "en": "Since Go 1.23, for range accepts a function as the thing being ranged over. The standard library names the two shapes in the iter package:",
+  "ar": "منذ <strong>Go 1.23</strong>، صار <code>for range</code> يقبل <strong>دالّةً</strong> كالشيء الذي يُمَرّ عليه. وتسمّي المكتبة القياسية الشكلين في حِزمة <a href=\"https://pkg.go.dev/iter\"><code>iter</code></a>:"
+ },
+ {
+  "en": "That’s the whole protocol. An iterator is a function that takes one argument — a yield function — and calls it once per element. The compiler rewrites your loop body into that yield. So when you write:",
+  "ar": "وذلك هو البروتوكول كلّه. فالمكرِّر دالّة تأخذ وسيطًا واحدًا — دالّة <code>yield</code> — وتستدعيه مرّةً لكل عنصر. ويعيد المترجِم كتابة جسم حلقتك داخل ذلك الـ<code>yield</code>. فحين تكتب:"
+ },
+ {
+  "en": "the compiler hands seq a yield whose body is fmt.Println(v). seq drives the loop by calling yield(v) for each value; yield returns false when the loop wants to stop early (a break, return, or panic in the body), and the iterator must respect that and return.",
+  "ar": "يسلّم المترجِم إلى <code>seq</code> دالّة <code>yield</code> جسمها <code>fmt.Println(v)</code>. وتقود <code>seq</code> الحلقة باستدعاء <code>yield(v)</code> لكل قيمة؛ و<strong>تعيد <code>yield</code> القيمة <code>false</code></strong> حين تريد الحلقة التوقّف مبكّرًا (بـ<code>break</code> أو <code>return</code> أو <code>panic</code> في الجسم)، وعلى المكرِّر أن يحترم ذلك ويعود."
+ },
+ {
+  "en": "Ranging over an iterator",
+  "ar": "المرور على مكرِّر"
+ },
+ {
+  "en": "iter.Seq[V] drives a one-variable loop; iter.Seq2[K, V] drives the two-variable form. You range over them exactly like a slice or map — the break, continue, and early return you already know all work:",
+  "ar": "تقود <code>iter.Seq[V]</code> حلقةً بمتغيّر واحد؛ وتقود <code>iter.Seq2[K, V]</code> الصيغة ذات المتغيّرين. وتمرّ عليهما تمامًا كما تمرّ على slice أو map — فـ<code>break</code> و<code>continue</code> و<code>return</code> المبكّر التي تعرفها كلها تعمل:"
+ },
+ {
+  "en": "The producer (Count) and the consumer (main) are fully decoupled: Count knows nothing about the loop body, and main knows nothing about how the numbers are generated. Crucially, because the iterator is just a normal function call on the same goroutine, a defer inside Count still runs, and a panic in the loop body still unwinds through it — so cleanup is reliable.",
+  "ar": "المنتِج (<code>Count</code>) والمستهلِك (<code>main</code>) منفصلان تمامًا: فـ<code>Count</code> لا تعرف شيئًا عن جسم الحلقة، و<code>main</code> لا تعرف شيئًا عن كيفية توليد الأرقام. والأهمّ أنه لأن المكرِّر مجرّد استدعاء دالّة عاديّ على الـ goroutine <em>نفسها</em>، فإن <code>defer</code> داخل <code>Count</code> ما زال يعمل، وما زال <code>panic</code> في جسم الحلقة يفكّ المكدّس مارًّا به — فالتنظيف موثوق."
+ },
+ {
+  "en": "The slices & maps helpers",
+  "ar": "مساعِدات الـ slices والـ maps"
+ },
+ {
+  "en": "The real payoff is that the standard library now hands you iterators everywhere. The slices and maps packages gained iterator producers and consumers in Go 1.23:",
+  "ar": "والمكسب الحقيقي أن المكتبة القياسية صارت تسلّمك مكرِّرات في كل مكان. فقد اكتسبت حِزمتا <a href=\"https://pkg.go.dev/slices\"><code>slices</code></a> و<a href=\"https://pkg.go.dev/maps\"><code>maps</code></a> منتِجات ومستهلِكات للمكرِّرات في Go 1.23:"
+ },
+ {
+  "en": "The producers are lazy — maps.Keys(m) doesn’t allocate a slice of keys, it yields them one at a time. To turn a lazy sequence back into a concrete collection, hand it to a consumer like slices.Collect or slices.Sorted:",
+  "ar": "والمنتِجات <strong>كسولة</strong> — فـ<code>maps.Keys(m)</code> لا تخصّص شريحة مفاتيح، بل تُنتِجها واحدًا تلو الآخر. ولتحويل تسلسل كسول إلى مجموعة ملموسة، سلِّمه إلى مستهلِك مثل <code>slices.Collect</code> أو <code>slices.Sorted</code>:"
+ },
+ {
+  "en": "Writing your own iterator",
+  "ar": "كتابة مكرِّرك الخاص"
+ },
+ {
+  "en": "Any type can expose an iterator method and instantly become rangeable. Here’s an ordered set whose All method yields its elements — and a filter that wraps one iterator to produce another, the way slices/maps compose:",
+  "ar": "يستطيع أي نوع أن يعرض دالّة مكرِّر فيصير في الحال قابلًا للمرور عليه. وإليك مجموعة مرتَّبة تُنتِج دالّتها <code>All</code> عناصرها — ومُرشِّحًا يغلّف مكرِّرًا لينتج آخر، على النحو الذي تتركّب به <code>slices</code> و<code>maps</code>:"
+ },
+ {
+  "en": "⚠️ Three rules for a well-behaved iterator",
+  "ar": "<span>⚠️ ثلاث قواعد للمكرِّر حسن السلوك</span>"
+ },
+ {
+  "en": "Stop when yield returns false. Always write if !yield(v) { return }, never ignore the result — otherwise break in the consumer can’t actually break.",
+  "ar": "<strong>توقّف حين تعيد <code>yield</code> القيمة <code>false</code>.</strong> اكتب دائمًا <code>if !yield(v) { return }</code>، ولا تتجاهل النتيجة أبدًا — وإلّا لم يستطع <code>break</code> عند المستهلِك أن يكسر الحلقة فعلًا."
+ },
+ {
+  "en": "Don’t call yield again after it returns false (or after a panic). The runtime will panic on a yield made to an already-finished loop.",
+  "ar": "<strong>لا تستدعِ <code>yield</code> مرّةً أخرى بعد أن تعيد <code>false</code></strong> (أو بعد <code>panic</code>). فسيُحدِث زمن التشغيل ذعرًا (panic) عند استدعاء <code>yield</code> موجَّه إلى حلقة انتهت بالفعل."
+ },
+ {
+  "en": "Decide single-use vs. reusable. A Seq built around a *bufio.Scanner or an open file is one-shot; one built around an in-memory slice can be ranged many times. Document which you are.",
+  "ar": "<strong>احسم: أهو للاستعمال مرّةً واحدة أم قابل لإعادة الاستعمال؟</strong> فـ<code>Seq</code> مبنيّة حول <code>*bufio.Scanner</code> أو ملفّ مفتوح تُستعمل مرّةً واحدة؛ أما المبنيّة حول شريحة في الذاكرة فيمكن المرور عليها مرارًا. ووثِّق أيّهما لديك."
+ },
+ {
+  "en": "Pull iterators: when you need to drive",
+  "ar": "مكرِّرات السحب: حين تحتاج أن تقود أنت"
+ },
+ {
+  "en": "A for range loop is a push model — the iterator is in charge and pushes values at you. Sometimes you need the opposite: pull one value at a time, on your schedule — to merge two sequences, peek ahead, or interleave. iter.Pull converts a push iterator into a next/stop pair:",
+  "ar": "حلقة <code>for range</code> نموذج <strong>دفع</strong> — فالمكرِّر هو المسؤول وهو يدفع القيم إليك. وأحيانًا تحتاج العكس: أن تسحب قيمةً واحدة في كل مرّة، وفق جدولك أنت — لدمج تسلسلين، أو للنظر قُدُمًا، أو للمزاوجة بينهما. وتحوّل <a href=\"https://pkg.go.dev/iter#Pull\"><code>iter.Pull</code></a> مكرِّر الدفع إلى زوج <code>next</code>/<code>stop</code>:"
+ },
+ {
+  "en": "iter.Pull runs the push iterator on a separate goroutine and blocks it between next() calls. That goroutine only exits when the sequence is exhausted or you call stop — so defer stop() immediately, every time, even on the early-return paths. (iter.Pull2 does the same for Seq2.)",
+  "ar": "تشغّل <code>iter.Pull</code> مكرِّر الدفع على goroutine منفصلة وتحجبها بين استدعاءات <code>next()</code>. ولا تخرج تلك الـ goroutine إلا حين ينفد التسلسل <strong>أو</strong> حين تستدعي <code>stop</code> — فاكتب <code>defer stop()</code> فورًا، في كل مرّة، وحتى على مسارات العودة المبكّرة. (وتفعل <code>iter.Pull2</code> الشيء نفسه لـ<code>Seq2</code>.)"
+ },
+ {
+  "en": "💡 No iterator interface — by design",
+  "ar": "<span>💡 لا واجهة للمكرِّر — عن قصد</span>"
+ },
+ {
+  "en": "Other languages model iteration with an interface (Iterator/IEnumerator) and a Next() method holding explicit state. Go’s choice — a plain function plus a callback — needs no new type, lets the compiler inline the whole loop, and makes the producer’s own local variables and defers the iteration state. The for range body and the iterator run on one goroutine, so errors and cancellation flow naturally. It’s the same “few orthogonal features” instinct as the single for loop.",
+  "ar": "تُنمذِج لغات أخرى التكرار بواجهة (<code>Iterator</code> أو <code>IEnumerator</code>) ودالّة <code>Next()</code> تحمل حالةً صريحة. أما خيار Go — دالّة عاديّة مع استدعاء راجع — فلا يحتاج نوعًا جديدًا، ويتيح للمترجِم تضمين الحلقة كلها، ويجعل المتغيّرات المحلّية <em>الخاصة</em> بالمنتِج وتعليمات <code>defer</code> فيه هي حالة التكرار. ويعمل جسم <code>for range</code> والمكرِّر على goroutine واحدة، فتتدفّق الأخطاء والإلغاء تدفّقًا طبيعيًّا. وهي غريزة «سمات قليلة متعامدة» نفسها التي في <a href=\"/fundamentals/control-flow/\">حلقة <code>for</code> الوحيدة</a>."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "Control flow — the for range loop and its other forms (slice, map, string, channel, integer).",
+  "ar": "<a href=\"/fundamentals/control-flow/\">تدفّق التحكّم</a> — حلقة <code>for range</code> وصيغها الأخرى (slice، وmap، وسلسلة نصية، وchannel، وعدد صحيح)."
+ },
+ {
+  "en": "Generics — iter.Seq[V] is a generic function type; type parameters are what make reusable iterators like Filter possible.",
+  "ar": "<a href=\"/fundamentals/generics/\">الأنواع العامّة (Generics)</a> — إن <code>iter.Seq[V]</code> نوع دالّة عامّ؛ ووسائط الأنواع هي ما يجعل مكرِّرات قابلة لإعادة الاستعمال مثل <code>Filter</code> ممكنةً."
+ },
+ {
+  "en": "Slices — slices.All, Values, Backward, Collect, Sorted.",
+  "ar": "<a href=\"/fundamentals/slices/\">الـ Slices</a> — <code>slices.All</code> و<code>Values</code> و<code>Backward</code> و<code>Collect</code> و<code>Sorted</code>."
+ },
+ {
+  "en": "Maps — maps.Keys, Values, All, and why their order is random.",
+  "ar": "<a href=\"/fundamentals/maps/\">الـ Maps</a> — <code>maps.Keys</code> و<code>Values</code> و<code>All</code>، ولماذا يكون ترتيبها عشوائيًّا."
+ },
+ {
+  "en": "The iterator pattern and generator pattern — the design-pattern view, now expressible natively.",
+  "ar": "<a href=\"/patterns/iterator/\">نمط المكرِّر</a> و<a href=\"/patterns/generator/\">نمط المولِّد</a> — منظور أنماط التصميم، وقد صار الآن قابلًا للتعبير عنه أصلًا في اللغة."
+ },
+ {
+  "en": "Go’s own writeup: Range Over Function Types and the iter package docs.",
+  "ar": "ما كتبته Go نفسها: <a href=\"https://go.dev/blog/range-functions\">المرور على أنواع الدوالّ</a> و<a href=\"https://pkg.go.dev/iter\">توثيق حِزمة <code>iter</code></a>."
+ },
+ {
+  "en": "Next: branching on a value’s dynamic type — type assertions & switches.",
+  "ar": "التالي: التفرّع على النوع الديناميكي لقيمة — <a href=\"/fundamentals/type-assertions/\">تأكيدات النوع وswitch عليه</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.What is the underlying type of `iter.Seq[V]`?",
+  "ar": "1.<span>ما النوع الأساسي لـ `iter.Seq[V]`؟</span>"
+ },
+ {
+  "en": "`func(yield func(V) bool)` — a function you call, that calls your loop body back",
+  "ar": "<span>`func(yield func(V) bool)` — أي دالّة تستدعيها، وهي تستدعي جسم حلقتك رجوعًا</span>"
+ },
+ {
+  "en": "An interface with a `Next() (V, bool)` method",
+  "ar": "<span>واجهة فيها دالّة `Next() (V, bool)`</span>"
+ },
+ {
+  "en": "A channel `chan V`",
+  "ar": "<span>‏channel من نوع `chan V`</span>"
+ },
+ {
+  "en": "A slice `[]V`",
+  "ar": "<span>شريحة `[]V`</span>"
+ },
+ {
+  "en": "`iter.Seq[V]` is just `func(yield func(V) bool)`. The iterator pushes each value by calling `yield`; the compiler turns your `for v := range seq` loop body into that `yield` function. `iter.Seq2[K,V]` is `func(yield func(K, V) bool)` for two-value loops.",
+  "ar": "<span>إن `iter.Seq[V]` ليست إلا `func(yield func(V) bool)`. فالمكرِّر يدفع كل قيمة باستدعاء `yield`؛ والمترجِم يحوّل جسم حلقتك `for v := range seq` إلى دالّة `yield` تلك. أما `iter.Seq2[K,V]` فهي `func(yield func(K, V) bool)` للحلقات ذات القيمتين.</span>"
+ },
+ {
+  "en": "2.What does returning `false` from the `yield` function signal to a well-behaved iterator?",
+  "ar": "2.<span>ماذا تعني إعادة `false` من دالّة `yield` للمكرِّر حسن السلوك؟</span>"
+ },
+ {
+  "en": "The consumer is done (a `break`, `return`, or error) — stop producing and clean up",
+  "ar": "<span>أن المستهلِك انتهى (بـ `break` أو `return` أو خطأ) — فتوقّف عن الإنتاج ونظِّف</span>"
+ },
+ {
+  "en": "The last value was invalid and should be skipped",
+  "ar": "<span>أن القيمة الأخيرة كانت غير صالحة وينبغي تخطّيها</span>"
+ },
+ {
+  "en": "Nothing — the return value is ignored",
+  "ar": "<span>لا شيء — فالقيمة المُعادة مُهمَلة</span>"
+ },
+ {
+  "en": "An error occurred inside yield",
+  "ar": "<span>أن خطأً وقع داخل yield</span>"
+ },
+ {
+  "en": "`yield` returns `false` when the loop is terminating early (the body hit `break`, `return`, `panic`, or a labeled break). An iterator must check `yield`'s result and stop — and run any deferred cleanup — instead of calling `yield` again.",
+  "ar": "<span>تعيد `yield` القيمة `false` حين تكون الحلقة تنتهي مبكّرًا (إذ بلغ الجسم `break` أو `return` أو `panic` أو break معنونًا). وعلى المكرِّر أن يفحص نتيجة `yield` ويتوقّف — وأن ينفّذ أي تنظيف مؤجَّل — بدل استدعاء `yield` مرّةً أخرى.</span>"
+ },
+ {
+  "en": "3.Why must you call the `stop` function returned by `iter.Pull`?",
+  "ar": "3.<span>لماذا يجب أن تستدعي دالّة `stop` التي تعيدها `iter.Pull`؟</span>"
+ },
+ {
+  "en": "It releases the iterator's resources — skipping it can leak a goroutine",
+  "ar": "<span>لأنها تحرّر موارد المكرِّر — وتخطّيها قد يُسرِّب goroutine</span>"
+ },
+ {
+  "en": "It rewinds the iterator so it can be reused",
+  "ar": "<span>لأنها تُرجِع المكرِّر إلى البداية فيمكن إعادة استعماله</span>"
+ },
+ {
+  "en": "It returns the number of values consumed",
+  "ar": "<span>لأنها تعيد عدد القيم المستهلَكة</span>"
+ },
+ {
+  "en": "It is optional and has no effect",
+  "ar": "<span>إنها اختيارية وبلا أثر</span>"
+ },
+ {
+  "en": "`iter.Pull` runs the push-style iterator on a separate goroutine so you can pull values on demand. If you stop pulling before the sequence ends, that goroutine is parked forever unless you call `stop` — so `defer stop()` right after the call.",
+  "ar": "<span>تشغّل `iter.Pull` المكرِّر ذا نمط الدفع على goroutine منفصلة كي تستطيع سحب القيم عند الطلب. فإن توقّفت عن السحب قبل نهاية التسلسل، ركنت تلك الـ goroutine إلى الأبد ما لم تستدعِ `stop` — فاكتب `defer stop()` مباشرةً بعد الاستدعاء.</span>"
+ },
+ {
+  "en": "4.What kind of value does `maps.Keys(m)` return in Go 1.23+?",
+  "ar": "4.<span>أيّ نوع من القيم تعيده `maps.Keys(m)` في Go 1.23 فما بعد؟</span>"
+ },
+ {
+  "en": "An `iter.Seq[K]` you range over — not a materialized slice",
+  "ar": "<span>‏`iter.Seq[K]` تمرّ عليها — لا شريحة مُجسَّدة</span>"
+ },
+ {
+  "en": "A `[]K` slice of the keys",
+  "ar": "<span>شريحة `[]K` من المفاتيح</span>"
+ },
+ {
+  "en": "A sorted `[]K`",
+  "ar": "<span>شريحة `[]K` مرتَّبة</span>"
+ },
+ {
+  "en": "A channel of keys",
+  "ar": "<span>‏channel من المفاتيح</span>"
+ },
+ {
+  "en": "`maps.Keys` / `maps.Values` return iterators (`iter.Seq`), lazily yielding without allocating a slice. To get a slice, pass the iterator to `slices.Collect`; to get them sorted, `slices.Sorted(maps.Keys(m))`.",
+  "ar": "<span>تعيد `maps.Keys` و`maps.Values` مكرِّرات (`iter.Seq`)، تُنتِج كسولًا دون تخصيص شريحة. وللحصول على شريحة، مرِّر المكرِّر إلى `slices.Collect`؛ وللحصول عليها مرتَّبة، `slices.Sorted(maps.Keys(m))`.</span>"
+ }
+]
