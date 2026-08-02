@@ -1,0 +1,472 @@
+---
+title: "Topological Sort & DAGs"
+category: trees-graphs
+kind: topic
+order: 12
+difficulty: "Intermediate"
+status: ready
+intent: "Linearize a dependency graph so every job comes after the jobs it needs — Kahn's in-degree peel, DFS post-order, and why a cycle means no order exists."
+related:
+  - graphs
+  - stacks-and-queues
+  - hash-tables
+  - union-find
+quiz:
+  - q: "Which graphs have a topological order?"
+    options:
+      - text: "Directed acyclic graphs only — a cycle makes ordering impossible"
+        correct: true
+      - text: "Any directed graph"
+        correct: false
+      - text: "Any connected graph, directed or not"
+        correct: false
+      - text: "Only trees"
+        correct: false
+    explain: "A topological order requires every edge u→v to place u before v. Follow a cycle a→b→c→a and each vertex must precede itself — a contradiction, so no order exists. Undirected edges have no 'before' to respect, so the question doesn't apply. A DAG may be disconnected and still order fine."
+  - q: "In Kahn's algorithm, what does in-degree 0 mean?"
+    options:
+      - text: "Every prerequisite of that vertex has already been emitted, so it is safe to emit now"
+        correct: true
+      - text: "The vertex has no outgoing edges"
+        correct: false
+      - text: "The vertex is unreachable"
+        correct: false
+      - text: "The vertex is part of a cycle"
+        correct: false
+    explain: "In-degree counts incoming edges — the prerequisites not yet satisfied. Emitting a vertex decrements its successors' in-degrees, and a successor dropping to 0 means its last dependency just cleared. Outgoing edges are the *dependents*; those never block you."
+  - q: "How does Kahn's algorithm detect a cycle?"
+    options:
+      - text: "It emits fewer vertices than the graph contains — anything on a cycle never reaches in-degree 0"
+        correct: true
+      - text: "The queue grows without bound"
+        correct: false
+      - text: "It revisits a vertex twice"
+        correct: false
+      - text: "It cannot — you need a separate DFS pass"
+        correct: false
+    explain: "Every vertex on a cycle is waiting on another vertex of the same cycle, so none ever reaches in-degree 0 and none is ever enqueued. The loop simply runs dry. Comparing the emitted count with the vertex count is the whole check — leave it out and you silently ship a partial order."
+  - q: "The DFS version appends a vertex after visiting all its descendants, then reverses. Why the reverse?"
+    options:
+      - text: "A vertex finishes only after everything it points to has finished, so finish order is reverse topological order"
+        correct: true
+      - text: "To make the output alphabetical"
+        correct: false
+      - text: "Because recursion visits vertices backwards"
+        correct: false
+      - text: "To move the cycle check to the end"
+        correct: false
+    explain: "Post-order appends u once every descendant is done, so u lands *after* all the vertices that must come after it. Flipping the finished slice turns 'everything I depend on is behind me' into 'everything that depends on me is ahead of me'."
+  - q: "Two correct implementations print different orders for the same DAG. Is one wrong?"
+    options:
+      - text: "No — a DAG usually has many valid orders; any linearization that respects every edge is correct"
+        correct: true
+      - text: "Yes, the topological order is unique"
+        correct: false
+      - text: "Yes, only Kahn's algorithm gives the correct one"
+        correct: false
+      - text: "Only if the graph is disconnected"
+        correct: false
+    explain: "Whenever two vertices have no path between them, either may go first. The order is unique only when the DAG contains a Hamiltonian path — a single chain through every vertex. So never assert on one exact order in a test; assert that every edge's endpoints appear in the right relative position."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="👕 Analogy">
+You can't put your shoes on before your socks, or your coat before your shirt. Some pairs are strictly ordered; others — socks and shirt — you can do in either order. A **topological sort** is any complete getting-dressed sequence that never violates a "before" rule. There are usually many valid answers, and if someone tells you the socks go inside the shoes *and* the shoes go inside the socks, there is no answer at all.
+</Callout>
+
+## Dependency graphs and DAGs
+
+Model a set of jobs as a directed graph: an edge `u → v` means **u must happen before v**.
+Compiling before testing, migrating a schema before querying it, `go mod download`
+before `go build`.
+
+A graph like this can be linearized only if it is a **DAG** — a **d**irected
+**a**cyclic **g**raph. The moment a cycle appears, the jobs on it each demand to go
+before the others, and no sequence can satisfy them all. That's not a corner case to
+paper over: a cycle in a dependency graph is normally a real bug in the thing you
+modeled. Go takes exactly this line and **refuses to compile an import cycle** rather
+than guessing an initialization order.
+
+Here is a small build pipeline:
+
+<Mermaid code={String.raw`graph LR
+  mod --> build
+  generate --> build
+  build --> test
+  build --> vet
+  test --> release
+  vet --> release`} />
+
+`mod` and `generate` can run in either order, and so can `test` and `vet` — but both
+must land before `release`. A topological sort produces one legal sequence.
+
+## Kahn's algorithm: peel off whatever is ready
+
+The intuition is a work queue. Count each vertex's **in-degree** — how many
+prerequisites it is still waiting on. Anything at 0 is ready right now. Emit a ready
+vertex, and for each of its successors decrement the count; a successor hitting 0 has
+just had its last dependency satisfied, so it joins the ready set.
+
+Keep going until the ready set drains. If you emitted every vertex, that's your order.
+If some are left, they are all waiting on each other — a cycle.
+
+<Playground client:visible title="kahn.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+// DAG holds a directed graph as an adjacency list. An edge u -> v means
+// "u must come before v" — the direction points the way work flows.
+type DAG struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewDAG() *DAG {
+	return &DAG{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *DAG) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+// TopoSort returns the vertices in dependency order (Kahn's algorithm).
+// ok is false when the graph contains a cycle, in which case no order exists.
+func (g *DAG) TopoSort() (order []string, ok bool) {
+	// indegree = how many unmet prerequisites each vertex still has.
+	indeg := map[string]int{}
+	for n := range g.nodes {
+		indeg[n] = 0
+	}
+	for _, vs := range g.adj {
+		for _, v := range vs {
+			indeg[v]++
+		}
+	}
+
+	// Anything with no prerequisites can go first.
+	var ready []string
+	for n, d := range indeg {
+		if d == 0 {
+			ready = append(ready, n)
+		}
+	}
+	sort.Strings(ready) // any order is valid; sort only to make output stable
+
+	for len(ready) > 0 {
+		u := ready[0]
+		ready = ready[1:]
+		order = append(order, u)
+
+		// Emitting u satisfies one prerequisite for each of its successors.
+		next := append([]string(nil), g.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			indeg[v]--
+			if indeg[v] == 0 {
+				ready = append(ready, v)
+			}
+		}
+		sort.Strings(ready)
+	}
+
+	// Anything never emitted still has a prerequisite — it sits on a cycle.
+	return order, len(order) == len(g.nodes)
+}
+
+func main() {
+	g := NewDAG()
+	g.AddEdge("mod", "build")
+	g.AddEdge("generate", "build")
+	g.AddEdge("build", "test")
+	g.AddEdge("build", "vet")
+	g.AddEdge("test", "release")
+	g.AddEdge("vet", "release")
+
+	order, ok := g.TopoSort()
+	fmt.Println("ok:", ok)
+	fmt.Println("order:", order)
+
+	g.AddEdge("release", "mod") // close a loop
+	order, ok = g.TopoSort()
+	fmt.Println("with release -> mod, ok:", ok)
+	fmt.Println("emitted before giving up:", order)
+}`} />
+
+Every vertex is emitted once and every edge is walked once, so this is **O(V + E)** —
+the same budget as a plain traversal. Swap the ready slice for a **min-heap** and you
+get the *lexicographically smallest* valid order, which is how build tools produce
+stable, reproducible plans.
+
+## DFS post-order: finish, then reverse
+
+The second approach falls out of a depth-first walk. Visit a vertex, recurse into
+everything it points at, and **append it only once all of its descendants are done**.
+That post-order list is *reverse* topological order — a vertex lands after everything
+that must follow it — so flip it at the end.
+
+Cycle detection comes free if you track three states instead of two. **White** is
+unvisited, **grey** is "on the path I'm walking right now", **black** is finished.
+An edge into a grey vertex points back into the current path: a cycle.
+
+<Playground client:visible title="topo_dfs.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type DAG struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewDAG() *DAG {
+	return &DAG{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *DAG) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+// Three colours. white = not seen; grey = on the path we are currently walking;
+// black = finished, all descendants done. Reaching a grey vertex means an edge
+// back into the current path — a cycle, so no ordering exists.
+const (
+	white = iota
+	grey
+	black
+)
+
+// TopoSortDFS emits each vertex *after* all of its descendants, then reverses
+// that finish order. Same O(V + E) as Kahn, and it detects cycles for free.
+func (g *DAG) TopoSortDFS() (order []string, ok bool) {
+	colour := map[string]int{}
+	var finished []string
+
+	var visit func(u string) bool
+	visit = func(u string) bool {
+		colour[u] = grey
+		next := append([]string(nil), g.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			switch colour[v] {
+			case grey:
+				return false // back edge → cycle
+			case white:
+				if !visit(v) {
+					return false
+				}
+			}
+		}
+		colour[u] = black
+		finished = append(finished, u) // post-order: after every descendant
+		return true
+	}
+
+	starts := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		starts = append(starts, n)
+	}
+	sort.Strings(starts)
+	for _, n := range starts {
+		if colour[n] == white && !visit(n) {
+			return nil, false
+		}
+	}
+
+	// Finish order is *reverse* topological order — flip it.
+	for i, j := 0, len(finished)-1; i < j; i, j = i+1, j-1 {
+		finished[i], finished[j] = finished[j], finished[i]
+	}
+	return finished, true
+}
+
+func main() {
+	g := NewDAG()
+	g.AddEdge("mod", "build")
+	g.AddEdge("generate", "build")
+	g.AddEdge("build", "test")
+	g.AddEdge("build", "vet")
+	g.AddEdge("test", "release")
+	g.AddEdge("vet", "release")
+
+	order, ok := g.TopoSortDFS()
+	fmt.Println("ok:", ok, "order:", order)
+
+	g.AddEdge("release", "mod") // import cycle, in miniature
+	_, ok = g.TopoSortDFS()
+	fmt.Println("with release -> mod, ok:", ok)
+}`} />
+
+Run both programs on the same graph and they disagree: Kahn gives
+`[generate mod build test vet release]`, DFS gives `[mod generate build vet test release]`.
+**Both are correct.** Neither `mod` nor `generate` depends on the other, so either may
+go first, and the same is true of `test` and `vet`.
+
+Reach for **Kahn** when you want breadth-first "what can run now" batching — every
+vertex sitting at in-degree 0 at the same moment is a set of jobs you can run *in
+parallel*, which makes it the natural fit for a scheduler feeding a worker pool. Reach
+for **DFS** when you are already walking the graph, or when you want the cycle itself
+(the grey chain on the stack *is* the cycle, ready to print in an error message).
+
+<Callout type="gotcha" title="⚠️ Don't assert on one exact order">
+A DAG normally admits many valid orders, and the one you get depends on map iteration, tie-breaking, and which algorithm you used. A test that pins the output to one exact slice will pass on your machine and fail on someone else's — Go randomizes map iteration deliberately. Assert the *invariant* instead: for every edge `u → v`, `index[u] < index[v]`. And if you genuinely need one canonical answer, make the tie-break explicit (sort the ready set, as above) rather than hoping.
+</Callout>
+
+## Where this shows up in Go
+
+You are already using topological sorts constantly:
+
+- **`go build`** orders package compilation by the import graph, and **rejects import cycles** outright — the compiler is running exactly the check above.
+- **`go mod graph`** prints the module dependency graph as `from to` edge pairs; piping it into a topological sort is how tools reason about upgrade order.
+- **Package `init()` functions** run in dependency order: a package's imports are fully initialized before its own `init` runs. That guarantee *is* a topological order.
+- **Database migrations, task runners, and CI pipelines** all reduce to "linearize this DAG, then execute" — and every one of them needs the cycle check to give a useful error instead of a mystery.
+
+## 🐞 Fix the bug
+
+Kahn's algorithm over a build graph that contains a cycle. The function returns a
+plausible-looking order and reports success, so the caller never learns the graph is
+unbuildable. Edit until **Run & check** matches.
+
+<Challenge client:visible id="topo-missing-cycle-check" title="topo.go"
+  brief="The graph has a cycle (a → b → c → a), so no build order exists. The program should say so, but it prints a partial order and claims success. Make it report the cycle."
+  expected="cycle detected: no valid order"
+  hint="Kahn's loop stops as soon as the ready set drains. On a cyclic graph that happens early — every vertex on the cycle is still waiting on another. Compare how many vertices you actually emitted with how many you started with."
+  code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+// Kahn's algorithm over a build graph. The graph in main has a cycle, so no
+// valid order exists — but this reports one anyway.
+func topoSort(adj map[string][]string, nodes []string) ([]string, bool) {
+	indeg := map[string]int{}
+	for _, n := range nodes {
+		indeg[n] = 0
+	}
+	for _, vs := range adj {
+		for _, v := range vs {
+			indeg[v]++
+		}
+	}
+
+	var ready []string
+	for _, n := range nodes {
+		if indeg[n] == 0 {
+			ready = append(ready, n)
+		}
+	}
+	sort.Strings(ready)
+
+	var order []string
+	for len(ready) > 0 {
+		u := ready[0]
+		ready = ready[1:]
+		order = append(order, u)
+
+		next := append([]string(nil), adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			indeg[v]--
+			if indeg[v] == 0 {
+				ready = append(ready, v)
+			}
+		}
+		sort.Strings(ready)
+	}
+	return order, true
+}
+
+func main() {
+	nodes := []string{"a", "b", "c", "d"}
+	adj := map[string][]string{
+		"a": {"b"},
+		"b": {"c"},
+		"c": {"a"}, // a -> b -> c -> a
+		"d": {"a"},
+	}
+	if order, ok := topoSort(adj, nodes); ok {
+		fmt.Println("order:", order)
+	} else {
+		fmt.Println("cycle detected: no valid order")
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+func topoSort(adj map[string][]string, nodes []string) ([]string, bool) {
+	indeg := map[string]int{}
+	for _, n := range nodes {
+		indeg[n] = 0
+	}
+	for _, vs := range adj {
+		for _, v := range vs {
+			indeg[v]++
+		}
+	}
+
+	var ready []string
+	for _, n := range nodes {
+		if indeg[n] == 0 {
+			ready = append(ready, n)
+		}
+	}
+	sort.Strings(ready)
+
+	var order []string
+	for len(ready) > 0 {
+		u := ready[0]
+		ready = ready[1:]
+		order = append(order, u)
+
+		next := append([]string(nil), adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			indeg[v]--
+			if indeg[v] == 0 {
+				ready = append(ready, v)
+			}
+		}
+		sort.Strings(ready)
+	}
+	// A vertex on a cycle never reaches in-degree 0, so it is never emitted.
+	return order, len(order) == len(nodes)
+}
+
+func main() {
+	nodes := []string{"a", "b", "c", "d"}
+	adj := map[string][]string{
+		"a": {"b"},
+		"b": {"c"},
+		"c": {"a"}, // a -> b -> c -> a
+		"d": {"a"},
+	}
+	if order, ok := topoSort(adj, nodes); ok {
+		fmt.Println("order:", order)
+	} else {
+		fmt.Println("cycle detected: no valid order")
+	}
+}`} />
+
+## See also
+
+- [graphs](/dsa/graphs/) — the BFS and DFS traversals this is built on.
+- [shortest paths](/dsa/shortest-paths/) — on a DAG, one topological pass gives shortest paths even with negative weights.
+- [strongly connected components](/dsa/strongly-connected-components/) — what to do when the graph *does* have cycles: collapse them and the result is a DAG again.
+- [stacks & queues](/dsa/stacks-and-queues/) — the ready queue and the recursion stack.
+
+Next: what happens when edges carry a cost — [shortest paths](/dsa/shortest-paths/).

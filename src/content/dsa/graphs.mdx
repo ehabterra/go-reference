@@ -10,6 +10,8 @@ related:
   - binary-trees
   - stacks-and-queues
   - hash-tables
+  - topological-sort
+  - shortest-paths
 quiz:
   - q: "Why is an adjacency list (map[int][]int) usually preferred over an adjacency matrix?"
     options:
@@ -104,6 +106,21 @@ adj := map[int][]int{
     5: {4},
 }
 ```
+
+## The flavors you'll meet
+
+"Graph" covers a family of shapes, and which algorithms apply depends on which
+flavor you have. Four axes matter:
+
+- **Directed or undirected.** An undirected edge is mutual (a friendship); a directed edge is one-way (a follow, an import, a task dependency). Store an undirected edge *twice*, once in each vertex's list — forgetting the second insert is the classic adjacency-list bug.
+- **Weighted or unweighted.** Unweighted edges just connect; weighted edges carry a cost (distance, latency, price). BFS answers shortest-path questions only when every edge costs the same — see the gotcha below.
+- **Cyclic or acyclic.** A directed graph with no cycles is a **DAG**, and DAGs are special: they can be linearized into a dependency order ([topological sort](/dsa/topological-sort/)) and their shortest paths fall out in one pass. A cycle in a dependency graph is a bug — Go rejects import cycles for exactly this reason.
+- **Sparse or dense.** Sparse means E is far below V² (most real graphs: social networks, road maps, import graphs). Dense means E approaches V². Sparse favors the adjacency list; dense is where the matrix earns its O(V²).
+
+One more shape worth naming: a **bipartite** graph splits into two sets with edges
+only *between* the sets, never inside one — students and courses, jobs and machines.
+You can test for it with a single BFS that two-colors each layer; if BFS ever finds
+a neighbor already wearing the current vertex's color, the graph isn't bipartite.
 
 ## BFS: shortest path in hops
 
@@ -234,11 +251,89 @@ func main() {
 BFS gives the shortest path *in number of edges*. The moment edges carry **weights** (distances, costs, times), the fewest-hops path may not be the cheapest — so BFS no longer applies. For non-negative weights use **Dijkstra's algorithm** (BFS with a priority queue / [min-heap](https://pkg.go.dev/container/heap) instead of a plain FIFO); for graphs with negative edges, Bellman-Ford. Also: mark a vertex visited *when you enqueue it*, not when you dequeue it, or it can land in the queue several times.
 </Callout>
 
+## Grids are graphs: flood fill
+
+The graph you traverse doesn't have to be stored as one. In a grid — an image,
+a maze, a game board — **every cell is a vertex and its four orthogonal neighbors
+are its edges**. There's no adjacency list to build: the neighbors are computed
+from the coordinates, and the bounds check *is* the edge list.
+
+That's **flood fill**: the paint-bucket tool, "count the islands", and maze solving
+are all one BFS or DFS over an implicit graph. The visited set is the grid itself —
+recoloring a cell marks it.
+
+<Playground client:visible title="floodfill.go" code={String.raw`package main
+
+import "fmt"
+
+// A grid is a graph in disguise: every cell is a vertex and its four
+// orthogonal neighbours are its edges. Nothing is materialized — the
+// adjacency is computed from the coordinates.
+var moves = [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+
+// fill recolours the connected region containing (r, c), breadth-first,
+// and returns how many cells it touched.
+func fill(grid [][]byte, r, c int, to byte) int {
+	from := grid[r][c]
+	if from == to {
+		return 0 // already that colour: without this guard the queue never drains
+	}
+	rows, cols := len(grid), len(grid[0])
+
+	grid[r][c] = to // mark on enqueue, never on dequeue
+	queue := [][2]int{{r, c}}
+	n := 0
+
+	for len(queue) > 0 {
+		cell := queue[0]
+		queue = queue[1:]
+		n++
+		for _, m := range moves {
+			nr, nc := cell[0]+m[0], cell[1]+m[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+				continue // off the grid — the bounds check *is* the edge list
+			}
+			if grid[nr][nc] != from {
+				continue // different region, or already recoloured
+			}
+			grid[nr][nc] = to
+			queue = append(queue, [2]int{nr, nc})
+		}
+	}
+	return n
+}
+
+func main() {
+	rows := []string{
+		"..##.",
+		".###.",
+		"..#..",
+		"#...#",
+	}
+	grid := make([][]byte, len(rows))
+	for i, r := range rows {
+		grid[i] = []byte(r)
+	}
+
+	n := fill(grid, 0, 2, 'o')
+	fmt.Println("recoloured", n, "cells")
+	for _, r := range grid {
+		fmt.Println(string(r))
+	}
+}`} />
+
+Swap the queue for a stack (or recursion) and it becomes DFS — on a grid the two
+differ only in the shape of the wavefront, not the region they find. Counting
+*separate* regions is the same loop with an outer scan: every unvisited cell you
+land on starts one new fill.
+
 BFS and DFS are the foundation under a huge range of problems — connected components, flood fill, maze solving, dependency resolution, bipartite checking, and more — so getting these two traversals into your fingers pays off across the whole track.
 
 ## See also
 
 - [stacks & queues](/dsa/stacks-and-queues/) — the queue (BFS) and stack (DFS) that drive traversal.
+- [topological sort](/dsa/topological-sort/) — DFS's ordering result, for dependency graphs.
+- [shortest paths](/dsa/shortest-paths/) — what to reach for once edges carry weights.
 - [union-find](/dsa/union-find/) — near-O(1) connectivity without a traversal.
 - [heaps](/dsa/heaps/) — the priority queue that turns BFS into Dijkstra.
 - [hash tables](/dsa/hash-tables/) — the visited set and adjacency map.

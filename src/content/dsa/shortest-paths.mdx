@@ -1,0 +1,482 @@
+---
+title: "Shortest Paths: Dijkstra & Bellman-Ford"
+category: trees-graphs
+kind: topic
+order: 13
+difficulty: "Intermediate"
+status: ready
+intent: "Cheapest routes once edges carry a cost — Dijkstra with a container/heap priority queue, Bellman-Ford for negative weights, and how to pick between them."
+related:
+  - graphs
+  - heaps
+  - topological-sort
+  - greedy
+quiz:
+  - q: "Why can't BFS answer shortest-path questions on a weighted graph?"
+    options:
+      - text: "BFS counts edges, so it finds the fewest-hops route — which may cost far more than a longer route made of cheap edges"
+        correct: true
+      - text: "BFS cannot visit every vertex"
+        correct: false
+      - text: "BFS loops forever on weighted graphs"
+        correct: false
+      - text: "It can, as long as you sort the adjacency lists"
+        correct: false
+    explain: "BFS's layer-by-layer expansion is only a shortest path when every edge costs the same, because 'one more layer' means 'one more unit of cost'. One direct 100-mile road is two hops fewer than five 10-mile roads and five times the distance. Weights break the equivalence, so you need a frontier ordered by cost — a priority queue — not a FIFO."
+  - q: "What does Dijkstra rely on that fails when an edge is negative?"
+    options:
+      - text: "That the cheapest unsettled vertex is final — extending any path can only add cost, never subtract it"
+        correct: true
+      - text: "That the graph is connected"
+        correct: false
+      - text: "That the graph is acyclic"
+        correct: false
+      - text: "That weights are integers"
+        correct: false
+    explain: "Dijkstra pops the cheapest frontier vertex and declares it settled forever. That is safe only if every remaining route can just get more expensive. A negative edge can make a longer detour cheaper, so a vertex settled early may later turn out to have a cheaper path — and Dijkstra never looks again. Cycles and disconnection are both fine."
+  - q: "Bellman-Ford relaxes every edge V-1 times. Why exactly V-1?"
+    options:
+      - text: "A shortest path is simple, so it uses at most V-1 edges, and each round settles paths one edge longer"
+        correct: true
+      - text: "It is a heuristic that usually converges"
+        correct: false
+      - text: "Because there are V-1 edges in a tree"
+        correct: false
+      - text: "To leave one round spare for the priority queue"
+        correct: false
+    explain: "After round k, every shortest path using at most k edges is correct. A shortest path never repeats a vertex (repeating would mean a non-negative cycle you could drop), so it spans at most V vertices and V-1 edges — V-1 rounds is enough to settle everything. A V-th round that still improves something proves a negative cycle."
+  - q: "In Go, why is `if alt < dist[v]` a bug when `dist` is a `map[string]int`?"
+    options:
+      - text: "A missing key reads back as 0, so an unvisited vertex looks like the cheapest thing in the graph and never gets relaxed"
+        correct: true
+      - text: "Map reads are not safe from one goroutine"
+        correct: false
+      - text: "Map lookups return a copy, so the write is lost"
+        correct: false
+      - text: "It works — 0 is the correct starting distance"
+        correct: false
+    explain: "Go returns the zero value for a missing key rather than an error, and 0 is the opposite of the infinity you meant. Every relaxation test compares against 0 and fails, so nothing is ever discovered. Use the comma-ok form (`best, seen := dist[v]; !seen || alt < best`) or seed every vertex with a sentinel maximum."
+  - q: "Edges are weighted but the graph is a DAG. What is the fastest correct approach?"
+    options:
+      - text: "Relax edges in topological order — one O(V + E) pass, and negative weights are fine"
+        correct: true
+      - text: "Dijkstra, always"
+        correct: false
+      - text: "Bellman-Ford, because DAGs may have negative edges"
+        correct: false
+      - text: "BFS, because a DAG has no cycles"
+        correct: false
+    explain: "In a topological order, every predecessor of a vertex is finalized before you reach it, so a single sweep relaxing each edge once is enough — beating Dijkstra's log factor and handling negative weights, which Dijkstra cannot. This is why critical-path and longest-path analysis on build graphs is so cheap."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="🚗 Analogy">
+A route planner doesn't want the road with the fewest junctions — it wants the one that takes the least **time**. Once every road carries a number, "shortest" stops meaning "fewest hops" and starts meaning "smallest total". Dijkstra is the planner that always expands whichever place it can currently reach most cheaply; Bellman-Ford is the slower, more patient one that copes when a "road" can *refund* you.
+</Callout>
+
+## Weights change the question
+
+On an unweighted graph, [BFS](/dsa/graphs/) gives shortest paths for free: it expands
+one ring at a time, so the first time it reaches a vertex it used the fewest edges.
+
+Attach costs and that argument collapses. One direct road of 100 km is a single hop;
+five roads of 10 km each are five hops and half the distance. The fewest-hops answer
+is now simply the wrong answer.
+
+<Mermaid code={String.raw`graph LR
+  A -- 4 --> B
+  A -- 2 --> C
+  C -- 1 --> B
+  B -- 5 --> D
+  C -- 8 --> D
+  D -- 6 --> E`} />
+
+Going `A → B` directly costs 4. Going `A → C → B` costs 2 + 1 = **3** — one more hop,
+one less unit of cost. To find that, the frontier has to be ordered by **accumulated
+cost** rather than by arrival order. Swap BFS's FIFO queue for a **min-heap** and you
+have Dijkstra's algorithm.
+
+## Dijkstra: always expand the cheapest frontier
+
+Keep a tentative distance for every vertex. Repeatedly pull the cheapest **unsettled**
+vertex out of a priority queue, mark it **settled** — its distance is now final — and
+**relax** each of its edges: if reaching a neighbor through this vertex beats the best
+known cost, record the improvement and push it.
+
+Why is popping the cheapest safe to call final? Because every edge costs ≥ 0, any
+other route to that vertex would have to start by leaving through a frontier vertex
+that is already at least as expensive, then add more. Nothing can undercut it.
+
+Go's [`container/heap`](https://pkg.go.dev/container/heap) supplies the queue. You
+implement five methods on a slice — `Len`, `Less`, `Swap`, `Push`, `Pop` — and `Less`
+is where you declare it a *min*-heap on distance.
+
+<Playground client:visible title="dijkstra.go" code={String.raw`package main
+
+import (
+	"container/heap"
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	To     string
+	Weight int
+}
+
+type Graph struct{ adj map[string][]Edge }
+
+func NewGraph() *Graph { return &Graph{adj: map[string][]Edge{}} }
+
+// AddEdge adds an undirected road of the given cost.
+func (g *Graph) AddEdge(u, v string, w int) {
+	g.adj[u] = append(g.adj[u], Edge{v, w})
+	g.adj[v] = append(g.adj[v], Edge{u, w})
+}
+
+// item is one entry in the priority queue: a vertex and the best cost we have
+// found to it so far. container/heap needs the index to fix up ordering.
+type item struct {
+	vertex string
+	dist   int
+	index  int
+}
+
+type pq []*item
+
+func (p pq) Len() int           { return len(p) }
+func (p pq) Less(i, j int) bool { return p[i].dist < p[j].dist } // min-heap on dist
+func (p pq) Swap(i, j int)      { p[i], p[j] = p[j], p[i]; p[i].index = i; p[j].index = j }
+func (p *pq) Push(x any)        { it := x.(*item); it.index = len(*p); *p = append(*p, it) }
+func (p *pq) Pop() any          { old := *p; n := len(old); it := old[n-1]; *p = old[:n-1]; return it }
+
+// Dijkstra returns the cheapest cost from start to every reachable vertex.
+// Requires non-negative weights. O((V + E) log V) with a binary heap.
+func (g *Graph) Dijkstra(start string) map[string]int {
+	dist := map[string]int{start: 0}
+	done := map[string]bool{} // settled: its shortest distance is final
+
+	q := &pq{}
+	heap.Init(q)
+	heap.Push(q, &item{vertex: start, dist: 0})
+
+	for q.Len() > 0 {
+		u := heap.Pop(q).(*item)
+		if done[u.vertex] {
+			continue // a stale entry from before we found a cheaper route
+		}
+		done[u.vertex] = true
+
+		edges := append([]Edge(nil), g.adj[u.vertex]...)
+		sort.Slice(edges, func(i, j int) bool { return edges[i].To < edges[j].To })
+		for _, e := range edges {
+			if done[e.To] {
+				continue
+			}
+			// relax: is going through u cheaper than anything found so far?
+			alt := u.dist + e.Weight
+			if best, seen := dist[e.To]; !seen || alt < best {
+				dist[e.To] = alt
+				heap.Push(q, &item{vertex: e.To, dist: alt})
+			}
+		}
+	}
+	return dist
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("A", "B", 4)
+	g.AddEdge("A", "C", 2)
+	g.AddEdge("C", "B", 1)
+	g.AddEdge("B", "D", 5)
+	g.AddEdge("C", "D", 8)
+	g.AddEdge("D", "E", 6)
+	g.AddEdge("B", "E", 11)
+
+	dist := g.Dijkstra("A")
+	keys := make([]string, 0, len(dist))
+	for k := range dist {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Printf("A -> %s = %d\n", k, dist[k])
+	}
+}`} />
+
+Two details carry real weight. **Stale entries**: rather than decreasing a key inside
+the heap — which `container/heap` supports via `heap.Fix`, but which needs a
+vertex-to-index map to find the entry — the idiomatic Go approach is to push a second,
+cheaper entry and skip any pop for a vertex already settled. The heap holds at most E
+entries, so the cost is **O((V + E) log V)**. **Reconstructing the route**: record a
+`prev[v] = u` alongside each successful relaxation and walk it backwards from the
+destination.
+
+## Bellman-Ford: slower, but it survives negative edges
+
+Negative weights are not exotic — a currency trade, a rebate, a cash-back leg, an
+energy gain. They break Dijkstra's core assumption, and the failure is silent.
+
+Bellman-Ford drops the priority queue entirely. It just relaxes **every edge**, over
+and over, V-1 times. After round *k*, every shortest path that uses at most *k* edges
+is correct, and no simple path uses more than V-1 edges — so V-1 rounds settle
+everything, in **O(V·E)**.
+
+The extra prize: run one more round. If anything still improves, some cycle has net
+negative weight, and you can lap it forever driving the cost to −∞. "Shortest path"
+has no meaning on such a graph, and Bellman-Ford is what tells you so.
+
+<Playground client:visible title="bellman_ford.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	From, To string
+	Weight   int
+}
+
+// BellmanFord relaxes every edge V-1 times. Slower than Dijkstra at O(V*E),
+// but it tolerates negative weights — and one extra pass detects a negative
+// cycle, where "shortest" stops having a meaning at all.
+func BellmanFord(vertices []string, edges []Edge, start string) (map[string]int, bool) {
+	const inf = 1 << 30
+	dist := map[string]int{}
+	for _, v := range vertices {
+		dist[v] = inf
+	}
+	dist[start] = 0
+
+	// After k rounds every shortest path using at most k edges is correct.
+	// No simple path uses more than V-1 edges, so V-1 rounds settle everything.
+	for i := 0; i < len(vertices)-1; i++ {
+		changed := false
+		for _, e := range edges {
+			if dist[e.From] == inf {
+				continue
+			}
+			if alt := dist[e.From] + e.Weight; alt < dist[e.To] {
+				dist[e.To] = alt
+				changed = true
+			}
+		}
+		if !changed {
+			break // settled early
+		}
+	}
+
+	// A V-th round that still improves something means a cycle of net
+	// negative weight: go round it again and the cost drops forever.
+	for _, e := range edges {
+		if dist[e.From] != inf && dist[e.From]+e.Weight < dist[e.To] {
+			return nil, false
+		}
+	}
+	return dist, true
+}
+
+func main() {
+	vertices := []string{"A", "B", "C", "D", "E"}
+	edges := []Edge{
+		{"A", "B", 1},
+		{"A", "C", 2},
+		{"B", "D", 3},
+		{"C", "B", -5}, // the negative edge that breaks Dijkstra
+		{"D", "E", 2},
+	}
+
+	dist, ok := BellmanFord(vertices, edges, "A")
+	fmt.Println("no negative cycle:", ok)
+	keys := append([]string(nil), vertices...)
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Printf("A -> %s = %d\n", k, dist[k])
+	}
+
+	// Close a negative loop: C -> B -> D -> C now nets -5 + 3 - 4 = -6.
+	edges = append(edges, Edge{"D", "C", -4})
+	if _, ok := BellmanFord(vertices, edges, "A"); !ok {
+		fmt.Println("negative cycle detected — no shortest path exists")
+	}
+}`} />
+
+<Callout type="gotcha" title="⚠️ Dijkstra on a negative edge fails quietly">
+Run Dijkstra on that same graph and it reports `B = 1`, `D = 4`, `E = 6`. The right answers are `B = -3`, `D = 0`, `E = 2`. Nothing panics, nothing warns — the numbers are just wrong.
+
+Here's the mechanism: Dijkstra pops `B` at cost 1 and marks it settled. Only later does it reach `C` and discover the `C → B` edge worth −5, which would have made `B` cost −3. But `B` is settled, so the improvement is discarded, and every distance downstream of `B` inherits the error. **If any weight can be negative, do not reach for Dijkstra** — and be suspicious of "costs" that are really deltas.
+</Callout>
+
+## Choosing, and the rest of the family
+
+- **Unweighted?** Plain [BFS](/dsa/graphs/). O(V + E), no heap, no arithmetic.
+- **Non-negative weights, one source?** **Dijkstra**, O((V + E) log V). The default.
+- **Any negative weight?** **Bellman-Ford**, O(V·E) — and it detects negative cycles, which is often the actual question (arbitrage, inconsistent constraints).
+- **A DAG?** Relax edges in [topological order](/dsa/topological-sort/): one O(V + E) pass, negative weights welcome. Negate the weights and the same pass gives you the **longest path** — the critical path through a build or project schedule.
+- **Shortest path between *every* pair?** **Floyd-Warshall**, three nested loops over `dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`, O(V³) time and O(V²) space. Fine for a few hundred vertices; run Dijkstra from each source instead when the graph is sparse.
+- **One specific destination, and you know roughly which way it lies?** **A\*** — Dijkstra with the priority changed from `dist[v]` to `dist[v] + h(v)`, where `h` estimates the remaining cost. If `h` never overestimates (an *admissible* heuristic, like straight-line distance on a map) A\* returns the same answer as Dijkstra while expanding far fewer vertices. With `h = 0` it *is* Dijkstra.
+
+## 🐞 Fix the bug
+
+A textbook Dijkstra with one Go-shaped flaw: it uses a `map[string]int` for distances
+and compares against a key that isn't there yet. Every vertex comes back 0. Edit until
+**Run & check** matches.
+
+<Challenge client:visible id="shortest-paths-zero-value-infinity" title="dijkstra.go"
+  brief="Distances should be 0, 3, 2, 8, 14 for A..E, but every vertex reports 0. The relaxation test is comparing against the wrong starting value."
+  expected={"A -> A = 0\nA -> B = 3\nA -> C = 2\nA -> D = 8\nA -> E = 14"}
+  hint="What does a Go map return for a key it does not contain? An unvisited vertex should look infinitely far away, but `dist[e.To]` hands back the zero value instead — and nothing is ever cheaper than 0. The comma-ok form of a map read distinguishes 'absent' from 'zero'."
+  code={String.raw`package main
+
+import (
+	"container/heap"
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	To string
+	W  int
+}
+
+type item struct {
+	v string
+	d int
+}
+type pq []item
+
+func (p pq) Len() int           { return len(p) }
+func (p pq) Less(i, j int) bool { return p[i].d < p[j].d }
+func (p pq) Swap(i, j int)      { p[i], p[j] = p[j], p[i] }
+func (p *pq) Push(x any)        { *p = append(*p, x.(item)) }
+func (p *pq) Pop() any          { o := *p; n := len(o); x := o[n-1]; *p = o[:n-1]; return x }
+
+// Dijkstra over non-negative weights. Every vertex except the start comes back
+// unreachable — the relaxation test is never true.
+func dijkstra(adj map[string][]Edge, start string) map[string]int {
+	dist := map[string]int{start: 0}
+	done := map[string]bool{}
+
+	q := &pq{{start, 0}}
+	heap.Init(q)
+
+	for q.Len() > 0 {
+		u := heap.Pop(q).(item)
+		if done[u.v] {
+			continue
+		}
+		done[u.v] = true
+
+		edges := append([]Edge(nil), adj[u.v]...)
+		sort.Slice(edges, func(i, j int) bool { return edges[i].To < edges[j].To })
+		for _, e := range edges {
+			if done[e.To] {
+				continue
+			}
+			alt := u.d + e.W
+			if alt < dist[e.To] {
+				dist[e.To] = alt
+				heap.Push(q, item{e.To, alt})
+			}
+		}
+	}
+	return dist
+}
+
+func main() {
+	adj := map[string][]Edge{
+		"A": {{"B", 4}, {"C", 2}},
+		"B": {{"D", 5}},
+		"C": {{"B", 1}, {"D", 8}},
+		"D": {{"E", 6}},
+	}
+	dist := dijkstra(adj, "A")
+	for _, v := range []string{"A", "B", "C", "D", "E"} {
+		fmt.Printf("A -> %s = %d\n", v, dist[v])
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"container/heap"
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	To string
+	W  int
+}
+
+type item struct {
+	v string
+	d int
+}
+type pq []item
+
+func (p pq) Len() int           { return len(p) }
+func (p pq) Less(i, j int) bool { return p[i].d < p[j].d }
+func (p pq) Swap(i, j int)      { p[i], p[j] = p[j], p[i] }
+func (p *pq) Push(x any)        { *p = append(*p, x.(item)) }
+func (p *pq) Pop() any          { o := *p; n := len(o); x := o[n-1]; *p = o[:n-1]; return x }
+
+// Dijkstra over non-negative weights.
+func dijkstra(adj map[string][]Edge, start string) map[string]int {
+	dist := map[string]int{start: 0}
+	done := map[string]bool{}
+
+	q := &pq{{start, 0}}
+	heap.Init(q)
+
+	for q.Len() > 0 {
+		u := heap.Pop(q).(item)
+		if done[u.v] {
+			continue
+		}
+		done[u.v] = true
+
+		edges := append([]Edge(nil), adj[u.v]...)
+		sort.Slice(edges, func(i, j int) bool { return edges[i].To < edges[j].To })
+		for _, e := range edges {
+			if done[e.To] {
+				continue
+			}
+			alt := u.d + e.W
+			// A missing key reads back as 0, not infinity — ask whether we
+			// have ever seen this vertex before comparing.
+			if best, seen := dist[e.To]; !seen || alt < best {
+				dist[e.To] = alt
+				heap.Push(q, item{e.To, alt})
+			}
+		}
+	}
+	return dist
+}
+
+func main() {
+	adj := map[string][]Edge{
+		"A": {{"B", 4}, {"C", 2}},
+		"B": {{"D", 5}},
+		"C": {{"B", 1}, {"D", 8}},
+		"D": {{"E", 6}},
+	}
+	dist := dijkstra(adj, "A")
+	for _, v := range []string{"A", "B", "C", "D", "E"} {
+		fmt.Printf("A -> %s = %d\n", v, dist[v])
+	}
+}`} />
+
+## See also
+
+- [graphs](/dsa/graphs/) — BFS is the unweighted special case of everything here.
+- [heaps](/dsa/heaps/) — `container/heap` and the priority queue Dijkstra runs on.
+- [topological sort](/dsa/topological-sort/) — the one-pass DAG shortcut, and longest/critical paths.
+- [greedy](/dsa/greedy/) — why Dijkstra's "settle the cheapest" is a greedy choice that provably works.
+- [minimum spanning trees](/dsa/minimum-spanning-tree/) — Prim looks almost identical and answers a different question.
+
+Next: cheapest way to connect everything — [minimum spanning trees](/dsa/minimum-spanning-tree/).

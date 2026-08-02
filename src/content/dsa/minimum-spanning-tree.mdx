@@ -1,0 +1,508 @@
+---
+title: "Minimum Spanning Trees"
+category: trees-graphs
+kind: topic
+order: 14
+difficulty: "Intermediate"
+status: ready
+intent: "Connect every vertex for the least total cost — Kruskal sorting edges over a union-find, Prim growing one tree with a heap, and why an MST is not a shortest-path tree."
+related:
+  - union-find
+  - heaps
+  - shortest-paths
+  - greedy
+quiz:
+  - q: "What exactly does a minimum spanning tree minimize?"
+    options:
+      - text: "The total weight of the edges needed to keep every vertex connected — exactly V-1 edges, no cycles"
+        correct: true
+      - text: "The distance between the two furthest vertices"
+        correct: false
+      - text: "The number of edges"
+        correct: false
+      - text: "The cost of the single most expensive edge only"
+        correct: false
+    explain: "Spanning means every vertex is included; tree means connected with no cycles, which forces exactly V-1 edges; minimum means no other spanning tree has a smaller edge-weight sum. The edge count is the same for every spanning tree, so it is the sum that is being optimized — not any individual pairwise distance."
+  - q: "Why does Kruskal's algorithm need a union-find structure?"
+    options:
+      - text: "To ask 'are these two vertices already connected?' in near-constant time, so it can skip edges that would close a cycle"
+        correct: true
+      - text: "To sort the edges by weight"
+        correct: false
+      - text: "To store the adjacency list compactly"
+        correct: false
+      - text: "To detect negative weights"
+        correct: false
+    explain: "Kruskal walks edges cheapest-first and must reject any edge whose endpoints already sit in the same component. Answering that with a traversal would cost O(V + E) per edge; the disjoint-set forest answers it in near-O(1) amortized, which is what keeps the whole algorithm at O(E log E) — the sort, not the connectivity checks, dominates."
+  - q: "You have a dense graph stored as an adjacency list. Kruskal or Prim?"
+    options:
+      - text: "Prim — it is O(E log V) growing from one vertex, while Kruskal must sort all E edges"
+        correct: true
+      - text: "Kruskal — it is always faster"
+        correct: false
+      - text: "Neither works on dense graphs"
+        correct: false
+      - text: "Whichever, they have identical complexity"
+        correct: false
+    explain: "Kruskal's O(E log E) is dominated by sorting every edge, which hurts when E approaches V². Prim only ever looks at edges leaving the growing tree and, with a heap, runs in O(E log V) — and with a Fibonacci heap O(E + V log V). Kruskal wins when the graph is sparse or the edges already arrive as a sorted list."
+  - q: "Two correct MST implementations return different sets of edges for the same graph. Possible?"
+    options:
+      - text: "Yes, when several edges share a weight there can be several minimum spanning trees — but the total weight is identical"
+        correct: true
+      - text: "No, the MST is always unique"
+        correct: false
+      - text: "Yes, and the totals may differ slightly"
+        correct: false
+      - text: "Only if the graph is disconnected"
+        correct: false
+    explain: "If every edge weight is distinct the MST is provably unique. Ties allow alternatives — swapping one equal-weight edge for another can keep the tree spanning and acyclic at the same cost. What can never differ is the total: every MST of a graph has the same weight, so assert on the sum, not the edge list."
+  - q: "Is the path between two vertices in an MST the shortest path between them?"
+    options:
+      - text: "No — an MST minimizes the total of all edges, not the distance between any particular pair"
+        correct: true
+      - text: "Yes, that is what minimum means"
+        correct: false
+      - text: "Yes, but only for adjacent vertices"
+        correct: false
+      - text: "Only when all weights are equal"
+        correct: false
+    explain: "The MST may drop a cheap direct edge between two vertices because a different edge connects the same components more cheaply overall, forcing a long detour between that pair. Minimizing a global sum and minimizing one pairwise distance are different objectives — for the latter you want Dijkstra."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="🔌 Analogy">
+You are wiring six buildings onto one power grid. Every building must end up connected, cable costs money per metre, and a loop of cable buys you nothing — if two buildings are already linked through a third, a direct cable between them is waste. The cheapest wiring plan that still reaches every building is a **minimum spanning tree**.
+</Callout>
+
+## Spanning, tree, minimum
+
+Take a connected, undirected, weighted graph. A **spanning tree** is a subset of edges
+that touches every vertex and contains no cycle. That forces exactly **V-1 edges** —
+one fewer than the vertex count — because each edge after the first must attach one
+new vertex without ever reconnecting two vertices already joined.
+
+Many spanning trees exist. The **minimum** spanning tree is one whose edge weights sum
+to the smallest possible total.
+
+<Mermaid code={String.raw`graph LR
+  A -- 4 --- B
+  A -- 3 --- C
+  B -- 1 --- C
+  B -- 2 --- D
+  C -- 4 --- D
+  D -- 2 --- E
+  C -- 7 --- F
+  E -- 3 --- F`} />
+
+Both algorithms below are **greedy**, and both are correct for the same reason — the
+**cut property**: split the vertices into any two groups, and the cheapest edge
+crossing that divide is safe to include in some MST. Kruskal and Prim just pick their
+cuts differently.
+
+## Kruskal: sort every edge, skip the ones that close a cycle
+
+Sort all edges cheapest-first. Walk them in order and take each one **unless its two
+endpoints are already connected** — that edge would close a cycle and buy nothing.
+Stop at V-1 edges.
+
+The only hard part is "already connected?", asked once per edge. A traversal per query
+would be far too slow; the [disjoint-set forest](/dsa/union-find/) answers it in
+near-constant amortized time, and its `Union` doubles as the merge step.
+
+<Playground client:visible title="kruskal.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	U, V   string
+	Weight int
+}
+
+// DSU is the disjoint-set forest from the union-find page: it answers
+// "are these already connected?" in near-constant time.
+type DSU struct {
+	parent map[string]string
+	rank   map[string]int
+}
+
+func NewDSU(vertices []string) *DSU {
+	d := &DSU{parent: map[string]string{}, rank: map[string]int{}}
+	for _, v := range vertices {
+		d.parent[v] = v
+	}
+	return d
+}
+
+func (d *DSU) Find(x string) string {
+	for d.parent[x] != x {
+		d.parent[x] = d.parent[d.parent[x]] // path halving
+		x = d.parent[x]
+	}
+	return x
+}
+
+// Union merges two components and reports whether they were separate.
+func (d *DSU) Union(a, b string) bool {
+	ra, rb := d.Find(a), d.Find(b)
+	if ra == rb {
+		return false // already connected — this edge would close a cycle
+	}
+	if d.rank[ra] < d.rank[rb] {
+		ra, rb = rb, ra
+	}
+	d.parent[rb] = ra
+	if d.rank[ra] == d.rank[rb] {
+		d.rank[ra]++
+	}
+	return true
+}
+
+// Kruskal sorts every edge by weight and takes the cheapest that does not
+// close a cycle. O(E log E) — dominated by the sort.
+func Kruskal(vertices []string, edges []Edge) (tree []Edge, total int) {
+	sorted := append([]Edge(nil), edges...)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].Weight != sorted[j].Weight {
+			return sorted[i].Weight < sorted[j].Weight
+		}
+		if sorted[i].U != sorted[j].U { // stable tie-break, so output is fixed
+			return sorted[i].U < sorted[j].U
+		}
+		return sorted[i].V < sorted[j].V
+	})
+
+	dsu := NewDSU(vertices)
+	for _, e := range sorted {
+		if dsu.Union(e.U, e.V) {
+			tree = append(tree, e)
+			total += e.Weight
+			if len(tree) == len(vertices)-1 {
+				break // a spanning tree has exactly V-1 edges
+			}
+		}
+	}
+	return tree, total
+}
+
+func main() {
+	vertices := []string{"A", "B", "C", "D", "E", "F"}
+	edges := []Edge{
+		{"A", "B", 4},
+		{"A", "C", 3},
+		{"B", "C", 1},
+		{"B", "D", 2},
+		{"C", "D", 4},
+		{"D", "E", 2},
+		{"C", "F", 7},
+		{"E", "F", 3},
+	}
+
+	tree, total := Kruskal(vertices, edges)
+	fmt.Println("total weight:", total)
+	for _, e := range tree {
+		fmt.Printf("%s-%s (%d)\n", e.U, e.V, e.Weight)
+	}
+}`} />
+
+A pleasant side effect: because Kruskal only ever merges components, stopping it early
+— after k merges instead of V-1 — leaves you with the graph split into **V-k
+clusters**, each internally cheap to connect. That is single-linkage clustering,
+for free.
+
+## Prim: grow one tree outward
+
+Prim starts from a single vertex and repeatedly absorbs the **cheapest edge that leaves
+the tree it has built so far**. The set of "edges crossing the boundary" changes every
+time a vertex joins, so the natural structure is again a min-heap: push each new
+frontier edge, pop the cheapest, skip it if its far end has already been absorbed.
+
+<Playground client:visible title="prim.go" code={String.raw`package main
+
+import (
+	"container/heap"
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	To     string
+	Weight int
+}
+
+type Graph struct{ adj map[string][]Edge }
+
+func NewGraph() *Graph { return &Graph{adj: map[string][]Edge{}} }
+
+func (g *Graph) AddEdge(u, v string, w int) {
+	g.adj[u] = append(g.adj[u], Edge{v, w})
+	g.adj[v] = append(g.adj[v], Edge{u, w})
+}
+
+// candidate is an edge crossing the cut: from a vertex already in the tree
+// to one still outside it.
+type candidate struct {
+	from, to string
+	weight   int
+}
+
+type pq []candidate
+
+func (p pq) Len() int { return len(p) }
+func (p pq) Less(i, j int) bool {
+	if p[i].weight != p[j].weight {
+		return p[i].weight < p[j].weight
+	}
+	if p[i].from != p[j].from { // deterministic tie-break
+		return p[i].from < p[j].from
+	}
+	return p[i].to < p[j].to
+}
+func (p pq) Swap(i, j int) { p[i], p[j] = p[j], p[i] }
+func (p *pq) Push(x any)   { *p = append(*p, x.(candidate)) }
+func (p *pq) Pop() any     { o := *p; n := len(o); x := o[n-1]; *p = o[:n-1]; return x }
+
+// Prim grows one tree outward, always absorbing the cheapest edge that leaves
+// it. O(E log V) with a binary heap.
+func (g *Graph) Prim(start string) (tree []candidate, total int) {
+	inTree := map[string]bool{start: true}
+
+	q := &pq{}
+	heap.Init(q)
+	push := func(u string) {
+		edges := append([]Edge(nil), g.adj[u]...)
+		sort.Slice(edges, func(i, j int) bool { return edges[i].To < edges[j].To })
+		for _, e := range edges {
+			if !inTree[e.To] {
+				heap.Push(q, candidate{u, e.To, e.Weight})
+			}
+		}
+	}
+	push(start)
+
+	for q.Len() > 0 {
+		c := heap.Pop(q).(candidate)
+		if inTree[c.to] {
+			continue // both ends are already in — this edge would close a cycle
+		}
+		inTree[c.to] = true
+		tree = append(tree, c)
+		total += c.weight
+		push(c.to) // the cut moved, so new edges now cross it
+	}
+	return tree, total
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("A", "B", 4)
+	g.AddEdge("A", "C", 3)
+	g.AddEdge("B", "C", 1)
+	g.AddEdge("B", "D", 2)
+	g.AddEdge("C", "D", 4)
+	g.AddEdge("D", "E", 2)
+	g.AddEdge("C", "F", 7)
+	g.AddEdge("E", "F", 3)
+
+	tree, total := g.Prim("A")
+	fmt.Println("total weight:", total)
+	for _, e := range tree {
+		fmt.Printf("%s-%s (%d)\n", e.from, e.to, e.weight)
+	}
+}`} />
+
+Run both: Kruskal discovers the tree in weight order (`B-C, B-D, D-E, A-C, E-F`), Prim
+discovers it outward from `A` (`A-C, C-B, B-D, D-E, E-F`). Same five edges, same
+**total weight 11** — they simply arrive in different orders.
+
+Pick **Kruskal** when the graph is sparse, or when the edges already exist as a list
+you can sort — it never needs an adjacency structure at all. Pick **Prim** when the
+graph is dense, or when you already hold an adjacency list and want to avoid
+materializing and sorting every edge.
+
+<Callout type="gotcha" title="⚠️ Prim is not Dijkstra, and an MST is not a shortest-path tree">
+The two loops look nearly identical — heap, settled set, skip-if-seen. The difference is one expression. Dijkstra prioritizes by `dist[u] + weight`, the cost **accumulated from the source**; Prim prioritizes by `weight` alone, the cost of the **single edge crossing the cut**. That one change swaps the entire objective.
+
+So don't route with an MST. In the graph above the MST omits `A-B` (weight 4) and reaches `B` via `A-C-B` at cost 3 + 1 = 4 — coincidentally equal here, but nothing guarantees it. Add an edge `A-E` of weight 100 to a graph whose MST path from `A` to `E` runs 3 + 1 + 2 + 2 = 8 and the MST is right to skip it; make it weight 5 and the MST still skips it while the shortest path uses it. Minimizing a global sum and minimizing one pairwise distance are different problems: for routing, use [Dijkstra](/dsa/shortest-paths/).
+</Callout>
+
+## Where MSTs show up
+
+- **Network and infrastructure design** — the original motivation: cabling, pipelines, road links, circuit layout.
+- **Clustering** — stop Kruskal early, or build the full MST and delete the k-1 heaviest edges, and you have k single-linkage clusters. Cheap, and it needs no notion of coordinates, only pairwise distances.
+- **Image segmentation** — pixels as vertices, colour difference as weight; MST edges group visually similar regions.
+- **Approximation algorithms** — a full walk of the MST gives a tour at most twice the optimal travelling-salesman route, the standard 2-approximation.
+- **Broadcast and gossip topologies** — connect every node once, minimizing total link cost, without redundant loops.
+
+Both algorithms are also a neat demonstration that [greedy](/dsa/greedy/) choices can be
+provably optimal. Greedy usually needs an argument; here the cut property supplies it.
+
+## 🐞 Fix the bug
+
+Kruskal that tests connectivity correctly and then forgets to record the answer. Every
+edge looks safe, so all eight are taken and the "tree" is really the whole graph. Edit
+until **Run & check** matches.
+
+<Challenge client:visible id="mst-kruskal-missing-union" title="kruskal.go"
+  brief="The MST of this graph weighs 11 and uses 5 edges, but the program reports 26 and 8 edges — it accepts every edge, including ones that close a cycle."
+  expected={"total weight: 11\nB-C (1)\nB-D (2)\nD-E (2)\nA-C (3)\nE-F (3)"}
+  hint="The Find check is right: at the moment it runs, are these two vertices in the same component? But nothing ever changes the answer. After you accept an edge, its two components have become one — something has to record that, or the next edge is judged against a stale picture."
+  code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	U, V   string
+	Weight int
+}
+
+type DSU struct{ parent map[string]string }
+
+func NewDSU(vs []string) *DSU {
+	d := &DSU{parent: map[string]string{}}
+	for _, v := range vs {
+		d.parent[v] = v
+	}
+	return d
+}
+
+func (d *DSU) Find(x string) string {
+	for d.parent[x] != x {
+		d.parent[x] = d.parent[d.parent[x]]
+		x = d.parent[x]
+	}
+	return x
+}
+
+func (d *DSU) Union(a, b string) {
+	ra, rb := d.Find(a), d.Find(b)
+	if ra != rb {
+		d.parent[rb] = ra
+	}
+}
+
+// Kruskal: take the cheapest edges that do not close a cycle.
+func Kruskal(vertices []string, edges []Edge) (tree []Edge, total int) {
+	sorted := append([]Edge(nil), edges...)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].Weight != sorted[j].Weight {
+			return sorted[i].Weight < sorted[j].Weight
+		}
+		if sorted[i].U != sorted[j].U {
+			return sorted[i].U < sorted[j].U
+		}
+		return sorted[i].V < sorted[j].V
+	})
+
+	dsu := NewDSU(vertices)
+	for _, e := range sorted {
+		if dsu.Find(e.U) != dsu.Find(e.V) {
+			tree = append(tree, e)
+			total += e.Weight
+		}
+	}
+	return tree, total
+}
+
+func main() {
+	vertices := []string{"A", "B", "C", "D", "E", "F"}
+	edges := []Edge{
+		{"A", "B", 4}, {"A", "C", 3}, {"B", "C", 1}, {"B", "D", 2},
+		{"C", "D", 4}, {"D", "E", 2}, {"C", "F", 7}, {"E", "F", 3},
+	}
+	tree, total := Kruskal(vertices, edges)
+	fmt.Println("total weight:", total)
+	for _, e := range tree {
+		fmt.Printf("%s-%s (%d)\n", e.U, e.V, e.Weight)
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Edge struct {
+	U, V   string
+	Weight int
+}
+
+type DSU struct{ parent map[string]string }
+
+func NewDSU(vs []string) *DSU {
+	d := &DSU{parent: map[string]string{}}
+	for _, v := range vs {
+		d.parent[v] = v
+	}
+	return d
+}
+
+func (d *DSU) Find(x string) string {
+	for d.parent[x] != x {
+		d.parent[x] = d.parent[d.parent[x]]
+		x = d.parent[x]
+	}
+	return x
+}
+
+func (d *DSU) Union(a, b string) {
+	ra, rb := d.Find(a), d.Find(b)
+	if ra != rb {
+		d.parent[rb] = ra
+	}
+}
+
+// Kruskal: take the cheapest edges that do not close a cycle.
+func Kruskal(vertices []string, edges []Edge) (tree []Edge, total int) {
+	sorted := append([]Edge(nil), edges...)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].Weight != sorted[j].Weight {
+			return sorted[i].Weight < sorted[j].Weight
+		}
+		if sorted[i].U != sorted[j].U {
+			return sorted[i].U < sorted[j].U
+		}
+		return sorted[i].V < sorted[j].V
+	})
+
+	dsu := NewDSU(vertices)
+	for _, e := range sorted {
+		if dsu.Find(e.U) != dsu.Find(e.V) {
+			dsu.Union(e.U, e.V) // merge them, or the next edge sees them apart
+			tree = append(tree, e)
+			total += e.Weight
+		}
+	}
+	return tree, total
+}
+
+func main() {
+	vertices := []string{"A", "B", "C", "D", "E", "F"}
+	edges := []Edge{
+		{"A", "B", 4}, {"A", "C", 3}, {"B", "C", 1}, {"B", "D", 2},
+		{"C", "D", 4}, {"D", "E", 2}, {"C", "F", 7}, {"E", "F", 3},
+	}
+	tree, total := Kruskal(vertices, edges)
+	fmt.Println("total weight:", total)
+	for _, e := range tree {
+		fmt.Printf("%s-%s (%d)\n", e.U, e.V, e.Weight)
+	}
+}`} />
+
+## See also
+
+- [union-find](/dsa/union-find/) — the structure that makes Kruskal's cycle test cheap.
+- [heaps](/dsa/heaps/) — the priority queue Prim grows with.
+- [shortest paths](/dsa/shortest-paths/) — the algorithm Prim is often confused with, and the objective an MST does *not* optimize.
+- [greedy](/dsa/greedy/) — the cut property is why this particular greed is provably optimal.
+
+Next: finding the cycles a DAG doesn't have — [strongly connected components](/dsa/strongly-connected-components/).
