@@ -1,0 +1,652 @@
+---
+title: "Strongly Connected Components"
+category: trees-graphs
+kind: topic
+order: 15
+difficulty: "Advanced"
+status: ready
+intent: "Find the groups of vertices that can all reach each other — Kosaraju's two DFS passes, Tarjan's single pass, and the condensation that turns any cyclic graph back into a DAG."
+related:
+  - topological-sort
+  - graphs
+  - union-find
+  - hash-tables
+quiz:
+  - q: "What makes a set of vertices a strongly connected component?"
+    options:
+      - text: "Every vertex in it can reach every other one, and it is as large as possible"
+        correct: true
+      - text: "Every vertex in it is directly connected to every other one"
+        correct: false
+      - text: "It contains no cycles"
+        correct: false
+      - text: "It has exactly one entry point"
+        correct: false
+    explain: "Mutual reachability by *any* path, not by a direct edge — a long cycle is one component. Maximality matters too: you cannot add another vertex and keep the property, which is what makes the components a clean partition. A cycle is the opposite of acyclic, and single vertices with no cycle are components of size one."
+  - q: "Why does Kosaraju's second pass walk the reversed graph?"
+    options:
+      - text: "Reaching v from u in the original and u from v in the reverse is exactly mutual reachability, so each reverse-DFS tree is one component"
+        correct: true
+      - text: "To visit the vertices in alphabetical order"
+        correct: false
+      - text: "Because reversing removes cycles"
+        correct: false
+      - text: "To halve the number of edges"
+        correct: false
+    explain: "Starting from a root chosen in reverse finish order, the reversed-graph DFS reaches exactly those vertices that can reach the root in the original graph. Combined with the root's ability to reach them, that is mutual reachability. Reversing changes no component — a cycle is a cycle whichever way you walk it."
+  - q: "Collapse each SCC into a single node. What shape is the result?"
+    options:
+      - text: "Always a DAG — the condensation, which can then be topologically sorted"
+        correct: true
+      - text: "Always a tree"
+        correct: false
+      - text: "Another strongly connected graph"
+        correct: false
+      - text: "It depends on the original graph"
+        correct: false
+    explain: "If the condensation had a cycle, every component on that cycle could reach every other, so they would all have been one maximal component to begin with — a contradiction. This is the standard rescue for cyclic dependency graphs: condense, then topologically sort the DAG that results."
+  - q: "Tarjan sets `low[u] = index[v]` for an edge into a vertex still on the stack. Why index and not low?"
+    options:
+      - text: "Only vertices still on the stack belong to the same unfinished component, and their discovery index is the correct escape point"
+        correct: true
+      - text: "Because low is not yet computed for v"
+        correct: false
+      - text: "They are interchangeable"
+        correct: false
+      - text: "Because index is always smaller"
+        correct: false
+    explain: "Using low[v] there can propagate a value across a cross-edge into a component that is already closed, merging two components that should stay separate. The classic subtle Tarjan bug: it produces correct output on many graphs and wrong output on some, which is the worst kind of wrong."
+  - q: "Kosaraju emits [a b c], [d e f], [g h] and Tarjan emits them in the opposite order. Which is right?"
+    options:
+      - text: "Both — Kosaraju emits components in topological order of the condensation, Tarjan in reverse topological order"
+        correct: true
+      - text: "Kosaraju; Tarjan has a bug"
+        correct: false
+      - text: "Neither, component order is meaningless"
+        correct: false
+      - text: "Whichever lists the largest component first"
+        correct: false
+    explain: "Both partitions are identical; only the emission order differs, and each order is a useful guarantee. Tarjan closes a component once nothing below can escape, which happens sinks-first; Kosaraju's reverse-finish-order roots come out sources-first. If you need one specific direction, reverse the other rather than assuming."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="🛣️ Analogy">
+A city of one-way streets. Some neighbourhoods let you drive from any corner to any other corner and back again — those are **strongly connected**. Between neighbourhoods the streets may only run one way: once you leave, you cannot return. Shrink each neighbourhood to a single dot and the map that remains has no round trips at all.
+</Callout>
+
+## Mutual reachability
+
+In an undirected graph "connected" is simple: a path exists, and it works both ways.
+Direction breaks that symmetry. `u → v` says nothing about getting from `v` back to `u`.
+
+A **strongly connected component** (SCC) is a **maximal** set of vertices where every
+one can reach every other, following the arrows. Maximal is the load-bearing word: you
+cannot add another vertex without losing the property, which makes the SCCs a
+*partition* — every vertex lands in exactly one, and a vertex on no cycle is a
+component of size one.
+
+<Mermaid code={String.raw`graph LR
+  a --> b
+  b --> c
+  c --> a
+  b --> d
+  d --> e
+  e --> f
+  f --> d
+  e --> g
+  g --> h
+  h --> g`} />
+
+Three components: `{a, b, c}`, `{d, e, f}` and `{g, h}`. You can get from `a` to `g`,
+but never back.
+
+## The condensation: every graph is a DAG underneath
+
+Collapse each component into one node and keep the edges between components. The
+result — the **condensation** — is *always* a DAG. If it had a cycle, every component
+on that cycle could reach every other, so they would already have merged into one
+bigger component.
+
+<Mermaid code={String.raw`graph LR
+  ABC["{a, b, c}"] --> DEF["{d, e, f}"]
+  DEF --> GH["{g, h}"]`} />
+
+That is the practical punchline. [Topological sort](/dsa/topological-sort/) refuses to
+work on a cyclic graph — but *no* graph is beyond it once you condense first. Find the
+SCCs, collapse them, sort the DAG. Any cycles you were stuck on are now single units
+you can reason about, report, or refuse.
+
+## Kosaraju: two passes, one reversal
+
+The two-pass algorithm is the easier one to hold in your head:
+
+1. DFS the graph, pushing each vertex onto a list **when it finishes** (after all its descendants).
+2. Reverse every edge.
+3. Take vertices in **reverse finish order**; each DFS tree in the reversed graph is one component.
+
+Why it works: from a root chosen in reverse finish order, the reversed-graph DFS
+reaches exactly the vertices that could reach the root in the original graph. Those
+vertices can reach the root, and the root can reach them — mutual reachability, which
+is the definition.
+
+<Playground client:visible title="kosaraju.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sortedNodes() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// reverse flips every edge. In the reversed graph the SCCs are exactly the
+// same — mutual reachability does not care which way you walk a cycle.
+func (g *Graph) reverse() *Graph {
+	r := NewGraph()
+	for n := range g.nodes {
+		r.nodes[n] = true
+	}
+	for u, vs := range g.adj {
+		for _, v := range vs {
+			r.adj[v] = append(r.adj[v], u)
+		}
+	}
+	return r
+}
+
+// SCCs returns the strongly connected components using Kosaraju's two passes.
+// O(V + E): each pass is one full DFS.
+func (g *Graph) SCCs() [][]string {
+	// Pass 1: DFS the graph, recording vertices in order of *finish* time.
+	seen := map[string]bool{}
+	var finished []string
+
+	var visit func(string)
+	visit = func(u string) {
+		seen[u] = true
+		next := append([]string(nil), g.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				visit(v)
+			}
+		}
+		finished = append(finished, u)
+	}
+	for _, n := range g.sortedNodes() {
+		if !seen[n] {
+			visit(n)
+		}
+	}
+
+	// Pass 2: walk the reversed graph, taking roots in reverse finish order.
+	// Each tree we reach is one component: from the root you can get to all
+	// of them in the reversed graph, and they can all get to you in the
+	// original — which is exactly mutual reachability.
+	rev := g.reverse()
+	seen = map[string]bool{}
+	var comps [][]string
+
+	var collect func(string, *[]string)
+	collect = func(u string, out *[]string) {
+		seen[u] = true
+		*out = append(*out, u)
+		next := append([]string(nil), rev.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				collect(v, out)
+			}
+		}
+	}
+
+	for i := len(finished) - 1; i >= 0; i-- {
+		u := finished[i]
+		if seen[u] {
+			continue
+		}
+		var comp []string
+		collect(u, &comp)
+		sort.Strings(comp)
+		comps = append(comps, comp)
+	}
+	return comps
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", "a") // {a b c}
+	g.AddEdge("b", "d")
+	g.AddEdge("d", "e")
+	g.AddEdge("e", "f")
+	g.AddEdge("f", "d") // {d e f}
+	g.AddEdge("e", "g")
+	g.AddEdge("g", "h")
+	g.AddEdge("h", "g") // {g h}
+
+	for i, c := range g.SCCs() {
+		fmt.Printf("component %d: %v\n", i+1, c)
+	}
+}`} />
+
+Two DFS passes plus one reversal: **O(V + E)**, at the cost of building and holding a
+second copy of the graph.
+
+## Tarjan: one pass, no reversal
+
+Tarjan does the same job in a single DFS by tracking two numbers per vertex.
+`index[v]` is the order it was discovered. `low[v]` is the smallest index reachable
+from `v`'s subtree using at most one edge back into the vertices still on the stack.
+
+When `low[u] == index[u]`, nothing beneath `u` can escape to anything discovered
+earlier — `u` is the **root** of a component, and everything pushed after it on the
+stack belongs to that component. Pop them off and you have it.
+
+<Playground client:visible title="tarjan.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sortedNodes() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Tarjan finds every SCC in a single DFS.
+//
+// index[v] is the order v was discovered. low[v] is the smallest index
+// reachable from v's subtree using at most one edge back into the current
+// stack. When low[v] == index[v], nothing under v can escape to an earlier
+// vertex — v is the root of a component, and everything pushed after it on
+// the stack belongs to that component.
+func (g *Graph) SCCs() [][]string {
+	index := map[string]int{}
+	low := map[string]int{}
+	onStack := map[string]bool{}
+	var stack []string
+	counter := 0
+	var comps [][]string
+
+	var strongConnect func(string)
+	strongConnect = func(u string) {
+		index[u], low[u] = counter, counter
+		counter++
+		stack = append(stack, u)
+		onStack[u] = true
+
+		neighbours := append([]string(nil), g.adj[u]...)
+		sort.Strings(neighbours)
+		for _, v := range neighbours {
+			if _, seen := index[v]; !seen {
+				strongConnect(v) // tree edge: recurse, then inherit its reach
+				if low[v] < low[u] {
+					low[u] = low[v]
+				}
+			} else if onStack[v] {
+				// back/cross edge into the *current* stack: v is an ancestor
+				// we can still reach, so u can escape at least as far as v.
+				if index[v] < low[u] {
+					low[u] = index[v]
+				}
+			}
+			// an edge to a vertex already popped leads to a finished
+			// component and tells us nothing.
+		}
+
+		if low[u] == index[u] {
+			var comp []string
+			for {
+				w := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				onStack[w] = false
+				comp = append(comp, w)
+				if w == u {
+					break
+				}
+			}
+			sort.Strings(comp)
+			comps = append(comps, comp)
+		}
+	}
+
+	for _, n := range g.sortedNodes() {
+		if _, seen := index[n]; !seen {
+			strongConnect(n)
+		}
+	}
+	return comps
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", "a")
+	g.AddEdge("b", "d")
+	g.AddEdge("d", "e")
+	g.AddEdge("e", "f")
+	g.AddEdge("f", "d")
+	g.AddEdge("e", "g")
+	g.AddEdge("g", "h")
+	g.AddEdge("h", "g")
+
+	for i, c := range g.SCCs() {
+		fmt.Printf("component %d: %v\n", i+1, c)
+	}
+}`} />
+
+Same partition, opposite order. Kosaraju prints `{a b c}` first; Tarjan prints
+`{g h}` first. Neither is wrong — **Kosaraju emits components in topological order of
+the condensation, Tarjan in reverse topological order**, because Tarjan closes a
+component only once nothing below it can escape, which happens at the sinks first.
+
+Prefer **Tarjan** in production: one pass, no second copy of the graph. Prefer
+**Kosaraju** when you are explaining the idea, or when you already need the reversed
+graph for something else.
+
+<Callout type="gotcha" title="⚠️ `low[v]` vs `index[v]`, and the recursion depth">
+In Tarjan's back-edge branch, write `low[u] = min(low[u], index[v])` — **not** `low[v]`. Using `low[v]` can drag a value across a cross-edge into a component that is already finished, silently welding two components together. It gives correct answers on plenty of graphs, which is exactly what makes it dangerous.
+
+Both implementations here recurse. Go's goroutine stacks start small and grow on demand rather than blowing a fixed limit, so this survives far deeper graphs than a C implementation would — but a million-vertex chain will still exhaust memory. For adversarial input, convert to an explicit stack.
+</Callout>
+
+## Where this matters in Go
+
+- **Import cycles.** Go rejects them at compile time; a tool that wants to *report* one usefully has to find the SCC in the import graph and print the whole cycle, not just the edge it tripped on.
+- **Module graphs.** `go mod graph` output is routinely cyclic across major versions and replace directives. Condense first, then reason.
+- **Deadlock analysis.** Build a wait-for graph of "goroutine A blocked on a lock held by B". Any SCC larger than one vertex is a [deadlock](/concurrency/deadlock-livelock-starvation/) — the same circular-wait condition, found systematically.
+- **Dead code and reachability.** SCCs of the call graph identify mutually recursive clusters that must be kept or dropped together.
+- **2-SAT.** Solvable in linear time by building an implication graph and checking that no variable shares a component with its own negation.
+
+## 🐞 Fix the bug
+
+Kosaraju with one wrong identifier in `reverse()`. Every vertex comes back in a single
+giant component instead of three. Edit until **Run & check** matches.
+
+<Challenge client:visible id="scc-reverse-not-reversing" title="kosaraju.go"
+  brief="The graph has three components — {a b c}, {d e f}, {g h} — but the program reports one component containing everything. Pass 2 is not walking the graph it thinks it is."
+  expected={"component 1: [a b c]\ncomponent 2: [d e f]\ncomponent 3: [g h]"}
+  hint="Pass 2 depends on walking every edge backwards. Look closely at which side of the edge reverse() appends to: as written, the 'reversed' graph has exactly the same edges as the original, so the second DFS just re-walks the graph forwards and sweeps up everything reachable."
+  code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sortedNodes() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// reverse is meant to flip every edge, so that pass 2 walks the graph
+// backwards. Right now every component comes back merged into one.
+func (g *Graph) reverse() *Graph {
+	r := NewGraph()
+	for n := range g.nodes {
+		r.nodes[n] = true
+	}
+	for u, vs := range g.adj {
+		for _, v := range vs {
+			r.adj[u] = append(r.adj[u], v)
+		}
+	}
+	return r
+}
+
+// SCCs returns the strongly connected components using Kosaraju's two passes.
+func (g *Graph) SCCs() [][]string {
+	seen := map[string]bool{}
+	var finished []string
+
+	var visit func(string)
+	visit = func(u string) {
+		seen[u] = true
+		next := append([]string(nil), g.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				visit(v)
+			}
+		}
+		finished = append(finished, u)
+	}
+	for _, n := range g.sortedNodes() {
+		if !seen[n] {
+			visit(n)
+		}
+	}
+
+	rev := g.reverse()
+	seen = map[string]bool{}
+	var comps [][]string
+
+	var collect func(string, *[]string)
+	collect = func(u string, out *[]string) {
+		seen[u] = true
+		*out = append(*out, u)
+		next := append([]string(nil), rev.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				collect(v, out)
+			}
+		}
+	}
+
+	for i := len(finished) - 1; i >= 0; i-- {
+		u := finished[i]
+		if seen[u] {
+			continue
+		}
+		var comp []string
+		collect(u, &comp)
+		sort.Strings(comp)
+		comps = append(comps, comp)
+	}
+	return comps
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", "a")
+	g.AddEdge("b", "d")
+	g.AddEdge("d", "e")
+	g.AddEdge("e", "f")
+	g.AddEdge("f", "d")
+	g.AddEdge("e", "g")
+	g.AddEdge("g", "h")
+	g.AddEdge("h", "g")
+
+	for i, c := range g.SCCs() {
+		fmt.Printf("component %d: %v\n", i+1, c)
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sortedNodes() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// reverse flips every edge: an edge u -> v in the original becomes v -> u.
+func (g *Graph) reverse() *Graph {
+	r := NewGraph()
+	for n := range g.nodes {
+		r.nodes[n] = true
+	}
+	for u, vs := range g.adj {
+		for _, v := range vs {
+			r.adj[v] = append(r.adj[v], u)
+		}
+	}
+	return r
+}
+
+// SCCs returns the strongly connected components using Kosaraju's two passes.
+func (g *Graph) SCCs() [][]string {
+	seen := map[string]bool{}
+	var finished []string
+
+	var visit func(string)
+	visit = func(u string) {
+		seen[u] = true
+		next := append([]string(nil), g.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				visit(v)
+			}
+		}
+		finished = append(finished, u)
+	}
+	for _, n := range g.sortedNodes() {
+		if !seen[n] {
+			visit(n)
+		}
+	}
+
+	rev := g.reverse()
+	seen = map[string]bool{}
+	var comps [][]string
+
+	var collect func(string, *[]string)
+	collect = func(u string, out *[]string) {
+		seen[u] = true
+		*out = append(*out, u)
+		next := append([]string(nil), rev.adj[u]...)
+		sort.Strings(next)
+		for _, v := range next {
+			if !seen[v] {
+				collect(v, out)
+			}
+		}
+	}
+
+	for i := len(finished) - 1; i >= 0; i-- {
+		u := finished[i]
+		if seen[u] {
+			continue
+		}
+		var comp []string
+		collect(u, &comp)
+		sort.Strings(comp)
+		comps = append(comps, comp)
+	}
+	return comps
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", "a")
+	g.AddEdge("b", "d")
+	g.AddEdge("d", "e")
+	g.AddEdge("e", "f")
+	g.AddEdge("f", "d")
+	g.AddEdge("e", "g")
+	g.AddEdge("g", "h")
+	g.AddEdge("h", "g")
+
+	for i, c := range g.SCCs() {
+		fmt.Printf("component %d: %v\n", i+1, c)
+	}
+}`} />
+
+## See also
+
+- [topological sort](/dsa/topological-sort/) — what you run on the condensation once the cycles are collapsed.
+- [graphs](/dsa/graphs/) — the DFS both algorithms are built from.
+- [union-find](/dsa/union-find/) — the undirected counterpart; it finds connected components but cannot handle direction.
+- [deadlock, livelock & starvation](/concurrency/deadlock-livelock-starvation/) — circular wait is an SCC in the wait-for graph.
+
+Next: measuring which vertices matter — [centrality & PageRank](/dsa/centrality-and-pagerank/).

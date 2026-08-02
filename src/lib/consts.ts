@@ -82,7 +82,7 @@ export const DSA_CATEGORIES: CategoryMeta[] = [
     key: 'trees-graphs',
     title: 'Trees & Graphs',
     blurb:
-      'Hierarchical and networked data — binary search trees, heaps and priority queues, tries, and graph traversal with BFS, DFS and friends.',
+      'Hierarchical and networked data — binary search trees, heaps and priority queues, tries, graph traversal with BFS and DFS, and the algorithms built on them: topological sort, shortest paths, spanning trees, strongly connected components, centrality and community detection.',
   },
   {
     key: 'algorithms',

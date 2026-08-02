@@ -1,0 +1,620 @@
+---
+title: "Community Detection"
+category: trees-graphs
+kind: topic
+order: 17
+difficulty: "Advanced"
+status: ready
+intent: "Find the groups inside a graph — triangle counting and clustering coefficients, label propagation, and what modularity and Louvain optimize."
+related:
+  - centrality-and-pagerank
+  - union-find
+  - graphs
+  - strongly-connected-components
+quiz:
+  - q: "What does a vertex's local clustering coefficient measure?"
+    options:
+      - text: "The fraction of its neighbour pairs that are themselves connected — do my friends know each other?"
+        correct: true
+      - text: "How many neighbours it has"
+        correct: false
+      - text: "Its distance to the rest of the graph"
+        correct: false
+      - text: "How many communities it belongs to"
+        correct: false
+    explain: "It is triangles-through-me divided by the pairs of neighbours that could possibly form one, k(k-1)/2. A coefficient of 1 means every pair of my neighbours is connected — I sit inside a clique. A low coefficient on a high-degree vertex is the signature of a bridge joining groups that do not otherwise meet."
+  - q: "Why does a triangle count divide the per-vertex total by 3?"
+    options:
+      - text: "Each triangle is discovered once from each of its three corners"
+        correct: true
+      - text: "Because triangles have three edges"
+        correct: false
+      - text: "To convert to a percentage"
+        correct: false
+      - text: "To correct for undirected edges being stored twice"
+        correct: false
+    explain: "Summing trianglesAt(v) over every vertex counts each triangle exactly three times — once per corner. The double-counting of undirected edges is a separate concern, already handled by only considering neighbour pairs i < j inside each vertex."
+  - q: "Why must label propagation read the previous round's labels rather than updating in place?"
+    options:
+      - text: "In place, a node sees labels its neighbours already changed this round, which lets one label cascade across a bridge and swallow the whole graph"
+        correct: true
+      - text: "In place would panic on concurrent map access"
+        correct: false
+      - text: "It would never terminate"
+        correct: false
+      - text: "There is no difference"
+        correct: false
+    explain: "In-place (asynchronous) updates make the outcome depend on visit order — and in Go, where map iteration order is randomized, that means non-reproducible results. On the example graph the in-place version merges both communities into one. Asynchronous updates are a legitimate variant, but they need randomized tie-breaking and repeated runs, not a fixed sweep."
+  - q: "What does modularity score?"
+    options:
+      - text: "How many more edges fall inside the proposed communities than you would expect if the same degrees were wired at random"
+        correct: true
+      - text: "The number of communities found"
+        correct: false
+      - text: "The average shortest path inside each community"
+        correct: false
+      - text: "The fraction of vertices with high betweenness"
+        correct: false
+    explain: "Modularity compares observed internal edges against a null model that preserves each vertex's degree but rewires at random. Scoring against that baseline is what stops the metric from rewarding a hub simply for being busy — the expected count already accounts for its degree. Values run to about 1, and roughly 0.3 and up suggests real structure."
+  - q: "Connected components already partition a graph. Why isn't that community detection?"
+    options:
+      - text: "Components only separate groups with no path at all between them; communities are densely-linked groups that are still connected to each other"
+        correct: true
+      - text: "Connected components are too slow to compute"
+        correct: false
+      - text: "Connected components only work on directed graphs"
+        correct: false
+      - text: "They are the same thing"
+        correct: false
+    explain: "One bridging edge collapses two obvious communities into a single connected component, and most real networks are one giant component. Union-find answers 'is there any path?'; community detection answers the more useful question of where the graph is dense and where it is merely stitched together."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="🎉 Analogy">
+Walk into a party and you don't see one crowd — you see clusters. A group from work, a group from university, and one person drifting between them holding a drink. Nobody labelled the groups; you inferred them from who is talking to whom. **Community detection** is that inference: find the dense pockets, and notice who is merely a bridge between them.
+</Callout>
+
+## Density, not reachability
+
+[Union-find](/dsa/union-find/) already splits a graph into connected components. That
+is rarely the question you want answered: add a single edge between two obvious groups
+and they become one component, and in practice almost every real network is one giant
+component anyway.
+
+Communities are about **density**. A community is a set of vertices with many edges
+*among themselves* and comparatively few edges *leaving*. The groups stay connected to
+each other — that's the point — but the wiring inside is much richer than the wiring
+between.
+
+<Mermaid code={String.raw`graph LR
+  a --- b
+  a --- c
+  a --- d
+  b --- c
+  b --- d
+  c --- d
+  d --- e
+  e --- f
+  e --- g
+  e --- h
+  f --- g
+  f --- h
+  g --- h`} />
+
+Two groups of four, each fully interconnected, joined by the single edge `d — e`.
+Every algorithm below should recover exactly that.
+
+## Triangles and clustering coefficients
+
+Before partitioning anything, measure how cliquey the graph is. The unit of local
+density is the **triangle**: three vertices all connected to each other. Friends of
+friends who are also friends.
+
+- **Local clustering coefficient** of a vertex: of all the pairs of my neighbours, what fraction are connected to each other? Triangles through me divided by `k(k-1)/2`.
+- **Global clustering coefficient**: `3 × triangles / connected triples` across the whole graph — one number for how tightly knit the network is overall.
+
+<Playground client:visible title="triangles.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string]map[string]bool // set, so "is u-v an edge?" is O(1)
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string]map[string]bool{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	if g.adj[u] == nil {
+		g.adj[u] = map[string]bool{}
+	}
+	if g.adj[v] == nil {
+		g.adj[v] = map[string]bool{}
+	}
+	g.adj[u][v], g.adj[v][u] = true, true
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (g *Graph) neighbours(u string) []string {
+	out := make([]string, 0, len(g.adj[u]))
+	for v := range g.adj[u] {
+		out = append(out, v)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// trianglesAt counts the triangles that include u: pairs of u's neighbours
+// that are themselves connected.
+func (g *Graph) trianglesAt(u string) int {
+	n := g.neighbours(u)
+	count := 0
+	for i := 0; i < len(n); i++ {
+		for j := i + 1; j < len(n); j++ {
+			if g.adj[n[i]][n[j]] {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+// LocalClustering: of all the pairs of my neighbours, what fraction are
+// connected to each other? 1.0 means "all my friends know each other".
+func (g *Graph) LocalClustering(u string) float64 {
+	k := len(g.adj[u])
+	if k < 2 {
+		return 0 // no pairs to connect
+	}
+	possible := float64(k*(k-1)) / 2
+	return float64(g.trianglesAt(u)) / possible
+}
+
+func main() {
+	g := NewGraph()
+	// Two tight groups...
+	for _, e := range [][2]string{
+		{"a", "b"}, {"a", "c"}, {"a", "d"}, {"b", "c"}, {"b", "d"}, {"c", "d"},
+		{"e", "f"}, {"e", "g"}, {"e", "h"}, {"f", "g"}, {"f", "h"}, {"g", "h"},
+	} {
+		g.AddEdge(e[0], e[1])
+	}
+	g.AddEdge("d", "e") // ...joined by a single bridge
+
+	total, triples := 0, 0
+	fmt.Printf("%-5s %6s %10s %12s\n", "node", "degree", "triangles", "clustering")
+	for _, n := range g.sorted() {
+		t := g.trianglesAt(n)
+		k := len(g.adj[n])
+		total += t
+		triples += k * (k - 1) / 2
+		fmt.Printf("%-5s %6d %10d %12.3f\n", n, k, t, g.LocalClustering(n))
+	}
+	// Each triangle was seen once from each of its three corners.
+	fmt.Println("triangles in graph:", total/3)
+	fmt.Printf("global clustering: %.3f\n", float64(total)/float64(triples))
+}`} />
+
+The bridge shows up immediately. `d` and `e` have the **highest degree (4)** and the
+**lowest clustering (0.5)** — the extra neighbour each gained is in the other group and
+forms no triangle. Everyone else scores 1.000: they are inside a clique. High degree
+plus low clustering is the local signature of a bridge, and it needs no global
+computation to spot.
+
+Note the storage change: `map[string]map[string]bool` instead of a slice. Triangle
+counting asks "is `x — y` an edge?" constantly, and a set answers in O(1) where
+scanning a slice would not.
+
+## Label propagation
+
+Now partition. Label propagation is close to the simplest thing that works: give every
+vertex its own label, then repeatedly let each vertex adopt whichever label is most
+common among its neighbours. Dense regions agree almost immediately, and the labels
+that survive mark the communities.
+
+Nobody tells it how many communities to look for — that falls out — and it runs in
+near-linear time per round, which is why it scales to graphs where nothing more
+sophisticated will finish.
+
+<Playground client:visible title="label_propagation.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.adj[v] = append(g.adj[v], u)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// LabelPropagation: everyone starts shouting their own name, then repeatedly
+// adopts whichever name they hear most often from their neighbours. Dense
+// regions agree quickly and the labels that survive mark the communities.
+//
+// Every round reads the *previous* round's labels and writes into a fresh map,
+// so the outcome does not depend on visit order. Ties go to the smallest label
+// to keep runs reproducible.
+func (g *Graph) LabelPropagation(maxRounds int) map[string]string {
+	label := map[string]string{}
+	for _, n := range g.sorted() {
+		label[n] = n // everyone is their own community to start
+	}
+
+	for round := 0; round < maxRounds; round++ {
+		changed := false
+		next := map[string]string{}
+		for _, u := range g.sorted() {
+			counts := map[string]int{}
+			for _, v := range g.adj[u] {
+				counts[label[v]]++ // read last round's labels, never this one's
+			}
+			if len(counts) == 0 {
+				next[u] = label[u]
+				continue
+			}
+
+			// Most common neighbouring label; ties go to the smallest name.
+			best, bestN := label[u], -1
+			keys := make([]string, 0, len(counts))
+			for l := range counts {
+				keys = append(keys, l)
+			}
+			sort.Strings(keys)
+			for _, l := range keys {
+				if counts[l] > bestN {
+					best, bestN = l, counts[l]
+				}
+			}
+
+			next[u] = best
+			if best != label[u] {
+				changed = true
+			}
+		}
+		label = next
+		if !changed {
+			fmt.Println("stable after", round+1, "rounds")
+			break
+		}
+	}
+	return label
+}
+
+func main() {
+	g := NewGraph()
+	for _, e := range [][2]string{
+		{"a", "b"}, {"a", "c"}, {"a", "d"}, {"b", "c"}, {"b", "d"}, {"c", "d"},
+		{"e", "f"}, {"e", "g"}, {"e", "h"}, {"f", "g"}, {"f", "h"}, {"g", "h"},
+	} {
+		g.AddEdge(e[0], e[1])
+	}
+	g.AddEdge("d", "e")
+
+	label := g.LabelPropagation(20)
+
+	groups := map[string][]string{}
+	for _, n := range g.sorted() {
+		groups[label[n]] = append(groups[label[n]], n)
+	}
+	names := make([]string, 0, len(groups))
+	for l := range groups {
+		names = append(names, l)
+	}
+	sort.Strings(names)
+	for _, l := range names {
+		fmt.Printf("community %q: %v\n", l, groups[l])
+	}
+}`} />
+
+Three rounds and it has the answer: `{a b c d}` and `{e f g h}`. Seed some vertices
+with known labels and refuse to change them, and the same loop becomes semi-supervised
+classification — spreading a handful of known categories across an unlabelled graph.
+
+<Callout type="gotcha" title="⚠️ Synchronous or asynchronous — pick deliberately">
+Label propagation comes in two flavours and they are not interchangeable. **Synchronous** (above) reads the previous round's labels into a fresh map: order-independent and reproducible, but it can *oscillate* forever on bipartite structures, two states flipping back and forth — which is what the round cap is really for. **Asynchronous** updates in place, converges more reliably, and is what most published implementations use — but the result then depends on visit order, so it needs *randomized* tie-breaking and several runs, not one fixed sweep.
+
+Sweeping in a fixed order while updating in place is the worst of both: on the graph above it lets one label cascade across the bridge and swallow all eight vertices into a single community. That's the bug at the bottom of this page.
+</Callout>
+
+## Modularity and Louvain
+
+Label propagation finds *a* partition. **Modularity** tells you whether it is any good.
+
+The idea is to compare against a null model: keep every vertex's degree the same but
+rewire the graph at random, and ask how many edges would fall inside your proposed
+communities by chance. Modularity is the observed count minus that expectation. Scoring
+against a degree-preserving baseline is what stops a busy hub from earning credit
+simply for having many edges.
+
+Modularity runs up to about 1; **roughly 0.3 and above suggests genuine structure**.
+
+**Louvain** turns that score into an algorithm, greedily and in two alternating phases:
+
+1. **Local moving.** Put every vertex in its own community. For each vertex, try moving it into a neighbour's community and keep the move that raises modularity most. Repeat until no single move helps.
+2. **Aggregation.** Collapse each community into one super-vertex, with self-loops carrying the internal edge weights, and repeat phase 1 on the smaller graph.
+
+Each aggregation shrinks the graph dramatically, so Louvain handles millions of
+vertices, and the intermediate levels give you a **hierarchy** — communities inside
+communities — rather than a single flat answer.
+
+Two honest caveats. Louvain is greedy and order-dependent: different starting orders
+give different partitions of similar quality, so it is usually run several times.
+And it suffers the **resolution limit** — below a size that depends on the total edge
+count, genuinely separate small communities get merged and no amount of iterating will
+separate them. That is a property of modularity itself, not a bug in Louvain; when small
+groups matter, use a resolution parameter or look at the hierarchy levels directly.
+
+## Where you'd use this
+
+- **Recommendation and audience segmentation** — group users by co-interaction rather than by declared attributes.
+- **Fraud rings** — a dense community of accounts sharing devices, addresses or payment methods, in a graph that is otherwise sparse.
+- **Software architecture** — run this over the import graph and the communities are the modules your code *actually* has, which is worth comparing with the ones your directory layout claims.
+- **Infrastructure and microservices** — clusters of services that chat constantly are candidates to co-locate, or to merge.
+- **Preprocessing** — partition first, then run an expensive per-community analysis in parallel.
+
+## 🐞 Fix the bug
+
+Label propagation that updates labels in place, so a vertex sees labels its neighbours
+changed earlier in the same sweep. One label cascades across the bridge and every
+vertex ends up in one community. Edit until **Run & check** matches.
+
+<Challenge client:visible id="community-label-prop-in-place" title="label_propagation.go"
+  brief="The graph is two tight groups of four joined by one edge, so there should be two communities. Instead all eight vertices end up in one."
+  expected={"community \"a\": [a b c d]\ncommunity \"e\": [e f g h]"}
+  hint="Look at when each vertex's label changes relative to when its neighbours read it. Within a single sweep, a vertex visited later counts labels that were already overwritten this round — so one label can walk across the bridge and keep going. A round should read a consistent snapshot: build the new labels somewhere else, then swap."
+  code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.adj[v] = append(g.adj[v], u)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// LabelPropagation: everyone starts shouting their own name, then repeatedly
+// adopts whichever name they hear most often from their neighbours. Dense
+// regions agree quickly and the labels that survive mark the communities.
+//
+// Ties go to the smallest label to keep runs reproducible. Right now every
+// node ends up in a single community instead of two.
+func (g *Graph) LabelPropagation(maxRounds int) map[string]string {
+	label := map[string]string{}
+	for _, n := range g.sorted() {
+		label[n] = n // everyone is their own community to start
+	}
+
+	for round := 0; round < maxRounds; round++ {
+		changed := false
+		for _, u := range g.sorted() {
+			counts := map[string]int{}
+			for _, v := range g.adj[u] {
+				counts[label[v]]++
+			}
+			if len(counts) == 0 {
+				continue
+			}
+
+			// Most common neighbouring label; ties go to the smallest name.
+			best, bestN := label[u], -1
+			keys := make([]string, 0, len(counts))
+			for l := range counts {
+				keys = append(keys, l)
+			}
+			sort.Strings(keys)
+			for _, l := range keys {
+				if counts[l] > bestN {
+					best, bestN = l, counts[l]
+				}
+			}
+
+			if best != label[u] {
+				label[u] = best
+				changed = true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	return label
+}
+
+func main() {
+	g := NewGraph()
+	for _, e := range [][2]string{
+		{"a", "b"}, {"a", "c"}, {"a", "d"}, {"b", "c"}, {"b", "d"}, {"c", "d"},
+		{"e", "f"}, {"e", "g"}, {"e", "h"}, {"f", "g"}, {"f", "h"}, {"g", "h"},
+	} {
+		g.AddEdge(e[0], e[1])
+	}
+	g.AddEdge("d", "e")
+
+	label := g.LabelPropagation(20)
+
+	groups := map[string][]string{}
+	for _, n := range g.sorted() {
+		groups[label[n]] = append(groups[label[n]], n)
+	}
+	names := make([]string, 0, len(groups))
+	for l := range groups {
+		names = append(names, l)
+	}
+	sort.Strings(names)
+	for _, l := range names {
+		fmt.Printf("community %q: %v\n", l, groups[l])
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.adj[v] = append(g.adj[v], u)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// LabelPropagation: everyone starts shouting their own name, then repeatedly
+// adopts whichever name they hear most often from their neighbours.
+//
+// Every round reads the *previous* round's labels and writes into a fresh map,
+// so the outcome does not depend on visit order.
+func (g *Graph) LabelPropagation(maxRounds int) map[string]string {
+	label := map[string]string{}
+	for _, n := range g.sorted() {
+		label[n] = n // everyone is their own community to start
+	}
+
+	for round := 0; round < maxRounds; round++ {
+		changed := false
+		next := map[string]string{}
+		for _, u := range g.sorted() {
+			counts := map[string]int{}
+			for _, v := range g.adj[u] {
+				counts[label[v]]++ // read last round's labels, never this one's
+			}
+			if len(counts) == 0 {
+				next[u] = label[u]
+				continue
+			}
+
+			// Most common neighbouring label; ties go to the smallest name.
+			best, bestN := label[u], -1
+			keys := make([]string, 0, len(counts))
+			for l := range counts {
+				keys = append(keys, l)
+			}
+			sort.Strings(keys)
+			for _, l := range keys {
+				if counts[l] > bestN {
+					best, bestN = l, counts[l]
+				}
+			}
+
+			next[u] = best
+			if best != label[u] {
+				changed = true
+			}
+		}
+		label = next
+		if !changed {
+			break
+		}
+	}
+	return label
+}
+
+func main() {
+	g := NewGraph()
+	for _, e := range [][2]string{
+		{"a", "b"}, {"a", "c"}, {"a", "d"}, {"b", "c"}, {"b", "d"}, {"c", "d"},
+		{"e", "f"}, {"e", "g"}, {"e", "h"}, {"f", "g"}, {"f", "h"}, {"g", "h"},
+	} {
+		g.AddEdge(e[0], e[1])
+	}
+	g.AddEdge("d", "e")
+
+	label := g.LabelPropagation(20)
+
+	groups := map[string][]string{}
+	for _, n := range g.sorted() {
+		groups[label[n]] = append(groups[label[n]], n)
+	}
+	names := make([]string, 0, len(groups))
+	for l := range groups {
+		names = append(names, l)
+	}
+	sort.Strings(names)
+	for _, l := range names {
+		fmt.Printf("community %q: %v\n", l, groups[l])
+	}
+}`} />
+
+## See also
+
+- [centrality & PageRank](/dsa/centrality-and-pagerank/) — ranks individual vertices; this page groups them. Low clustering plus high betweenness is the same bridge seen twice.
+- [union-find](/dsa/union-find/) — connected components, the cruder partition this improves on.
+- [strongly connected components](/dsa/strongly-connected-components/) — the directed analogue, defined by reachability rather than density.
+- [hash tables](/dsa/hash-tables/) — the adjacency *set* that makes triangle counting O(1) per lookup.
+
+Next: divide and conquer on sorted data — [binary search](/dsa/binary-search/).

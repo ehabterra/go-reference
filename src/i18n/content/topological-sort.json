@@ -1,0 +1,258 @@
+[
+ {
+  "en": "👕 Analogy",
+  "ar": "<span>👕 تشبيه</span>"
+ },
+ {
+  "en": "You can’t put your shoes on before your socks, or your coat before your shirt. Some pairs are strictly ordered; others — socks and shirt — you can do in either order. A topological sort is any complete getting-dressed sequence that never violates a “before” rule. There are usually many valid answers, and if someone tells you the socks go inside the shoes and the shoes go inside the socks, there is no answer at all.",
+  "ar": "لا تستطيع أن تنتعل حذاءك قبل جوربك، ولا أن ترتدي معطفك قبل قميصك. فبعض الأزواج مرتّبة ترتيبًا صارمًا؛ وأخرى — الجورب والقميص — يمكنك فعلها بأي ترتيب. و<strong>الترتيب الطوبولوجي</strong> هو أي تسلسل كامل لارتداء الملابس لا يخالف قاعدة «قبل» أبدًا. وعادةً توجد إجابات صحيحة كثيرة؛ أما إن قال لك أحدهم إن الجورب يُلبَس داخل الحذاء <em>و</em>الحذاء يُلبَس داخل الجورب، فلا توجد إجابة البتّة."
+ },
+ {
+  "en": "Dependency graphs and DAGs",
+  "ar": "رسوم الاعتماديات والـ DAGs"
+ },
+ {
+  "en": "Model a set of jobs as a directed graph: an edge u → v means u must happen before v. Compiling before testing, migrating a schema before querying it, go mod download before go build.",
+  "ar": "اعرض مجموعة من المهام كرسم موجَّه: الحافة <code>u → v</code> تعني <strong>أن u يجب أن تقع قبل v</strong>. الترجمة قبل الاختبار، وترحيل المخطّط قبل الاستعلام عنه، و<code>go mod download</code> قبل <code>go build</code>."
+ },
+ {
+  "en": "A graph like this can be linearized only if it is a DAG — a directed acyclic graph. The moment a cycle appears, the jobs on it each demand to go before the others, and no sequence can satisfy them all. That’s not a corner case to paper over: a cycle in a dependency graph is normally a real bug in the thing you modeled. Go takes exactly this line and refuses to compile an import cycle rather than guessing an initialization order.",
+  "ar": "لا يمكن تسطيح رسم كهذا إلا إن كان <strong>DAG</strong> — أي رسمًا موجَّهًا لا دوريًّا. فما إن تظهر دورة حتى تطالب كل مهمة عليها بأن تسبق الأخريات، فلا يستطيع أي تسلسل إرضاءها جميعًا. وليست تلك حالةً هامشية تتغاضى عنها: فوجود دورة في رسم اعتماديات هو في العادة علّة حقيقية فيما نمذجته. وتسلك Go هذا المسلك بالضبط، فـ<strong>ترفض ترجمة دورة استيراد</strong> بدل أن تخمّن ترتيب تهيئة."
+ },
+ {
+  "en": "Here is a small build pipeline:",
+  "ar": "وإليك خطّ بناء صغيرًا:"
+ },
+ {
+  "en": "mod and generate can run in either order, and so can test and vet — but both must land before release. A topological sort produces one legal sequence.",
+  "ar": "يمكن أن تعمل <code>mod</code> و<code>generate</code> بأي ترتيب، وكذلك <code>test</code> و<code>vet</code> — لكن كلتيهما يجب أن تقعا قبل <code>release</code>. والترتيب الطوبولوجي يُنتج تسلسلًا مشروعًا واحدًا."
+ },
+ {
+  "en": "Kahn’s algorithm: peel off whatever is ready",
+  "ar": "خوارزمية Kahn: اقشِر ما صار جاهزًا"
+ },
+ {
+  "en": "The intuition is a work queue. Count each vertex’s in-degree — how many prerequisites it is still waiting on. Anything at 0 is ready right now. Emit a ready vertex, and for each of its successors decrement the count; a successor hitting 0 has just had its last dependency satisfied, so it joins the ready set.",
+  "ar": "الحدس هنا هو طابور عمل. احسب <strong>الدرجة الداخلة</strong> لكل رأس — أي كم متطلَّبًا سابقًا ما زال ينتظره. وأي رأس عند 0 جاهز الآن. أخرِج رأسًا جاهزًا، وأنقِص العدّاد لكل خلف من خلفائه؛ فالخلف الذي يبلغ 0 قد تحقّقت للتوّ آخر اعتمادية له، فينضمّ إلى مجموعة الجاهزين."
+ },
+ {
+  "en": "Keep going until the ready set drains. If you emitted every vertex, that’s your order. If some are left, they are all waiting on each other — a cycle.",
+  "ar": "واصِل حتى تفرغ مجموعة الجاهزين. فإن أخرجت كل الرؤوس، فذلك ترتيبك. وإن بقي بعضها، فكلها ينتظر بعضها بعضًا — أي دورة."
+ },
+ {
+  "en": "Every vertex is emitted once and every edge is walked once, so this is O(V + E) — the same budget as a plain traversal. Swap the ready slice for a min-heap and you get the lexicographically smallest valid order, which is how build tools produce stable, reproducible plans.",
+  "ar": "كل رأس يُخرَج مرّة وكل حافة تُمشى مرّة، فالتكلفة إذن <strong>O(V + E)</strong> — الميزانية نفسها التي لمرور عادي. واستبدل شريحة الجاهزين بـ<strong>min-heap</strong> فتحصل على الترتيب الصحيح <em>الأصغر معجميًّا</em>، وهكذا تُنتج أدوات البناء خططًا ثابتة وقابلة لإعادة الإنتاج."
+ },
+ {
+  "en": "DFS post-order: finish, then reverse",
+  "ar": "ترتيب DFS اللاحق: أنهِ ثم اعكس"
+ },
+ {
+  "en": "The second approach falls out of a depth-first walk. Visit a vertex, recurse into everything it points at, and append it only once all of its descendants are done. That post-order list is reverse topological order — a vertex lands after everything that must follow it — so flip it at the end.",
+  "ar": "ينبثق المنهج الثاني من مرور عميق أولًا. زُر رأسًا، وادخل باستدعاء ذاتي إلى كل ما يشير إليه، و<strong>لا تُلحِقه إلا بعد انتهاء كل أحفاده</strong>. وتلك القائمة اللاحقة هي الترتيب الطوبولوجي <em>معكوسًا</em> — إذ يقع الرأس بعد كل ما يجب أن يليه — فاقلبها في النهاية."
+ },
+ {
+  "en": "Cycle detection comes free if you track three states instead of two. White is unvisited, grey is “on the path I’m walking right now”, black is finished. An edge into a grey vertex points back into the current path: a cycle.",
+  "ar": "ويأتيك كشف الدورات مجانًا إن تتبّعت ثلاث حالات بدل حالتين. فـ<strong>الأبيض</strong> غير مزار، و<strong>الرمادي</strong> «على المسار الذي أمشيه الآن»، و<strong>الأسود</strong> منتهٍ. والحافة الداخلة إلى رأس رمادي تشير رجوعًا إلى المسار الحالي: أي دورة."
+ },
+ {
+  "en": "Run both programs on the same graph and they disagree: Kahn gives [generate mod build test vet release], DFS gives [mod generate build vet test release]. Both are correct. Neither mod nor generate depends on the other, so either may go first, and the same is true of test and vet.",
+  "ar": "شغّل البرنامجين على الرسم نفسه فيختلفان: يعطي Kahn <code>[generate mod build test vet release]</code>، ويعطي DFS <code>[mod generate build vet test release]</code>. <strong>وكلاهما صحيح.</strong> فلا <code>mod</code> تعتمد على <code>generate</code> ولا العكس، فأيّهما جاز أن يسبق، والأمر نفسه ينطبق على <code>test</code> و<code>vet</code>."
+ },
+ {
+  "en": "Reach for Kahn when you want breadth-first “what can run now” batching — every vertex sitting at in-degree 0 at the same moment is a set of jobs you can run in parallel, which makes it the natural fit for a scheduler feeding a worker pool. Reach for DFS when you are already walking the graph, or when you want the cycle itself (the grey chain on the stack is the cycle, ready to print in an error message).",
+  "ar": "الجأ إلى <strong>Kahn</strong> حين تريد تجميعًا بأسلوب العرض أولًا لسؤال «ما الذي يمكن تشغيله الآن» — فكل الرؤوس التي تقف عند درجة داخلة 0 في اللحظة نفسها هي طقم مهامّ تستطيع تشغيله <em>على التوازي</em>، وهذا ما يجعله الأنسب لمجدوِل يغذّي مجمّع عمّال. والجأ إلى <strong>DFS</strong> حين تكون أصلًا تمشي على الرسم، أو حين تريد الدورة نفسها (فالسلسلة الرمادية على المكدّس <em>هي</em> الدورة، جاهزة للطباعة في رسالة خطأ)."
+ },
+ {
+  "en": "⚠️ Don't assert on one exact order",
+  "ar": "<span>⚠️ لا تفترض ترتيبًا واحدًا بعينه</span>"
+ },
+ {
+  "en": "A DAG normally admits many valid orders, and the one you get depends on map iteration, tie-breaking, and which algorithm you used. A test that pins the output to one exact slice will pass on your machine and fail on someone else’s — Go randomizes map iteration deliberately. Assert the invariant instead: for every edge u → v, index[u] < index[v]. And if you genuinely need one canonical answer, make the tie-break explicit (sort the ready set, as above) rather than hoping.",
+  "ar": "يقبل الـ DAG عادةً ترتيبات صحيحة كثيرة، والذي تحصل عليه يتوقّف على المرور على الـ map، وعلى فضّ التعادل، وعلى الخوارزمية التي استخدمتها. فاختبار يثبّت المخرَج على شريحة واحدة بعينها سينجح على جهازك ويفشل على جهاز غيرك — إذ تُعشّي Go المرور على الـ maps عمدًا. افترض <em>الثابت</em> بدلًا من ذلك: لكل حافة <code>u → v</code> يكون <code>index[u] &lt; index[v]</code>. وإن احتجت فعلًا إلى إجابة قانونية واحدة، فاجعل فضّ التعادل صريحًا (رتِّب مجموعة الجاهزين، كما في الأعلى) بدل أن تتمنّى."
+ },
+ {
+  "en": "Where this shows up in Go",
+  "ar": "أين يظهر هذا في Go"
+ },
+ {
+  "en": "You are already using topological sorts constantly:",
+  "ar": "أنت تستخدم الترتيب الطوبولوجي باستمرار بالفعل:"
+ },
+ {
+  "en": "go build orders package compilation by the import graph, and rejects import cycles outright — the compiler is running exactly the check above.",
+  "ar": "<strong><code>go build</code></strong> ترتّب ترجمة الـ packages بحسب رسم الاستيراد، و<strong>ترفض دورات الاستيراد</strong> رفضًا قاطعًا — فالمترجِم يُجري الفحص أعلاه بالضبط."
+ },
+ {
+  "en": "go mod graph prints the module dependency graph as from to edge pairs; piping it into a topological sort is how tools reason about upgrade order.",
+  "ar": "<strong><code>go mod graph</code></strong> تطبع رسم اعتماديات الـ modules على هيئة أزواج حواف <code>from to</code>؛ وتمريرها إلى ترتيب طوبولوجي هو كيف تستنتج الأدوات ترتيب الترقية."
+ },
+ {
+  "en": "Package init() functions run in dependency order: a package’s imports are fully initialized before its own init runs. That guarantee is a topological order.",
+  "ar": "<strong>دوالّ <code>init()</code> في الـ package</strong> تعمل بترتيب الاعتماديات: فتُهيَّأ مستورَدات الـ package بالكامل قبل أن تعمل <code>init</code> الخاصة به. وذلك الضمان <em>هو</em> ترتيب طوبولوجي."
+ },
+ {
+  "en": "Database migrations, task runners, and CI pipelines all reduce to “linearize this DAG, then execute” — and every one of them needs the cycle check to give a useful error instead of a mystery.",
+  "ar": "<strong>ترحيلات قواعد البيانات، ومشغّلات المهام، وخطوط CI</strong> كلها تؤول إلى «سطِّح هذا الـ DAG ثم نفِّذ» — وكل واحد منها يحتاج فحص الدورة كي يعطي خطأً مفيدًا بدل لغز."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "Kahn’s algorithm over a build graph that contains a cycle. The function returns a plausible-looking order and reports success, so the caller never learns the graph is unbuildable. Edit until Run & check matches.",
+  "ar": "خوارزمية Kahn على رسم بناء يحوي دورة. تُعيد الدالة ترتيبًا يبدو معقولًا وتُبلِغ بالنجاح، فلا يعلم المُستدعِي أبدًا أن الرسم غير قابل للبناء. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "graphs — the BFS and DFS traversals this is built on.",
+  "ar": "<a href=\"/dsa/graphs/\">الرسوم</a> — مروري BFS وDFS اللذين بُني هذا عليهما."
+ },
+ {
+  "en": "shortest paths — on a DAG, one topological pass gives shortest paths even with negative weights.",
+  "ar": "<a href=\"/dsa/shortest-paths/\">أقصر المسارات</a> — على الـ DAG، مرور طوبولوجي واحد يعطي أقصر المسارات حتى مع الأوزان السالبة."
+ },
+ {
+  "en": "strongly connected components — what to do when the graph does have cycles: collapse them and the result is a DAG again.",
+  "ar": "<a href=\"/dsa/strongly-connected-components/\">المكوّنات المترابطة بقوة</a> — ما تفعله حين <em>يحوي</em> الرسم دورات فعلًا: اطوِها فيعود الناتج DAG من جديد."
+ },
+ {
+  "en": "stacks & queues — the ready queue and the recursion stack.",
+  "ar": "<a href=\"/dsa/stacks-and-queues/\">المكدّسات والطوابير</a> — طابور الجاهزين ومكدّس الاستدعاء الذاتي."
+ },
+ {
+  "en": "Next: what happens when edges carry a cost — shortest paths.",
+  "ar": "التالي: ماذا يحدث حين تحمل الحواف تكلفة — <a href=\"/dsa/shortest-paths/\">أقصر المسارات</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Which graphs have a topological order?",
+  "ar": "1.<span>أي الرسوم لها ترتيب طوبولوجي؟</span>"
+ },
+ {
+  "en": "Directed acyclic graphs only — a cycle makes ordering impossible",
+  "ar": "<span>الرسوم الموجَّهة اللادورية فقط — فالدورة تجعل الترتيب مستحيلًا</span>"
+ },
+ {
+  "en": "Any directed graph",
+  "ar": "<span>أي رسم موجَّه</span>"
+ },
+ {
+  "en": "Any connected graph, directed or not",
+  "ar": "<span>أي رسم متّصل، موجَّهًا كان أو غير موجَّه</span>"
+ },
+ {
+  "en": "Only trees",
+  "ar": "<span>الأشجار فقط</span>"
+ },
+ {
+  "en": "A topological order requires every edge u→v to place u before v. Follow a cycle a→b→c→a and each vertex must precede itself — a contradiction, so no order exists. Undirected edges have no 'before' to respect, so the question doesn't apply. A DAG may be disconnected and still order fine.",
+  "ar": "<span>يقتضي الترتيب الطوبولوجي أن تضع كل حافة u→v الرأس u قبل v. اتبع دورة a→b→c→a فيجب أن يسبق كل رأس نفسه — وهذا تناقض، فلا وجود لترتيب. أما الحواف غير الموجَّهة فلا «قبل» فيها يُحترم، فالسؤال لا ينطبق. وقد يكون الـ DAG غير متّصل ويظلّ ترتيبه سليمًا.</span>"
+ },
+ {
+  "en": "2.In Kahn's algorithm, what does in-degree 0 mean?",
+  "ar": "2.<span>في خوارزمية Kahn، ماذا تعني الدرجة الداخلة 0؟</span>"
+ },
+ {
+  "en": "Every prerequisite of that vertex has already been emitted, so it is safe to emit now",
+  "ar": "<span>أن كل متطلَّب سابق لذلك الرأس قد أُخرِج بالفعل، فمن الآمن إخراجه الآن</span>"
+ },
+ {
+  "en": "The vertex has no outgoing edges",
+  "ar": "<span>أن الرأس ليس له حواف خارجة</span>"
+ },
+ {
+  "en": "The vertex is unreachable",
+  "ar": "<span>أن الرأس غير قابل للوصول</span>"
+ },
+ {
+  "en": "The vertex is part of a cycle",
+  "ar": "<span>أن الرأس جزء من دورة</span>"
+ },
+ {
+  "en": "In-degree counts incoming edges — the prerequisites not yet satisfied. Emitting a vertex decrements its successors' in-degrees, and a successor dropping to 0 means its last dependency just cleared. Outgoing edges are the *dependents*; those never block you.",
+  "ar": "<span>تعدّ الدرجة الداخلة الحواف الواردة — أي المتطلَّبات التي لم تتحقّق بعد. وإخراج رأس يُنقِص الدرجات الداخلة لخلفائه، وهبوط خلَف إلى 0 يعني أن آخر اعتمادية له قد تحقّقت للتوّ. أما الحواف الخارجة فهي التابعون؛ وهؤلاء لا يعيقونك أبدًا.</span>"
+ },
+ {
+  "en": "3.How does Kahn's algorithm detect a cycle?",
+  "ar": "3.<span>كيف تكشف خوارزمية Kahn الدورة؟</span>"
+ },
+ {
+  "en": "It emits fewer vertices than the graph contains — anything on a cycle never reaches in-degree 0",
+  "ar": "<span>تُخرِج رؤوسًا أقلّ ممّا يحويه الرسم — إذ لا يبلغ أيّ رأس على دورة درجة داخلة 0 أبدًا</span>"
+ },
+ {
+  "en": "The queue grows without bound",
+  "ar": "<span>ينمو الطابور بلا حدّ</span>"
+ },
+ {
+  "en": "It revisits a vertex twice",
+  "ar": "<span>تزور رأسًا مرّتين</span>"
+ },
+ {
+  "en": "It cannot — you need a separate DFS pass",
+  "ar": "<span>لا تستطيع — تحتاج مرور DFS منفصلًا</span>"
+ },
+ {
+  "en": "Every vertex on a cycle is waiting on another vertex of the same cycle, so none ever reaches in-degree 0 and none is ever enqueued. The loop simply runs dry. Comparing the emitted count with the vertex count is the whole check — leave it out and you silently ship a partial order.",
+  "ar": "<span>كل رأس على دورة ينتظر رأسًا آخر من الدورة نفسها، فلا يبلغ أيٌّ منها درجة داخلة 0 ولا يدخل الطابور أبدًا. فتجفّ الحلقة ببساطة. ومقارنة عدد المُخرَج بعدد الرؤوس هي الفحص كلّه — أسقِطها فتشحن ترتيبًا جزئيًّا في صمت.</span>"
+ },
+ {
+  "en": "4.The DFS version appends a vertex after visiting all its descendants, then reverses. Why the reverse?",
+  "ar": "4.<span>تُلحِق نسخة DFS الرأس بعد زيارة كل أحفاده، ثم تعكس. لماذا العكس؟</span>"
+ },
+ {
+  "en": "A vertex finishes only after everything it points to has finished, so finish order is reverse topological order",
+  "ar": "<span>لأن الرأس لا ينتهي إلا بعد انتهاء كل ما يشير إليه، فترتيب الانتهاء هو الترتيب الطوبولوجي معكوسًا</span>"
+ },
+ {
+  "en": "To make the output alphabetical",
+  "ar": "<span>كي يصير المخرَج مرتّبًا أبجديًّا</span>"
+ },
+ {
+  "en": "Because recursion visits vertices backwards",
+  "ar": "<span>لأن الاستدعاء الذاتي يزور الرؤوس بالمقلوب</span>"
+ },
+ {
+  "en": "To move the cycle check to the end",
+  "ar": "<span>كي يُنقَل فحص الدورة إلى النهاية</span>"
+ },
+ {
+  "en": "Post-order appends u once every descendant is done, so u lands *after* all the vertices that must come after it. Flipping the finished slice turns 'everything I depend on is behind me' into 'everything that depends on me is ahead of me'.",
+  "ar": "<span>يُلحِق الترتيب اللاحق الرأس u ما إن ينتهي كل حفيد له، فيقع u بعد كل الرؤوس التي يجب أن تليه. وقلبُ الشريحة المنتهية يحوّل «كل ما أعتمد عليه خلفي» إلى «كل ما يعتمد عليّ أمامي».</span>"
+ },
+ {
+  "en": "5.Two correct implementations print different orders for the same DAG. Is one wrong?",
+  "ar": "5.<span>تطبع نسختان صحيحتان ترتيبين مختلفين للـ DAG نفسه. هل إحداهما خاطئة؟</span>"
+ },
+ {
+  "en": "No — a DAG usually has many valid orders; any linearization that respects every edge is correct",
+  "ar": "<span>لا — فللـ DAG عادةً ترتيبات صحيحة كثيرة؛ وأي تسطيح يحترم كل حافة صحيح</span>"
+ },
+ {
+  "en": "Yes, the topological order is unique",
+  "ar": "<span>نعم، فالترتيب الطوبولوجي وحيد</span>"
+ },
+ {
+  "en": "Yes, only Kahn's algorithm gives the correct one",
+  "ar": "<span>نعم، فخوارزمية Kahn وحدها تعطي الترتيب الصحيح</span>"
+ },
+ {
+  "en": "Only if the graph is disconnected",
+  "ar": "<span>فقط إن كان الرسم غير متّصل</span>"
+ },
+ {
+  "en": "Whenever two vertices have no path between them, either may go first. The order is unique only when the DAG contains a Hamiltonian path — a single chain through every vertex. So never assert on one exact order in a test; assert that every edge's endpoints appear in the right relative position.",
+  "ar": "<span>كلّما لم يوجد مسار بين رأسين، جاز أن يسبق أيٌّ منهما. ولا يكون الترتيب وحيدًا إلا حين يحوي الـ DAG مسارًا هاملتونيًّا — أي سلسلة واحدة تمرّ بكل رأس. فلا تفترض في اختبار ترتيبًا واحدًا بعينه أبدًا؛ بل افترض أن طرفي كل حافة يظهران في الموضع النسبي الصحيح.</span>"
+ }
+]

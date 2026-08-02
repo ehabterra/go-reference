@@ -1,0 +1,266 @@
+[
+ {
+  "en": "🚗 Analogy",
+  "ar": "<span>🚗 تشبيه</span>"
+ },
+ {
+  "en": "A route planner doesn’t want the road with the fewest junctions — it wants the one that takes the least time. Once every road carries a number, “shortest” stops meaning “fewest hops” and starts meaning “smallest total”. Dijkstra is the planner that always expands whichever place it can currently reach most cheaply; Bellman-Ford is the slower, more patient one that copes when a “road” can refund you.",
+  "ar": "لا يريد مخطّط المسارات الطريق ذا التقاطعات الأقلّ — بل يريد الطريق الذي يستغرق <strong>أقلّ زمن</strong>. فما إن يحمل كل طريق رقمًا حتى يكفّ «الأقصر» عن أن يعني «الأقلّ قفزات» ويبدأ يعني «الأصغر مجموعًا». وDijkstra هو المخطّط الذي يوسّع دائمًا المكان الذي يبلغه حاليًا بأرخص تكلفة؛ أما Bellman-Ford فهو الأبطأ والأكثر صبرًا، الذي يتدبّر الأمر حين يستطيع «طريق» أن <em>يردّ</em> لك شيئًا."
+ },
+ {
+  "en": "Weights change the question",
+  "ar": "الأوزان تغيّر السؤال"
+ },
+ {
+  "en": "On an unweighted graph, BFS gives shortest paths for free: it expands one ring at a time, so the first time it reaches a vertex it used the fewest edges.",
+  "ar": "على رسم غير موزون، يعطي <a href=\"/dsa/graphs/\">BFS</a> أقصر المسارات مجانًا: فهو يتوسّع حلقةً في كل مرّة، وأول مرّة يبلغ فيها رأسًا يكون قد استعمل أقلّ عدد من الحواف."
+ },
+ {
+  "en": "Attach costs and that argument collapses. One direct road of 100 km is a single hop; five roads of 10 km each are five hops and half the distance. The fewest-hops answer is now simply the wrong answer.",
+  "ar": "أضِف التكاليف فتنهار تلك الحجّة. فطريق مباشر واحد طوله 100 كم قفزة واحدة؛ وخمسة طرق طول كلٍّ منها 10 كم هي خمس قفزات ونصف المسافة. فإجابة «الأقلّ قفزات» صارت ببساطة الإجابة الخاطئة."
+ },
+ {
+  "en": "Going A → B directly costs 4. Going A → C → B costs 2 + 1 = 3 — one more hop, one less unit of cost. To find that, the frontier has to be ordered by accumulated cost rather than by arrival order. Swap BFS’s FIFO queue for a min-heap and you have Dijkstra’s algorithm.",
+  "ar": "الذهاب <code>A → B</code> مباشرةً يكلّف 4. والذهاب <code>A → C → B</code> يكلّف 2 + 1 = <strong>3</strong> — قفزة أكثر، ووحدة تكلفة أقلّ. ولإيجاد ذلك، يجب أن تُرتَّب الجبهة بحسب <strong>التكلفة المتراكمة</strong> لا بحسب ترتيب الوصول. استبدل طابور BFS من نوع FIFO بـ<strong>min-heap</strong> فتحصل على خوارزمية Dijkstra."
+ },
+ {
+  "en": "Dijkstra: always expand the cheapest frontier",
+  "ar": "Dijkstra: وسّع أرخص جبهة دائمًا"
+ },
+ {
+  "en": "Keep a tentative distance for every vertex. Repeatedly pull the cheapest unsettled vertex out of a priority queue, mark it settled — its distance is now final — and relax each of its edges: if reaching a neighbor through this vertex beats the best known cost, record the improvement and push it.",
+  "ar": "احتفظ بمسافة مبدئية لكل رأس. واسحب مرارًا أرخص رأس <strong>غير مستقرّ</strong> من طابور الأولوية، وعلِّمه <strong>مستقرًّا</strong> — فمسافته صارت نهائية — ثم <strong>أرخِ</strong> كل حافة من حوافه: فإن كان بلوغ جار عبر هذا الرأس يتفوّق على أفضل تكلفة معروفة، فسجِّل التحسّن وادفعه إلى الطابور."
+ },
+ {
+  "en": "Why is popping the cheapest safe to call final? Because every edge costs ≥ 0, any other route to that vertex would have to start by leaving through a frontier vertex that is already at least as expensive, then add more. Nothing can undercut it.",
+  "ar": "ولماذا يُعدّ سحب الأرخص آمنًا لاعتباره نهائيًّا؟ لأن كل حافة تكلّف ≥ 0، فأي طريق آخر إلى ذلك الرأس سيضطرّ أن يبدأ بالخروج عبر رأس جبهة هو أصلًا لا يقلّ كلفةً، ثم يضيف المزيد. فلا شيء يستطيع أن ينزل تحته."
+ },
+ {
+  "en": "Go’s container/heap supplies the queue. You implement five methods on a slice — Len, Less, Swap, Push, Pop — and Less is where you declare it a min-heap on distance.",
+  "ar": "وتوفّر <a href=\"https://pkg.go.dev/container/heap\"><code>container/heap</code></a> في Go هذا الطابور. إذ تُنفِّذ خمس دوالّ على شريحة — <code>Len</code> و<code>Less</code> و<code>Swap</code> و<code>Push</code> و<code>Pop</code> — و<code>Less</code> هي حيث تُعلن أنه <em>min</em>-heap على المسافة."
+ },
+ {
+  "en": "Two details carry real weight. Stale entries: rather than decreasing a key inside the heap — which container/heap supports via heap.Fix, but which needs a vertex-to-index map to find the entry — the idiomatic Go approach is to push a second, cheaper entry and skip any pop for a vertex already settled. The heap holds at most E entries, so the cost is O((V + E) log V). Reconstructing the route: record a prev[v] = u alongside each successful relaxation and walk it backwards from the destination.",
+  "ar": "وثمّة تفصيلان لهما وزن حقيقي. <strong>المدخلات القديمة</strong>: فبدل إنقاص مفتاح داخل الـ heap — وهو ما تدعمه <code>container/heap</code> عبر <code>heap.Fix</code>، لكنه يحتاج map من الرأس إلى الفهرس لإيجاد المدخل — المنهج الاصطلاحي في Go هو دفع مدخل ثانٍ أرخص، وتخطّي أي سحب لرأس استقرّ بالفعل. ويحمل الـ heap على الأكثر E مدخلًا، فالتكلفة إذن <strong>O((V + E) log V)</strong>. و<strong>إعادة بناء المسار</strong>: سجِّل <code>prev[v] = u</code> مع كل إرخاء ناجح ثم امشِ عليه رجوعًا من الوجهة."
+ },
+ {
+  "en": "Bellman-Ford: slower, but it survives negative edges",
+  "ar": "Bellman-Ford: أبطأ، لكنه ينجو من الحواف السالبة"
+ },
+ {
+  "en": "Negative weights are not exotic — a currency trade, a rebate, a cash-back leg, an energy gain. They break Dijkstra’s core assumption, and the failure is silent.",
+  "ar": "الأوزان السالبة ليست غريبة — صفقة عملة، أو خصم، أو ساق استرداد نقدي، أو مكسب طاقة. وهي تكسر افتراض Dijkstra الجوهري، والفشل صامت."
+ },
+ {
+  "en": "Bellman-Ford drops the priority queue entirely. It just relaxes every edge, over and over, V-1 times. After round k, every shortest path that uses at most k edges is correct, and no simple path uses more than V-1 edges — so V-1 rounds settle everything, in O(V·E).",
+  "ar": "يتخلّى Bellman-Ford عن طابور الأولوية تمامًا. فهو يُرخي <strong>كل حافة</strong>، مرّةً بعد مرّة، V-1 مرّة. فبعد الجولة <em>k</em> يكون كل أقصر مسار يستعمل على الأكثر <em>k</em> حافة صحيحًا، ولا يستعمل أي مسار بسيط أكثر من V-1 حافة — فـ V-1 جولة تُثبِّت كل شيء، في <strong>O(V·E)</strong>."
+ },
+ {
+  "en": "The extra prize: run one more round. If anything still improves, some cycle reachable from the source has net negative weight, and you can lap it forever driving the cost to −∞. “Shortest path” has no meaning along such a route, and Bellman-Ford is what tells you so. Note the qualifier: a negative cycle sitting in a part of the graph the source cannot reach never relaxes anything, so this run will not see it — to find every negative cycle, run from a virtual source with a zero-weight edge to every vertex.",
+  "ar": "والجائزة الإضافية: شغِّل جولةً أخرى. فإن ظلّ شيء يتحسّن، فثمّة دورة <strong>قابلة للبلوغ من المصدر</strong> وزنها الصافي سالب، وتستطيع أن تدور فيها إلى الأبد فتهبط التكلفة إلى −∞. و«أقصر مسار» لا معنى له على طريق كهذا، وBellman-Ford هو ما يخبرك بذلك. ولاحِظ القيد: فالدورة السالبة الواقعة في جزء من الرسم لا يبلغه المصدر لا تُرخي شيئًا أبدًا، فلن تراها هذه التشغيلة — ولإيجاد كل دورة سالبة، شغّلها من مصدر افتراضي بحافة وزنها صفر إلى كل رأس."
+ },
+ {
+  "en": "⚠️ Dijkstra on a negative edge fails quietly",
+  "ar": "<span>⚠️ يفشل Dijkstra بصمت على حافة سالبة</span>"
+ },
+ {
+  "en": "Run Dijkstra on that same graph and it reports B = 1, D = 4, E = 6. The right answers are B = -3, D = 0, E = 2. Nothing panics, nothing warns — the numbers are just wrong.",
+  "ar": "شغّل Dijkstra على الرسم نفسه فيُبلِغ بـ<code>B = 1</code> و<code>D = 4</code> و<code>E = 6</code>. والإجابات الصحيحة هي <code>B = -3</code> و<code>D = 0</code> و<code>E = 2</code>. فلا ذعر (panic) ولا تحذير — الأرقام خاطئة فحسب."
+ },
+ {
+  "en": "Here’s the mechanism: Dijkstra pops B at cost 1 and marks it settled. Only later does it reach C and discover the C → B edge worth −5, which would have made B cost −3. But B is settled, so the improvement is discarded, and every distance downstream of B inherits the error. If any weight can be negative, do not reach for Dijkstra — and be suspicious of “costs” that are really deltas.",
+  "ar": "وإليك الآلية: يسحب Dijkstra الرأس <code>B</code> بتكلفة 1 ويعلّمه مستقرًّا. ولا يبلغ <code>C</code> إلا لاحقًا فيكتشف الحافة <code>C → B</code> بوزن −5، التي كانت ستجعل تكلفة <code>B</code> تساوي −3. لكن <code>B</code> استقرّ، فيُهمَل التحسّن، وترث كل مسافة أسفل <code>B</code> الخطأ. <strong>فإن أمكن لأي وزن أن يكون سالبًا، فلا تلجأ إلى Dijkstra</strong> — واشكك في «التكاليف» التي هي في الحقيقة فروق."
+ },
+ {
+  "en": "Choosing, and the rest of the family",
+  "ar": "الاختيار، وبقيّة العائلة"
+ },
+ {
+  "en": "Unweighted? Plain BFS. O(V + E), no heap, no arithmetic.",
+  "ar": "<strong>غير موزون؟</strong> <a href=\"/dsa/graphs/\">BFS</a> المجرّد. بتكلفة O(V + E)، بلا heap ولا حساب."
+ },
+ {
+  "en": "Non-negative weights, one source? Dijkstra, O((V + E) log V). The default.",
+  "ar": "<strong>أوزان غير سالبة، ومصدر واحد؟</strong> <strong>Dijkstra</strong>، بتكلفة O((V + E) log V). وهو الافتراضي."
+ },
+ {
+  "en": "Any negative weight? Bellman-Ford, O(V·E) — and it detects negative cycles, which is often the actual question (arbitrage, inconsistent constraints).",
+  "ar": "<strong>أي وزن سالب؟</strong> <strong>Bellman-Ford</strong>، بتكلفة O(V·E) — وهو يكشف الدورات السالبة، وهذا غالبًا هو السؤال الحقيقي (المراجحة، والقيود المتناقضة)."
+ },
+ {
+  "en": "A DAG? Relax edges in topological order: one O(V + E) pass, negative weights welcome. Negate the weights and the same pass gives you the longest path — the critical path through a build or project schedule.",
+  "ar": "<strong>رسم DAG؟</strong> أرخِ الحواف بـ<a href=\"/dsa/topological-sort/\">الترتيب الطوبولوجي</a>: مرور واحد بتكلفة O(V + E)، والأوزان السالبة مرحَّب بها. وانفِ إشارة الأوزان فيعطيك المرور نفسه <strong>أطول مسار</strong> — أي المسار الحرج عبر جدول بناء أو مشروع."
+ },
+ {
+  "en": "Shortest path between every pair? Floyd-Warshall, three nested loops over dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]), O(V³) time and O(V²) space. Fine for a few hundred vertices; run Dijkstra from each source instead when the graph is sparse.",
+  "ar": "<strong>أقصر مسار بين <em>كل</em> زوج؟</strong> <strong>Floyd-Warshall</strong>، ثلاث حلقات متداخلة على <code>dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])</code>، بزمن O(V³) ومساحة O(V²). وهو مناسب لبضع مئات من الرؤوس؛ أما حين يكون الرسم متناثرًا فشغِّل Dijkstra من كل مصدر بدلًا منه."
+ },
+ {
+  "en": "One specific destination, and you know roughly which way it lies? A* — Dijkstra with the priority changed from dist[v] to dist[v] + h(v), where h estimates the remaining cost. If h never overestimates (an admissible heuristic, like straight-line distance on a map) A* returns the same answer as Dijkstra while expanding far fewer vertices. With h = 0 it is Dijkstra.",
+  "ar": "<strong>وجهة واحدة بعينها، وتعرف تقريبًا في أي اتجاه تقع؟</strong> <strong>A*</strong> — وهو Dijkstra بعد تغيير الأولوية من <code>dist[v]</code> إلى <code>dist[v] + h(v)</code>، حيث تُقدِّر <code>h</code> التكلفة المتبقّية. فإن لم تبالغ <code>h</code> في التقدير أبدًا (أي كانت تقديرًا <em>مقبولًا</em>، مثل المسافة المستقيمة على خريطة) أعاد A* الإجابة نفسها التي يعطيها Dijkstra مع توسيع رؤوس أقلّ بكثير. وعند <code>h = 0</code> فهو <em>عين</em> Dijkstra."
+ },
+ {
+  "en": "🐞 Fix the bug",
+  "ar": "🐞 أصلِح العلّة"
+ },
+ {
+  "en": "A textbook Dijkstra with one Go-shaped flaw: it uses a map[string]int for distances and compares against a key that isn’t there yet. Every vertex comes back 0. Edit until Run & check matches.",
+  "ar": "خوارزمية Dijkstra نموذجية فيها خلل واحد على شاكلة Go: فهي تستعمل <code>map[string]int</code> للمسافات وتقارن بمفتاح لم يوجد بعد. فيعود كل رأس بقيمة 0. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+ },
+ {
+  "en": "See also",
+  "ar": "انظر أيضًا"
+ },
+ {
+  "en": "graphs — BFS is the unweighted special case of everything here.",
+  "ar": "<a href=\"/dsa/graphs/\">الرسوم</a> — إن BFS هو الحالة الخاصة غير الموزونة لكل ما هنا."
+ },
+ {
+  "en": "heaps — container/heap and the priority queue Dijkstra runs on.",
+  "ar": "<a href=\"/dsa/heaps/\">الأكوام</a> — <code>container/heap</code> وطابور الأولوية الذي يعمل عليه Dijkstra."
+ },
+ {
+  "en": "topological sort — the one-pass DAG shortcut, and longest/critical paths.",
+  "ar": "<a href=\"/dsa/topological-sort/\">الترتيب الطوبولوجي</a> — اختصار الـ DAG بمرور واحد، وأطول المسارات والمسار الحرج."
+ },
+ {
+  "en": "greedy — why Dijkstra’s “settle the cheapest” is a greedy choice that provably works.",
+  "ar": "<a href=\"/dsa/greedy/\">الجشع</a> — لماذا يُعدّ «تثبيت الأرخص» عند Dijkstra اختيارًا جشعًا يعمل بإثبات."
+ },
+ {
+  "en": "minimum spanning trees — Prim looks almost identical and answers a different question.",
+  "ar": "<a href=\"/dsa/minimum-spanning-tree/\">أشجار التوسيع الصغرى</a> — يبدو Prim مطابقًا تقريبًا لكنه يجيب عن سؤال آخر."
+ },
+ {
+  "en": "Next: cheapest way to connect everything — minimum spanning trees.",
+  "ar": "التالي: أرخص طريقة لوصل كل شيء — <a href=\"/dsa/minimum-spanning-tree/\">أشجار التوسيع الصغرى</a>."
+ },
+ {
+  "en": "Related topics",
+  "ar": "مواضيع ذات صلة"
+ },
+ {
+  "en": "Check your understanding",
+  "ar": "<span>اختبر فهمك</span>"
+ },
+ {
+  "en": "1.Why can't BFS answer shortest-path questions on a weighted graph?",
+  "ar": "1.<span>لماذا لا يستطيع BFS الإجابة عن أسئلة أقصر مسار على رسم موزون؟</span>"
+ },
+ {
+  "en": "BFS counts edges, so it finds the fewest-hops route — which may cost far more than a longer route made of cheap edges",
+  "ar": "<span>لأن BFS يعدّ الحواف، فيجد الطريق الأقلّ قفزات — وقد يكلّف ذلك أكثر بكثير من طريق أطول مؤلَّف من حواف رخيصة</span>"
+ },
+ {
+  "en": "BFS cannot visit every vertex",
+  "ar": "<span>لأن BFS لا يستطيع زيارة كل رأس</span>"
+ },
+ {
+  "en": "BFS loops forever on weighted graphs",
+  "ar": "<span>لأن BFS يدور إلى الأبد على الرسوم الموزونة</span>"
+ },
+ {
+  "en": "It can, as long as you sort the adjacency lists",
+  "ar": "<span>بل يستطيع، ما دمت ترتّب قوائم الجوار</span>"
+ },
+ {
+  "en": "BFS's layer-by-layer expansion is only a shortest path when every edge costs the same, because 'one more layer' means 'one more unit of cost'. One direct 100-mile road is four hops fewer than five 10-mile roads and twice the distance. Weights break the equivalence, so you need a frontier ordered by cost — a priority queue — not a FIFO.",
+  "ar": "<span>لا يكون توسّع BFS طبقةً طبقةً أقصرَ مسار إلا حين تتساوى تكلفة كل حافة، لأن «طبقة أخرى» تعني حينها «وحدة تكلفة أخرى». فطريق مباشر واحد طوله 100 ميل أقلّ بأربع قفزات من خمسة طرق طول كلٍّ 10 أميال، وأطول منها بالضِّعف. والأوزان تكسر هذا التكافؤ، فتحتاج جبهةً مرتَّبة بالتكلفة — أي طابور أولوية — لا FIFO.</span>"
+ },
+ {
+  "en": "2.What does Dijkstra rely on that fails when an edge is negative?",
+  "ar": "2.<span>على أيّ شيء يعتمد Dijkstra ممّا يسقط حين تكون الحافة سالبة؟</span>"
+ },
+ {
+  "en": "That the cheapest unsettled vertex is final — extending any path can only add cost, never subtract it",
+  "ar": "<span>على أن أرخص رأس غير مستقرّ هو نهائي — إذ لا يزيد تمديد أي مسار إلا تكلفةً، ولا ينقصها أبدًا</span>"
+ },
+ {
+  "en": "That the graph is connected",
+  "ar": "<span>على أن الرسم متّصل</span>"
+ },
+ {
+  "en": "That the graph is acyclic",
+  "ar": "<span>على أن الرسم لا دوريّ</span>"
+ },
+ {
+  "en": "That weights are integers",
+  "ar": "<span>على أن الأوزان أعداد صحيحة</span>"
+ },
+ {
+  "en": "Dijkstra pops the cheapest frontier vertex and declares it settled forever. That is safe only if every remaining route can just get more expensive. A negative edge can make a longer detour cheaper, so a vertex settled early may later turn out to have a cheaper path — and Dijkstra never looks again. Cycles and disconnection are both fine.",
+  "ar": "<span>يسحب Dijkstra أرخص رأس في الجبهة ويعلنه مستقرًّا إلى الأبد. وذلك آمن فقط إن كان كل طريق متبقٍّ لا يزداد إلا كلفةً. أما الحافة السالبة فقد تجعل التفافًا أطول أرخص، فقد يتبيّن لاحقًا أن رأسًا استقرّ مبكرًا له مسار أرخص — وDijkstra لا ينظر ثانيةً أبدًا. أما الدورات وعدم الاتصال فلا إشكال فيهما.</span>"
+ },
+ {
+  "en": "3.Bellman-Ford relaxes every edge V-1 times. Why exactly V-1?",
+  "ar": "3.<span>يُرخي Bellman-Ford كل حافة V-1 مرّة. لماذا V-1 بالضبط؟</span>"
+ },
+ {
+  "en": "A shortest path is simple, so it uses at most V-1 edges, and each round settles paths one edge longer",
+  "ar": "<span>لأن أقصر مسار بسيط، فيستعمل على الأكثر V-1 حافة، وكل جولة تُثبِّت المسارات الأطول بحافة واحدة</span>"
+ },
+ {
+  "en": "It is a heuristic that usually converges",
+  "ar": "<span>لأنه تقدير تقريبي يتقارب عادةً</span>"
+ },
+ {
+  "en": "Because there are V-1 edges in a tree",
+  "ar": "<span>لأن في الشجرة V-1 حافة</span>"
+ },
+ {
+  "en": "To leave one round spare for the priority queue",
+  "ar": "<span>كي تبقى جولة احتياطية لطابور الأولوية</span>"
+ },
+ {
+  "en": "After round k, every shortest path using at most k edges is correct. A shortest path never repeats a vertex (repeating would mean a non-negative cycle you could drop), so it spans at most V vertices and V-1 edges — V-1 rounds is enough to settle everything. A V-th round that still improves something proves a negative cycle reachable from the source — an unreachable one never relaxes anything, so this run cannot see it.",
+  "ar": "<span>بعد الجولة k يكون كل أقصر مسار يستعمل على الأكثر k حافة صحيحًا. وأقصر مسار لا يكرّر رأسًا أبدًا (فالتكرار يعني دورة غير سالبة كان يمكنك إسقاطها)، فهو يمتدّ على الأكثر عبر V رأسًا وV-1 حافة — فـ V-1 جولة تكفي لتثبيت كل شيء. وجولة رقم V ما زالت تُحسِّن شيئًا تُثبِت وجود دورة سالبة قابلة للبلوغ من المصدر — أما غير القابلة للبلوغ فلا تُرخي شيئًا أبدًا، فلا تستطيع هذه التشغيلة رؤيتها.</span>"
+ },
+ {
+  "en": "4.In Go, why is `if alt < dist[v]` a bug when `dist` is a `map[string]int`?",
+  "ar": "4.<span>في Go، لماذا يُعدّ `if alt &lt; dist[v]` علّةً حين تكون `dist` من نوع `map[string]int`؟</span>"
+ },
+ {
+  "en": "A missing key reads back as 0, so an unvisited vertex looks like the cheapest thing in the graph and never gets relaxed",
+  "ar": "<span>لأن المفتاح المفقود يُقرأ 0، فيبدو الرأس غير المزار أرخص شيء في الرسم فلا يُرخى أبدًا</span>"
+ },
+ {
+  "en": "Map reads are not safe from one goroutine",
+  "ar": "<span>لأن القراءة من map ليست آمنة من goroutine واحدة</span>"
+ },
+ {
+  "en": "Map lookups return a copy, so the write is lost",
+  "ar": "<span>لأن البحث في map يعيد نسخة، فتضيع الكتابة</span>"
+ },
+ {
+  "en": "It works — 0 is the correct starting distance",
+  "ar": "<span>بل يعمل — فـ 0 هي المسافة الابتدائية الصحيحة</span>"
+ },
+ {
+  "en": "Go returns the zero value for a missing key rather than an error, and 0 is the opposite of the infinity you meant. Every relaxation test compares against 0 and fails, so nothing is ever discovered. Use the comma-ok form (`best, seen := dist[v]; !seen || alt < best`) or seed every vertex with a sentinel maximum.",
+  "ar": "<span>تعيد Go القيمة الصفرية للمفتاح المفقود بدل خطأ، و0 هي نقيض اللانهاية التي قصدتها. فكل اختبار إرخاء يقارن بـ 0 ويفشل، فلا يُكتشَف شيء أبدًا. استعمل صيغة comma-ok (`best, seen := dist[v]; !seen || alt &lt; best`) أو ابذر كل رأس بقيمة عظمى حارسة.</span>"
+ },
+ {
+  "en": "5.Edges are weighted but the graph is a DAG. What is the fastest correct approach?",
+  "ar": "5.<span>الحواف موزونة لكن الرسم DAG. ما أسرع منهج صحيح؟</span>"
+ },
+ {
+  "en": "Relax edges in topological order — one O(V + E) pass, and negative weights are fine",
+  "ar": "<span>إرخاء الحواف بالترتيب الطوبولوجي — مرور واحد بتكلفة O(V + E)، والأوزان السالبة لا تضرّ</span>"
+ },
+ {
+  "en": "Dijkstra, always",
+  "ar": "<span>Dijkstra، دائمًا</span>"
+ },
+ {
+  "en": "Bellman-Ford, because DAGs may have negative edges",
+  "ar": "<span>Bellman-Ford، لأن الـ DAGs قد تحوي حوافًا سالبة</span>"
+ },
+ {
+  "en": "BFS, because a DAG has no cycles",
+  "ar": "<span>BFS، لأن الـ DAG لا يحوي دورات</span>"
+ },
+ {
+  "en": "In a topological order, every predecessor of a vertex is finalized before you reach it, so a single sweep relaxing each edge once is enough — beating Dijkstra's log factor and handling negative weights, which Dijkstra cannot. This is why critical-path and longest-path analysis on build graphs is so cheap.",
+  "ar": "<span>في الترتيب الطوبولوجي، يكون كل سلف لرأس قد استقرّ قبل أن تبلغه، فيكفي مسح واحد يُرخي كل حافة مرّة — متفوّقًا على عامل اللوغاريتم عند Dijkstra، ومتحمّلًا الأوزان السالبة التي لا يتحمّلها Dijkstra. ولهذا يكون تحليل المسار الحرج وأطول مسار على رسوم البناء رخيصًا إلى هذا الحدّ.</span>"
+ }
+]

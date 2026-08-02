@@ -1,0 +1,584 @@
+---
+title: "Centrality & PageRank"
+category: trees-graphs
+kind: topic
+order: 16
+difficulty: "Advanced"
+status: ready
+intent: "Rank the vertices that matter — degree, closeness and betweenness centrality, and PageRank's random surfer with damping, dangling nodes and rank sinks."
+related:
+  - graphs
+  - shortest-paths
+  - strongly-connected-components
+  - community-detection
+quiz:
+  - q: "Two people have the same degree, but one has far higher betweenness. What does that mean?"
+    options:
+      - text: "The high-betweenness one is a bridge — shortest paths between other people run through them, so removing them would split the network"
+        correct: true
+      - text: "The high-betweenness one has more friends"
+        correct: false
+      - text: "They are in the same community"
+        correct: false
+      - text: "The measurement is wrong; equal degree means equal betweenness"
+        correct: false
+    explain: "Degree is purely local — how many neighbours. Betweenness is global — how often you sit on other people's shortest paths. Three connections inside one tight cluster carry almost no traffic because neighbours can reach each other directly; three connections that happen to join two clusters carry all of it. This gap is the whole reason to compute more than degree."
+  - q: "What is the damping factor d in PageRank for?"
+    options:
+      - text: "It models a surfer who follows a link with probability d and jumps to a random page otherwise — which stops rank pooling in cycles and makes the iteration converge"
+        correct: true
+      - text: "It slows the algorithm down for numerical stability"
+        correct: false
+      - text: "It weights edges by how recently they were created"
+        correct: false
+      - text: "It caps the maximum rank any page can reach"
+        correct: false
+    explain: "Without teleporting, a group of pages linking only to each other is a rank sink: mass flows in, never leaves, and everything outside decays to zero. The 1-d teleport puts a non-zero entry everywhere, making the matrix both irreducible (a unique stationary distribution exists) and aperiodic (the iteration actually reaches it from any starting vector) — you need both. 0.85 is the conventional value."
+  - q: "A page has no inbound links at all. What is its PageRank?"
+    options:
+      - text: "(1-d)/N — the teleport floor, small but never zero"
+        correct: true
+      - text: "Zero"
+        correct: false
+      - text: "The same as every other page"
+        correct: false
+      - text: "Undefined"
+        correct: false
+    explain: "Every page receives its share of the teleport mass regardless of who links to it, because the random surfer can always land there by jumping. With d = 0.85 and 5 pages that floor is 0.15/5 = 0.03 exactly — which is precisely what the unlinked `blog` page scores in the Fix-the-bug graph at the end of this page. Add a dangling page to the graph and an unlinked page sits slightly above the bare floor, because it also takes a share of the redistributed dangling mass."
+  - q: "Why must the rank of a page with no outgoing links be redistributed?"
+    options:
+      - text: "Otherwise its mass leaves the system each iteration and the ranks stop summing to 1"
+        correct: true
+      - text: "Because it would cause a division by zero"
+        correct: false
+      - text: "Because dangling pages should be excluded from the ranking"
+        correct: false
+      - text: "It doesn't need to be — dangling nodes are harmless"
+        correct: false
+    explain: "PageRank is a probability distribution: the surfer is somewhere, so the values sum to 1. A dangling page has nowhere to send its share, so unless you spread it over all pages (equivalently, treat it as linking to everything) total mass drains away every iteration and the numbers become meaningless as a comparison."
+  - q: "Why is betweenness the expensive one?"
+    options:
+      - text: "Brandes' algorithm runs a full BFS from every vertex — O(V·E), versus O(V) for degree"
+        correct: true
+      - text: "It needs to sort all edges"
+        correct: false
+      - text: "It requires a priority queue per vertex"
+        correct: false
+      - text: "It cannot be computed incrementally at all"
+        correct: false
+    explain: "Every vertex must act as a source, accumulating shortest-path counts and then pushing dependencies back down — one BFS plus one backward sweep each, so O(V·E) unweighted and O(V·E + V² log V) weighted. On a large graph the standard answer is randomized-approximate Brandes: sample a subset of sources and scale, trading exactness for a tractable runtime."
+---
+import Callout from '../../components/Callout.astro';
+import Mermaid from '../../components/Mermaid.astro';
+import Playground from '../../components/islands/Playground.tsx';
+import Challenge from '../../components/islands/Challenge.tsx';
+
+<Callout type="analogy" title="🗣️ Analogy">
+Who is the most important person in an office? The one who knows the most people? The one who can get a message to everyone fastest? Or the quiet person connecting two departments that otherwise never speak — whose absence would cut the company in half? These are three different questions with three different answers, and **centrality** is the family of measures that tells them apart.
+</Callout>
+
+## Three questions, three measures
+
+Traversal tells you *whether* vertices are connected. Centrality asks which ones
+**matter**, and the honest answer is that it depends what you mean.
+
+<Mermaid code={String.raw`graph LR
+  alice --- bob
+  alice --- carol
+  bob --- carol
+  bob --- dave
+  carol --- dave
+  dave --- erin
+  erin --- frank`} />
+
+- **Degree centrality** — how many direct neighbours. Immediate, local influence: followers, citations, open connections. O(1) per vertex once the graph is built, and often the right first answer.
+- **Closeness centrality** — the reciprocal of the average hop distance to everyone else. High closeness means you can reach the whole network quickly, which is what you want when placing a broadcast source, a cache, or a depot. One BFS per vertex.
+- **Betweenness centrality** — how often a vertex lies on the shortest path between two *other* vertices. This is the bridge measure: high betweenness marks a bottleneck, a broker, a single point of failure.
+
+<Playground client:visible title="centrality.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+// An undirected social graph: who talks to whom.
+type Graph struct {
+	adj   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{adj: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.adj[u] = append(g.adj[u], v)
+	g.adj[v] = append(g.adj[v], u)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	out := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (g *Graph) neighbours(u string) []string {
+	n := append([]string(nil), g.adj[u]...)
+	sort.Strings(n)
+	return n
+}
+
+// Degree: how many direct connections. Local popularity, O(1) per vertex.
+func (g *Graph) Degree(u string) int { return len(g.adj[u]) }
+
+// Closeness: the reciprocal of the average hop distance to everyone else.
+// High closeness = able to reach the whole graph quickly. One BFS per vertex.
+func (g *Graph) Closeness(u string) float64 {
+	dist := map[string]int{u: 0}
+	queue := []string{u}
+	sum, reached := 0, 0
+
+	for len(queue) > 0 {
+		v := queue[0]
+		queue = queue[1:]
+		for _, w := range g.neighbours(v) {
+			if _, seen := dist[w]; !seen {
+				dist[w] = dist[v] + 1
+				sum += dist[w]
+				reached++
+				queue = append(queue, w)
+			}
+		}
+	}
+	if sum == 0 {
+		return 0
+	}
+	return float64(reached) / float64(sum)
+}
+
+// Betweenness (Brandes): how often a vertex sits on the shortest path between
+// two *other* vertices. High betweenness = a bridge whose removal splits the
+// graph, even if its degree is small. O(V*E) for unweighted graphs.
+func (g *Graph) Betweenness() map[string]float64 {
+	cb := map[string]float64{}
+	for _, n := range g.sorted() {
+		cb[n] = 0
+	}
+
+	for _, s := range g.sorted() {
+		var stack []string
+		pred := map[string][]string{} // shortest-path predecessors
+		sigma := map[string]float64{} // number of shortest paths s -> v
+		dist := map[string]int{}      // hops from s
+		for _, n := range g.sorted() {
+			dist[n] = -1
+		}
+		sigma[s], dist[s] = 1, 0
+		queue := []string{s}
+
+		for len(queue) > 0 {
+			v := queue[0]
+			queue = queue[1:]
+			stack = append(stack, v)
+			for _, w := range g.neighbours(v) {
+				if dist[w] < 0 { // first time we see w
+					dist[w] = dist[v] + 1
+					queue = append(queue, w)
+				}
+				if dist[w] == dist[v]+1 { // another shortest path into w
+					sigma[w] += sigma[v]
+					pred[w] = append(pred[w], v)
+				}
+			}
+		}
+
+		// Walk back from the furthest vertices, pushing dependency to parents.
+		delta := map[string]float64{}
+		for i := len(stack) - 1; i >= 0; i-- {
+			w := stack[i]
+			for _, v := range pred[w] {
+				delta[v] += sigma[v] / sigma[w] * (1 + delta[w])
+			}
+			if w != s {
+				cb[w] += delta[w]
+			}
+		}
+	}
+
+	// Each pair was counted from both ends in an undirected graph.
+	for n := range cb {
+		cb[n] /= 2
+	}
+	return cb
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("alice", "bob")
+	g.AddEdge("alice", "carol")
+	g.AddEdge("bob", "carol")
+	g.AddEdge("bob", "dave")
+	g.AddEdge("carol", "dave")
+	g.AddEdge("dave", "erin")
+	g.AddEdge("erin", "frank")
+
+	bw := g.Betweenness()
+	fmt.Printf("%-7s %6s %10s %12s\n", "person", "degree", "closeness", "betweenness")
+	for _, n := range g.sorted() {
+		fmt.Printf("%-7s %6d %10.3f %12.1f\n", n, g.Degree(n), g.Closeness(n), bw[n])
+	}
+}`} />
+
+Look at what the three measures disagree about. `bob`, `carol` and `dave` all have
+**degree 3** — by the popularity measure they are interchangeable. But `dave` scores
+**6.0** on betweenness against their **1.5**, because `dave` is the only route from the
+`{alice, bob, carol}` cluster to `erin` and `frank`. And `erin`, with a mere degree of
+2, scores **4.0** — more than twice `bob`. Counting friends would have missed both.
+
+This is why "most connected" and "most important" are different claims. If you are
+looking for the account that spreads a message widest, degree or closeness is your
+measure. If you are looking for the service whose outage partitions your system, it
+is betweenness.
+
+<Callout type="tip" title="💡 Closeness needs a connected graph">
+`Closeness` above divides by the distance sum over the vertices it actually *reached*. On a disconnected graph the naive textbook formula divides by a total that includes unreachable vertices at infinite distance, which either explodes or silently ranks isolated vertices as maximally close. Two standard repairs: **Wasserman–Faust**, which scales by the fraction of the graph reachable, and **harmonic centrality**, which sums `1/d` instead of averaging `d` — unreachable vertices contribute 0 and the whole problem disappears. Reach for harmonic centrality by default if your graph might be disconnected.
+</Callout>
+
+## PageRank: importance is recursive
+
+Degree treats every neighbour equally. PageRank's insight is that it should not: **a
+link from an important page is worth more than a link from an obscure one**. That
+definition is circular, and the resolution is to iterate until it settles.
+
+Picture a **random surfer**. With probability `d` (conventionally 0.85) they click a
+random link on the current page; with probability `1-d` they get bored and teleport to
+a page picked uniformly at random. PageRank is the share of time this surfer spends on
+each page in the long run.
+
+The teleport is not a detail. Without it, a clique of pages linking only to each other
+would be a **rank sink**: mass flows in, never comes out, and every other page decays
+to zero. Teleporting gives every page a floor of `(1-d)/N` and guarantees the iteration
+converges to one unique answer.
+
+<Playground client:visible title="pagerank.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"math"
+	"sort"
+)
+
+// A directed graph: an edge u -> v is a vote by u for v.
+type Graph struct {
+	out   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{out: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.out[u] = append(g.out[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	s := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		s = append(s, n)
+	}
+	sort.Strings(s)
+	return s
+}
+
+// PageRank: the share of time a random surfer spends on each page.
+//
+// With probability d the surfer follows a random outgoing link; with
+// probability 1-d it teleports to a page chosen uniformly. Teleporting is what
+// stops rank pooling forever in a cycle with no way out ("rank sink") and
+// guarantees the iteration converges to a unique answer.
+func (g *Graph) PageRank(d float64, iterations int) map[string]float64 {
+	nodes := g.sorted()
+	n := float64(len(nodes))
+
+	rank := map[string]float64{}
+	for _, v := range nodes {
+		rank[v] = 1 / n // start with the mass spread evenly
+	}
+
+	for i := 0; i < iterations; i++ {
+		// A page with no outgoing links would leak its rank out of the system,
+		// so its mass is redistributed evenly instead.
+		dangling := 0.0
+		for _, v := range nodes {
+			if len(g.out[v]) == 0 {
+				dangling += rank[v]
+			}
+		}
+
+		next := map[string]float64{}
+		base := (1-d)/n + d*dangling/n
+		for _, v := range nodes {
+			next[v] = base
+		}
+		// Every page splits its rank evenly among the pages it links to.
+		for _, u := range nodes {
+			links := g.out[u]
+			if len(links) == 0 {
+				continue
+			}
+			share := d * rank[u] / float64(len(links))
+			for _, v := range links {
+				next[v] += share
+			}
+		}
+
+		// Stop once nothing moves by more than a hair.
+		diff := 0.0
+		for _, v := range nodes {
+			diff += math.Abs(next[v] - rank[v])
+		}
+		rank = next
+		if diff < 1e-9 {
+			fmt.Println("converged after", i+1, "iterations")
+			break
+		}
+	}
+	return rank
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("home", "about")
+	g.AddEdge("home", "docs")
+	g.AddEdge("about", "home")
+	g.AddEdge("docs", "home")
+	g.AddEdge("docs", "api")
+	g.AddEdge("api", "docs")
+	g.AddEdge("blog", "docs") // links out, nobody links in
+	// "legal" is linked to but links nowhere: a dangling node.
+	g.AddEdge("home", "legal")
+
+	rank := g.PageRank(0.85, 100)
+
+	nodes := g.sorted()
+	sort.Slice(nodes, func(i, j int) bool {
+		if rank[nodes[i]] != rank[nodes[j]] {
+			return rank[nodes[i]] > rank[nodes[j]]
+		}
+		return nodes[i] < nodes[j]
+	})
+	total := 0.0
+	for _, v := range nodes {
+		fmt.Printf("%-6s %.4f\n", v, rank[v])
+		total += rank[v]
+	}
+	fmt.Printf("total  %.4f\n", total)
+}`} />
+
+Three things worth reading off that output. **Count inbound links and you cannot explain
+the middle of the table**: `api` and `about` have exactly one inbound link each, yet
+`api` scores 0.1662 against `about`'s 0.1167. The difference is entirely *whose* link it
+is — `api` is linked from `docs`, the highest-ranked page, which splits its vote two
+ways, while `about` is linked from `home`, which is slightly weaker and splits three
+ways. That is the recursion doing its job. `blog` sits at the bottom on 0.0415: nobody
+links to it at all, so it holds nothing but the base every page gets — the `(1-d)/N`
+teleport floor of 0.025 plus its share of the redistributed dangling mass. And the
+**total stays at exactly 1.0000**, because that dangling mass from `legal` is put back
+rather than dropped.
+
+Two variations worth knowing. **Personalized PageRank** teleports to a fixed set of
+seed pages instead of uniformly, which turns a global ranking into "important *relative
+to these nodes*" — the basis of most graph-based recommendation. And on a real graph
+you stop on convergence, not a fixed count: measure the total movement per iteration
+and stop when it falls under a tolerance, as above.
+
+<Callout type="gotcha" title="⚠️ Update into a fresh vector, not in place">
+Every iteration must read *only* the previous iteration's values. Write the new rank straight back into `rank` as you go and vertices processed later in the loop see already-updated numbers — a different algorithm (Gauss–Seidel rather than Jacobi) that converges to something else and, in Go, does so **non-deterministically**: the result depends on map iteration order, which is randomized per run. Build a `next` map, then swap. The same rule applies to the label-propagation loops on the [community detection](/dsa/community-detection/) page.
+</Callout>
+
+## 🐞 Fix the bug
+
+PageRank without its teleport term. Every rank decays toward zero instead of settling
+into a distribution. Edit until **Run & check** matches.
+
+<Challenge client:visible id="pagerank-missing-teleport" title="pagerank.go"
+  brief="Ranks should sum to 1 and rank the pages, but every page prints 0.0000. The mass is draining out of the system on every iteration."
+  expected={"about  0.1606\napi    0.1708\nblog   0.0300\ndocs   0.3313\nhome   0.3073"}
+  hint="Each iteration starts every page at 0 and then adds only what flows in along links. But the random surfer does not always follow a link — with probability 1-d it teleports to a page chosen uniformly, and that has to be every page's starting share. Note that `blog` has no inbound links at all, yet its correct answer is not zero."
+  code={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	out   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{out: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.out[u] = append(g.out[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	s := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		s = append(s, n)
+	}
+	sort.Strings(s)
+	return s
+}
+
+// PageRank with damping factor d, run for a fixed number of iterations.
+func (g *Graph) PageRank(d float64, iterations int) map[string]float64 {
+	nodes := g.sorted()
+	n := float64(len(nodes))
+
+	rank := map[string]float64{}
+	for _, v := range nodes {
+		rank[v] = 1 / n
+	}
+
+	for i := 0; i < iterations; i++ {
+		next := map[string]float64{}
+		for _, v := range nodes {
+			next[v] = 0
+		}
+		for _, u := range nodes {
+			links := g.out[u]
+			if len(links) == 0 {
+				continue
+			}
+			share := d * rank[u] / float64(len(links))
+			for _, v := range links {
+				next[v] += share
+			}
+		}
+		rank = next
+	}
+	return rank
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("home", "about")
+	g.AddEdge("home", "docs")
+	g.AddEdge("about", "home")
+	g.AddEdge("docs", "home")
+	g.AddEdge("docs", "api")
+	g.AddEdge("api", "docs")
+	g.AddEdge("blog", "docs")
+
+	rank := g.PageRank(0.85, 60)
+	for _, v := range g.sorted() {
+		fmt.Printf("%-6s %.4f\n", v, rank[v])
+	}
+}`}
+  solution={String.raw`package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type Graph struct {
+	out   map[string][]string
+	nodes map[string]bool
+}
+
+func NewGraph() *Graph {
+	return &Graph{out: map[string][]string{}, nodes: map[string]bool{}}
+}
+
+func (g *Graph) AddEdge(u, v string) {
+	g.out[u] = append(g.out[u], v)
+	g.nodes[u], g.nodes[v] = true, true
+}
+
+func (g *Graph) sorted() []string {
+	s := make([]string, 0, len(g.nodes))
+	for n := range g.nodes {
+		s = append(s, n)
+	}
+	sort.Strings(s)
+	return s
+}
+
+// PageRank with damping factor d, run for a fixed number of iterations.
+func (g *Graph) PageRank(d float64, iterations int) map[string]float64 {
+	nodes := g.sorted()
+	n := float64(len(nodes))
+
+	rank := map[string]float64{}
+	for _, v := range nodes {
+		rank[v] = 1 / n
+	}
+
+	for i := 0; i < iterations; i++ {
+		next := map[string]float64{}
+		// Every page keeps a share of the teleport mass, whether or not
+		// anyone links to it.
+		base := (1 - d) / n
+		for _, v := range nodes {
+			next[v] = base
+		}
+		for _, u := range nodes {
+			links := g.out[u]
+			if len(links) == 0 {
+				continue
+			}
+			share := d * rank[u] / float64(len(links))
+			for _, v := range links {
+				next[v] += share
+			}
+		}
+		rank = next
+	}
+	return rank
+}
+
+func main() {
+	g := NewGraph()
+	g.AddEdge("home", "about")
+	g.AddEdge("home", "docs")
+	g.AddEdge("about", "home")
+	g.AddEdge("docs", "home")
+	g.AddEdge("docs", "api")
+	g.AddEdge("api", "docs")
+	g.AddEdge("blog", "docs")
+
+	rank := g.PageRank(0.85, 60)
+	for _, v := range g.sorted() {
+		fmt.Printf("%-6s %.4f\n", v, rank[v])
+	}
+}`} />
+
+## Where you'd use these
+
+- **Service dependency graphs** — betweenness finds the service whose failure partitions your system; degree finds the one everybody calls.
+- **Fraud and abuse** — unusual betweenness marks the account brokering between otherwise separate clusters.
+- **Search and recommendation** — PageRank was built for the web; personalized PageRank powers "people also viewed".
+- **Package ecosystems** — run PageRank over the import graph to find the libraries the ecosystem actually rests on, which is not the same as the most-downloaded list.
+- **Infrastructure placement** — closeness picks where to put the cache, the relay, or the regional endpoint.
+
+## See also
+
+- [graphs](/dsa/graphs/) — the BFS every centrality measure here is built on.
+- [shortest paths](/dsa/shortest-paths/) — betweenness counts shortest paths, so weighted graphs need Dijkstra inside Brandes.
+- [community detection](/dsa/community-detection/) — centrality ranks vertices; community detection groups them.
+- [strongly connected components](/dsa/strongly-connected-components/) — rank sinks are SCCs with no outgoing edges.
+
+Next: finding the groups rather than the stars — [community detection](/dsa/community-detection/).
