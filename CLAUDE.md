@@ -316,7 +316,11 @@ The house style keeps Go vocabulary in Latin script and writes Arabic around it.
    receiver (value / pointer receiver), scheduler / scheduling, runtime,
    garbage collector, closure, generics. Write `الـ interface`, `الـ compiler`,
    `ينجح الـ compile` / `يفشل فيه الـ compile` — never `واجهة`, `مُصرِّف`,
-   `يُصرَّف`, `قفل`, `مؤشّر`, `حزمة`, `وقت التشغيل`. Everyday words stay Arabic:
+   `يُصرَّف`, `قفل`, `مؤشّر`, `حزمة`, `وقت التشغيل`. Keep the component and
+   the phase apart: *the runtime* is `الـ runtime`, while *at runtime* is
+   `وقت الـ runtime`, matching `وقت الـ compile`. When you swap a term, fix
+   agreement too: `package`, `heap`, `channel`, `interface` and `API` are
+   masculine, so `الـ heap ليس…` and `يوجد الـ package ‏sync`. Everyday words stay Arabic:
    function `دالة`, type `نوع`, error `خطأ`, variable `متغيّر`, request `طلب`,
    server `خادم`, test `اختبار`, tree `شجرة`. Figurative uses stay Arabic too
    (`خريطة من صفحة واحدة` is a one-page overview, not a Go map).
