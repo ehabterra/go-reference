@@ -88,12 +88,12 @@
   "ar": "لاحظ دقة في هذا المثال: يُغلَق <code>done</code> <em>بعد</em> عمليات الإرسال الثلاث، لكن لأن <code>work</code> غير مخزّن (unbuffered) تلتقي عمليات الإرسال قبل تنفيذ <code>close(done)</code>، فتُحتسب الثلاث جميعها قبل أن ترى الحلقة <code>done</code>. وعندما يهم الترتيب بين البيانات وإشارة الإنهاء، فضّل إغلاق channel <em>البيانات</em> والمرور عليه بـ range، أو استنزف العمل المتبقي بعد إطلاق <code>done</code>."
  },
  {
-  "en": "⚠️ time.After in a hot loop leaks timers",
-  "ar": " <span>⚠️ استخدام time.After في حلقة ساخنة يسرّب timers</span> "
+  "en": "⚠️ time.After in a hot loop: churn, and a timeout that keeps restarting",
+  "ar": "<span>⚠️ ‏time.After في حلقة ساخنة: تخصيصٌ متكرّر، ومهلةٌ تُعاد من البداية</span>"
  },
  {
-  "en": "Each time.After(d) call allocates a time.Timer that lives until it fires — about d later — even if the select chose a different case. Inside a tight for { select … } that runs thousands of times a second, those pending timers pile up and waste memory. The fix is to create one timer outside the loop and Reset it, or to drive the timeout from a context with a deadline:",
-  "ar": "كل استدعاء لـ <code>time.After(d)</code> يخصص <code>time.Timer</code> يبقى حياً حتى يطلق — بعد <code>d</code> تقريباً — حتى لو اختار <code>select</code> case أخرى. داخل <code>for { select … }</code> ضيّقة تعمل آلاف المرات في الثانية، تتراكم تلك المؤقتات المعلّقة وتهدر الذاكرة. الحل هو إنشاء مؤقت <strong>واحد</strong> خارج الحلقة واستخدام <code>Reset</code> عليه، أو قيادة المهلة من <code>context</code> ذي موعد نهائي:"
+  "en": "Each time.After(d) call allocates a fresh time.Timer and channel. Before Go 1.23 that timer also stayed alive until it fired — about d later — so a tight for { select … } piled up pending timers, the classic “time.After leak”. Since Go 1.23 an unreferenced timer is garbage-collected immediately, so it no longer leaks, but two problems remain: one allocation per iteration on a hot path, and a timeout that silently restarts every time another case wins, so “give up after 5s of total waiting” becomes “give up after 5s of silence”. Create one timer outside the loop and decide which timeout you mean. Calling Reset at the top of each iteration, as below, gives an idle timeout (“5s with nothing arriving”) without the allocations, and is safe without draining since Go 1.23. For an overall deadline, set the timer once and never reset it, or use context.WithTimeout:",
+  "ar": "كل استدعاءٍ لـ <code>time.After(d)</code> يخصّص <code>time.Timer</code> وchannel جديدين. وقبل Go 1.23 كان ذلك المؤقّت يبقى حيًّا أيضًا حتى يُطلق — بعد نحو <code>d</code> — فتتراكم المؤقّتات المعلّقة في حلقة <code>for { select … }</code> ضيّقة، وهو «تسرّب time.After» الشهير. <strong>منذ Go 1.23 يُجمَع المؤقّت غير المُشار إليه فورًا</strong>، فلم يعد يتسرّب، لكن تبقى مشكلتان: تخصيصٌ في كل تكرار على مسارٍ ساخن، ومهلةٌ <em>تُعاد</em> بصمتٍ كلما فازت حالةٌ أخرى، فيصير «استسلم بعد 5 ثوانٍ من الانتظار الكلّي» «استسلم بعد 5 ثوانٍ من الصمت». أنشئ مؤقّتًا <strong>واحدًا</strong> خارج الحلقة وقرّر أيّ مهلةٍ تقصد. استدعاء <code>Reset</code> في أول كل تكرار، كما أدناه، يعطي مهلة <em>خمول</em> («5 ثوانٍ دون وصول شيء») بلا تخصيصات، وهو آمنٌ دون تفريغ منذ Go 1.23. أما للموعد النهائي <em>الكلّي</em>، فاضبط المؤقّت مرّةً واحدة ولا تُعِد ضبطه أبدًا، أو استعمل <code>context.WithTimeout</code>:"
  },
  {
   "en": "The related sharp edge is the nil-channel rule: a nil channel blocks forever, so setting a channel variable to nil disables its select case. That is a feature (see fan-in above), but an accidentally-nil channel is also a silent forever-block — if a select mysteriously never fires a case, check whether that channel is nil.",
@@ -204,8 +204,8 @@
   "ar": " <span>استخدم channel مخزّناً (buffered)</span> "
  },
  {
-  "en": "`case <-time.After(d):` fires after the duration, so whichever happens first — the value or the timeout — wins the select. In a hot loop prefer a reusable `time.Timer` or a `context` so you do not allocate a timer per iteration.",
-  "ar": " <span>تطلق `case &lt;-time.After(d):` بعد انقضاء المدة، لذا أيهما يحدث أولاً — القيمة أم المهلة — يفوز بالـ select. في حلقة ساخنة فضّل `time.Timer` قابلاً لإعادة الاستخدام أو `context` كي لا تخصص مؤقتاً لكل تكرار.</span> "
+  "en": "`case <-time.After(d):` fires after the duration, so whichever happens first — the value or the timeout — wins the select. In a hot loop prefer one reusable `time.Timer` or a `context`: you stop allocating a timer per iteration, and you choose the timeout deliberately — `Reset` it every iteration for an idle timeout, or set it once (or use `context.WithTimeout`) for an overall deadline.",
+  "ar": "<span>‏`case &lt;-time.After(d):` تُطلق بعد المدّة، فأيّهما يحدث أولًا — القيمة أو المهلة — يفوز بالـ select. في حلقة ساخنة فضّل `time.Timer` واحدًا قابلًا لإعادة الاستعمال أو `context`: تتوقّف عن تخصيص مؤقّتٍ في كل تكرار، وتختار المهلة عن قصد — `Reset` في كل تكرار لمهلة خمول، أو ضبطه مرّةً واحدة (أو `context.WithTimeout`) لموعدٍ نهائيٍّ كلّي.</span>"
  },
  {
   "en": "4.What happens when you set a channel variable to nil and use it in a select case?",

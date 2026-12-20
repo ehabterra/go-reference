@@ -65,7 +65,7 @@ quiz:
         correct: false
       - text: "Replace only the first ../ occurrence"
         correct: false
-    explain: "Path traversal (../../etc/passwd) escapes the intended directory. The fix: filepath.Join then filepath.Clean the result and confirm it's still prefixed by the cleaned base directory; reject otherwise. Naive concatenation or single-pass ../ stripping is bypassable (....// collapses to ../). Better still, map user input to an ID and look up the real path server-side."
+    explain: "Path traversal (../../etc/passwd) escapes the intended directory. The fix: filepath.Join then filepath.Clean the result and confirm it's still prefixed by the cleaned base directory; reject otherwise. Naive concatenation or single-pass ../ stripping is bypassable (....// collapses to ../). Since Go 1.24, os.Root goes further and also refuses symlinks that lead outside the directory. Better still, map user input to an ID and look up the real path server-side."
 ---
 import Callout from '../../components/Callout.astro';
 import Mermaid from '../../components/Mermaid.astro';
@@ -177,6 +177,20 @@ func main() {
 }`} />
 
 The `../` payloads are rejected because the cleaned path no longer lives under `/srv/files`. Even better when you can: don't take a path from the user at all — map an ID to a server-side path.
+
+A lexical check like `safeJoin` has a blind spot: **symlinks**. If `/srv/files/sub` is a symlink to `/`, the string `sub/etc/passwd` passes the prefix test and the OS follows the link right out of the directory. Since **Go 1.24**, **`os.Root`** closes that gap by confining every operation to a directory at the system-call level — `..` components *and* symlinks that resolve outside the root are refused:
+
+```go
+root, err := os.OpenRoot("/srv/files")
+if err != nil {
+	return err
+}
+defer root.Close()
+
+f, err := root.Open(name) // "../../etc/passwd" or an escaping symlink → error
+```
+
+Go 1.25 filled in the rest of the file API on `Root` (`ReadFile`, `WriteFile`, `MkdirAll`, `Rename`, …), and `root.FS()` gives you an `fs.FS` to hand to `http.FileServerFS`. Prefer it for anything that opens files by a user-supplied name; keep the lexical check (or `filepath.IsLocal`) as a fast first rejection.
 
 ## Validate with an allowlist
 

@@ -228,13 +228,62 @@ func main() {
 	fmt.Println(string(b)) // {"user":"ada","status":"banned","extra":{"k":1}}
 }`} />
 
+## encoding/json/v2: stricter defaults (Go 1.27+)
+
+Go 1.27 added **`encoding/json/v2`** and its lower-level token package **`encoding/json/jsontext`**. The original `encoding/json` is now implemented *on top of* v2 but keeps every v1 behavior, so existing code is untouched; v2 is what you import when you want the safer defaults. The API keeps the familiar names — `json.Marshal`, `json.Unmarshal` — adds streaming forms (`MarshalWrite(w, v)`, `UnmarshalRead(r, &v)`), and takes functional options instead of `Encoder` setters.
+
+The differences that matter are the defaults, and most of them close holes that v1 leaves open:
+
+- **Exact field matching.** v1 matches JSON keys to fields *case-insensitively*, so `"ID"`, `"Id"` and `"id"` all land in the same field. v2 matches exactly.
+- **Duplicate keys are an error.** v1 silently keeps the last `"id"`; two parsers that disagree about which duplicate wins is a known request-smuggling and authorization-bypass trick.
+- **Nil slices and maps marshal as `[]` and `{}`**, not `null` — what most API clients expect.
+- **Invalid UTF-8 is rejected** instead of being replaced.
+
+<Playground client:visible predict title="json_v2.go" code={String.raw`package main
+
+import (
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
+	"fmt"
+	"time"
+)
+
+type Order struct {
+	ID      int       "json:\"id\""
+	Tags    []string  "json:\"tags\""
+	Shipped time.Time "json:\"shipped,omitzero\""
+}
+
+func main() {
+	o := Order{ID: 7} // nil slice, zero time
+	v1, _ := jsonv1.Marshal(o)
+	v2, _ := json.Marshal(o)
+	fmt.Println("marshal v1:", string(v1))
+	fmt.Println("marshal v2:", string(v2))
+
+	// Field-name matching: v1 is case-insensitive, v2 is exact.
+	var a, b Order
+	jsonv1.Unmarshal([]byte("{\"ID\": 9}"), &a)
+	json.Unmarshal([]byte("{\"ID\": 9}"), &b)
+	fmt.Println("\"ID\" v1:", a.ID, " v2:", b.ID)
+
+	// Duplicate keys: v1 keeps the last, v2 rejects the input.
+	var c, d Order
+	errV1 := jsonv1.Unmarshal([]byte("{\"id\": 1, \"id\": 2}"), &c)
+	errV2 := json.Unmarshal([]byte("{\"id\": 1, \"id\": 2}"), &d)
+	fmt.Println("dup v1:", c.ID, errV1)
+	fmt.Println("dup v2 error:", errV2 != nil)
+}`} />
+
+The `omitzero` tag option seen on `Shipped` works in both versions (it arrived in v1 in Go 1.24): it drops a field whose value is the type's **zero value**, or whose `IsZero()` method returns true. That is what you want for `time.Time` and structs, where `omitempty` never fires because they are never "empty".
+
 ## Common edge cases
 
 - **Numbers decode to `float64`** inside an `any`, so large `int64` IDs can lose precision. Decode into a typed `int64` field, or call `dec.UseNumber()` to get a `json.Number` (a string you parse exactly).
-- **Missing vs zero.** A plain `int` field can't tell "key absent" from `"x":0`. Use a pointer (`*int`) — nil means absent.
+- **Missing vs zero.** A plain `int` field can't tell "key absent" from `"x":0`. Use a pointer (`*int`) — nil means absent. To build such a value in one expression, Go 1.26's `new(0)` gives a `*int` pointing at `0`.
 - **Unknown keys are ignored** by default. Call `dec.DisallowUnknownFields()` to make extra keys an error (good for strict config parsing).
 - **`time.Time`** marshals/unmarshals as RFC 3339 automatically (it implements the interfaces).
-- **HTML escaping.** `Marshal` escapes `<`, `>`, `&` to `<`, `>`, `&` for safe embedding in HTML; disable with `enc.SetEscapeHTML(false)`.
+- **HTML escaping.** `Marshal` escapes `<`, `>`, `&` to `\u003c`, `\u003e`, `\u0026` for safe embedding in HTML; disable with `enc.SetEscapeHTML(false)`.
 - **Maps sort keys.** Marshaling a map produces keys in sorted order, so output is deterministic.
 
 <Callout type="gotcha" title="⚠️ Unmarshal needs a pointer, and is lenient by design">

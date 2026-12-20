@@ -119,6 +119,23 @@ $ go test ./...       # find and run *_test.go in every package
 ok      example.com/app/store   0.012s
 ```
 
+`go fix` rewrites old code to newer idioms. Rebuilt in **Go 1.26** on the same analysis framework as `go vet`, it ships a set of **modernizers** — each a safe, mechanical rewrite such as `interface{}` → `any`, a three-clause loop → `for i := range n`, a hand-written loop → `slices.Contains`, `errors.As` → `errors.AsType`, or a `v := x; p := &v` pair → `new(x)`. It respects the `go` version in your `go.mod`, so it never suggests a feature your module can't use:
+
+```bash
+$ go fix -diff ./...   # preview every rewrite as a unified diff
+$ go fix ./...         # apply them
+$ go tool fix help     # list the modernizers, e.g. rangeint, minmax, newexpr
+```
+
+Library authors can also mark a deprecated function with a `//go:fix inline` comment; `go fix` then inlines calls to it in your users' code, turning an API migration into a one-command upgrade.
+
+Developer tools — linters, generators, `govulncheck` — can be pinned like any dependency. Since **Go 1.24**, `go get -tool` adds a `tool` directive to `go.mod`, and `go tool <name>` runs exactly that version, checked against `go.sum`:
+
+```bash
+$ go get -tool golang.org/x/vuln/cmd/govulncheck   # records "tool golang.org/x/vuln/cmd/govulncheck"
+$ go tool govulncheck ./...                         # runs the pinned version
+```
+
 `go doc` reads documentation straight from source comments, offline:
 
 ```bash

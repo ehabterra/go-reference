@@ -228,8 +228,12 @@ Beyond a valid certificate, harden the TLS config — modern Go already picks sa
 srv.TLSConfig = &tls.Config{
 	MinVersion: tls.VersionTLS12, // refuse SSLv3/TLS1.0/1.1 downgrades (prefer TLS13)
 	// Go 1.17+ orders cipher suites for you; only override if you know why.
+	// Leave CurvePreferences unset too: the default includes the
+	// post-quantum hybrid X25519MLKEM768 (Go 1.24+).
 }
 ```
+
+One trap with "being explicit": older hardening guides tell you to set `CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256}`. On a current Go that list *replaces* the defaults, which silently turns **off** the post-quantum hybrid key exchange. If you must set it, include `tls.X25519MLKEM768` first.
 
 Then add HTTP-layer protections (HSTS, security headers, body limits) on top — that's the subject of the [web security](/web/web-security/) page.
 

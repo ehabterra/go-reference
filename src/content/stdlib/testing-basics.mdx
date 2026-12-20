@@ -228,6 +228,31 @@ func newTestServer(t *testing.T) *Server {
 
 Related controls: **`t.Skip`/`t.Skipf`** bail out of a test that can't run here (e.g. `if testing.Short() { t.Skip(...) }` under `go test -short`); **`t.Setenv`** sets an env var for the duration of the test; and a package-level **`TestMain(m *testing.M)`** wraps one-time setup/teardown around the whole package's run (`os.Exit(m.Run())`).
 
+## Testing time and goroutines: testing/synctest
+
+Code that waits — a cache TTL, a retry backoff, a timeout — tempts you into tests that `time.Sleep` for real, which makes them slow *and* flaky. Since **Go 1.25** the **`testing/synctest`** package removes both problems. `synctest.Test` runs your function in an isolated **bubble** with a *fake clock*: when every goroutine in the bubble is blocked, time jumps straight to the next timer. A one-minute TTL test finishes in microseconds, and always the same way:
+
+```go
+func TestCacheExpiry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := NewCache(time.Minute)
+		c.Put("k")
+
+		time.Sleep(59 * time.Second) // fake clock: returns instantly
+		if !c.Has("k") {
+			t.Fatal("expired too early")
+		}
+
+		time.Sleep(2 * time.Second)
+		if c.Has("k") {
+			t.Fatal("still cached after the TTL")
+		}
+	})
+}
+```
+
+Inside the bubble `time.Now`, `time.Sleep`, timers and tickers all use the fake clock, and **`synctest.Wait()`** blocks until every other goroutine in the bubble is durably blocked — the deterministic replacement for "sleep a bit and hope the background goroutine got there". The clock only advances when everything is idle, so a goroutine blocked on real I/O (a network socket) isn't "idle"; keep the code under test on channels, mutexes and in-memory fakes.
+
 ## The t toolbox
 
 | Method | Effect |
@@ -241,6 +266,8 @@ Related controls: **`t.Skip`/`t.Skipf`** bail out of a test that can't run here 
 | `t.Cleanup(fn)` | deferred teardown (composable) |
 | `t.TempDir()` | auto-removed temp directory |
 | `t.Setenv(k, v)` | scoped environment variable |
+| `t.Context()` | a context cancelled just before the test's cleanups run (Go 1.24+) |
+| `t.Chdir(dir)` | change directory for this test only (Go 1.24+) |
 | `t.Skip(...)` | skip the rest of the test |
 
 Run with the race detector during development — `go test -race ./...` — to catch concurrency bugs the assertions alone won't (see [the race detector](/stdlib/race-detector/)).

@@ -45,17 +45,17 @@ quiz:
       - text: "When the function takes no arguments"
         correct: false
     explain: "Use an interface when you call methods and don't care about the exact type (io.Writer). Reach for generics when you must preserve and relate types — return the same T you took in, or write container/algorithm code over an arbitrary element type. Generics abstract over types; interfaces abstract over behavior."
-  - q: "Why does `func Sum[T comparable](a, b T) T { return a + b }` fail to compile?"
+  - q: "Since Go 1.27 a method can declare its own type parameters: `func (s *Stack[T]) Map[U any](f func(T) U) *Stack[U]`. What can such a generic method NOT do?"
     options:
-      - text: "comparable guarantees == and != but not arithmetic, so + is not defined on T"
+      - text: "Satisfy an interface method — interfaces can't declare generic methods, so a generic method never counts toward implementing one"
         correct: true
-      - text: "comparable cannot be used as a constraint"
+      - text: "Use the receiver's own type parameter T in its body"
         correct: false
-      - text: "You cannot have two parameters of the same type parameter"
+      - text: "Have its type argument U inferred from the function argument"
         correct: false
-      - text: "Sum is a reserved name"
+      - text: "Be called with an explicit type argument, as in s.Map[string](f)"
         correct: false
-    explain: "A constraint only enables the operations its whole type set guarantees. comparable's type set includes types where + is undefined (strings aside, e.g. bools, structs), so the compiler rejects +. Use a union like ~int | ~float64, or cmp.Ordered if you need ordering rather than arithmetic."
+    explain: "Go 1.27 lifted the old 'methods cannot add type parameters' rule, so chainable helpers like Map can now live on the type. The trade-off is that generic methods sit outside interfaces: an interface can't declare one, and a generic method doesn't satisfy a non-generic interface method of the same name. Inside the method both T (from the receiver) and U are in scope, and U is inferred from the argument just as for a generic function, or supplied explicitly with s.Map[string](f)."
   - q: "In `Map(nums, func(n int) string { ... })` with `func Map[T, U any](...)`, why don't you write `Map[int, string]`?"
     options:
       - text: "Type inference deduces T=int and U=string from the argument types, so the explicit type arguments are optional"
@@ -283,7 +283,47 @@ func main() {
 	fmt.Printf("pair: %s=%d\n", p.Key, p.Val)
 }`} />
 
-Two rules for generic types worth memorizing: **methods cannot add new type parameters** of their own (only the ones from the type), and you usually must write the type arguments at **instantiation** (`Stack[string]`) because there are no value arguments for the compiler to infer them from — composite literals like `Pair[string, int]{...}` are the exception when the field values pin the types down.
+Remember one rule for generic types: you usually must write the type arguments at **instantiation** (`Stack[string]`), because there are no value arguments for the compiler to infer them from — composite literals like `Pair[string, int]{...}` are the exception when the field values pin the types down.
+
+### Generic methods (Go 1.27+)
+
+Until Go 1.27 a method could use only the type parameters of its receiver: `Stack[T]` could have `Push(v T)`, but not a `Map` that turns a `Stack[int]` into a `Stack[string]`, because that needs a *second* type parameter. The workaround was a top-level function, `MapStack(s, f)`, which breaks method chaining. Go 1.27 lets a method declare **its own type parameters**, after its name, exactly as a function does:
+
+<Playground client:visible title="generic_method.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+type Stack[T any] struct{ items []T }
+
+func (s *Stack[T]) Push(v T) { s.items = append(s.items, v) }
+
+// Map is a generic METHOD: it adds its own type parameter U on top of
+// the receiver's T. Allowed since Go 1.27.
+func (s *Stack[T]) Map[U any](f func(T) U) *Stack[U] {
+	out := &Stack[U]{}
+	for _, v := range s.items {
+		out.Push(f(v))
+	}
+	return out
+}
+
+func main() {
+	nums := &Stack[int]{}
+	nums.Push(1)
+	nums.Push(2)
+	nums.Push(3)
+
+	labels := nums.Map(strconv.Itoa) // U inferred as string
+	squares := nums.Map[float64](func(n int) float64 { return float64(n * n) / 2 })
+
+	fmt.Printf("%q\n", labels.items)
+	fmt.Println(squares.items)
+}`} />
+
+The type argument is inferred from the argument (`strconv.Itoa` fixes `U = string`) or written explicitly (`Map[float64]`). One limit stays: **interfaces cannot declare generic methods**, so a generic method never satisfies an interface. If an interface needs `Map`, it still needs a concrete signature.
 
 ## Instantiation and inference, precisely
 
@@ -362,6 +402,7 @@ func main() {
 - **No specialization by type.** You cannot write "`if T is int do X`" inside a generic body; the body must type-check for *every* type in the constraint's set. To branch on the concrete type, take an `any` and use a [type switch](/fundamentals/type-assertions/) instead — that's the dividing line between the two features.
 - **The zero value is `var zero T`.** There is no `nil` or `0` you can write directly for an arbitrary `T`; declare `var zero T` and return that.
 - **Constraints are not types.** You can't declare `var x Number`; `Number` is a constraint (a type set), usable only as a type-parameter bound, not as an ordinary variable type. (A constraint that happens to be a normal method-only interface *can* double as a value type, but unions and `~`/`comparable` ones cannot.)
+- **A type parameter can refer to its own type (Go 1.26+).** A constraint like `type Ordered[T Ordered[T]] interface{ Less(T) bool }` — "a T that can compare itself with another T" — used to be rejected as a cycle; it is now legal, which makes self-comparing and self-cloning constraints direct to write.
 - **`comparable` and interface keys.** `comparable` excludes types that only *might* be comparable at run time; an `any`-typed map key can panic on a non-comparable value, but a `comparable` type parameter is checked at compile time.
 
 <Callout type="gotcha" title="🐹 The tilde and the missing operator">

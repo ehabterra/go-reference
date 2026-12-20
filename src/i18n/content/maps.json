@@ -20,12 +20,12 @@
   "ar": "قراءة مفتاح <strong>غير موجود</strong> لا تُسبّب panic أبدًا — بل تُعيد القيمة الصفرية لنوع القيمة (<code>0</code>، <code>\"\"</code>، <code>nil</code>، …). ولتمييز «غائب» عن «موجود لكنه يحمل القيمة الصفرية»، استخدم صيغة <strong>comma-ok</strong> ذات النتيجتين. أزِل المداخل بالأداة المدمجة <code>delete</code>، واطلب عدد المداخل بـ <code>len</code>:"
  },
  {
-  "en": "Under the hood: hashing into buckets",
-  "ar": "تحت الغطاء: التجزئة (hashing) داخل الـ buckets"
+  "en": "Under the hood: hashing into groups (Swiss tables)",
+  "ar": "تحت الغطاء: التجزئة إلى مجموعات (Swiss tables)"
  },
  {
-  "en": "A map stores its entries in buckets. To find a key, the runtime hashes it, uses the low bits of the hash to pick a bucket, then scans that bucket’s handful of slots comparing keys. When the table gets too full (a rising load factor) it allocates a bigger bucket array and grows incrementally, rehashing entries as you touch them. Three practical consequences:",
-  "ar": "تخزّن الـ map مداخلها في <strong>buckets</strong>. وللعثور على مفتاح، يُجزّئه (hashes) زمن التشغيل، ويستخدم البتات الدنيا من الـ hash لاختيار bucket، ثم يمسح الخانات القليلة في ذلك الـ bucket مقارنًا المفاتيح. وحين يصبح الجدول ممتلئًا أكثر من اللازم (<em>عامل تحميل (load factor)</em> مرتفع) يخصّص مصفوفة buckets أكبر و<strong>ينمو</strong> تدريجيًا، مُعيدًا تجزئة المداخل كلما لمستها. ثلاث نتائج عملية:"
+  "en": "Since Go 1.24 a map is a Swiss table. Entries live in groups of 8 slots, and each group carries a small control word: one byte per slot holding 7 bits of that key’s hash. To find a key, the runtime hashes it, uses part of the hash to pick a starting group, and compares the 7-bit fragment against all 8 control bytes at once — only slots whose fragment matches get a full key comparison. If the key isn’t there and the group is full, it probes the next group (open addressing, no linked chains). A large map is split into several such tables, and when one gets too full (a rising load factor) only that table doubles and rehashes, so growth stays incremental. Three practical consequences:",
+  "ar": "منذ <strong>Go 1.24</strong> صارت الـ map جدولًا من نوع <strong>Swiss table</strong>. تعيش المُدخلات في <strong>مجموعات</strong> من 8 خانات، وتحمل كل مجموعةٍ <em>كلمة تحكّم</em> صغيرة: بايتًا لكل خانة يحمل 7 بتّات من تجزئة مفتاحها. لإيجاد مفتاح، يجزّئه زمن التشغيل، ويستعمل جزءًا من التجزئة لاختيار مجموعة البداية، ويقارن الجزء ذا البتّات السبع مع بايتات التحكّم الثمانية دفعةً واحدة — ولا تُقارَن المفاتيح كاملةً إلّا في الخانات التي يتطابق جزؤها. وإن لم يكن المفتاح هناك والمجموعة ممتلئة، يتحسّس المجموعة التالية (عنونة مفتوحة، بلا سلاسل مترابطة). وتُقسَّم الـ map الكبيرة إلى عدّة جداول كهذه، وحين يمتلئ أحدها أكثر من اللازم (<em>معامل تحميل</em> مرتفع) يتضاعف <em>ذلك</em> الجدول وحده ويُعيد التجزئة، فيبقى النموّ تدريجيًّا. ثلاث عواقب عملية:"
  },
  {
   "en": "Cost is amortized, not guaranteed. Lookups are O(1) on average; an unlucky operation that triggers growth is slower. For latency-sensitive code, pre-size with make(map[K]V, hint) so growth happens up front.",
@@ -36,8 +36,8 @@
   "ar": "<strong>المؤشّرات إلى داخل الـ map ممنوعة.</strong> لأن النمو ينقل المداخل إلى ذاكرة جديدة، فإن خانة القيمة لا عنوان ثابت لها — وهذا بالضبط سبب أن <code>&amp;m[k]</code> خطأ في الترجمة (compile error) (انظر الفخّ أدناه)."
  },
  {
-  "en": "Iteration order is randomized by design. The runtime starts each range at a random bucket so you can never accidentally depend on order.",
-  "ar": "<strong>ترتيب التكرار عشوائي بالتصميم.</strong> يبدأ زمن التشغيل كل <code>range</code> عند bucket عشوائي كي لا تعتمد على الترتيب بالخطأ أبدًا."
+  "en": "Iteration order is randomized by design. The runtime starts each range at a random position so you can never accidentally depend on order.",
+  "ar": "<strong>ترتيب التكرار عشوائي بالتصميم.</strong> يبدأ زمن التشغيل كل <code>range</code> عند موضعٍ عشوائي كي لا تعتمد على الترتيب بالخطأ أبدًا."
  },
  {
   "en": "For how hashing, bucketing, collisions, and resizing actually work — plus the full cost model — see the DSA track’s hash tables.",

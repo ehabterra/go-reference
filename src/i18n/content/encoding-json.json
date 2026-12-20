@@ -48,6 +48,38 @@
   "ar": "حين لا يكون الربط الافتراضي حقلًا بحقل هو ما تحتاجه الصيغة السلكية، يمكن لنوع أن يحقّق <strong><code>json.Marshaler</code></strong> (<code>MarshalJSON() ([]byte, error)</code>) و<strong><code>json.Unmarshaler</code></strong> (<code>UnmarshalJSON([]byte) error</code>) ليتحكّم في تمثيله — تاريخ كحقبة Unix، أو enum كسلسلة، أو قيمة مالية كقروش. ويتيح لك <code>json.RawMessage</code> <strong>تأجيل</strong> فكّ ترميز جزء من المستند: احتفظ بالبايتات الخام الآن، وفُكّها بمجرّد أن تعرف نوعها الملموس."
  },
  {
+  "en": "encoding/json/v2: stricter defaults (Go 1.27+)",
+  "ar": "encoding/json/v2: افتراضات أكثر صرامة (Go 1.27+)"
+ },
+ {
+  "en": "Go 1.27 added encoding/json/v2 and its lower-level token package encoding/json/jsontext. The original encoding/json is now implemented on top of v2 but keeps every v1 behavior, so existing code is untouched; v2 is what you import when you want the safer defaults. The API keeps the familiar names — json.Marshal, json.Unmarshal — adds streaming forms (MarshalWrite(w, v), UnmarshalRead(r, &v)), and takes functional options instead of Encoder setters.",
+  "ar": "أضاف Go 1.27 الحزمة <strong><code>encoding/json/v2</code></strong> وحزمة الرموز الأدنى مستوى <strong><code>encoding/json/jsontext</code></strong>. أصبحت <code>encoding/json</code> الأصلية مبنيّةً <em>فوق</em> v2 لكنها تحتفظ بكل سلوك v1، فلا يتغيّر الكود الموجود؛ وv2 هي ما تستورده حين تريد الافتراضات الأكثر أمانًا. تحتفظ الواجهة بالأسماء المألوفة — <code>json.Marshal</code> و<code>json.Unmarshal</code> — وتضيف صيغًا تدفّقية (<code>MarshalWrite(w, v)</code> و<code>UnmarshalRead(r, &amp;v)</code>)، وتأخذ خياراتٍ وظيفية بدل أدوات ضبط <code>Encoder</code>."
+ },
+ {
+  "en": "The differences that matter are the defaults, and most of them close holes that v1 leaves open:",
+  "ar": "الفروق المهمّة هي في الافتراضات، ومعظمها يسدّ ثغراتٍ تتركها v1 مفتوحة:"
+ },
+ {
+  "en": "Exact field matching. v1 matches JSON keys to fields case-insensitively, so \"ID\", \"Id\" and \"id\" all land in the same field. v2 matches exactly.",
+  "ar": "<strong>مطابقة الحقول بدقّة.</strong> تطابق v1 مفاتيح JSON مع الحقول <em>دون مراعاة حالة الأحرف</em>، فتقع <code>\"ID\"</code> و<code>\"Id\"</code> و<code>\"id\"</code> كلها في الحقل نفسه. أما v2 فتطابق حرفيًّا."
+ },
+ {
+  "en": "Duplicate keys are an error. v1 silently keeps the last \"id\"; two parsers that disagree about which duplicate wins is a known request-smuggling and authorization-bypass trick.",
+  "ar": "<strong>المفاتيح المكرّرة خطأ.</strong> تحتفظ v1 بصمتٍ بآخر <code>\"id\"</code>؛ واختلاف مُحلِّلَين حول أيّ نسخةٍ مكرّرة تفوز حيلةٌ معروفة لتهريب الطلبات وتجاوز التفويض."
+ },
+ {
+  "en": "Nil slices and maps marshal as [] and {}, not null — what most API clients expect.",
+  "ar": "<strong>الـ slices والـ maps الفارغة (nil) تُرمَّز كـ <code>[]</code> و<code>{}</code></strong>، لا كـ <code>null</code> — وهو ما يتوقّعه معظم عملاء الـ API."
+ },
+ {
+  "en": "Invalid UTF-8 is rejected instead of being replaced.",
+  "ar": "<strong>يُرفَض UTF-8 غير الصالح</strong> بدل أن يُستبدَل."
+ },
+ {
+  "en": "The omitzero tag option seen on Shipped works in both versions (it arrived in v1 in Go 1.24): it drops a field whose value is the type’s zero value, or whose IsZero() method returns true. That is what you want for time.Time and structs, where omitempty never fires because they are never “empty”.",
+  "ar": "خيار الوسم <code>omitzero</code> الظاهر على <code>Shipped</code> يعمل في النسختين (وصل إلى v1 في Go 1.24): يُسقِط الحقل حين تكون قيمته <strong>القيمة الصفرية</strong> لنوعه، أو حين تُعيد دالته <code>IsZero()</code> القيمة true. وهذا ما تريده لـ <code>time.Time</code> وللـ structs، حيث لا يعمل <code>omitempty</code> أبدًا لأنها ليست «فارغة» أبدًا."
+ },
+ {
   "en": "Common edge cases",
   "ar": "حالات حدّية شائعة"
  },
@@ -56,8 +88,8 @@
   "ar": "<strong>تُفكّ الأرقام إلى <code>float64</code></strong> داخل <code>any</code>، فقد تفقد معرّفات <code>int64</code> الكبيرة دقّتها. فُكّ الترميز إلى حقل <code>int64</code> ذي نوع، أو استدعِ <code>dec.UseNumber()</code> للحصول على <code>json.Number</code> (سلسلة تحلّلها بدقّة)."
  },
  {
-  "en": "Missing vs zero. A plain int field can’t tell “key absent” from \"x\":0. Use a pointer (*int) — nil means absent.",
-  "ar": "<strong>المفقود مقابل الصفر.</strong> لا يستطيع حقل <code>int</code> عاديّ التمييز بين «مفتاح غائب» و<code>\"x\":0</code>. استعمل مؤشرًا (<code>*int</code>) — وقيمة nil تعني الغياب."
+  "en": "Missing vs zero. A plain int field can’t tell “key absent” from \"x\":0. Use a pointer (*int) — nil means absent. To build such a value in one expression, Go 1.26’s new(0) gives a *int pointing at 0.",
+  "ar": "<strong>المفقود مقابل الصفر.</strong> لا يستطيع حقل <code>int</code> عاديّ التمييز بين «مفتاح غائب» و<code>\"x\":0</code>. استعمل مؤشرًا (<code>*int</code>) — وقيمة nil تعني الغياب. ولبناء قيمةٍ كهذه في تعبيرٍ واحد، يعطيك <code>new(0)</code> من Go 1.26 مؤشرًا <code>*int</code> يشير إلى <code>0</code>."
  },
  {
   "en": "Unknown keys are ignored by default. Call dec.DisallowUnknownFields() to make extra keys an error (good for strict config parsing).",
@@ -68,8 +100,8 @@
   "ar": "<strong><code>time.Time</code></strong> يُرمَّز ويُفكّ بصيغة RFC 3339 تلقائيًا (فهو يحقّق الواجهتين)."
  },
  {
-  "en": "HTML escaping. Marshal escapes <, >, & to <, >, & for safe embedding in HTML; disable with enc.SetEscapeHTML(false).",
-  "ar": "<strong>هروب HTML.</strong> يُهرّب <code>Marshal</code> الرموز <code>&lt;</code> و<code>&gt;</code> و<code>&amp;</code> إلى <code>&lt;</code> ونحوها للتضمين الآمن في HTML؛ عطّله بـ <code>enc.SetEscapeHTML(false)</code>."
+  "en": "HTML escaping. Marshal escapes <, >, & to \\u003c, \\u003e, \\u0026 for safe embedding in HTML; disable with enc.SetEscapeHTML(false).",
+  "ar": "<strong>هروب HTML.</strong> يُهرّب <code>Marshal</code> الرموز <code>&lt;</code> و<code>&gt;</code> و<code>&amp;</code> إلى <code>\\u003c</code> و<code>\\u003e</code> و<code>\\u0026</code> للتضمين الآمن في HTML؛ عطّله بـ <code>enc.SetEscapeHTML(false)</code>."
  },
  {
   "en": "Maps sort keys. Marshaling a map produces keys in sorted order, so output is deterministic.",

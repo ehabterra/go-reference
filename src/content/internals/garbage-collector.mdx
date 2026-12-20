@@ -5,7 +5,7 @@ kind: topic
 order: 4
 difficulty: "Advanced"
 status: ready
-intent: "Go's concurrent garbage collector — tricolor mark-and-sweep, write barriers, the GOGC and GOMEMLIMIT knobs, and how to trade speed against footprint."
+intent: "Go's concurrent garbage collector — tricolor mark-and-sweep, write barriers, Green Tea's span-based marking, the GOGC and GOMEMLIMIT knobs, and how to trade speed against footprint."
 related:
   - memory-allocator
   - stack-and-heap
@@ -103,6 +103,16 @@ The collector repeatedly takes a gray object, grays everything it points to, the
 Here's the danger of marking concurrently: while the collector works, your program (the **mutator**) keeps rewriting pointers. If it stores a pointer to a *white* object into an *already-black* object, and deletes the only other path to that white object, the collector would never revisit the black object — and would wrongly free a live object.
 
 The fix is a **write barrier**: a tiny piece of code the compiler inserts on pointer writes during marking. It notices such stores and re-colors the object (grays it), preserving the invariant. The barrier is only active during a GC cycle, so its cost is paid only while collecting.
+
+## Green Tea: marking by page, not by pointer (Go 1.26+)
+
+The tricolor algorithm says *what* to mark; it doesn't say in what *order*. The classic implementation chased pointers one object at a time: pop a gray object, follow its pointers to wherever they lead in memory, repeat. That order is hostile to modern CPUs — every hop is likely a cache miss, and the collector spends much of its time waiting on memory rather than working.
+
+**Green Tea**, the default collector since **Go 1.26**, keeps the same tricolor invariant and write barrier but changes the unit of work for small objects from the *object* to the **span** — the fixed-size page of same-sized objects the [allocator](/internals/memory-allocator/) hands out. When marking finds a pointer into a span, it records *which object* to scan and queues the **whole span**; by the time the span is scanned, several of its objects are usually waiting, and they are processed together while that memory is hot in the cache.
+
+- **Same semantics, less CPU.** Nothing observable changes for your program; the Go team measured roughly **10–40% less GC CPU time** on GC-heavy workloads, with no code changes.
+- **The knobs are unchanged.** `GOGC`, `GOMEMLIMIT` and `gctrace` mean exactly what they did.
+- **An opt-out existed for the transition.** Go 1.26 let you build with `GOEXPERIMENT=nogreenteagc` to compare; if you profile a regression, that comparison is the first thing to try on 1.26.
 
 ## The knobs: GOGC and GOMEMLIMIT
 

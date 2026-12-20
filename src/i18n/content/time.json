@@ -64,8 +64,8 @@
   "ar": "<span>⚠️ أوقف الـ tickers؛ ولا تكرّر time.After في حلقة</span>"
  },
  {
-  "en": "A time.NewTicker keeps firing — and keeps its runtime timer alive — until you call Stop(), so a forgotten ticker leaks. Calling time.After inside a hot loop is the subtler version: each iteration allocates a brand-new timer that lives until it fires, which can pile up under load. Reuse a Timer/Ticker, and pair timeouts with context (context.WithTimeout) so cancellation propagates instead of just elapsing.",
-  "ar": "يستمرّ <code>time.NewTicker</code> في الإطلاق — ويُبقي مؤقّت runtime الخاص به حيًّا — حتى تستدعي <code>Stop()</code>، فالـ ticker المنسيّ يسرّب. واستدعاء <code>time.After</code> <strong>داخل حلقة ساخنة</strong> هو النسخة الأدقّ: كل تكرار يخصّص مؤقّتًا جديدًا تمامًا يعيش حتى يُطلِق، وقد يتراكم تحت الحمل. أعِد استعمال <code>Timer</code>/<code>Ticker</code>، واقرن المُهَل بـ <a href=\"/concurrency/context/\"><code>context</code></a> (<code>context.WithTimeout</code>) لينتشر الإلغاء بدل أن ينقضي فحسب."
+  "en": "Since Go 1.23 the runtime garbage-collects timers and tickers that nothing references, even unstopped ones, so the old “forgotten ticker leaks forever” rule is gone. What hasn’t changed: a ticker whose channel a goroutine is still reading keeps firing, and keeps that goroutine alive, until you call Stop() — so defer ticker.Stop() is still the habit. Calling time.After inside a hot loop no longer leaks either, but it allocates a new timer every iteration and restarts the timeout each time. Reuse one Timer instead — Reset it each iteration for an idle timeout, or set it once for an overall deadline — and pair timeouts with context (context.WithTimeout) so cancellation propagates instead of just elapsing.",
+  "ar": "منذ Go 1.23 يجمع زمن التشغيل المؤقّتات والـ tickers التي لا يشير إليها شيء، حتى غير الموقوفة منها، فانتهت القاعدة القديمة «الـ ticker المنسيّ يتسرّب إلى الأبد». وما لم يتغيّر: ticker ما زالت goroutine تقرأ من الـ channel الخاص به يستمرّ في الإطلاق، ويُبقي تلك الـ goroutine حيّة، حتى تستدعي <code>Stop()</code> — لذا يبقى <code>defer ticker.Stop()</code> هو العادة. واستدعاء <code>time.After</code> <strong>داخل حلقة ساخنة</strong> لم يعد يتسرّب كذلك، لكنه يخصّص مؤقّتًا جديدًا في كل تكرار ويُعيد المهلة من البداية في كل مرّة. أعِد استعمال <code>Timer</code> واحدًا بدلًا من ذلك — <code>Reset</code> في كل تكرار لمهلة خمول، أو اضبطه مرّةً واحدة لموعدٍ نهائيٍّ كلّي — واقرن المُهَل بـ <a href=\"/concurrency/context/\"><code>context</code></a> (<code>context.WithTimeout</code>) لينتشر الإلغاء بدل أن ينقضي فحسب."
  },
  {
   "en": "See also",
@@ -196,27 +196,27 @@
   "ar": "<span>يجمع time.Time ساعة الحائط، والقراءة الرتيبة، و*Location. وقد تسمّي قيمتان اللحظة نفسها في منطقتين مختلفتين، أو تحمل إحداهما قراءة رتيبة تفتقدها الأخرى، فقد يكون == خاطئًا. وتقارن t.Equal(u) اللحظة نفسها.</span>"
  },
  {
-  "en": "5.What happens to a time.Ticker you never Stop()?",
-  "ar": " 5.\n<span>ماذا يحدث لـ time.Ticker لم توقفه قط بـ Stop()؟</span> "
+  "en": "5.On Go 1.23+, what happens to a time.Ticker you never Stop()?",
+  "ar": "5.<span>على Go 1.23+، ماذا يحدث لـ time.Ticker لم تستدعِ له Stop() أبدًا؟</span>"
  },
  {
-  "en": "It keeps firing and leaks its underlying resources until the program exits",
-  "ar": " <span>يستمرّ في الإطلاق ويسرّب موارده الأساسية حتى يخرج البرنامج</span> "
+  "en": "It keeps ticking as long as anything still references it, such as a goroutine ranging over its channel; once nothing does, the GC reclaims it",
+  "ar": "<span>يستمرّ في النبض ما دام شيءٌ يشير إليه، كـ goroutine تمرّ على الـ channel الخاص به؛ وحين لا يبقى شيء، يستعيده الـ GC</span>"
  },
  {
-  "en": "The garbage collector stops it when it goes out of scope",
-  "ar": " <span>يوقفه جامع المهملات حين يخرج من النطاق</span> "
+  "en": "It leaks its runtime timer until the program exits, even after nothing references it",
+  "ar": "<span>يسرّب مؤقّت runtime الخاص به حتى يخرج البرنامج، حتى بعد ألّا يشير إليه شيء</span>"
  },
  {
-  "en": "It stops after one tick",
-  "ar": " <span>يتوقّف بعد طقّة واحدة</span> "
+  "en": "It stops automatically after its first tick",
+  "ar": "<span>يتوقّف تلقائيًّا بعد نبضته الأولى</span>"
  },
  {
-  "en": "Nothing — tickers are free",
-  "ar": " <span>لا شيء — الـ tickers مجانية</span> "
+  "en": "It is stopped the moment the function that created it returns",
+  "ar": "<span>يتوقّف لحظة عودة الدالة التي أنشأته</span>"
  },
  {
-  "en": "A Ticker holds a runtime timer that keeps delivering on its channel; the GC will not reclaim it while it's active. Always defer ticker.Stop(). (time.After has the same trap in a loop — each call allocates a fresh timer.)",
-  "ar": "<span>يحمل الـ Ticker مؤقّت runtime يستمرّ في التسليم على قناته؛ ولن يستردّه الـ GC ما دام نشطًا. أجِّل دائمًا ticker.Stop(). (لـ time.After المزلق نفسه في حلقة — كل استدعاء يخصّص مؤقّتًا جديدًا.)</span>"
+  "en": "Before Go 1.23 an active Ticker was pinned by the runtime and leaked until stopped — the answer most older material still gives. Since 1.23, timers and tickers no longer referenced by the program are garbage-collected even if Stop was never called. The catch is the word 'referenced': a goroutine still looping over ticker.C keeps it alive and firing forever. defer ticker.Stop() is still the clear, deterministic way to end one.",
+  "ar": "<span>قبل Go 1.23 كان الـ Ticker النشط مثبّتًا من زمن التشغيل ويتسرّب حتى يُوقَف — وهو الجواب الذي ما زالت تقدّمه معظم المواد القديمة. ومنذ 1.23 تُجمَع المؤقّتات والـ tickers التي لم يعد البرنامج يشير إليها حتى لو لم تُستدعَ Stop أبدًا. والمأخذ في كلمة «يشير»: goroutine ما زالت تدور على ticker.C تُبقيه حيًّا ونابضًا إلى الأبد. ويبقى defer ticker.Stop() الطريقة الواضحة الحتميّة لإنهائه.</span>"
  }
 ]

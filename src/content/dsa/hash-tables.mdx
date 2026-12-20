@@ -46,7 +46,7 @@ quiz:
     explain: "Reading a nil map is fine (you get zero values), but writing panics. Initialize with make(map[K]V) or a map literal before inserting."
   - q: "What is the load factor, and what does Go do when it gets high?"
     options:
-      - text: "Entries per bucket; when it rises, Go grows the table and rehashes so chains stay short and lookups stay near O(1)"
+      - text: "How full the table is (entries per slot); when it rises, Go grows the table and rehashes so collisions stay rare and lookups stay near O(1)"
         correct: true
       - text: "The number of CPU cores; Go ignores it"
         correct: false
@@ -54,7 +54,7 @@ quiz:
         correct: false
       - text: "A compile-time constant you must set"
         correct: false
-    explain: "Load factor ≈ entries ÷ buckets. As it grows, collision chains lengthen and lookups drift toward O(n). Go's runtime watches it and, past a threshold, allocates a bigger bucket array and incrementally rehashes — keeping average lookups O(1)."
+    explain: "Load factor ≈ entries ÷ slots. As it grows, collisions multiply — longer chains or longer probe sequences — and lookups drift toward O(n). Go's runtime watches it and, past a threshold, doubles the affected table and rehashes it — since Go 1.24 a large map is split into several tables that grow independently, so no single insert pays for rehashing the whole map."
   - q: "Which of these can be a Go map key?"
     options:
       - text: "Any comparable type — strings, numbers, bools, pointers, and structs/arrays of comparable types — but NOT slices, maps, or functions"
@@ -87,7 +87,9 @@ A **hash function** turns a key into a number, and that number (mod the bucket c
   H --> B2["bucket 2"]
   H --> B3["bucket 3"]`} />
 
-When two keys land in the same bucket — a **collision** — they're chained together (Go's map handles this for you). As the **load factor** (entries per bucket) rises, Go grows the table and rehashes, keeping chains short so lookups stay near O(1).
+When two keys land in the same bucket — a **collision** — something has to give. **Chaining** links the colliding entries in a list hanging off the bucket; **open addressing** stores everything in the array itself and *probes* onward to the next free slot. Either way, as the **load factor** (entries per slot) rises, the table must grow and rehash to keep lookups near O(1).
+
+Go's map has used open addressing since **Go 1.24**, in a design called a **Swiss table**: slots come in groups of 8, each with a control byte holding 7 bits of the key's hash, so one comparison filters a whole group before any full key comparison. That keeps probes short and cache-friendly even at high load — but the O(1)-average, O(n)-worst-case model is the same.
 
 ## Go's built-in map
 

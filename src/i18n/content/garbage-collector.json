@@ -64,6 +64,30 @@
   "ar": "الإصلاح هو <strong>write barrier</strong>: قطعة كود صغيرة يُدرِجها المُصرِّف عند كتابات المؤشّرات أثناء وضع العلامة. تلاحظ تلك الكتابات وتعيد تلوين الكائن (تُرمّده)، حافظةً الثابتة. والحاجز نشط فقط أثناء دورة GC، فكلفته تُدفَع فقط أثناء الجمع."
  },
  {
+  "en": "Green Tea: marking by page, not by pointer (Go 1.26+)",
+  "ar": "Green Tea: الوسم بالصفحة لا بالمؤشّر (Go 1.26+)"
+ },
+ {
+  "en": "The tricolor algorithm says what to mark; it doesn’t say in what order. The classic implementation chased pointers one object at a time: pop a gray object, follow its pointers to wherever they lead in memory, repeat. That order is hostile to modern CPUs — every hop is likely a cache miss, and the collector spends much of its time waiting on memory rather than working.",
+  "ar": "تقول خوارزمية الألوان الثلاثة <em>ماذا</em> يُوسَم؛ لكنها لا تقول <em>بأيّ ترتيب</em>. كان التطبيق الكلاسيكي يطارد المؤشرات كائنًا كائنًا: اسحب كائنًا رماديًّا، واتبع مؤشراته إلى حيث تقود في الذاكرة، وكرّر. هذا الترتيب معادٍ للمعالجات الحديثة — فكل قفزةٍ على الأرجح إخفاقٌ في الـ cache، ويقضي المُجمِّع كثيرًا من وقته منتظرًا الذاكرة بدل أن يعمل."
+ },
+ {
+  "en": "Green Tea, the default collector since Go 1.26, keeps the same tricolor invariant and write barrier but changes the unit of work for small objects from the object to the span — the fixed-size page of same-sized objects the allocator hands out. When marking finds a pointer into a span, it records which object to scan and queues the whole span; by the time the span is scanned, several of its objects are usually waiting, and they are processed together while that memory is hot in the cache.",
+  "ar": "<strong>Green Tea</strong>، المُجمِّع الافتراضي منذ <strong>Go 1.26</strong>، يحتفظ بثابت الألوان الثلاثة والـ write barrier نفسيهما، لكنه يغيّر وحدة العمل للكائنات الصغيرة من <em>الكائن</em> إلى الـ <strong>span</strong> — صفحةٍ ثابتة الحجم من كائناتٍ متساوية الحجم يوزّعها <a href=\"/internals/memory-allocator/\">المُخصِّص</a>. حين يجد الوسمُ مؤشرًا إلى span، يسجّل <em>أيّ كائن</em> يجب فحصه ويضع <strong>الـ span كلّه</strong> في الطابور؛ وحين يحين فحصه تكون عدّة كائنات منه في الانتظار عادةً، فتُعالَج معًا والذاكرة ساخنة في الـ cache."
+ },
+ {
+  "en": "Same semantics, less CPU. Nothing observable changes for your program; the Go team measured roughly 10–40% less GC CPU time on GC-heavy workloads, with no code changes.",
+  "ar": "<strong>الدلالات نفسها، ومعالجٌ أقلّ.</strong> لا يتغيّر شيءٌ ملحوظ في برنامجك؛ وقاس فريق Go نحو <strong>10–40% أقلّ من وقت معالج الـ GC</strong> على أحمال العمل الكثيفة في الـ GC، دون أيّ تغييرٍ في الكود."
+ },
+ {
+  "en": "The knobs are unchanged. GOGC, GOMEMLIMIT and gctrace mean exactly what they did.",
+  "ar": "<strong>المقابض لم تتغيّر.</strong> <code>GOGC</code> و<code>GOMEMLIMIT</code> و<code>gctrace</code> تعني تمامًا ما كانت تعنيه."
+ },
+ {
+  "en": "An opt-out existed for the transition. Go 1.26 let you build with GOEXPERIMENT=nogreenteagc to compare; if you profile a regression, that comparison is the first thing to try on 1.26.",
+  "ar": "<strong>وُجد خيار انسحاب للمرحلة الانتقالية.</strong> سمح Go 1.26 بالبناء مع <code>GOEXPERIMENT=nogreenteagc</code> للمقارنة؛ وإن رصدت تراجعًا في الأداء، فتلك المقارنة أول ما تجرّبه على 1.26."
+ },
+ {
   "en": "The knobs: GOGC and GOMEMLIMIT",
   "ar": "المقابض: GOGC وGOMEMLIMIT"
  },
