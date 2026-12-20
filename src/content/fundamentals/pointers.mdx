@@ -179,6 +179,7 @@ The escape hatch is the `unsafe` package (`unsafe.Pointer` plus `uintptr`), whic
 Two expressions give you a fresh `*T`:
 
 - **`new(T)`** allocates a zero-valued `T` and returns its address. Best for a pointer to a scalar — `new(int)` is a `*int` to a `0`.
+- **`new(expr)`** (Go 1.26+) allocates a variable *initialized to the value of an expression* and returns its address: `new(42)` is a `*int` pointing at `42`, `new(time.Now())` a `*time.Time`. It replaces the old two-step `v := 42; p := &v` and the little `ptr[T]` helpers every codebase grew for optional fields like `Age *int` in a JSON struct.
 - **`&T{...}`** is a composite literal whose address you take, letting you initialize fields in place. For structs this is the idiomatic form.
 
 You can also take the address of an existing local (`&p`), and even the address of a single **struct field** (`&b.X`), producing a `*int` that writes directly into that field's storage. Go auto-dereferences field and method access on pointers, so you write `a.X` rather than `(*a).X`.
@@ -188,6 +189,8 @@ You can also take the address of an existing local (`&p`), and even the address 
 import "fmt"
 
 type Point struct{ X, Y int }
+
+func base() int { return 7 }
 
 func main() {
 	// THREE ways to get a *Point, all valid.
@@ -213,6 +216,10 @@ func main() {
 	n := new(int)
 	*n = 42
 	fmt.Println(*n) // 42
+
+	// Go 1.26+: new(expr) allocates AND initializes in one step.
+	m := new(base() * 10)
+	fmt.Println(*m) // 70
 
 	// Pointer to a struct FIELD: &b.X is a *int into b's storage.
 	px := &b.X

@@ -102,17 +102,17 @@ n := len(scores)          // number of entries
 
 <Mermaid code={String.raw`graph LR
   K["key"] --> H["hash(key)"]
-  H --> B["bucket"]
+  H --> B["group (8 slots)"]
   B --> V["value"]
   M["m[missing]"] --> Z["zero value, ok = false"]`} />
 
-## Under the hood: hashing into buckets
+## Under the hood: hashing into groups (Swiss tables)
 
-A map stores its entries in **buckets**. To find a key, the runtime hashes it, uses the low bits of the hash to pick a bucket, then scans that bucket's handful of slots comparing keys. When the table gets too full (a rising *load factor*) it allocates a bigger bucket array and **grows** incrementally, rehashing entries as you touch them. Three practical consequences:
+Since **Go 1.24** a map is a **Swiss table**. Entries live in **groups** of 8 slots, and each group carries a small *control word*: one byte per slot holding 7 bits of that key's hash. To find a key, the runtime hashes it, uses part of the hash to pick a starting group, and compares the 7-bit fragment against all 8 control bytes at once — only slots whose fragment matches get a full key comparison. If the key isn't there and the group is full, it probes the next group (open addressing, no linked chains). A large map is split into several such tables, and when one gets too full (a rising *load factor*) only *that* table doubles and rehashes, so growth stays incremental. Three practical consequences:
 
 - **Cost is amortized, not guaranteed.** Lookups are O(1) *on average*; an unlucky operation that triggers growth is slower. For latency-sensitive code, pre-size with `make(map[K]V, hint)` so growth happens up front.
 - **Pointers into a map are forbidden.** Because growth moves entries to new memory, the value slot has no stable address — which is exactly why `&m[k]` is a compile error (see the gotcha below).
-- **Iteration order is randomized by design.** The runtime starts each `range` at a random bucket so you can never accidentally depend on order.
+- **Iteration order is randomized by design.** The runtime starts each `range` at a random position so you can never accidentally depend on order.
 
 For how hashing, bucketing, collisions, and resizing actually work — plus the full cost model — see the DSA track's [hash tables](/dsa/hash-tables/).
 

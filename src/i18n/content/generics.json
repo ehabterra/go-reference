@@ -76,8 +76,20 @@
   "ar": "تعمل الـ type parameters على <strong>الأنواع</strong>، لا على functions وحدها — وهكذا تبني حاوياتٍ قابلةً لإعادة الاستعمال دون <code>any</code> ودون casts. يُسمّى نوع العنصر مرّةً واحدةً ويُمرَّر عبر كل method:"
  },
  {
-  "en": "Two rules for generic types worth memorizing: methods cannot add new type parameters of their own (only the ones from the type), and you usually must write the type arguments at instantiation (Stack[string]) because there are no value arguments for the compiler to infer them from — composite literals like Pair[string, int]{...} are the exception when the field values pin the types down.",
-  "ar": "قاعدتان للـ generic types جديرتان بالحفظ: <strong>لا يمكن للـ methods أن تضيف type parameters جديدةً</strong> خاصّةً بها (بل تلك القادمة من النوع فقط)، وعادةً يجب أن تكتب الـ type arguments عند الـ <strong>instantiation</strong> (<code>Stack[string]</code>) لأنه لا توجد value arguments ليستنتجها المُترجِم منها — والـ composite literals مثل <code>Pair[string, int]{...}</code> هي الاستثناء حين تثبّت قيمُ الحقول الأنواعَ."
+  "en": "Remember one rule for generic types: you usually must write the type arguments at instantiation (Stack[string]), because there are no value arguments for the compiler to infer them from — composite literals like Pair[string, int]{...} are the exception when the field values pin the types down.",
+  "ar": "تذكّر قاعدةً واحدة للـ generic types: عادةً يجب أن تكتب الـ type arguments عند الـ <strong>instantiation</strong> (<code>Stack[string]</code>)، لأنه لا توجد value arguments ليستنتجها المُترجِم منها — والـ composite literals مثل <code>Pair[string, int]{...}</code> هي الاستثناء حين تثبّت قيمُ الحقول الأنواعَ."
+ },
+ {
+  "en": "Generic methods (Go 1.27+)",
+  "ar": "الـ methods الـ generic (Go 1.27+)"
+ },
+ {
+  "en": "Until Go 1.27 a method could use only the type parameters of its receiver: Stack[T] could have Push(v T), but not a Map that turns a Stack[int] into a Stack[string], because that needs a second type parameter. The workaround was a top-level function, MapStack(s, f), which breaks method chaining. Go 1.27 lets a method declare its own type parameters, after its name, exactly as a function does:",
+  "ar": "حتى Go 1.27 كان بوسع الـ method أن تستعمل فقط الـ type parameters الخاصة بالمُستقبِل: كان يمكن أن يملك <code>Stack[T]</code> الدالة <code>Push(v T)</code>، لكن لا <code>Map</code> تحوّل <code>Stack[int]</code> إلى <code>Stack[string]</code>، لأن ذلك يحتاج type parameter <em>ثانيًا</em>. كان الحلّ البديل دالةً على المستوى الأعلى، <code>MapStack(s, f)</code>، وهي تكسر تسلسل الاستدعاءات. يسمح Go 1.27 للـ method بأن تُعلِن <strong>type parameters خاصة بها</strong>، بعد اسمها، تمامًا كما تفعل الدالة:"
+ },
+ {
+  "en": "The type argument is inferred from the argument (strconv.Itoa fixes U = string) or written explicitly (Map[float64]). One limit stays: interfaces cannot declare generic methods, so a generic method never satisfies an interface. If an interface needs Map, it still needs a concrete signature.",
+  "ar": "يُستنتَج الـ type argument من المُعامِل (<code>strconv.Itoa</code> يثبّت <code>U = string</code>) أو يُكتَب صراحةً (<code>Map[float64]</code>). ويبقى قيدٌ واحد: <strong>لا يمكن للـ interfaces أن تُعلِن methods من نوع generic</strong>، لذا لا تحقّق الـ method الـ generic أيّ interface أبدًا. فإن احتاج interface إلى <code>Map</code>، فما زال يحتاج توقيعًا محدّدًا."
  },
  {
   "en": "Instantiation and inference, precisely",
@@ -166,6 +178,10 @@
  {
   "en": "Constraints are not types. You can’t declare var x Number; Number is a constraint (a type set), usable only as a type-parameter bound, not as an ordinary variable type. (A constraint that happens to be a normal method-only interface can double as a value type, but unions and ~/comparable ones cannot.)",
   "ar": "<strong>الـ constraints ليست أنواعًا.</strong> لا يمكنك أن تصرّح بـ <code>var x Number</code>؛ فـ <code>Number</code> constraint (type set)، صالحٌ فقط كحدٍّ لـ type parameter، لا كنوع متغيّرٍ عاديّ. (الـ constraint الذي يصادف أن يكون interface عاديًّا بـ methods فقط <em>يمكن</em> أن يُستعمل أيضًا كنوع قيمة، أما الـ unions وذوات <code>~</code>/<code>comparable</code> فلا.)"
+ },
+ {
+  "en": "A type parameter can refer to its own type (Go 1.26+). A constraint like type Ordered[T Ordered[T]] interface{ Less(T) bool } — “a T that can compare itself with another T” — used to be rejected as a cycle; it is now legal, which makes self-comparing and self-cloning constraints direct to write.",
+  "ar": "<strong>يمكن للـ type parameter أن يشير إلى نوعه نفسه (Go 1.26+).</strong> قيدٌ مثل <code>type Ordered[T Ordered[T]] interface{ Less(T) bool }</code> — «T يستطيع مقارنة نفسه بـ T آخر» — كان يُرفَض كدورة؛ وصار الآن مسموحًا، ما يجعل كتابة القيود ذاتية المقارنة وذاتية الاستنساخ مباشرة."
  },
  {
   "en": "comparable and interface keys. comparable excludes types that only might be comparable at run time; an any-typed map key can panic on a non-comparable value, but a comparable type parameter is checked at compile time.",
@@ -280,28 +296,28 @@
   "ar": "<span>استعمل interface حين تستدعي methods ولا تبالي بالنوع المضبوط (io.Writer). والجأ إلى الـ generics حين يجب أن تحفظ وتربط الأنواع — أن تُرجع الـ T نفسه الذي أخذته، أو أن تكتب شفرة حاويةٍ/خوارزميةٍ فوق نوع عنصرٍ اعتباطيّ. الـ generics تجرّد فوق الأنواع؛ والـ interfaces تجرّد فوق السلوك.</span>"
  },
  {
-  "en": "4.Why does `func Sum[T comparable](a, b T) T { return a + b }` fail to compile?",
-  "ar": " 4.\n<span>لماذا تفشل `func Sum[T comparable](a, b T) T { return a + b }` في الترجمة؟</span> "
+  "en": "4.Since Go 1.27 a method can declare its own type parameters: `func (s *Stack[T]) Map[U any](f func(T) U) *Stack[U]`. What can such a generic method NOT do?",
+  "ar": "4.<span>منذ Go 1.27 يمكن للـ method أن تُعلِن type parameters خاصة بها: `func (s *Stack[T]) Map[U any](f func(T) U) *Stack[U]`. ما الذي لا تستطيع مثل هذه الـ method الـ generic فعله؟</span>"
  },
  {
-  "en": "comparable guarantees == and != but not arithmetic, so + is not defined on T",
-  "ar": " <span>الـ comparable يضمن == و!= لا الحساب، فـ + غير معرَّف على T</span> "
+  "en": "Satisfy an interface method — interfaces can't declare generic methods, so a generic method never counts toward implementing one",
+  "ar": "<span>أن تحقّق method في interface — فالـ interfaces لا تستطيع إعلان methods من نوع generic، لذا لا تُحتسَب الـ method الـ generic أبدًا في تطبيق واحدة منها</span>"
  },
  {
-  "en": "comparable cannot be used as a constraint",
-  "ar": " <span>لا يمكن استعمال comparable كـ constraint</span> "
+  "en": "Use the receiver's own type parameter T in its body",
+  "ar": "<span>أن تستعمل الـ type parameter الخاص بالمُستقبِل T في جسمها</span>"
  },
  {
-  "en": "You cannot have two parameters of the same type parameter",
-  "ar": " <span>لا يمكن أن يكون لديك معاملان من الـ type parameter نفسه</span> "
+  "en": "Have its type argument U inferred from the function argument",
+  "ar": "<span>أن يُستنتَج الـ type argument المسمّى U من مُعامِل الدالة</span>"
  },
  {
-  "en": "Sum is a reserved name",
-  "ar": " <span>Sum اسمٌ محجوز</span> "
+  "en": "Be called with an explicit type argument, as in s.Map[string](f)",
+  "ar": "<span>أن تُستدعى بـ type argument صريح، كما في s.Map[string](f)</span>"
  },
  {
-  "en": "A constraint only enables the operations its whole type set guarantees. comparable's type set includes types where + is undefined (strings aside, e.g. bools, structs), so the compiler rejects +. Use a union like ~int | ~float64, or cmp.Ordered if you need ordering rather than arithmetic.",
-  "ar": "<span>الـ constraint لا يُتيح إلا العمليات التي يضمنها كامل type set الخاص به. وتتضمّن مجموعة comparable أنواعًا يكون فيها + غير معرَّف (عدا strings، مثل bools وstructs)، فيرفض المُترجِم +. استعمل union مثل ~int | ~float64، أو cmp.Ordered إن احتجت ترتيبًا لا حسابًا.</span>"
+  "en": "Go 1.27 lifted the old 'methods cannot add type parameters' rule, so chainable helpers like Map can now live on the type. The trade-off is that generic methods sit outside interfaces: an interface can't declare one, and a generic method doesn't satisfy a non-generic interface method of the same name. Inside the method both T (from the receiver) and U are in scope, and U is inferred from the argument just as for a generic function, or supplied explicitly with s.Map[string](f).",
+  "ar": "<span>رفع Go 1.27 القاعدة القديمة «لا يمكن للـ methods إضافة type parameters»، فصار بوسع مساعِداتٍ قابلة للتسلسل مثل Map أن تعيش على النوع. والمقابل أن الـ methods الـ generic تقع خارج الـ interfaces: لا يستطيع interface إعلان واحدة، ولا تحقّق الـ method الـ generic أيّ method غير generic تحمل الاسم نفسه في interface. وداخل الـ method يكون كلٌّ من T (من المُستقبِل) وU متاحًا، ويُستنتَج U من المُعامِل كما في الدالة الـ generic، أو يُمرَّر صراحةً بـ s.Map[string](f).</span>"
  },
  {
   "en": "5.In `Map(nums, func(n int) string { ... })` with `func Map[T, U any](...)`, why don't you write `Map[int, string]`?",

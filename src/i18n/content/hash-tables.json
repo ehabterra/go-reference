@@ -16,8 +16,12 @@
   "ar": "<strong>دالة hash</strong> تحوّل مفتاحًا إلى رقم، وذلك الرقم (mod عدد الدلاء) يختار دلوًا. والمفاتيح المتساوية تُهشَّم دائمًا بالطريقة نفسها، فالبحث يعيد حساب الدلو ويذهب إليه مباشرةً — O(1) متوسّطًا:"
  },
  {
-  "en": "When two keys land in the same bucket — a collision — they’re chained together (Go’s map handles this for you). As the load factor (entries per bucket) rises, Go grows the table and rehashes, keeping chains short so lookups stay near O(1).",
-  "ar": "حين يحطّ مفتاحان في الدلو نفسه — <strong>تصادم (collision)</strong> — يُسلسَلان معًا (خريطة Go تتولّى هذا لك). وكلما ارتفع <strong>عامل الحمل (load factor)</strong> (المدخلات لكل دلو)، يُنمّي Go الجدول ويعيد التهشيم، مُبقيًا السلاسل قصيرة فتبقى عمليات البحث قرب O(1)."
+  "en": "When two keys land in the same bucket — a collision — something has to give. Chaining links the colliding entries in a list hanging off the bucket; open addressing stores everything in the array itself and probes onward to the next free slot. Either way, as the load factor (entries per slot) rises, the table must grow and rehash to keep lookups near O(1).",
+  "ar": "حين يقع مفتاحان في الـ bucket نفسه — <strong>تصادم</strong> — لا بدّ من حلّ. <strong>السَّلسَلة (chaining)</strong> تربط المُدخلات المتصادمة في قائمةٍ معلّقة بالـ bucket؛ و<strong>العنونة المفتوحة (open addressing)</strong> تخزّن كل شيءٍ في المصفوفة نفسها و<em>تتحسّس</em> قُدُمًا إلى الخانة الحرّة التالية. وفي الحالتين، حين يرتفع <strong>معامل التحميل</strong> (المُدخلات لكل خانة)، يجب أن ينمو الجدول ويُعيد التجزئة لتبقى عمليات البحث قريبةً من O(1)."
+ },
+ {
+  "en": "Go’s map has used open addressing since Go 1.24, in a design called a Swiss table: slots come in groups of 8, each with a control byte holding 7 bits of the key’s hash, so one comparison filters a whole group before any full key comparison. That keeps probes short and cache-friendly even at high load — but the O(1)-average, O(n)-worst-case model is the same.",
+  "ar": "تستعمل الـ map في Go العنونةَ المفتوحة منذ <strong>Go 1.24</strong>، في تصميمٍ يُدعى <strong>Swiss table</strong>: تأتي الخانات في مجموعات من 8، لكلٍّ منها بايت تحكّم يحمل 7 بتّات من تجزئة المفتاح، فتُصفّي مقارنةٌ واحدة مجموعةً كاملة قبل أيّ مقارنةٍ كاملة للمفاتيح. هذا يُبقي التحسّس قصيرًا وودودًا للـ cache حتى عند تحميلٍ عالٍ — لكن نموذج O(1) في المتوسّط وO(n) في الأسوأ يبقى كما هو."
  },
  {
   "en": "Go’s built-in map",
@@ -156,8 +160,8 @@
   "ar": " 4.\n<span>ما عامل الحمل (load factor)، وماذا يفعل Go حين يرتفع؟</span> "
  },
  {
-  "en": "Entries per bucket; when it rises, Go grows the table and rehashes so chains stay short and lookups stay near O(1)",
-  "ar": " <span>المدخلات لكل دلو؛ وحين يرتفع، يُنمّي Go الجدول ويعيد التهشيم فتبقى السلاسل قصيرة وعمليات البحث قرب O(1)</span> "
+  "en": "How full the table is (entries per slot); when it rises, Go grows the table and rehashes so collisions stay rare and lookups stay near O(1)",
+  "ar": "<span>مدى امتلاء الجدول (المُدخلات لكل خانة)؛ حين يرتفع، ينمّي Go الجدول ويُعيد التجزئة لتبقى التصادمات نادرةً وعمليات البحث قريبةً من O(1)</span>"
  },
  {
   "en": "The number of CPU cores; Go ignores it",
@@ -172,8 +176,8 @@
   "ar": " <span>ثابت وقت تصريف يجب أن تضبطه</span> "
  },
  {
-  "en": "Load factor ≈ entries ÷ buckets. As it grows, collision chains lengthen and lookups drift toward O(n). Go's runtime watches it and, past a threshold, allocates a bigger bucket array and incrementally rehashes — keeping average lookups O(1).",
-  "ar": "<span>عامل الحمل ≈ المدخلات ÷ الدلاء. وكلما نما، تطول سلاسل التصادم وتنجرف عمليات البحث نحو O(n). ويراقبه runtime في Go، وبعد عتبة يخصّص مصفوفة دلاء أكبر ويعيد التهشيم تدريجيًا — مُبقيًا عمليات البحث المتوسّطة O(1).</span>"
+  "en": "Load factor ≈ entries ÷ slots. As it grows, collisions multiply — longer chains or longer probe sequences — and lookups drift toward O(n). Go's runtime watches it and, past a threshold, doubles the affected table and rehashes it — since Go 1.24 a large map is split into several tables that grow independently, so no single insert pays for rehashing the whole map.",
+  "ar": "<span>معامل التحميل ≈ المُدخلات ÷ الخانات. حين يكبر، تتكاثر التصادمات — سلاسل أطول أو تتابعات تحسّسٍ أطول — وتنجرف عمليات البحث نحو O(n). يراقبه runtime الخاص بـ Go، وبعد عتبةٍ معيّنة يضاعف الجدول المعنيّ ويُعيد تجزئته — ومنذ Go 1.24 تُقسَّم الـ map الكبيرة إلى عدّة جداول تنمو باستقلال، فلا يدفع إدخالٌ واحد كلفة إعادة تجزئة الـ map كلّها.</span>"
  },
  {
   "en": "5.Which of these can be a Go map key?",

@@ -85,12 +85,18 @@ TLS solves two problems at once: **confidentiality** (encryption) and **authenti
   C->>S: ClientHello (ciphers, SNI=example.com)
   S->>C: ServerHello + certificate (chain)
   Note over C: verify cert chains to a trusted CA<br/>+ matches the hostname
-  C->>S: key exchange (ECDHE)
+  C->>S: key exchange (ECDHE, hybrid with ML-KEM)
   Note over C,S: both derive the same symmetric session key
   C->>S: encrypted with AES-GCM
   S->>C: encrypted with AES-GCM`} />
 
 Asymmetric crypto authenticates the server and agrees on a shared secret; that secret becomes a fast **symmetric** session key for the actual data. That's why every TLS connection has a handshake phase then a (much faster) data phase — exactly the symmetric/asymmetric split from the [previous page](/security/symmetric-encryption/).
+
+## Post-quantum key exchange is already on
+
+A large enough quantum computer would break the elliptic-curve math in ECDHE. None exists yet, but traffic recorded today can be decrypted whenever one does — **"harvest now, decrypt later"** — so the key exchange has to change *before* the threat arrives. The replacement is **ML-KEM** (FIPS 203), a key-encapsulation mechanism built on lattice problems that no known quantum algorithm solves efficiently.
+
+TLS deploys it as a **hybrid**: `X25519MLKEM768` runs classic X25519 *and* ML-KEM-768 and mixes both secrets, so the session is safe unless *both* are broken. Go's `crypto/tls` has offered it **by default since Go 1.24**; you get it with no configuration, and browsers and major CDNs negotiate it too. The rest of the post-quantum toolkit followed in the standard library: `crypto/mlkem` (1.24), `crypto/hpke` for hybrid public-key encryption (1.26), and `crypto/mldsa` for ML-DSA signatures (FIPS 204), usable in TLS 1.3 handshakes since Go 1.27.
 
 ## The chain of trust
 

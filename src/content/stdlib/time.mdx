@@ -55,17 +55,17 @@ quiz:
       - text: "There's no difference"
         correct: false
     explain: "A time.Time bundles wall clock, monotonic reading, and *Location. Two values can name the same instant in different zones, or one may carry a monotonic reading the other lacks, so == can be false. t.Equal(u) compares the instant itself."
-  - q: "What happens to a time.Ticker you never Stop()?"
+  - q: "On Go 1.23+, what happens to a time.Ticker you never Stop()?"
     options:
-      - text: "It keeps firing and leaks its underlying resources until the program exits"
+      - text: "It keeps ticking as long as anything still references it, such as a goroutine ranging over its channel; once nothing does, the GC reclaims it"
         correct: true
-      - text: "The garbage collector stops it when it goes out of scope"
+      - text: "It leaks its runtime timer until the program exits, even after nothing references it"
         correct: false
-      - text: "It stops after one tick"
+      - text: "It stops automatically after its first tick"
         correct: false
-      - text: "Nothing — tickers are free"
+      - text: "It is stopped the moment the function that created it returns"
         correct: false
-    explain: "A Ticker holds a runtime timer that keeps delivering on its channel; the GC will not reclaim it while it's active. Always defer ticker.Stop(). (time.After has the same trap in a loop — each call allocates a fresh timer.)"
+    explain: "Before Go 1.23 an active Ticker was pinned by the runtime and leaked until stopped — the answer most older material still gives. Since 1.23, timers and tickers no longer referenced by the program are garbage-collected even if Stop was never called. The catch is the word 'referenced': a goroutine still looping over ticker.C keeps it alive and firing forever. defer ticker.Stop() is still the clear, deterministic way to end one."
 ---
 import Callout from '../../components/Callout.astro';
 import Mermaid from '../../components/Mermaid.astro';
@@ -219,7 +219,7 @@ The building blocks you'll combine: `time.Sleep(d)` pauses the current goroutine
 | Compare instants | `t.Equal(u)` / `t.Before(u)` / `t.After(u)` |
 
 <Callout type="gotcha" title="⚠️ Stop your tickers; don't loop time.After">
-A `time.NewTicker` keeps firing — and keeps its runtime timer alive — until you call `Stop()`, so a forgotten ticker leaks. Calling `time.After` **inside a hot loop** is the subtler version: each iteration allocates a brand-new timer that lives until it fires, which can pile up under load. Reuse a `Timer`/`Ticker`, and pair timeouts with [`context`](/concurrency/context/) (`context.WithTimeout`) so cancellation propagates instead of just elapsing.
+Since Go 1.23 the runtime garbage-collects timers and tickers that nothing references, even unstopped ones, so the old "forgotten ticker leaks forever" rule is gone. What hasn't changed: a ticker whose channel a goroutine is still reading keeps firing, and keeps that goroutine alive, until you call `Stop()` — so `defer ticker.Stop()` is still the habit. Calling `time.After` **inside a hot loop** no longer leaks either, but it allocates a new timer every iteration and restarts the timeout each time. Reuse a `Timer`/`Ticker`, and pair timeouts with [`context`](/concurrency/context/) (`context.WithTimeout`) so cancellation propagates instead of just elapsing.
 </Callout>
 
 ## See also

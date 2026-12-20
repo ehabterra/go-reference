@@ -93,7 +93,7 @@ func main() {
 	defer cancel()
 
 	ticker := time.NewTicker(50 * time.Millisecond)
-	defer ticker.Stop() // release the runtime timer — don't leak it
+	defer ticker.Stop() // end the ticks deterministically
 
 	n := 0
 	for {
@@ -159,7 +159,7 @@ A big part of why Go suits infrastructure is that one static binary can own its 
 </Callout>
 
 <Callout type="gotcha" title="⚠️ Stop your tickers; debounce your watchers">
-**Always `defer ticker.Stop()`** — an unstopped ticker leaks a runtime timer and can pin a goroutine forever. **fsnotify is chatty** — a single "save" in an editor often fires multiple Write/Create/Rename events (and editors write via temp-file-rename, so you may see the *temp* file), so **debounce**: wait a beat after the last event before acting, and re-`Add` watches on directories since some editors replace files. And watching a directory is *not* recursive — add subdirectories yourself (or use a helper that walks the tree).
+**Always `defer ticker.Stop()`** — a ticker that a goroutine is still reading fires forever and keeps that goroutine alive (since Go 1.23 the GC reclaims an *unreferenced* ticker, but a running loop is a reference). **fsnotify is chatty** — a single "save" in an editor often fires multiple Write/Create/Rename events (and editors write via temp-file-rename, so you may see the *temp* file), so **debounce**: wait a beat after the last event before acting, and re-`Add` watches on directories since some editors replace files. And watching a directory is *not* recursive — add subdirectories yourself (or use a helper that walks the tree).
 </Callout>
 
 ## See also

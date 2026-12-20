@@ -133,6 +133,7 @@ Two helpers walk that chain so you never have to unwrap by hand:
 
 - `errors.Is(err, target)` — is the sentinel `target` anywhere in the chain? (identity match)
 - `errors.As(err, &target)` — find the first error of a given **type**, assign it to `target`, so you can read its fields.
+- `errors.AsType[T](err)` — the generic form of `As` (Go 1.26+): `pe, ok := errors.AsType[*fs.PathError](err)` returns the typed error directly, with no pre-declared variable and a compile-time check that `T` really is an error type.
 
 <Playground client:visible title="wrap.go" code={String.raw`package main
 
@@ -226,6 +227,8 @@ func main() {
 		fmt.Println("min:", ve.Min)
 	}
 }`} />
+
+Since Go 1.26 you can skip the pre-declared variable: `if ve, ok := errors.AsType[*ValidationError](err); ok { … }` does the same search, scopes `ve` to the `if`, and won't compile if you pass a type that isn't an error — the classic `errors.As` mistake of passing a non-pointer target is caught at build time instead of panicking at run time.
 
 <Callout type="go" title="🐹 Pointer or value receiver for Error()?">
 Convention is a **pointer receiver** (`func (e *MyError) Error() string`), so you compare and match by identity and match the target type in `errors.As` with `var t *MyError`. A value receiver works too, but then `*MyError` *and* `MyError` both satisfy `error`, which is an easy way to confuse `errors.As`. Pick the pointer form and stay consistent. See [methods](/fundamentals/methods/) for the receiver rules behind this.
@@ -332,6 +335,7 @@ func main() {
 | `fmt.Errorf` + `%w` | `(string, ...any) error` | wrap an error with context, preserving the chain |
 | `errors.Is` | `(err, target) bool` | test whether a **sentinel** is in the chain (identity) |
 | `errors.As` | `(err, *T) bool` | extract a **typed** error from the chain to read its fields |
+| `errors.AsType` | `[T error](err) (T, bool)` | the same, generic: returns the typed error directly (Go 1.26+) |
 | `errors.Join` | `(...error) error` | combine multiple errors into one (Go 1.20+) |
 | `errors.Unwrap` | `(err) error` | peel exactly one layer (rarely needed directly) |
 

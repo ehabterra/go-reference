@@ -43,7 +43,7 @@ quiz:
         correct: false
       - text: "Use a buffered channel"
         correct: false
-    explain: "`case <-time.After(d):` fires after the duration, so whichever happens first — the value or the timeout — wins the select. In a hot loop prefer a reusable `time.Timer` or a `context` so you do not allocate a timer per iteration."
+    explain: "`case <-time.After(d):` fires after the duration, so whichever happens first — the value or the timeout — wins the select. In a hot loop prefer a reusable `time.Timer` or a `context`: you avoid allocating a timer per iteration, and the timeout no longer restarts each time another case wins."
   - q: "What happens when you set a channel variable to nil and use it in a select case?"
     options:
       - text: "That case is disabled — a nil channel is never ready, so select skips it"
@@ -294,8 +294,8 @@ func main() {
 
 Note a subtlety in this example: `done` is closed *after* the three sends, but because `work` is unbuffered the sends rendezvous before `close(done)` runs, so all three are counted before the loop sees `done`. When ordering between data and a done signal matters, prefer closing the *data* channel and ranging, or drain remaining work after `done` fires.
 
-<Callout type="gotcha" title="⚠️ time.After in a hot loop leaks timers">
-Each `time.After(d)` call allocates a `time.Timer` that lives until it fires — about `d` later — even if the `select` chose a different case. Inside a tight `for { select … }` that runs thousands of times a second, those pending timers pile up and waste memory. The fix is to create **one** timer outside the loop and `Reset` it, or to drive the timeout from a `context` with a deadline:
+<Callout type="gotcha" title="⚠️ time.After in a hot loop: churn, and a timeout that keeps restarting">
+Each `time.After(d)` call allocates a fresh `time.Timer` and channel. Before Go 1.23 that timer also stayed alive until it fired — about `d` later — so a tight `for { select … }` piled up pending timers, the classic "time.After leak". **Since Go 1.23 an unreferenced timer is garbage-collected immediately**, so it no longer leaks, but two problems remain: one allocation per iteration on a hot path, and a timeout that silently *restarts* every time another case wins, so "give up after 5s of total waiting" becomes "give up after 5s of silence". Create **one** timer outside the loop and `Reset` it (safe without draining since Go 1.23), or drive an overall deadline from a `context`:
 
 ```go
 t := time.NewTimer(d)

@@ -183,6 +183,40 @@ $ go tool pprof http://localhost:6060/debug/pprof/goroutine
 
 Ten thousand goroutines blocked on the same channel receive means senders vanished without closing the channel or cancelling a `context` — a classic leak. The count climbing over time is the tell.
 
+The goroutine profile shows *where goroutines are waiting*, but it can't tell a leak from a worker that is just idle. Since **Go 1.27** the **`goroutineleak`** profile can: collecting it runs a GC cycle that also checks whether each blocked goroutine is waiting on a channel, mutex or `WaitGroup` that **no running code can still reach**. If nothing can ever wake it, it is reported as leaked — proof, not a hunch from a rising count.
+
+<Playground client:visible title="goroutine_leak.go" code={String.raw`package main
+
+import (
+	"fmt"
+	"io"
+	"runtime/pprof"
+	"time"
+)
+
+// leaky starts a worker that waits for a result nobody will ever send:
+// the only reference to ch is gone as soon as leaky returns.
+func leaky() {
+	ch := make(chan int)
+	go func() {
+		v := <-ch // blocked forever on an unreachable channel
+		fmt.Println(v)
+	}()
+}
+
+func main() {
+	for range 3 {
+		leaky()
+	}
+	time.Sleep(10 * time.Millisecond) // let the workers park
+
+	p := pprof.Lookup("goroutineleak")
+	p.WriteTo(io.Discard, 0) // runs a leak-detecting GC cycle
+	fmt.Println("leaked goroutines:", p.Count())
+}`} />
+
+On a server it's one more endpoint next to the others: `go tool pprof http://localhost:6060/debug/pprof/goroutineleak` (add `?debug=2` for panic-style stack traces). It only catches goroutines blocked on something *unreachable*; one stuck on a channel that a global still holds looks alive to it, so keep the plain goroutine count on your dashboards too.
+
 <Callout type="gotcha" title="🐹 Optimize the proven hot path, then re-measure">
 The profile ranks cost; resist "optimizing" a function that's 2% of the total. Pick the widest flame, change it, and **profile again** to confirm the win — micro-optimizations sometimes move the bottleneck rather than remove it. And profile a realistic workload: a profile of a toy input lies about production. As the proverb goes, premature optimization is the root of much wasted time — pprof is how you make it timely.
 </Callout>
