@@ -69,6 +69,35 @@ function initMenu() {
     if (links.classList.contains('is-open') && !links.contains(e.target) && !btn.contains(e.target)) set(false);
   });
   matchMedia('(min-width: 1041px)').addEventListener('change', (e) => { if (e.matches) set(false); });
+  initTracksMenu();
+}
+
+/* The desktop "Tracks" dropdown. Hover still opens it for a mouse, but a click
+   or tap must work on its own: Safari never focuses a clicked button (so
+   :focus-within never fires) and touch screens have no hover. Below the sheet
+   breakpoint the trigger is only a label, so this does nothing there. */
+function initTracksMenu() {
+  const group = document.querySelector('.dp-nav__group');
+  const trigger = group?.querySelector('.dp-nav__trigger');
+  if (!group || !trigger) return;
+  const desktop = matchMedia('(min-width: 1041px)');
+  const set = (open) => {
+    group.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  trigger.addEventListener('click', () => {
+    if (!desktop.matches) return;
+    const open = !group.classList.contains('is-open');
+    set(open);
+    group.classList.toggle('is-shut', !open); // don't let hover hold it open
+  });
+  group.addEventListener('mouseleave', () => group.classList.remove('is-shut'));
+  document.addEventListener('click', (e) => { if (!group.contains(e.target)) set(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && group.classList.contains('is-open')) { set(false); trigger.focus(); }
+  });
+  group.addEventListener('focusout', (e) => { if (!group.contains(e.relatedTarget)) set(false); });
+  desktop.addEventListener('change', () => set(false));
 }
 
 /* ---------- code copy buttons ---------- */
