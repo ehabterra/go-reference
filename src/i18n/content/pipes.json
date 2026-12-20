@@ -33,7 +33,7 @@
  },
  {
   "en": "io.Pipe() connects an io.Reader and io.Writer in memory — perfect for feeding one API’s output straight into another’s input without a temp buffer. It’s synchronous (a write blocks until a read consumes it), so it runs on the playground:",
-  "ar": "<code>io.Pipe()</code> يصل <code>io.Reader</code> و<code>io.Writer</code> في الذاكرة — مثاليّ لتغذية مخرَج واجهة مباشرةً إلى مُدخَل أخرى دون مخزن مؤقّت. وهو متزامن (الكتابة تحجب حتى تستهلكها قراءة)، فيعمل على الملعب:"
+  "ar": "<code>io.Pipe()</code> يصل <code>io.Reader</code> و<code>io.Writer</code> في الذاكرة — مثاليّ لتغذية مخرَج interface مباشرةً إلى مُدخَل أخرى دون مخزن مؤقّت. وهو متزامن (الكتابة تحجب حتى تستهلكها قراءة)، فيعمل على الملعب:"
  },
  {
   "en": "The classic use: stream a large response body through a transform (compress, hash, re-encode) into an uploader, with constant memory — the writer can’t outrun the reader because each Write waits for a Read.",
@@ -85,11 +85,11 @@
  },
  {
   "en": "io.Pipe is the in-process cousin of the channel-based pipeline pattern: both connect a producer to a consumer with built-in back-pressure. Reach for io.Pipe when you’re bridging two io-based APIs (one wants an io.Writer, the next wants an io.Reader) without buffering the whole stream in memory — exactly how you’d pipe an archive through gzip into an HTTP upload. For talking to other programs, os/exec’s pipes; for talking to unrelated processes, a FIFO or a Unix socket.",
-  "ar": "<code>io.Pipe</code> ابن العمّ داخل-العملية لـ <a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> القائم على القنوات: كلاهما يصل منتِجًا بمستهلك بضغط خلفيّ مدمج. الجأ إلى <code>io.Pipe</code> حين تجسر واجهتين <strong>قائمتين على <code>io</code></strong> (واحدة تريد <code>io.Writer</code>، والتالية تريد <code>io.Reader</code>) دون تخزين التدفّق كله في الذاكرة — تمامًا كما توجّه أرشيفًا عبر gzip إلى رفع HTTP. وللتحدّث إلى <em>برامج أخرى</em>، أنابيب <code>os/exec</code>؛ وللتحدّث إلى <em>عمليّات غير مترابطة</em>، FIFO أو <a href=\"/systems/unix-sockets/\">مقبس Unix</a>."
+  "ar": "<code>io.Pipe</code> ابن العمّ داخل-العملية لـ <a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> القائم على الـ channels: كلاهما يصل منتِجًا بمستهلك بضغط خلفيّ مدمج. الجأ إلى <code>io.Pipe</code> حين تجسر اثنين من الـ interfaces <strong>قائمتين على <code>io</code></strong> (واحدة تريد <code>io.Writer</code>، والتالية تريد <code>io.Reader</code>) دون تخزين التدفّق كله في الذاكرة — تمامًا كما توجّه أرشيفًا عبر gzip إلى رفع HTTP. وللتحدّث إلى <em>برامج أخرى</em>، أنابيب <code>os/exec</code>؛ وللتحدّث إلى <em>عمليّات غير مترابطة</em>، FIFO أو <a href=\"/systems/unix-sockets/\">مقبس Unix</a>."
  },
  {
   "en": "⚠️ Close the write end, mind SIGPIPE and deadlocks",
-  "ar": "<span>⚠️ أغلق طرف الكتابة، وانتبه لـ SIGPIPE والجمود</span>"
+  "ar": "<span>⚠️ أغلق طرف الكتابة، وانتبه لـ SIGPIPE والـ deadlock</span>"
  },
  {
   "en": "Three traps. The reader only sees EOF when every write end is closed — forget pw.Close() and io.Copy blocks forever. Writing to a pipe whose readers all closed raises SIGPIPE/EPIPE — usually surfaced as a write error in Go; handle it (it’s normal when a downstream like head exits early). And don’t deadlock: with os/exec, if you write to a child’s stdin pipe while it’s blocked writing a full stdout pipe you’re not reading, both hang — read output concurrently (or use cmd.Output(), which manages this for you).",
@@ -109,11 +109,11 @@
  },
  {
   "en": "the pipeline pattern — the channel-based, in-process analog.",
-  "ar": "<a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> — النظير القائم على القنوات، داخل العملية."
+  "ar": "<a href=\"/patterns/pipeline/\">نمط الـ pipeline</a> — النظير القائم على الـ channels، داخل العملية."
  },
  {
   "en": "fmt & io (stdlib) — the io.Reader/io.Writer interfaces pipes implement.",
-  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt وio (المكتبة القياسية)</a> — واجهتا <code>io.Reader</code>/<code>io.Writer</code> اللتان تطبّقهما الأنابيب."
+  "ar": "<a href=\"/stdlib/fmt-and-io/\">fmt وio (المكتبة القياسية)</a> — الـ interfaces <code>io.Reader</code>/<code>io.Writer</code> اللذان تطبّقهما الأنابيب."
  },
  {
   "en": "Next: bidirectional local IPC — Unix sockets.",
@@ -173,7 +173,7 @@
  },
  {
   "en": "os.Pipe() returns real OS pipe fds — you can hand the write end to a child process. io.Pipe() is pure Go: an in-process, synchronous io.Reader/io.Writer pair connecting goroutines, with no kernel involvement (great for streaming between APIs without a temp buffer).",
-  "ar": " <span>os.Pipe() يُعيد واصفات أنبوب OS حقيقية — تستطيع تسليم طرف الكتابة لعملية ابنة. وio.Pipe() خالص-Go: زوج io.Reader/io.Writer متزامن داخل العملية يصل الـ goroutines، بلا تدخّل نواة (ممتاز للتدفيق بين الواجهات دون مخزن مؤقّت).</span> "
+  "ar": " <span>os.Pipe() يُعيد واصفات أنبوب OS حقيقية — تستطيع تسليم طرف الكتابة لعملية ابنة. وio.Pipe() خالص-Go: زوج io.Reader/io.Writer متزامن داخل العملية يصل الـ goroutines، بلا تدخّل نواة (ممتاز للتدفيق بين الـ interfaces دون مخزن مؤقّت).</span> "
  },
  {
   "en": "3.What is a named pipe (FIFO)?",
