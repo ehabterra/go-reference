@@ -54,13 +54,21 @@ function initMenu() {
   const btn = document.querySelector('[data-dp-menu]');
   const links = document.getElementById('dp-nav-links');
   if (!btn || !links) return;
-  btn.addEventListener('click', () => {
-    const open = links.classList.toggle('is-open');
+  const set = (open) => {
+    links.classList.toggle('is-open', open);
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  btn.addEventListener('click', () => set(!links.classList.contains('is-open')));
+  links.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => set(false)));
+  // close on Escape (focus back to the button), on a tap outside, and when the
+  // viewport grows past the sheet breakpoint
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && links.classList.contains('is-open')) { set(false); btn.focus(); }
   });
-  links.querySelectorAll('a').forEach((a) =>
-    a.addEventListener('click', () => links.classList.remove('is-open')),
-  );
+  document.addEventListener('click', (e) => {
+    if (links.classList.contains('is-open') && !links.contains(e.target) && !btn.contains(e.target)) set(false);
+  });
+  matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) set(false); });
 }
 
 /* ---------- code copy buttons ---------- */
