@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { preLines } from '../../lib/pre-lines';
 import EditorImport from 'react-simple-code-editor';
 import { loadGo, highlightGo } from '../../lib/prism-go';
 import { isSolved, markSolved } from '../../lib/challenge-store';
@@ -113,7 +114,7 @@ export default function Challenge({ id, title = 'bug.go', brief, code, expected,
       <p className="dp-chal__brief">{brief}</p>
       <div className="dp-chal__expected">
         <span>Expected output</span>
-        <pre>{expected}</pre>
+        <pre>{preLines(expected)}</pre>
       </div>
       {mounted ? (
         <Editor
@@ -135,10 +136,10 @@ export default function Challenge({ id, title = 'bug.go', brief, code, expected,
           style={{ ...editorStyle, margin: 0, padding: 16 }}
           suppressHydrationWarning
         >
-          {src}
+          {preLines(src)}
         </pre>
       )}
-      {showHint && hint && <div className="dp-chal__hint">💡 {hint}</div>}
+      {showHint && hint && <div className="dp-chal__hint">{hint}</div>}
       {status === 'pass' && <div className="dp-chal__pass">✓ Fixed — output matches. Nice debugging!</div>}
       {out && status !== 'pass' && (
         <div className={`dp-pg__out ${status === 'err' ? 'dp-pg__out--err' : ''}`}>{out}</div>

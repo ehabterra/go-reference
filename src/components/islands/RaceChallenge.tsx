@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { preLines } from '../../lib/pre-lines';
 import EditorImport from 'react-simple-code-editor';
 import { loadGo, highlightGo } from '../../lib/prism-go';
 import { isSolved, markSolved } from '../../lib/challenge-store';
@@ -275,7 +276,7 @@ export default function RaceChallenge({
 
       <div className="dp-chal__expected">
         <span>{t.passingVerdict}</span>
-        <pre>{expected}</pre>
+        <pre>{preLines(expected)}</pre>
       </div>
 
       {mounted ? (
@@ -298,7 +299,7 @@ export default function RaceChallenge({
           style={{ ...editorStyle, margin: 0, padding: 16 }}
           suppressHydrationWarning
         >
-          {src}
+          {preLines(src)}
         </pre>
       )}
 

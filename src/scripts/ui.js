@@ -66,6 +66,9 @@ function initMenu() {
 /* ---------- code copy buttons ---------- */
 function initCopy() {
   document.querySelectorAll('.dp-prose pre:not(.mermaid)').forEach((pre) => {
+    // React islands (playgrounds, challenges) own their markup and their own Copy
+    // button; adding a node to their server HTML makes hydration fail.
+    if (pre.closest('astro-island')) return;
     if (pre.querySelector('.dp-copy-btn')) return;
     const btn = document.createElement('button');
     btn.className = 'dp-copy-btn';

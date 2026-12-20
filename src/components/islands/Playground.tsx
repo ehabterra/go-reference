@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { preLines } from '../../lib/pre-lines';
 import EditorImport from 'react-simple-code-editor';
 import { loadGo, highlightGo } from '../../lib/prism-go';
 
@@ -115,17 +116,12 @@ export default function Playground({ code, title = 'main.go', predict = false }:
           style={editorStyle}
         />
       ) : (
-        // Plain-text children (NOT dangerouslySetInnerHTML): the browser
-        // normalizes a <pre>'s innerHTML when parsing the SSR markup, so a
-        // dangerouslySetInnerHTML string no longer matches on hydration. A
-        // text node round-trips cleanly; suppressHydrationWarning covers any
-        // residual whitespace normalization until the editor mounts.
         <pre
           className="dp-pg__editor dp-pg__pre language-go"
           style={{ ...editorStyle, margin: 0, padding: 16 }}
           suppressHydrationWarning
         >
-          {src}
+          {preLines(src)}
         </pre>
       )}
       {predicting && (
