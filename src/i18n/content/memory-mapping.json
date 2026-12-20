@@ -61,7 +61,7 @@
  },
  {
   "en": "The catch: the kernel gives you shared bytes but no synchronization. You must coordinate access yourself — a mutex in a shared header, atomic operations, or a separate signaling channel — or you’ll have data races across processes.",
-  "ar": "المأزق: تمنحك النواة بايتات مشتركة لكن <strong>بلا مزامنة</strong>. يجب أن تنسّق الوصول بنفسك — mutex في ترويسة مشتركة، أو عمليّات ذرّية، أو قناة إشارة منفصلة — وإلا واجهت سباقات بيانات عبر العمليّات."
+  "ar": "المأزق: تمنحك النواة بايتات مشتركة لكن <strong>بلا مزامنة</strong>. يجب أن تنسّق الوصول بنفسك — mutex في ترويسة مشتركة، أو عمليّات ذرّية، أو channel إشارة منفصلة — وإلا واجهت data races عبر العمليّات."
  },
  {
   "en": "When mmap wins — and when it doesn’t",
@@ -73,7 +73,7 @@
  },
  {
   "en": "Memory mapping is most often something you benefit from, not code by hand. bbolt (the embedded KV store behind etcd) mmaps its database file for fast reads; many search indexes and caches do the same. Reach for raw unix.Mmap only when profiling shows that read/seek copying is your bottleneck on big, randomly-accessed files — and wrap it behind a small interface so the platform-specific, build-tagged code stays isolated (it’s the most “below the os package” thing in this track). For most file work, the os package and bufio are the right, portable choice.",
-  "ar": "تعيين الذاكرة غالبًا شيء <em>تستفيد منه</em>، لا تكتبه يدويًا. <strong>bbolt</strong> (مخزن المفتاح/القيمة المُضمَّن وراء etcd) يُعيّن ملفّ قاعدة بياناته للقراءات السريعة؛ وكثير من فهارس البحث والمخابئ يفعل المثل. الجأ إلى <code>unix.Mmap</code> الخام فقط حين يُظهر التحليل أن نسخ <code>read</code>/<code>seek</code> هو عنق زجاجتك على ملفّات كبيرة عشوائية الوصول — وغلّفه خلف واجهة صغيرة كي يبقى الكود الخاصّ بالمنصّة والموسوم ببناء معزولًا (إنه أكثر شيء «تحت حزمة os» في هذا المسار). ولمعظم أعمال الملفّات، <a href=\"/systems/files-and-directories/\">حزمة os</a> و<code>bufio</code> هما الخيار الصحيح المحمول."
+  "ar": "تعيين الذاكرة غالبًا شيء <em>تستفيد منه</em>، لا تكتبه يدويًا. <strong>bbolt</strong> (مخزن المفتاح/القيمة المُضمَّن وراء etcd) يُعيّن ملفّ قاعدة بياناته للقراءات السريعة؛ وكثير من فهارس البحث والـ caches يفعل المثل. الجأ إلى <code>unix.Mmap</code> الخام فقط حين يُظهر التحليل أن نسخ <code>read</code>/<code>seek</code> هو عنق زجاجتك على ملفّات كبيرة عشوائية الوصول — وغلّفه خلف interface صغير كي يبقى الكود الخاصّ بالمنصّة والموسوم ببناء معزولًا (إنه أكثر شيء «تحت الـ package ‏os» في هذا المسار). ولمعظم أعمال الملفّات، <a href=\"/systems/files-and-directories/\">الـ package ‏os</a> و<code>bufio</code> هما الخيار الصحيح المحمول."
  },
  {
   "en": "⚠️ SIGBUS, manual Munmap, and portability",
@@ -81,7 +81,7 @@
  },
  {
   "en": "mmap drops below Go’s safety net. Truncation = SIGBUS: if the backing file shrinks (or a disk error hits) while you touch a mapped page, you get a signal, not an error return — far harder to recover from than io errors. The mapping is outside the GC heap, so you must Munmap (defer it); forgetting leaks address space. It’s platform-specific (x/sys/unix vs /windows, build tags required) and the byte slice aliases live kernel pages — don’t let it outlive the Munmap, or you’ve got a dangling slice. High reward, sharp edges: measure first.",
-  "ar": "mmap ينزل تحت شبكة أمان Go. <strong>البتر = SIGBUS</strong>: إن تقلّص الملفّ الداعم (أو أصاب خطأ قرص) وأنت تلمس صفحة مُعيَّنة، تحصل على إشارة، لا على إرجاع خطأ — أصعب بكثير في التعافي من أخطاء <code>io</code>. و<strong>التعيين خارج كومة الـ GC</strong>، فـ <em>يجب</em> أن تُجري <code>Munmap</code> (defer له)؛ ونسيانه يسرّب فضاء العناوين. وهو <strong>خاصّ بالمنصّة</strong> (<code>x/sys/unix</code> مقابل <code>/windows</code>، وسوم بناء مطلوبة) وشريحة البايتات <strong>تكنّي عن صفحات نواة حيّة</strong> — لا تدعها تعيش أطول من <code>Munmap</code>، وإلا فلديك slice متدلٍّ. مكافأة عالية، حافّات حادّة: قِس أولًا."
+  "ar": "mmap ينزل تحت شبكة أمان Go. <strong>البتر = SIGBUS</strong>: إن تقلّص الملفّ الداعم (أو أصاب خطأ قرص) وأنت تلمس صفحة مُعيَّنة، تحصل على إشارة، لا على إرجاع خطأ — أصعب بكثير في التعافي من أخطاء <code>io</code>. و<strong>التعيين خارج heap الـ GC</strong>، فـ <em>يجب</em> أن تُجري <code>Munmap</code> (defer له)؛ ونسيانه يسرّب فضاء العناوين. وهو <strong>خاصّ بالمنصّة</strong> (<code>x/sys/unix</code> مقابل <code>/windows</code>، وسوم بناء مطلوبة) و slice البايتات <strong>تكنّي عن صفحات نواة حيّة</strong> — لا تدعها تعيش أطول من <code>Munmap</code>، وإلا فلديك slice متدلٍّ. مكافأة عالية، حافّات حادّة: قِس أولًا."
  },
  {
   "en": "See also",
@@ -93,11 +93,11 @@
  },
  {
   "en": "files & directories — the portable file API to prefer by default.",
-  "ar": "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — واجهة الملفّات المحمولة المفضّلة افتراضيًّا."
+  "ar": "<a href=\"/systems/files-and-directories/\">الملفّات والمجلّدات</a> — API الملفّات المحمول المفضّل افتراضيًّا."
  },
  {
   "en": "the memory allocator (internals) — why mmap’d memory sits outside the Go heap.",
-  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة (البنية الداخلية)</a> — لماذا تجلس ذاكرة mmap خارج كومة Go."
+  "ar": "<a href=\"/internals/memory-allocator/\">مُخصِّص الذاكرة (البنية الداخلية)</a> — لماذا تجلس ذاكرة mmap خارج heap Go."
  },
  {
   "en": "system calls — mmap/munmap/msync are syscalls behind x/sys.",
@@ -133,7 +133,7 @@
  },
  {
   "en": "Allocates heap memory only",
-  "ar": " <span>يخصّص ذاكرة كومة فقط</span> "
+  "ar": " <span>يخصّص ذاكرة heap فقط</span> "
  },
  {
   "en": "mmap creates a mapping between a region of virtual memory and a file. Reading the memory triggers the kernel to page in the corresponding file blocks lazily; writing (in shared mode) eventually flushes back. You treat a file as a []byte without explicit read/write syscalls per access.",
@@ -161,7 +161,7 @@
  },
  {
   "en": "Normal I/O copies file data kernel→user buffer on every read. mmap maps the kernel's page cache straight into your address space (zero-copy) and loads pages only when accessed. For random access over multi-GB files (databases, indexes), that's a big win over read/seek.",
-  "ar": " <span>الإدخال/الإخراج العاديّ ينسخ بيانات الملفّ نواة←مستخدم عند كل قراءة. وmmap يُعيّن مخبأ صفحات النواة مباشرةً في فضاء عناوينك (بلا نسخ) ويحمّل الصفحات فقط عند الوصول. وللوصول العشوائيّ فوق ملفّات بالغيغابايت (قواعد بيانات، فهارس)، ذلك مكسب كبير على read/seek.</span> "
+  "ar": " <span>الإدخال/الإخراج العاديّ ينسخ بيانات الملفّ نواة←مستخدم عند كل قراءة. وmmap يُعيّن cache صفحات النواة مباشرةً في فضاء عناوينك (بلا نسخ) ويحمّل الصفحات فقط عند الوصول. وللوصول العشوائيّ فوق ملفّات بالغيغابايت (قواعد بيانات، فهارس)، ذلك مكسب كبير على read/seek.</span> "
  },
  {
   "en": "3.How can two processes share memory with mmap?",
@@ -189,11 +189,11 @@
  },
  {
   "en": "4.Why does mmap'd data NOT pressure Go's garbage collector?",
-  "ar": " 4.\n<span>لماذا لا تضغط بيانات mmap على جامع مهملات Go؟</span> "
+  "ar": " 4.\n<span>لماذا لا تضغط بيانات mmap على garbage collector Go؟</span> "
  },
  {
   "en": "The mapped region is kernel-managed memory outside the Go heap — the GC doesn't scan or reclaim it",
-  "ar": " <span>المنطقة المُعيَّنة ذاكرة تديرها النواة خارج كومة Go — فالـ GC لا يمسحها ولا يستردّها</span> "
+  "ar": " <span>المنطقة المُعيَّنة ذاكرة تديرها النواة خارج heap Go — فالـ GC لا يمسحها ولا يستردّها</span> "
  },
  {
   "en": "Because mmap disables the GC",
@@ -209,7 +209,7 @@
  },
  {
   "en": "Unlike a []byte you allocated, an mmap region lives outside the Go heap (it's backed by the file/page cache), so the GC neither scans nor counts it. That's part of mmap's appeal for huge datasets — but it also means you must Munmap explicitly; the GC won't free it for you.",
-  "ar": " <span>بخلاف []byte خصّصته، منطقة mmap تعيش خارج كومة Go (مدعومة بالملفّ/مخبأ الصفحات)، فالـ GC لا يمسحها ولا يعدّها. وذلك جزء من جاذبية mmap لمجموعات البيانات الضخمة — لكنه يعني أيضًا أنك يجب أن تُجري Munmap صراحةً؛ فالـ GC لن يحرّرها نيابةً عنك.</span> "
+  "ar": " <span>بخلاف []byte خصّصته، منطقة mmap تعيش خارج heap Go (مدعومة بالملفّ/cache الصفحات)، فالـ GC لا يمسحها ولا يعدّها. وذلك جزء من جاذبية mmap لمجموعات البيانات الضخمة — لكنه يعني أيضًا أنك يجب أن تُجري Munmap صراحةً؛ فالـ GC لن يحرّرها نيابةً عنك.</span> "
  },
  {
   "en": "5.What's a key risk of accessing a memory-mapped file?",
@@ -233,6 +233,6 @@
  },
  {
   "en": "Touching a page whose backing file shrank (or hit a disk error) raises SIGBUS — harder to handle than an error return. And because the mapping is outside the heap, forgetting Munmap leaks address space. mmap trades convenience and speed for these lower-level hazards.",
-  "ar": " <span>لمس صفحة تقلّص ملفّها الداعم (أو أصابه خطأ قرص) يرفع SIGBUS — أصعب من إرجاع خطأ. ولأن التعيين خارج الكومة، نسيان Munmap يسرّب فضاء العناوين. وmmap يقايض الراحة والسرعة بهذه المخاطر الأدنى مستوًى.</span> "
+  "ar": " <span>لمس صفحة تقلّص ملفّها الداعم (أو أصابه خطأ قرص) يرفع SIGBUS — أصعب من إرجاع خطأ. ولأن التعيين خارج الـ heap، نسيان Munmap يسرّب فضاء العناوين. وmmap يقايض الراحة والسرعة بهذه المخاطر الأدنى مستوًى.</span> "
  }
 ]
