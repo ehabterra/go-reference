@@ -2,19 +2,19 @@
 name: The Go Reference
 description: A pocket field guide to Go. Every page is an entry you run, fix, recall and tick off.
 colors:
-  cover-cloth: "#16382b"
-  cover-cloth-raised: "#1f4a39"
-  on-cloth: "#eef4ef"
+  masthead-ink: "#0f1b2d"
+  masthead-ink-raised: "#1a2a42"
+  on-ink: "#e8eef6"
   flag-orange: "#ff6b1f"
   flag-ink: "#1a0b02"
-  night-ground: "#121c17"
-  night-surface: "#182620"
-  night-ink: "#d8e2da"
-  night-muted: "#9fb0a4"
-  plate-ground: "#eef1eb"
-  plate-surface: "#f8faf6"
-  plate-ink: "#1c2a23"
-  plate-muted: "#4a5f52"
+  night-ground: "#0e141b"
+  night-surface: "#151d27"
+  night-ink: "#d6dde6"
+  night-muted: "#9ba7b5"
+  plate-ground: "#f3f5f8"
+  plate-surface: "#fcfdfe"
+  plate-ink: "#222d39"
+  plate-muted: "#4e5b6a"
   tab-fundamentals: "#2f6fd6"
   tab-stdlib: "#0e9f8a"
   tab-dsa: "#6b4fd6"
@@ -81,11 +81,11 @@ components:
     textColor: "{colors.flag-ink}"
     rounded: "9px"
   masthead:
-    backgroundColor: "{colors.cover-cloth}"
-    textColor: "{colors.on-cloth}"
+    backgroundColor: "{colors.masthead-ink}"
+    textColor: "{colors.on-ink}"
   life-chip:
-    backgroundColor: "{colors.on-cloth}"
-    textColor: "{colors.cover-cloth}"
+    backgroundColor: "{colors.on-ink}"
+    textColor: "{colors.masthead-ink}"
     rounded: "{rounded.pill}"
   field-mark-clear:
     textColor: "{colors.flag-ink}"
@@ -99,7 +99,7 @@ components:
 ## Overview
 **Creative North Star: "The Pocket Field Guide"**
 
-The site is a naturalist's pocket guide to Go. The masthead is the cloth-bound cover. The page edge carries a thumb index of eleven coloured tabs, one per track. Every article is an entry: its title is set like a species name, and its field marks say what it holds (runnable plates, a bug to fix, a checkpoint) and what clearing it is worth. Figures are numbered plates. Your progress is a life list you tick off.
+The site is a naturalist's pocket guide to Go. The masthead is a slim ink bar. The page edge carries a thumb index of eleven coloured tabs, one per track. Every article is an entry: its title is set like a species name, and its field marks say what it holds (runnable plates, a bug to fix, a checkpoint) and what clearing it is worth. Figures are numbered plates. Your progress is a life list you tick off.
 
 The guide's world owns the frame: masthead, thumb index, titles, plates, callouts and the quiz. The reading column stays calm, in a reading serif at a real measure. The game layer (XP, levels, ranks) lives in the frame as marks and chips and never crowds the column.
 
@@ -110,18 +110,19 @@ The guide's world owns the frame: masthead, thumb index, titles, plates, callout
 - Flat surfaces with hairline-to-1.5px borders. Depth comes from tone, not shadow.
 
 ## Colors
-A cloth-green cover and one flag orange for rewards over a quiet green-tinted ground, with eleven saturated tab colours that each own one track.
+An ink-navy masthead, Go cyan-blue for links, and one flag orange for rewards over cool neutral greys, with eleven saturated tab colours that each own one track. No green tints: green means success only.
 
 ### Primary
-- **Cover Cloth** (#16382b): the masthead in both themes, the home cover block and the level-up banner.
+- **Masthead Ink** (#0f1b2d): the masthead in both themes, the home cover block and the level-up banner.
+- **Go Blue** (night #5cc8e6, day #00758f): links and the accent.
 - **Flag Orange** (#ff6b1f): XP, the primary action, the level badge, "to clear" values. Text on it is Flag Ink (#1a0b02).
 
 ### Tertiary: the thumb index
 - **Track tabs**: Fundamentals #2f6fd6, Stdlib #0e9f8a, DSA #6b4fd6, Concurrency #00a5c8, Patterns #c8407a, Web #5a9e2c, Systems #7d8f1c, Security #d8382c, Cloud #e2a614, Architecture #9a4fb5, Internals #4b6075. Each has a paired on-colour (`--t-on`), white or near-black, chosen for AA.
 
 ### Neutral
-- **Night Ground** (#121c17) / **Night Surface** (#182620) / **Night Ink** (#d8e2da): the dark theme. Ink sits at ~13:1, not pure white on near-black, to avoid halation in long reading.
-- **Plate Ground** (#eef1eb) / **Plate Surface** (#f8faf6) / **Plate Ink** (#1c2a23): the light theme. It is a cool, green-tinted, low-glare white, never cream, with ink at ~12.7:1.
+- **Night Ground** (#0e141b) / **Night Surface** (#151d27) / **Night Ink** (#d6dde6): the dark theme. Ink sits at ~13.5:1, not pure white on near-black, to avoid halation in long reading.
+- **Plate Ground** (#f3f5f8) / **Plate Surface** (#fcfdfe) / **Plate Ink** (#222d39): the light theme. A cool, neutral, low-glare grey-white, never cream, with ink at ~12.8:1.
 
 ### Named Rules
 **The Comfort Rule.** Body ink stays between 12:1 and 14:1 against its ground in both themes (AAA, without glare), and the theme follows the reader's OS setting until they choose one.
@@ -160,7 +161,7 @@ Flat and tonal. Surfaces separate by a step of ground tone and a 1.5px border.
 Corners are 8px (code, small controls), 12px (cards, plates, callouts) and 16px (cover, life list, quiz), plus pills for chips. Thumb tabs are rounded on the inner edge only. Borders are 1.5px, or 2px where the track colour frames something (field marks, quiz).
 
 ## Components
-- **Masthead:** cloth green, brand in condensed caps with the naturalist gopher, a 3px track-colour rule at the bottom.
+- **Masthead:** a 60px translucent ink bar with a 2px track-colour rule; sentence-case brand on one line with the naturalist gopher; one family of 36px controls (10px radius). Below 1040px the bar keeps brand, level, search and menu; links, the track grid (tab order, colour dot each) and theme/sync/language move into a sheet on the page surface.
 - **Thumb index (signature):** eleven tabs. The current track is pulled out to 150px with its name; the others open on hover or focus.
 - **Field marks (signature):** a 2px track-colour box listing runnable plates, bugs (+25 XP each) and the checkpoint, ending in a track-filled "+N XP to clear" cell that takes a tick when the entry is learned.
 - **Plates:** diagrams, playgrounds and challenges get an auto-numbered "Plate N" tag. Challenges carry "Fix the bug · +25 XP" in the bad colour, and turn the ok colour when solved.
@@ -181,5 +182,5 @@ Corners are 8px (code, small controls), 12px (cards, plates, callouts) and 16px 
 - **Don't** use hard offset shadows, glows or gradient text.
 - **Don't** use emoji as interface icons. (Article content still contains emoji in callout titles. That is authored content, not part of the system.)
 - **Don't** uppercase entry titles. Go identifiers like `sync.Mutex` must keep their case.
-- **Don't** use a cream or parchment ground. Light mode is cool plate paper (#eef1eb).
+- **Don't** use a cream or parchment ground. Light mode is cool plate paper (#f3f5f8).
 - **Don't** hard-code a state colour for one theme; use `--fg-heart`, `--fg-warn`, `--fg-good`, which carry a day and a night value.
