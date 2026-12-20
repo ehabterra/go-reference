@@ -13,7 +13,7 @@
  },
  {
   "en": "A WeatherData station has measurements; several displays must refresh whenever those measurements change. Hard-coding the displays into WeatherData couples them forever and blocks adding new displays. Observer flips it: the subject keeps a list of observers and notifies them through a small interface, never knowing their concrete types.",
-  "ar": "محطة <code>WeatherData</code> لديها قياسات؛ ويجب على عدة شاشات أن تتحدّث كلما تغيّرت تلك القياسات. تثبيت الشاشات داخل <code>WeatherData</code> يقرنها بها للأبد ويمنع إضافة شاشات جديدة. يقلب المراقب (Observer) ذلك: يحتفظ الـ subject بـ <strong>قائمة من المراقبين</strong> ويُبلّغهم عبر واجهة صغيرة، دون أن يعرف أنواعهم الفعلية أبدًا."
+  "ar": "محطة <code>WeatherData</code> لديها قياسات؛ ويجب على عدة شاشات أن تتحدّث كلما تغيّرت تلك القياسات. تثبيت الشاشات داخل <code>WeatherData</code> يقرنها بها للأبد ويمنع إضافة شاشات جديدة. يقلب المراقب (Observer) ذلك: يحتفظ الـ subject بـ <strong>قائمة من المراقبين</strong> ويُبلّغهم عبر interface صغير، دون أن يعرف أنواعهم الفعلية أبدًا."
  },
  {
   "en": "Structure",
@@ -41,7 +41,7 @@
  },
  {
   "en": "Idiomatic Go — the interface form (push)",
-  "ar": "أسلوب Go الاصطلاحي — صيغة الواجهة (دفع)"
+  "ar": "أسلوب Go الاصطلاحي — صيغة الـ interface (دفع)"
  },
  {
   "en": "The classic shape: a Subject holding []Observer, notifying each on change. Edit and Run:",
@@ -49,11 +49,11 @@
  },
  {
   "en": "The Go-native form — channels",
-  "ar": "الصيغة الأصيلة في Go — القنوات (channels)"
+  "ar": "الصيغة الأصيلة في Go — الـ channels"
  },
  {
   "en": "Here’s where Go shines. Instead of an Observer interface, each observer is a goroutine ranging over its own channel, and the subject broadcasts events to those channels. A channel-based push version can even guard against slow observers with a select timeout, so one stuck consumer can’t block the publisher:",
-  "ar": "هنا تتألق Go. بدلًا من واجهة <code>Observer</code>، يكون كل مراقب <strong>goroutine يمرّ (range) على قناته الخاصة</strong>، ويبث الـ subject الأحداث إلى تلك القنوات. بل يمكن لنسخة دفع قائمة على القنوات أن تحترز من المراقبين البطيئين عبر مهلة <code>select</code>، بحيث لا يستطيع مستهلك واحد عالق أن يُعطّل الناشر:"
+  "ar": "هنا تتألق Go. بدلًا من interface <code>Observer</code>، يكون كل مراقب <strong>goroutine يمرّ (range) على الـ channel الخاص به</strong>، ويبث الـ subject الأحداث إلى تلك الـ channels. بل يمكن لنسخة دفع قائمة على الـ channels أن تحترز من المراقبين البطيئين عبر مهلة <code>select</code>، بحيث لا يستطيع مستهلك واحد عالق أن يُعطّل الناشر:"
  },
  {
   "en": "🐹 Two correctness details worth stealing",
@@ -61,7 +61,7 @@
  },
  {
   "en": "1. Copy the observer slice under the lock, then release it before notifying. Both forms above do this — it avoids holding the lock during callbacks (which could re-enter the subject and deadlock) and avoids mutating the slice while iterating. 2. Don’t let one observer block the rest — the channel form’s select-with-timeout drops messages to a stalled consumer instead of freezing the whole system.",
-  "ar": "<strong>1. انسخ شريحة المراقبين تحت القفل، ثم حرّره قبل التبليغ.</strong> كلتا الصيغتين أعلاه تفعلان ذلك — فهو يتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة (التي قد تعيد دخول الـ subject وتُسبّب deadlock) ويتجنّب تعديل الشريحة أثناء التكرار عليها. <strong>2. لا تدع مراقبًا واحدًا يحجب البقية</strong> — فصيغة القناة بـ <code>select</code> مع مهلة تُسقِط الرسائل إلى مستهلك متعثّر بدلًا من تجميد النظام كله."
+  "ar": "<strong>1. انسخ slice المراقبين تحت الـ lock، ثم حرّره قبل التبليغ.</strong> كلتا الصيغتين أعلاه تفعلان ذلك — فهو يتجنّب الاحتفاظ بالـ lock أثناء استدعاءات العودة (التي قد تعيد دخول الـ subject وتُسبّب deadlock) ويتجنّب تعديل الـ slice أثناء التكرار عليها. <strong>2. لا تدع مراقبًا واحدًا يحجب البقية</strong> — فصيغة الـ channel بـ <code>select</code> مع مهلة تُسقِط الرسائل إلى مستهلك متعثّر بدلًا من تجميد النظام كله."
  },
  {
   "en": "Observer vs Pub/Sub",
@@ -81,7 +81,7 @@
  },
  {
   "en": "Channels are Go’s built-in broadcast primitive — the idiomatic Observer substrate.",
-  "ar": "<strong>القنوات (Channels)</strong> هي بدائية البثّ المدمجة في Go — الركيزة الاصطلاحية للمراقب (Observer)."
+  "ar": "<strong>الـ channels (Channels)</strong> هي بدائية البثّ المدمجة في Go — الركيزة الاصطلاحية للمراقب (Observer)."
  },
  {
   "en": "context.Context cancellation is Observer-like: many goroutines watch ctx.Done() and react when it closes.",
@@ -177,11 +177,11 @@
  },
  {
   "en": "2.Why does the subject copy its observer slice under the lock before notifying?",
-  "ar": " 2.\n<span>لماذا ينسخ الـ subject شريحة مراقبيه تحت القفل قبل التبليغ؟</span> "
+  "ar": " 2.\n<span>لماذا ينسخ الـ subject slice مراقبيه تحت الـ lock قبل التبليغ؟</span> "
  },
  {
   "en": "To avoid holding the lock during callbacks and to safely iterate even if an observer (un)subscribes mid-notify",
-  "ar": " <span>لتجنّب الاحتفاظ بالقفل أثناء استدعاءات العودة وللتكرار بأمان حتى لو اشترك مراقب أو ألغى اشتراكه في منتصف التبليغ</span> "
+  "ar": " <span>لتجنّب الاحتفاظ بالـ lock أثناء استدعاءات العودة وللتكرار بأمان حتى لو اشترك مراقب أو ألغى اشتراكه في منتصف التبليغ</span> "
  },
  {
   "en": "To make a backup file",
@@ -189,7 +189,7 @@
  },
  {
   "en": "Because slices can't be ranged over",
-  "ar": " <span>لأن الشرائح لا يمكن المرور (range) عليها</span> "
+  "ar": " <span>لأن الـ slices لا يمكن المرور (range) عليها</span> "
  },
  {
   "en": "To sort the observers",
@@ -197,15 +197,15 @@
  },
  {
   "en": "Copying under the lock, then releasing it before calling Update, prevents deadlocks (an observer that re-enters the subject) and avoids mutating the slice while iterating it.",
-  "ar": " <span>النسخ تحت القفل ثم تحريره قبل استدعاء Update يمنع حالات الـ deadlock (مراقب يعيد دخول الـ subject) ويتجنّب تعديل الشريحة أثناء التكرار عليها.</span> "
+  "ar": " <span>النسخ تحت الـ lock ثم تحريره قبل استدعاء Update يمنع حالات الـ deadlock (مراقب يعيد دخول الـ subject) ويتجنّب تعديل الـ slice أثناء التكرار عليها.</span> "
  },
  {
   "en": "3.What's the Go-native channel form of Observer?",
-  "ar": " 3.\n<span>ما صيغة المراقب (Observer) الأصيلة في Go القائمة على القنوات؟</span> "
+  "ar": " 3.\n<span>ما صيغة المراقب (Observer) الأصيلة في Go القائمة على الـ channels؟</span> "
  },
  {
   "en": "Each observer is a goroutine ranging over its own channel; the subject sends events to those channels",
-  "ar": " <span>كل مراقب goroutine يمرّ (range) على قناته الخاصة؛ ويُرسل الـ subject الأحداث إلى تلك القنوات</span> "
+  "ar": " <span>كل مراقب goroutine يمرّ (range) على الـ channel الخاص به؛ ويُرسل الـ subject الأحداث إلى تلك الـ channels</span> "
  },
  {
   "en": "Observers poll a global variable in a busy loop",
@@ -221,7 +221,7 @@
  },
  {
   "en": "Channels are Go's broadcast primitive: the subject holds a list of channels and sends each a Message; observers receive in their own goroutine. A select-with-timeout can drop messages to slow observers.",
-  "ar": " <span>القنوات هي بدائية البثّ في Go: يحمل الـ subject قائمة من القنوات ويُرسل إلى كلٍّ منها Message؛ ويتلقى المراقبون في الـ goroutine الخاص بهم. ويمكن لـ select مع مهلة أن يُسقِط الرسائل إلى المراقبين البطيئين.</span> "
+  "ar": " <span>الـ channels هي بدائية البثّ في Go: يحمل الـ subject قائمة من الـ channels ويُرسل إلى كلٍّ منها Message؛ ويتلقى المراقبون في الـ goroutine الخاص بهم. ويمكن لـ select مع مهلة أن يُسقِط الرسائل إلى المراقبين البطيئين.</span> "
  },
  {
   "en": "4.Observer vs Pub/Sub — what's the structural difference?",
@@ -241,7 +241,7 @@
  },
  {
   "en": "Observer needs a message queue",
-  "ar": " <span>Observer يحتاج طابور رسائل</span> "
+  "ar": " <span>Observer يحتاج message queue</span> "
  },
  {
   "en": "Observer couples a subject to its dependents (it keeps the list and calls them). Pub/Sub adds a broker so publishers and subscribers are fully decoupled — neither holds a reference to the other — usually with topics and often across processes.",
@@ -253,7 +253,7 @@
  },
  {
   "en": "Loose coupling — the subject knows only that observers satisfy an interface (or own a channel), never their concrete types",
-  "ar": " <span>الاقتران الفضفاض — الموضوع يعرف فقط أن المراقِبين يحقّقون واجهة (أو يملكون channel)، لا أنواعهم الـ concrete أبدًا</span> "
+  "ar": " <span>الاقتران الفضفاض — الموضوع يعرف فقط أن المراقِبين يحقّقون interface (أو يملكون channel)، لا أنواعهم الـ concrete أبدًا</span> "
  },
  {
   "en": "Single Responsibility, exclusively",
