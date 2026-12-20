@@ -586,7 +586,12 @@ function initResume() {
     if (idx === -1) return;
     const done = track.pages.filter((p) => isLearned(p.id)).length;
     card.querySelector('[data-dp-resume-title]').textContent = track.pages[idx].title;
-    card.querySelector('[data-dp-resume-track]').textContent = track.name;
+    // track name follows the language toggle like any data-i18n label
+    const trackEl = card.querySelector('[data-dp-resume-track]');
+    const trackKey = `nav.${track.base.slice(1)}`;
+    trackEl.dataset.i18n = trackKey;
+    trackEl.dataset.en = track.name;
+    trackEl.textContent = t(trackKey, track.name);
     card.querySelector('[data-dp-resume-count]').textContent = `${done} / ${track.pages.length}`;
     card.querySelector('[data-dp-resume-link]').href = `${track.base}/${last.slug}/`;
     // next unlearned page after the current one, wrapping around the track
