@@ -17,7 +17,7 @@
  },
  {
   "en": "When two keys land in the same bucket — a collision — something has to give. Chaining links the colliding entries in a list hanging off the bucket; open addressing stores everything in the array itself and probes onward to the next free slot. Either way, as the load factor (entries per slot) rises, the table must grow and rehash to keep lookups near O(1).",
-  "ar": "حين يقع مفتاحان في الـ bucket نفسه — <strong>تصادم</strong> — لا بدّ من حلّ. <strong>السَّلسَلة (chaining)</strong> تربط المُدخلات المتصادمة في قائمةٍ معلّقة بالـ bucket؛ و<strong>العنونة المفتوحة (open addressing)</strong> تخزّن كل شيءٍ في المصفوفة نفسها و<em>تتحسّس</em> قُدُمًا إلى الخانة الحرّة التالية. وفي الحالتين، حين يرتفع <strong>معامل التحميل</strong> (المُدخلات لكل خانة)، يجب أن ينمو الجدول ويُعيد التجزئة لتبقى عمليات البحث قريبةً من O(1)."
+  "ar": "حين يقع مفتاحان في الـ bucket نفسه — <strong>تصادم</strong> — لا بدّ من حلّ. <strong>السَّلسَلة (chaining)</strong> تربط المُدخلات المتصادمة في قائمةٍ معلّقة بالـ bucket؛ و<strong>العنونة المفتوحة (open addressing)</strong> تخزّن كل شيءٍ في الـ array نفسها و<em>تتحسّس</em> قُدُمًا إلى الخانة الحرّة التالية. وفي الحالتين، حين يرتفع <strong>معامل التحميل</strong> (المُدخلات لكل خانة)، يجب أن ينمو الجدول ويُعيد التجزئة لتبقى عمليات البحث قريبةً من O(1)."
  },
  {
   "en": "Go’s map has used open addressing since Go 1.24, in a design called a Swiss table: slots come in groups of 8, each with a control byte holding 7 bits of the key’s hash, so one comparison filters a whole group before any full key comparison. That keeps probes short and cache-friendly even at high load — but the O(1)-average, O(n)-worst-case model is the same.",
@@ -25,11 +25,11 @@
  },
  {
   "en": "Go’s built-in map",
-  "ar": "خريطة Go المُدمَجة"
+  "ar": "map Go المُدمَجة"
  },
  {
   "en": "You almost never implement hashing yourself — map[K]V is built in. The key type must be comparable (no slices, maps, or functions as keys). A frequency count shows the everyday idioms:",
-  "ar": "نادرًا ما تحقّق التهشيم بنفسك — فـ <code>map[K]V</code> مُدمَجة. ويجب أن يكون نوع المفتاح <strong>قابلًا للمقارنة</strong> (لا شرائح ولا خرائط ولا دوال كمفاتيح). وعدّ تكرارات يُظهِر الصياغات اليومية:"
+  "ar": "نادرًا ما تحقّق التهشيم بنفسك — فـ <code>map[K]V</code> مُدمَجة. ويجب أن يكون نوع المفتاح <strong>قابلًا للمقارنة</strong> (لا slices ولا maps ولا دوال كمفاتيح). وعدّ تكرارات يُظهِر الصياغات اليومية:"
  },
  {
   "en": "Build a tiny one",
@@ -37,15 +37,15 @@
  },
  {
   "en": "Implementing a small map with separate chaining makes the mechanism concrete — hash to a bucket, then scan that bucket’s short slice:",
-  "ar": "تحقيق خريطة صغيرة بـ <strong>التسلسل المنفصل (separate chaining)</strong> يجعل الآلية ملموسة — هشّم إلى دلو، ثم امسح شريحة ذلك الدلو القصيرة:"
+  "ar": "تحقيق map صغيرة بـ <strong>التسلسل المنفصل (separate chaining)</strong> يجعل الآلية ملموسة — هشّم إلى دلو، ثم امسح slice ذلك الدلو القصيرة:"
  },
  {
   "en": "⚠️ Three things Go's map will not do for you",
-  "ar": "<span>⚠️ ثلاثة أشياء لن تفعلها خريطة Go نيابةً عنك</span>"
+  "ar": "<span>⚠️ ثلاثة أشياء لن تفعلها map Go نيابةً عنك</span>"
  },
  {
   "en": "Order: iteration order is deliberately randomized — never rely on it; collect and sort keys when you need determinism. Nil writes: reading a nil map is fine, but writing to one panics — make it first. Concurrency: a plain map is not safe for concurrent writes (Go will throw a fatal “concurrent map writes”); guard it with a sync.Mutex or use sync.Map for the right workload.",
-  "ar": "<strong>الترتيب:</strong> ترتيب التكرار مُعشوَأ عمدًا — لا تعتمد عليه أبدًا؛ اجمع المفاتيح وافرزها حين تحتاج حتمية. <strong>كتابات nil:</strong> قراءة خريطة nil جيّدة، لكن الكتابة إليها تُحدِث panic — <code>make</code>ها أولًا. <strong>التزامن:</strong> الخريطة العادية غير آمنة للكتابات المتزامنة (سيرمي Go خطأً قاتلًا «concurrent map writes»)؛ احرسها بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو استعمل <a href=\"https://pkg.go.dev/sync#Map\"><code>sync.Map</code></a> لعبء العمل المناسب."
+  "ar": "<strong>الترتيب:</strong> ترتيب التكرار مُعشوَأ عمدًا — لا تعتمد عليه أبدًا؛ اجمع المفاتيح وافرزها حين تحتاج حتمية. <strong>كتابات nil:</strong> قراءة map nil جيّدة، لكن الكتابة إليها تُحدِث panic — هيّئها بـ <code>make</code> أولًا. <strong>التزامن:</strong> الـ map العادية غير آمنة للكتابات المتزامنة (سيرمي Go خطأً قاتلًا «concurrent map writes»)؛ احرسها بـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code></a> أو استعمل <a href=\"https://pkg.go.dev/sync#Map\"><code>sync.Map</code></a> لعبء العمل المناسب."
  },
  {
   "en": "See also",
@@ -53,7 +53,7 @@
  },
  {
   "en": "arrays & slices — the buckets a hash table is built on.",
-  "ar": "<a href=\"/dsa/arrays-and-slices/\">المصفوفات والشرائح</a> — الدلاء التي يُبنى عليها جدول الـ hash."
+  "ar": "<a href=\"/dsa/arrays-and-slices/\">الـ arrays والـ slices</a> — الدلاء التي يُبنى عليها جدول الـ hash."
  },
  {
   "en": "Big-O — O(1) average and the worst-case caveat.",
@@ -65,11 +65,11 @@
  },
  {
   "en": "maps (fundamentals) — the language-level map in depth.",
-  "ar": "<a href=\"/fundamentals/maps/\">الخرائط (الأساسيات)</a> — الخريطة على مستوى اللغة بعمق."
+  "ar": "<a href=\"/fundamentals/maps/\">الـ maps (الأساسيات)</a> — الـ map على مستوى اللغة بعمق."
  },
  {
   "en": "With keys mastered, the next leap is ordered and hierarchical data — trees, heaps and graphs.",
-  "ar": "بإتقان المفاتيح، القفزة التالية هي البيانات المرتّبة والهرمية — الأشجار والأكوام والرسوم البيانية."
+  "ar": "بإتقان المفاتيح، القفزة التالية هي البيانات المرتّبة والهرمية — الأشجار والـ heaps والرسوم البيانية."
  },
  {
   "en": "Next: hierarchical data — binary trees.",
@@ -85,7 +85,7 @@
  },
  {
   "en": "1.What is the average-case cost of a map lookup, and why only average?",
-  "ar": " 1.\n<span>ما كلفة بحث الخريطة في الحالة المتوسّطة، ولماذا متوسّطًا فقط؟</span> "
+  "ar": " 1.\n<span>ما كلفة بحث الـ map في الحالة المتوسّطة، ولماذا متوسّطًا فقط؟</span> "
  },
  {
   "en": "O(1) average; worst case O(n) if many keys hash to the same bucket",
@@ -121,11 +121,11 @@
  },
  {
   "en": "Whether the map is sorted",
-  "ar": " <span>أالخريطة مفروزة</span> "
+  "ar": " <span>أالـ map مفروزة</span> "
  },
  {
   "en": "The capacity of the map",
-  "ar": " <span>سعة الخريطة</span> "
+  "ar": " <span>سعة الـ map</span> "
  },
  {
   "en": "A missing key yields the value type's zero value, so `m[\"x\"]` returning 0 is ambiguous. `ok` is a bool that's true only if the key exists.",
@@ -133,7 +133,7 @@
  },
  {
   "en": "3.What happens if you write to a nil map?",
-  "ar": " 3.\n<span>ماذا يحدث إن كتبت إلى خريطة nil؟</span> "
+  "ar": " 3.\n<span>ماذا يحدث إن كتبت إلى map nil؟</span> "
  },
  {
   "en": "It panics — you must initialize with make or a literal first",
@@ -141,7 +141,7 @@
  },
  {
   "en": "It silently creates the map",
-  "ar": " <span>تُنشئ الخريطة بصمت</span> "
+  "ar": " <span>تُنشئ الـ map بصمت</span> "
  },
  {
   "en": "It returns an error",
@@ -153,7 +153,7 @@
  },
  {
   "en": "Reading a nil map is fine (you get zero values), but writing panics. Initialize with make(map[K]V) or a map literal before inserting.",
-  "ar": "<span>قراءة خريطة nil جيّدة (تحصل على قيم صفرية)، لكن الكتابة تُحدِث panic. هيّئ بـ make(map[K]V) أو literal خريطة قبل الإدراج.</span>"
+  "ar": "<span>قراءة map nil جيّدة (تحصل على قيم صفرية)، لكن الكتابة تُحدِث panic. هيّئ بـ make(map[K]V) أو literal map قبل الإدراج.</span>"
  },
  {
   "en": "4.What is the load factor, and what does Go do when it gets high?",
@@ -169,11 +169,11 @@
  },
  {
   "en": "The byte size of a key; it caps map size",
-  "ar": " <span>حجم المفتاح بالبايت؛ ويحدّ حجم الخريطة</span> "
+  "ar": " <span>حجم المفتاح بالبايت؛ ويحدّ حجم الـ map</span> "
  },
  {
   "en": "A compile-time constant you must set",
-  "ar": " <span>ثابت وقت تصريف يجب أن تضبطه</span> "
+  "ar": " <span>ثابت وقت الـ compile يجب أن تضبطه</span> "
  },
  {
   "en": "Load factor ≈ entries ÷ slots. As it grows, collisions multiply — longer chains or longer probe sequences — and lookups drift toward O(n). Go's runtime watches it and, past a threshold, doubles the affected table and rehashes it — since Go 1.24 a large map is split into several tables that grow independently, so no single insert pays for rehashing the whole map.",
@@ -181,15 +181,15 @@
  },
  {
   "en": "5.Which of these can be a Go map key?",
-  "ar": " 5.\n<span>أيّ من هذه يصلح مفتاح خريطة في Go؟</span> "
+  "ar": " 5.\n<span>أيّ من هذه يصلح مفتاح map في Go؟</span> "
  },
  {
   "en": "Any comparable type — strings, numbers, bools, pointers, and structs/arrays of comparable types — but NOT slices, maps, or functions",
-  "ar": " <span>أي نوع قابل للمقارنة — السلاسل والأرقام والقيم المنطقية والمؤشرات و structs/مصفوفات الأنواع القابلة للمقارنة — وليس الشرائح أو الخرائط أو الدوال</span> "
+  "ar": " <span>أي نوع قابل للمقارنة — السلاسل والأرقام والقيم المنطقية والـ pointers و structs/arrays الأنواع القابلة للمقارنة — وليس الـ slices أو الـ maps أو الدوال</span> "
  },
  {
   "en": "Anything, including slices",
-  "ar": " <span>أي شيء، بما فيه الشرائح</span> "
+  "ar": " <span>أي شيء، بما فيه الـ slices</span> "
  },
  {
   "en": "Only strings and ints",
@@ -197,10 +197,10 @@
  },
  {
   "en": "Only pointers",
-  "ar": " <span>المؤشرات فقط</span> "
+  "ar": " <span>الـ pointers فقط</span> "
  },
  {
   "en": "Map keys must support ==. That includes structs and arrays whose fields are all comparable, but excludes slices, maps, and funcs (which aren't comparable) — using one as a key is a compile error. A common workaround is a string or array key derived from the data.",
-  "ar": "<span>يجب أن تدعم مفاتيح الخريطة ==. وهذا يشمل الـ structs والمصفوفات التي كل حقولها قابلة للمقارنة، لكنه يستثني الشرائح والخرائط والدوال (غير القابلة للمقارنة) — واستعمال واحدة كمفتاح خطأ تصريف. والحلّ الشائع مفتاح سلسلة أو مصفوفة مُشتقّ من البيانات.</span>"
+  "ar": "<span>يجب أن تدعم مفاتيح الـ map ==. وهذا يشمل الـ structs والـ arrays التي كل حقولها قابلة للمقارنة، لكنه يستثني الـ slices والـ maps والدوال (غير القابلة للمقارنة) — واستعمال واحدة كمفتاح compile error. والحلّ الشائع مفتاح سلسلة أو array مُشتقّ من البيانات.</span>"
  }
 ]
