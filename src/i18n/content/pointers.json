@@ -37,7 +37,7 @@
  },
  {
   "en": "A pointer’s zero value is nil — it points at nothing. Dereferencing a nil pointer (*p, or p.Field on a nil struct pointer) panics at runtime with invalid memory address or nil pointer dereference. This is a safe, deterministic crash, not the undefined behavior of C; still, you must guard against it.",
-  "ar": "القيمة الصفرية للـ pointer هي <strong><code>nil</code></strong> — يشير إلى لا شيء. وإلغاء الإشارة (dereference) لـ nil pointer (<code>*p</code>، أو <code>p.Field</code> على pointer إلى struct من نوع nil) <strong>يصيب بـ panic</strong> وقت التشغيل برسالة <code>invalid memory address or nil pointer dereference</code>. وهذا انهيار آمن وحتمي، لا السلوك غير المعرَّف الموجود في C؛ ومع ذلك، عليك الاحتراس منه."
+  "ar": "القيمة الصفرية للـ pointer هي <strong><code>nil</code></strong> — يشير إلى لا شيء. والـ dereference لـ nil pointer (<code>*p</code>، أو <code>p.Field</code> على pointer إلى struct من نوع nil) <strong>يصيب بـ panic</strong> في الـ runtime برسالة <code>invalid memory address or nil pointer dereference</code>. وهذا انهيار آمن وحتمي، لا السلوك غير المعرَّف الموجود في C؛ ومع ذلك، عليك الاحتراس منه."
  },
  {
   "en": "The idiom is to comma-guard the lookup that might return a nil pointer and only dereference inside the success branch — never touch a pointer you haven’t confirmed is non-nil. A nil pointer is often a meaningful state (“not found,” “not set yet”), distinct from a zero-valued T.",
@@ -53,7 +53,7 @@
  },
  {
   "en": "The escape hatch is the unsafe package (unsafe.Pointer plus uintptr), which does permit address math. It exists for low-level interop and serialization, is explicitly outside Go’s compatibility and safety guarantees, and you should treat reaching for it as a red flag in application code.",
-  "ar": "منفذ الهروب هو حزمة <code>unsafe</code> (<code>unsafe.Pointer</code> مع <code>uintptr</code>)، التي <em>تسمح</em> فعلًا بحساب العناوين. وهي موجودة للتشغيل البيني منخفض المستوى وللتسلسل (serialization)، وهي صراحةً خارج ضمانات التوافق والأمان في Go، وينبغي أن تعتبر اللجوء إليها علامة حمراء في كود التطبيقات."
+  "ar": "منفذ الهروب هو الـ package <code>unsafe</code> (<code>unsafe.Pointer</code> مع <code>uintptr</code>)، الذي <em>يسمح</em> فعلًا بحساب العناوين. وهي موجودة للتشغيل البيني منخفض المستوى وللتسلسل (serialization)، وهي صراحةً خارج ضمانات التوافق والأمان في Go، وينبغي أن تعتبر اللجوء إليها علامة حمراء في كود التطبيقات."
  },
  {
   "en": "Allocating: new(T) vs &T, and pointers to fields",
@@ -105,11 +105,11 @@
  },
  {
   "en": "It’s tempting to think “taking &x forces a heap allocation.” In Go it doesn’t. The compiler runs escape analysis: it tracks whether a variable’s address escapes the function — is it returned, stored in a global, or captured by a closure that outlives the call? If yes, the variable is allocated on the heap so it stays valid; if the pointer never leaves, the variable stays on the stack and is freed for free when the function returns, even though you took its address.",
-  "ar": "من المغري الظنّ أن «أخذ <code>&amp;x</code> يفرض تخصيصًا على الـ heap». لكنه في Go لا يفعل. فالمترجم يجري <strong>escape analysis</strong>: يتتبّع ما إذا كان عنوان متغيّر <em>يهرب (escapes)</em> من الـ function — هل يُرجَع، أو يُخزَّن في متغيّر عامّ، أو تلتقطه closure تعمّر أطول من الاستدعاء؟ إن كان كذلك، يُخصَّص المتغيّر على الـ <strong>heap</strong> كي يبقى صالحًا؛ وإن لم يغادر الـ pointer أبدًا، يبقى المتغيّر على الـ <strong>stack</strong> ويُحرَّر مجانًا حين تعود الـ function، رغم أنك أخذت عنوانه."
+  "ar": "من المغري الظنّ أن «أخذ <code>&amp;x</code> يفرض تخصيصًا على الـ heap». لكنه في Go لا يفعل. فالـ compiler يجري <strong>escape analysis</strong>: يتتبّع ما إذا كان عنوان متغيّر <em>يهرب (escapes)</em> من الـ function — هل يُرجَع، أو يُخزَّن في متغيّر عامّ، أو تلتقطه closure تعمّر أطول من الاستدعاء؟ إن كان كذلك، يُخصَّص المتغيّر على الـ <strong>heap</strong> كي يبقى صالحًا؛ وإن لم يغادر الـ pointer أبدًا، يبقى المتغيّر على الـ <strong>stack</strong> ويُحرَّر مجانًا حين تعود الـ function، رغم أنك أخذت عنوانه."
  },
  {
   "en": "You don’t control this with keywords, and you usually shouldn’t try to. Write the clear code; the compiler picks the placement. (You can inspect its decisions with go build -gcflags=-m if you’re profiling.) The practical takeaways: a small local you & and pass downward often stays on the stack; returning &local is fine and safe — Go promotes it to the heap rather than handing back a dangling pointer, unlike C.",
-  "ar": "أنت لا تتحكّم في هذا بكلمات مفتاحية، وغالبًا لا ينبغي أن تحاول. اكتب الكود الواضح؛ والمترجم يختار التموضع. (يمكنك فحص قراراته بـ <code>go build -gcflags=-m</code> إن كنت تجري تنميطًا.) الخلاصات العملية: متغيّر محلي صغير تأخذ <code>&amp;</code> له وتمرّره لأسفل يبقى غالبًا على الـ stack؛ وإرجاع <code>&amp;local</code> سليم وآمن — إذ ترقّيه Go إلى الـ heap بدلًا من إعادة pointer مدلّى (dangling)، بخلاف C."
+  "ar": "أنت لا تتحكّم في هذا بكلمات مفتاحية، وغالبًا لا ينبغي أن تحاول. اكتب الكود الواضح؛ والـ compiler يختار التموضع. (يمكنك فحص قراراته بـ <code>go build -gcflags=-m</code> إن كنت تجري تنميطًا.) الخلاصات العملية: متغيّر محلي صغير تأخذ <code>&amp;</code> له وتمرّره لأسفل يبقى غالبًا على الـ stack؛ وإرجاع <code>&amp;local</code> سليم وآمن — إذ ترقّيه Go إلى الـ heap بدلًا من إعادة pointer مدلّى (dangling)، بخلاف C."
  },
  {
   "en": "When to use a pointer vs a value",
@@ -161,7 +161,7 @@
  },
  {
   "en": "No pointer arithmetic. p++ doesn’t compile; if you think you need it, you almost certainly want a slice index instead.",
-  "ar": "<strong>لا حساب على pointer.</strong> فـ <code>p++</code> لا يُترجَم؛ وإن ظننت أنك تحتاجه، فأنت على الأرجح تريد فهرس slice بدلًا منه."
+  "ar": "<strong>لا حساب على pointer.</strong> فـ <code>p++</code> يفشل فيه الـ compile؛ وإن ظننت أنك تحتاجه، فأنت على الأرجح تريد فهرس slice بدلًا منه."
  },
  {
   "en": "A pointer in a range loop is fine on Go 1.22+, where the loop variable is per-iteration; on older Go, &v of the range variable aliased one shared slot.",
@@ -249,7 +249,7 @@
  },
  {
   "en": "An unassigned pointer is nil. Reading or writing through it (*p) panics at runtime. Always ensure a pointer is non-nil before dereferencing.",
-  "ar": "<span>الـ pointer غير المُسنَد nil. والقراءة أو الكتابة عبره (*p) تصيب بـ panic وقت التشغيل. تأكّد دائمًا من أن الـ pointer غير nil قبل dereferencing.</span>"
+  "ar": "<span>الـ pointer غير المُسنَد nil. والقراءة أو الكتابة عبره (*p) تصيب بـ panic في الـ runtime. تأكّد دائمًا من أن الـ pointer غير nil قبل dereferencing.</span>"
  },
  {
   "en": "3.Can you do pointer arithmetic like p++ in Go?",
@@ -257,7 +257,7 @@
  },
  {
   "en": "No — Go deliberately omits pointer arithmetic for memory safety (it lives in the unsafe package)",
-  "ar": " <span>لا — يحذف Go عمدًا الحساب على pointer من أجل أمان الذاكرة (وهو موجود في حزمة unsafe)</span> "
+  "ar": " <span>لا — يحذف Go عمدًا الحساب على pointer من أجل أمان الذاكرة (وهو موجود في الـ package unsafe)</span> "
  },
  {
   "en": "Yes, just like C",
@@ -273,7 +273,7 @@
  },
  {
   "en": "Go has pointers but no pointer arithmetic in normal code — you can't walk a pointer past its value. This keeps memory safe; the escape hatch is the rarely-needed unsafe package.",
-  "ar": "<span>لـ Go pointers لكن لا حساب على pointer في الكود العادي — لا يمكنك التنقّل بـ pointer متجاوزًا قيمته. وهذا يبقي الذاكرة آمنة؛ ومنفذ الهروب هو حزمة unsafe النادرة الحاجة.</span>"
+  "ar": "<span>لـ Go pointers لكن لا حساب على pointer في الكود العادي — لا يمكنك التنقّل بـ pointer متجاوزًا قيمته. وهذا يبقي الذاكرة آمنة؛ ومنفذ الهروب هو الـ package unsafe النادر الحاجة.</span>"
  },
  {
   "en": "4.What is the difference between new(T) and &T{}?",
@@ -321,6 +321,6 @@
  },
  {
   "en": "The compiler runs escape analysis: a variable whose address escapes the function (e.g. is returned or stored globally) is heap-allocated; otherwise it stays on the stack even though you took its address. You don't control this manually.",
-  "ar": "<span>يجري المترجم escape analysis: متغيّر يهرب عنوانه من الـ function (مثلًا يُرجَع أو يُخزَّن عامًّا) يُخصَّص على الـ heap؛ وإلا يبقى على الـ stack رغم أنك أخذت عنوانه. أنت لا تتحكّم في هذا يدويًا.</span>"
+  "ar": "<span>يجري الـ compiler escape analysis: متغيّر يهرب عنوانه من الـ function (مثلًا يُرجَع أو يُخزَّن عامًّا) يُخصَّص على الـ heap؛ وإلا يبقى على الـ stack رغم أنك أخذت عنوانه. أنت لا تتحكّم في هذا يدويًا.</span>"
  }
 ]
