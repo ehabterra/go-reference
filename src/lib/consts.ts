@@ -316,3 +316,14 @@ export const ARCHITECTURE_CATEGORIES: CategoryMeta[] = [
 ];
 
 export const REPO_URL = 'https://github.com/ehabterra/go-reference';
+
+// Category keys are unique across tracks, so one flat lookup gives any page's category title.
+const ALL_CATEGORIES: CategoryMeta[] = [
+  ...CATEGORIES, ...CONCURRENCY_CATEGORIES, ...DSA_CATEGORIES, ...FUNDAMENTALS_CATEGORIES,
+  ...STDLIB_CATEGORIES, ...WEB_CATEGORIES, ...INTERNALS_CATEGORIES, ...SYSTEMS_CATEGORIES,
+  ...SECURITY_CATEGORIES, ...CLOUD_CATEGORIES, ...ARCHITECTURE_CATEGORIES,
+];
+export function categoryTitle(key: string): string {
+  return ALL_CATEGORIES.find((c) => c.key === key)?.title
+    ?? key.charAt(0).toUpperCase() + key.slice(1).replace(/-/g, ' ');
+}

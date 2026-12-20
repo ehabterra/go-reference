@@ -68,7 +68,20 @@ const searchIndex = [
             d.dir = 'rtl';
           }
           // before first paint, so light-theme users never flash dark
-          if (localStorage.getItem('dp-theme') === 'light') d.dataset.theme = 'light';
+          // (an explicit choice wins; otherwise follow the OS light/dark setting)
+          let th = localStorage.getItem('dp-theme');
+          // Older builds saved only "light" and recorded dark by removing the key, so a
+          // returning reader with no key chose dark or always saw it: keep them on dark.
+          // Decided once, on the first view under this build (marker dp-theme-v2), before
+          // this visit's own scripts write any of those keys.
+          if (localStorage.getItem('dp-theme-v2') === null) {
+            if (th === null && ['dp-progress', 'dp-chal', 'dp-review', 'dp-streak', 'dp-lvl-seen', 'dp-email', 'dp-notice-dismissed', 'dp-lang'].some((k) => localStorage.getItem(k) !== null)) {
+              th = 'dark';
+              localStorage.setItem('dp-theme', th);
+            }
+            localStorage.setItem('dp-theme-v2', '1');
+          }
+          if (th === 'light' || (th !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches)) d.dataset.theme = 'light';
           // hide the contribution notice pre-paint if the reader dismissed it
           if (localStorage.getItem('dp-notice-dismissed') === '1') d.dataset.notice = 'off';
         } catch (e) {}

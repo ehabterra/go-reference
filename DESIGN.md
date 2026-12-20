@@ -7,14 +7,14 @@ colors:
   on-cloth: "#eef4ef"
   flag-orange: "#ff6b1f"
   flag-ink: "#1a0b02"
-  night-ground: "#0d1611"
-  night-surface: "#15231b"
-  night-ink: "#e9f0ea"
-  night-muted: "#a6b8ac"
-  plate-ground: "#f3f5f0"
-  plate-surface: "#fbfcf9"
-  plate-ink: "#0f1a14"
-  plate-muted: "#4b6355"
+  night-ground: "#121c17"
+  night-surface: "#182620"
+  night-ink: "#d8e2da"
+  night-muted: "#9fb0a4"
+  plate-ground: "#eef1eb"
+  plate-surface: "#f8faf6"
+  plate-ink: "#1c2a23"
+  plate-muted: "#4a5f52"
   tab-fundamentals: "#2f6fd6"
   tab-stdlib: "#0e9f8a"
   tab-dsa: "#6b4fd6"
@@ -28,6 +28,12 @@ colors:
   tab-internals: "#4b6075"
   ok-night: "#7fd99b"
   bad-night: "#ff8f7a"
+  heart-night: "#ff8fa3"
+  heart-day: "#c0264a"
+  warn-night: "#f2c14e"
+  warn-day: "#855600"
+  good-night: "#5fd39a"
+  good-day: "#15784a"
 typography:
   display:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
@@ -114,10 +120,11 @@ A cloth-green cover and one flag orange for rewards over a quiet green-tinted gr
 - **Track tabs**: Fundamentals #2f6fd6, Stdlib #0e9f8a, DSA #6b4fd6, Concurrency #00a5c8, Patterns #c8407a, Web #5a9e2c, Systems #7d8f1c, Security #d8382c, Cloud #e2a614, Architecture #9a4fb5, Internals #4b6075. Each has a paired on-colour (`--t-on`), white or near-black, chosen for AA.
 
 ### Neutral
-- **Night Ground** (#0d1611) / **Night Surface** (#15231b) / **Night Ink** (#e9f0ea): the default dark theme.
-- **Plate Ground** (#f3f5f0) / **Plate Surface** (#fbfcf9) / **Plate Ink** (#0f1a14): the light theme. It is a cool, green-tinted white, never cream.
+- **Night Ground** (#121c17) / **Night Surface** (#182620) / **Night Ink** (#d8e2da): the dark theme. Ink sits at ~13:1, not pure white on near-black, to avoid halation in long reading.
+- **Plate Ground** (#eef1eb) / **Plate Surface** (#f8faf6) / **Plate Ink** (#1c2a23): the light theme. It is a cool, green-tinted, low-glare white, never cream, with ink at ~12.7:1.
 
 ### Named Rules
+**The Comfort Rule.** Body ink stays between 12:1 and 14:1 against its ground in both themes (AAA, without glare), and the theme follows the reader's OS setting until they choose one.
 **The One Seed Rule.** A page inside a track takes that track's colour through `--t` (set by `<html data-track>`). Never hard-code a track colour in a component.
 **The Flag Rule.** Flag Orange means "you earn this" (XP, clear value, level, primary action) and nothing else.
 
@@ -174,4 +181,5 @@ Corners are 8px (code, small controls), 12px (cards, plates, callouts) and 16px 
 - **Don't** use hard offset shadows, glows or gradient text.
 - **Don't** use emoji as interface icons. (Article content still contains emoji in callout titles. That is authored content, not part of the system.)
 - **Don't** uppercase entry titles. Go identifiers like `sync.Mutex` must keep their case.
-- **Don't** use a cream or parchment ground. Light mode is cool plate paper (#f3f5f0).
+- **Don't** use a cream or parchment ground. Light mode is cool plate paper (#eef1eb).
+- **Don't** hard-code a state colour for one theme; use `--fg-heart`, `--fg-warn`, `--fg-good`, which carry a day and a night value.

@@ -9,6 +9,31 @@ import cloudflare from '@astrojs/cloudflare';
 // its text, so deep links like `/stdlib/time#zones` resolve on first paint —
 // before any client JS runs. The slug rule MUST match `slugify()` in
 // src/scripts/progress.js so the runtime TOC fallback stays consistent.
+// MDX reads a multi-line JSX expression as markdown, so it strips the first tab
+// (or up to four spaces) from every line of a `code={String.raw`…`}` prop as if
+// it were block indentation: Go playgrounds rendered one level flatter than
+// written. Before MDX parses the file, rewrite each line's leading whitespace
+// inside those templates as `${"\t"}`: nothing is left for MDX to strip, and the
+// value is byte-for-byte what was authored. A Go backtick is spliced in as
+// String.raw`…` + "`" + `…`, so the whole chain of template pieces is walked.
+const QUOTED = String.raw`"(?:[^"\\\n]|\\.)*"`;
+const KEEP_INDENT_RE = new RegExp(String.raw`=\{String\.raw` + '`[^`]*`' + String.raw`(?:\s*\+\s*` + QUOTED + String.raw`\s*\+\s*` + '`[^`]*`)*', 'g');
+const PIECE_RE = new RegExp(QUOTED + '|`([^`]*)`', 'g');
+const keepIndent = (piece) => piece.replace(/\n([\t ]+)/g, (_l, ws) => '\n${' + JSON.stringify(ws) + '}');
+function mdxKeepCodeIndent() {
+  return {
+    name: 'mdx-keep-code-indent',
+    enforce: /** @type {const} */ ('pre'),
+    transform(code, id) {
+      if (!id.split('?')[0].endsWith('.mdx')) return null;
+      const out = code.replace(KEEP_INDENT_RE, (chain) =>
+        // quoted splices ("`") are matched first and kept, so backticks pair up
+        chain.replace(PIECE_RE, (tok, body) => body === undefined ? tok : '`' + keepIndent(body) + '`'));
+      return out === code ? null : { code: out, map: null };
+    },
+  };
+}
+
 function rehypeHeadingIds() {
   const slugify = (s) =>
     s.toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '');
@@ -77,6 +102,7 @@ export default defineConfig({
     },
   },
   vite: {
+    plugins: [mdxKeepCodeIndent()],
     resolve: {
       // @astrojs/react imports the bare `react-dom/server`, which resolves to
       // the `server.browser` build under workerd — that build references

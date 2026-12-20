@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { userEmail, visitorHash } from '../../lib/visitor';
+import { t } from '../../lib/i18n-client';
 
 interface Props {
   page: string;
@@ -14,6 +15,17 @@ export default function LikeButton({ page }: Props) {
   const [liked, setLiked] = useState(false);
   const [pop, setPop] = useState(false);
   const [busy, setBusy] = useState(false);
+  // English on the first render (it must match the server HTML), then follow
+  // the page language, which ui.js announces with dp:lang on load and on toggle.
+  const [, setLang] = useState('en');
+  const [langReady, setLangReady] = useState(false);
+  useEffect(() => {
+    const on = () => { setLangReady(true); setLang(document.documentElement.dataset.lang || 'en'); };
+    on();
+    window.addEventListener('dp:lang', on);
+    return () => window.removeEventListener('dp:lang', on);
+  }, []);
+  const tr = (key: string, en: string) => (langReady ? t(key, en) : en);
   // set when the visitor clicks Like before having an email: once the dialog
   // reports one (dp:email), the like they asked for goes through.
   const pendingLike = useRef(false);
@@ -95,7 +107,7 @@ export default function LikeButton({ page }: Props) {
       <span className="dp-like__heart" aria-hidden="true">
         {liked ? '♥' : '♡'}
       </span>
-      <span>{liked ? 'Liked' : 'Like'}</span>
+      <span>{liked ? tr('ui.liked', 'Liked') : tr('ui.like', 'Like')}</span>
       {count !== null && <span className="dp-like__count">{count}</span>}
     </button>
   );

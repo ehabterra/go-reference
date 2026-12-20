@@ -138,7 +138,7 @@ export default function Challenge({ id, title = 'bug.go', brief, code, expected,
           {src}
         </pre>
       )}
-      {showHint && hint && <div className="dp-chal__hint">💡 {hint}</div>}
+      {showHint && hint && <div className="dp-chal__hint">{hint}</div>}
       {status === 'pass' && <div className="dp-chal__pass">✓ Fixed — output matches. Nice debugging!</div>}
       {out && status !== 'pass' && (
         <div className={`dp-pg__out ${status === 'err' ? 'dp-pg__out--err' : ''}`}>{out}</div>

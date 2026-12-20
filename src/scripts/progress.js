@@ -93,10 +93,11 @@ function initLearnButton() {
     const on = isLearned(slug);
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (label) label.textContent = on ? 'Learned ✓' : 'Mark as learned';
+    if (label) label.textContent = on ? t('ui.learned', 'Learned ✓') : t('ui.markLearned', 'Mark as learned');
   };
   btn.addEventListener('click', () => { setLearned(slug, !isLearned(slug)); render(); });
   window.addEventListener('dp:progress', render); // re-render after a server merge
+  window.addEventListener('dp:lang', render);
   render();
 }
 
@@ -205,7 +206,7 @@ function showNudge() {
   el.setAttribute('role', 'status');
   const text = document.createElement('p');
   text.className = 'dp-nudge__text';
-  text.textContent = '💡 ' + t(
+  text.textContent = t(
     'nudge.text',
     'Nice progress! Add your email to keep it on any device — it never leaves this browser, nothing is saved but an anonymous fingerprint.'
   );
@@ -348,7 +349,8 @@ function initMilestoneChips() {
   });
 }
 
-/* "🔥 N" chip beside the overall progress title on the hub. */
+/* "streak N" chip beside the overall progress title on the hub. */
+const FLAME_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.4-2.3-5.4-3.6-7.6-.6 1.8-1.6 2.9-2.9 3.4.3-2.9-.8-5.8-3-7.6.2 3.6-3.5 6-3.5 10.2C5.5 18.2 8.1 21 12 21Z"/></svg>';
 function initStreakChip() {
   if (location.pathname !== '/') return;
   const top = document.querySelector('.dp-overall__top');
@@ -358,7 +360,7 @@ function initStreakChip() {
   const render = () => {
     const { c, b } = currentStreak();
     chip.hidden = c < 2; // only show once it's a real streak
-    chip.textContent = `🔥 ${c}`;
+    chip.innerHTML = `${FLAME_SVG}<span>${c}</span>`;
     chip.title = `${c} ${t('streak.days', 'day learning streak')} · ${t('streak.best', 'best')} ${b}`;
   };
   window.addEventListener('dp:streak', render);
@@ -387,8 +389,8 @@ function initTheme() {
     if (light) root.dataset.theme = 'light';
     else delete root.dataset.theme;
     try {
-      if (light) localStorage.setItem('dp-theme', 'light');
-      else localStorage.removeItem('dp-theme');
+      // store both choices: with no choice saved the page follows the OS setting
+      localStorage.setItem('dp-theme', light ? 'light' : 'dark');
     } catch {}
     render();
     applyGiscusTheme(light);
@@ -649,6 +651,10 @@ function initToc() {
     tocList.appendChild(li);
     items.push({ link: a, el: h });
   });
+  // headings swap language in place; keep the contents list in step with them
+  window.addEventListener('dp:lang', () => items.forEach((it) => {
+    it.link.textContent = (it.el.innerText || it.el.textContent || '').trim();
+  }));
   const spy = () => {
     const top = window.scrollY + 110;
     let current = items[0];
