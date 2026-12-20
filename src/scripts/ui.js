@@ -68,7 +68,7 @@ function initMenu() {
   document.addEventListener('click', (e) => {
     if (links.classList.contains('is-open') && !links.contains(e.target) && !btn.contains(e.target)) set(false);
   });
-  matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) set(false); });
+  matchMedia('(min-width: 1041px)').addEventListener('change', (e) => { if (e.matches) set(false); });
 }
 
 /* ---------- code copy buttons ---------- */

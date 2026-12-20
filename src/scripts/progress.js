@@ -154,6 +154,12 @@ function initAccount() {
       label.setAttribute('data-i18n', 'nav.sync');
       label.textContent = t('nav.sync', 'Sync');
     }
+    // the bar shows only the icon: name the state in words too, not by colour alone
+    const name = email
+      ? `${t('account.syncingAs', 'Currently syncing as')} ${maskEmail(email)}`
+      : t('account.title', 'Sync across devices');
+    trigger.setAttribute('aria-label', name);
+    trigger.title = name;
     status.hidden = !email;
     if (email) statusEmail.textContent = email;
     removeBtn.hidden = !email;

@@ -161,7 +161,7 @@ Flat and tonal. Surfaces separate by a step of ground tone and a 1.5px border.
 Corners are 8px (code, small controls), 12px (cards, plates, callouts) and 16px (cover, life list, quiz), plus pills for chips. Thumb tabs are rounded on the inner edge only. Borders are 1.5px, or 2px where the track colour frames something (field marks, quiz).
 
 ## Components
-- **Masthead:** a 60px translucent ink bar with a 2px track-colour rule; sentence-case brand on one line with the naturalist gopher; one family of 36px controls (10px radius). Below 900px the bar keeps brand, level, search and menu; links, the track grid (tab order, colour dot each) and theme/sync/language move into a sheet on the page surface.
+- **Masthead:** a 60px translucent ink bar with a 2px track-colour rule; sentence-case brand on one line with the naturalist gopher; one family of 36px controls (10px radius). Below 1040px the bar keeps brand, level, search and menu; links, the track grid (tab order, colour dot each) and theme/sync/language move into a sheet on the page surface.
 - **Thumb index (signature):** eleven tabs. The current track is pulled out to 150px with its name; the others open on hover or focus.
 - **Field marks (signature):** a 2px track-colour box listing runnable plates, bugs (+25 XP each) and the checkpoint, ending in a track-filled "+N XP to clear" cell that takes a tick when the entry is learned.
 - **Plates:** diagrams, playgrounds and challenges get an auto-numbered "Plate N" tag. Challenges carry "Fix the bug · +25 XP" in the bad colour, and turn the ok colour when solved.
