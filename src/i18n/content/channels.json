@@ -13,7 +13,7 @@
  },
  {
   "en": "A channel is a typed conduit that you both communicate and synchronize through. One goroutine sends a value, another receives it, and the language guarantees the handoff is safe — no locks, no shared variable to guard. This is the heart of Go’s motto: don’t communicate by sharing memory; share memory by communicating. Instead of putting a mutex around a piece of state and letting many goroutines poke at it, you give the state to one goroutine and let others ask for it over a channel. Ownership moves with the value, and a value that only one goroutine can touch needs no lock.",
-  "ar": "الـ channel <strong>قناة مُنمَّطة</strong> <em>تتواصل</em> و<em>تتزامن</em> عبرها معاً. تُرسل goroutine قيمة، وتستقبلها أخرى، وتضمن اللغة أن التسليم آمن — بلا أقفال، بلا متغير مشترك تحرسه. هذا قلب شعار Go: <strong>لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.</strong> فبدل وضع mutex حول قطعة حالة وترك goroutines كثيرة تنكزها، تُعطي الحالة لـ goroutine <em>واحدة</em> وتترك الأخريات تطلبها عبر channel. تنتقل الملكية مع القيمة، وقيمة لا تلمسها إلا goroutine واحدة لا تحتاج قفلاً."
+  "ar": "الـ channel <strong>مجرى مُنمَّط</strong> <em>تتواصل</em> و<em>تتزامن</em> عبره معاً. تُرسل goroutine قيمة، وتستقبلها أخرى، وتضمن اللغة أن التسليم آمن — بلا locks، بلا متغير مشترك تحرسه. هذا قلب شعار Go: <strong>لا تتواصل بمشاركة الذاكرة؛ شارِك الذاكرة بالتواصل.</strong> فبدل وضع mutex حول قطعة حالة وترك goroutines كثيرة تنكزها، تُعطي الحالة لـ goroutine <em>واحدة</em> وتترك الأخريات تطلبها عبر channel. تنتقل الملكية مع القيمة، وقيمة لا تلمسها إلا goroutine واحدة لا تحتاج lock."
  },
  {
   "en": "There are three operations, and that is the entire surface:",
@@ -33,7 +33,7 @@
  },
  {
   "en": "The arrow in the type is channel direction. chan<- int is send-only and <-chan int is receive-only; a plain chan int is bidirectional and converts implicitly to either restricted form (but not back). Use direction in function signatures to document and enforce who may send versus receive — the compiler rejects a receive on a send-only channel. It is the same idea as a read-only versus read-write API, encoded in the type.",
-  "ar": "السهم في النوع هو <strong>اتجاه الـ channel</strong>. <code>chan&lt;- int</code> للإرسال فقط و<code>&lt;-chan int</code> للاستقبال فقط؛ و<code>chan int</code> العادي ثنائي الاتجاه ويتحوّل <em>ضمنياً</em> إلى أي شكل مقيَّد (لكن ليس عكساً). استخدم الاتجاه في توقيعات الدوال لتوثيق و<em>فرض</em> من يجوز له الإرسال مقابل الاستقبال — يرفض المترجِم استقبالاً على channel للإرسال فقط. إنها الفكرة نفسها كواجهة للقراءة-فقط مقابل القراءة-والكتابة، مُرمَّزة في النوع."
+  "ar": "السهم في النوع هو <strong>اتجاه الـ channel</strong>. <code>chan&lt;- int</code> للإرسال فقط و<code>&lt;-chan int</code> للاستقبال فقط؛ و<code>chan int</code> العادي ثنائي الاتجاه ويتحوّل <em>ضمنياً</em> إلى أي شكل مقيَّد (لكن ليس عكساً). استخدم الاتجاه في توقيعات الدوال لتوثيق و<em>فرض</em> من يجوز له الإرسال مقابل الاستقبال — يرفض الـ compiler استقبالاً على channel للإرسال فقط. إنها الفكرة نفسها كـ interface للقراءة-فقط مقابل القراءة-والكتابة، مُرمَّزة في النوع."
  },
  {
   "en": "Unbuffered: a synchronous handoff",
@@ -45,7 +45,7 @@
  },
  {
   "en": "If no goroutine is ever ready to receive, an unbuffered send blocks forever — and if it is the only goroutine left, the runtime detects that everyone is asleep and panics with fatal error: all goroutines are asleep - deadlock!. That deadlock detector is your friend: it turns a hung program into an immediate, explained crash.",
-  "ar": "إن لم تكن أي goroutine جاهزة للاستقبال أبداً، يحجب إرسال غير مخزّن إلى الأبد — وإن كانت آخر goroutine متبقية، يكتشف وقت التشغيل أن الجميع نائم ويُصاب بـ panic مع <code>fatal error: all goroutines are asleep - deadlock!</code>. كاشف الجمود ذاك صديقك: يحوّل برنامجاً معلّقاً إلى انهيار فوري مُفسَّر."
+  "ar": "إن لم تكن أي goroutine جاهزة للاستقبال أبداً، يحجب إرسال غير مخزّن إلى الأبد — وإن كانت آخر goroutine متبقية، يكتشف الـ runtime أن الجميع نائم ويُصاب بـ panic مع <code>fatal error: all goroutines are asleep - deadlock!</code>. الـ deadlock detector ذاك صديقك: يحوّل برنامجاً معلّقاً إلى انهيار فوري مُفسَّر."
  },
  {
   "en": "Buffered: decouple up to capacity",
@@ -53,7 +53,7 @@
  },
  {
   "en": "A buffered channel (make(chan int, 4)) holds up to its capacity without a waiting receiver. A send succeeds immediately while there is room and only blocks when the buffer is full; a receive succeeds while there is a value and only blocks when the buffer is empty. It behaves like a bounded FIFO queue with built-in blocking — a producer can run ahead of a consumer by up to cap(ch) items before back-pressure kicks in.",
-  "ar": "channel <strong>مخزّن</strong> (<code>make(chan int, 4)</code>) يحمل حتى سعته دون مستقبِل منتظِر. ينجح الإرسال فوراً ما دام هناك مكان ولا يحجب إلا حين يكون العازِل <strong>ممتلئاً</strong>؛ وينجح الاستقبال ما دامت هناك قيمة ولا يحجب إلا حين يكون العازِل <strong>فارغاً</strong>. يتصرّف كطابور FIFO مقيَّد بحجب مُدمَج — يستطيع منتِج أن يسبق مستهلِكاً بحتى <code>cap(ch)</code> عنصراً قبل أن يبدأ الضغط العكسي."
+  "ar": "channel <strong>مخزّن</strong> (<code>make(chan int, 4)</code>) يحمل حتى سعته دون مستقبِل منتظِر. ينجح الإرسال فوراً ما دام هناك مكان ولا يحجب إلا حين يكون العازِل <strong>ممتلئاً</strong>؛ وينجح الاستقبال ما دامت هناك قيمة ولا يحجب إلا حين يكون العازِل <strong>فارغاً</strong>. يتصرّف كـ queue FIFO مقيَّد بحجب مُدمَج — يستطيع منتِج أن يسبق مستهلِكاً بحتى <code>cap(ch)</code> عنصراً قبل أن يبدأ الضغط العكسي."
  },
  {
   "en": "len(ch) reports how many values are currently buffered; cap(ch) reports the capacity. Both are rarely needed in correct code — racing on len to decide whether to send is a classic mistake, because another goroutine can change it between the check and the send.",
@@ -121,7 +121,7 @@
  },
  {
   "en": "close and a closed channel are where teams get paged. Sending on a closed channel panics; closing an already-closed channel panics; closing a nil channel panics. None can be caught with a normal if — they are runtime panics. The discipline that prevents all three is ownership: exactly one goroutine creates, writes, and closes each channel, closes it exactly once, and hands it out as <-chan T. If multiple senders must coordinate a close, do not race to call close; instead close a separate done channel that the senders watch, or use a sync.WaitGroup so a single closer fires close only after all senders have finished. See the sync package for WaitGroup.",
-  "ar": "<code>close</code> وchannel مغلق هما حيث تُستدعى الفِرَق. الإرسال على channel <strong>مغلق</strong> يُصيب بـ panic؛ و<strong>إغلاق</strong> channel مغلق أصلاً يُصيب بـ panic؛ و<strong>إغلاق channel nil</strong> يُصيب بـ panic. لا يمكن التقاط أيٍّ منها بـ <code>if</code> عادي — إنها panics وقت تشغيل. والانضباط الذي يمنع الثلاثة هو <strong>الملكية</strong>: goroutine واحدة بالضبط تُنشئ وتكتب وتُغلق كل channel، تُغلقه مرة واحدة بالضبط، وتسلّمه كـ <code>&lt;-chan T</code>. وإن وجب على عدة مُرسِلين تنسيق إغلاق، فـ <em>لا</em> تتسابقوا على استدعاء <code>close</code>؛ بل أغلِقوا channel <code>done</code> منفصلاً يراقبه المُرسِلون، أو استخدموا <code>sync.WaitGroup</code> كي يُطلق مُغلِق واحد <code>close</code> فقط بعد انتهاء كل المُرسِلين. انظر <a href=\"/concurrency/sync-package/\">حزمة sync</a> لـ <code>WaitGroup</code>."
+  "ar": "<code>close</code> وchannel مغلق هما حيث تُستدعى الفِرَق. الإرسال على channel <strong>مغلق</strong> يُصيب بـ panic؛ و<strong>إغلاق</strong> channel مغلق أصلاً يُصيب بـ panic؛ و<strong>إغلاق channel nil</strong> يُصيب بـ panic. لا يمكن التقاط أيٍّ منها بـ <code>if</code> عادي — إنها runtime panics. والانضباط الذي يمنع الثلاثة هو <strong>الملكية</strong>: goroutine واحدة بالضبط تُنشئ وتكتب وتُغلق كل channel، تُغلقه مرة واحدة بالضبط، وتسلّمه كـ <code>&lt;-chan T</code>. وإن وجب على عدة مُرسِلين تنسيق إغلاق، فـ <em>لا</em> تتسابقوا على استدعاء <code>close</code>؛ بل أغلِقوا channel <code>done</code> منفصلاً يراقبه المُرسِلون، أو استخدموا <code>sync.WaitGroup</code> كي يُطلق مُغلِق واحد <code>close</code> فقط بعد انتهاء كل المُرسِلين. انظر <a href=\"/concurrency/sync-package/\">الـ package ‏sync</a> لـ <code>WaitGroup</code>."
  },
  {
   "en": "Channel ownership",
@@ -169,7 +169,7 @@
  },
  {
   "en": "Channels are not always the answer. For a plain shared counter or a one-line critical section, a sync.Mutex or sync/atomic is simpler and faster — passing a value through a channel just to guard it is over-engineering. The rule of thumb: use channels to transfer ownership of data and to orchestrate goroutines; use locks to guard state that stays put.",
-  "ar": "channels ليست دائماً الجواب. لعدّاد مشترك بسيط أو قسم حرج من سطر واحد، فـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code> أو <code>sync/atomic</code></a> أبسط وأسرع — تمرير قيمة عبر channel لمجرد حراستها هندسة مفرِطة. القاعدة العملية: استخدم channels لـ <strong>نقل ملكية البيانات</strong> ولـ <strong>تنسيق</strong> الـ goroutines؛ واستخدم الأقفال لحراسة <strong>حالة تبقى مكانها</strong>."
+  "ar": "channels ليست دائماً الجواب. لعدّاد مشترك بسيط أو قسم حرج من سطر واحد، فـ <a href=\"/concurrency/sync-package/\"><code>sync.Mutex</code> أو <code>sync/atomic</code></a> أبسط وأسرع — تمرير قيمة عبر channel لمجرد حراستها هندسة مفرِطة. القاعدة العملية: استخدم channels لـ <strong>نقل ملكية البيانات</strong> ولـ <strong>تنسيق</strong> الـ goroutines؛ واستخدم الـ locks لحراسة <strong>حالة تبقى مكانها</strong>."
  },
  {
   "en": "Internals, briefly",
@@ -177,7 +177,7 @@
  },
  {
   "en": "A channel is a heap-allocated hchan struct: a ring buffer (for buffered channels), a send-wait queue, a receive-wait queue, and a mutex that guards them. A send on a full channel parks the goroutine on the send queue and yields to the scheduler; a matching receive dequeues and directly copies the value from sender to receiver (a small optimization that skips the buffer on a rendezvous), then marks the sender runnable. So a channel operation is not free — it touches a lock and may reschedule — but it is far cheaper than an OS-level context switch, and the value is copied (channels move copies, so do not send a struct and then mutate the original expecting the receiver to see it).",
-  "ar": "الـ channel struct <code>hchan</code> مُخصَّص في الكومة: عازِل حلقي (للـ channels المخزّنة)، وطابور انتظار-إرسال، وطابور انتظار-استقبال، وmutex يحرسها. الإرسال على channel ممتلئ يُوقِف الـ goroutine على طابور الإرسال ويتنازل للمجدوِل؛ والاستقبال المطابق يُخرِج من الطابور و<em>يَنسخ مباشرةً</em> القيمة من المُرسِل إلى المستقبِل (تحسين صغير يتخطّى العازِل عند لقاء)، ثم يُعلِّم المُرسِل قابلاً للتشغيل. فعملية channel ليست مجانية — تلمس قفلاً وقد تُعيد الجدولة — لكنها أرخص بكثير من تبديل سياق على مستوى نظام التشغيل، والقيمة تُنسَخ (channels تحرّك <em>نسخاً</em>، فلا تُرسل struct ثم تُغيّر الأصل متوقّعاً أن يرى المستقبِل ذلك)."
+  "ar": "الـ channel struct <code>hchan</code> مُخصَّص في الـ heap: عازِل حلقي (للـ channels المخزّنة)، و queue انتظار-إرسال، و queue انتظار-استقبال، وmutex يحرسها. الإرسال على channel ممتلئ يُوقِف الـ goroutine على queue الإرسال ويتنازل للـ scheduler؛ والاستقبال المطابق يُخرِج من الـ queue و<em>يَنسخ مباشرةً</em> القيمة من المُرسِل إلى المستقبِل (تحسين صغير يتخطّى العازِل عند لقاء)، ثم يُعلِّم المُرسِل قابلاً للتشغيل. فعملية channel ليست مجانية — تلمس lock وقد تُعيد الـ scheduling — لكنها أرخص بكثير من تبديل سياق على مستوى نظام التشغيل، والقيمة تُنسَخ (channels تحرّك <em>نسخاً</em>، فلا تُرسل struct ثم تُغيّر الأصل متوقّعاً أن يرى المستقبِل ذلك)."
  },
  {
   "en": "Edge cases worth knowing",
@@ -185,7 +185,7 @@
  },
  {
   "en": "Sending a pointer or slice shares the backing data. Channels copy the element, but copying a pointer or slice header copies the reference — the sender and receiver then alias the same underlying array. Send by value, or stop touching it after sending.",
-  "ar": "<strong>إرسال مؤشر أو شريحة يشارك البيانات الكامنة.</strong> channels تنسخ <em>العنصر</em>، لكن نسخ مؤشر أو ترويسة شريحة ينسخ المرجع — فيتشارك المُرسِل والمستقبِل عندها المصفوفة الكامنة نفسها. أرسِل بالقيمة، أو توقف عن لمسه بعد الإرسال."
+  "ar": "<strong>إرسال pointer أو slice يشارك البيانات الكامنة.</strong> channels تنسخ <em>العنصر</em>، لكن نسخ pointer أو ترويسة slice ينسخ المرجع — فيتشارك المُرسِل والمستقبِل عندها الـ array الكامنة نفسها. أرسِل بالقيمة، أو توقف عن لمسه بعد الإرسال."
  },
  {
   "en": "A nil channel in a select is silently skipped, never chosen — the basis of the disable-a-case trick.",
@@ -209,7 +209,7 @@
  },
  {
   "en": "An unbuffered send blocks until someone receives — and in this program, nobody ever can. The deadlock detector kills it on the spot. Edit until Run & check matches.",
-  "ar": "الإرسال على channel بلا عازِل يحجب حتى يستقبل أحدهم — وفي هذا البرنامج لا يستطيع أحد ذلك أبدًا، فيقتله كاشف الـ deadlock في الحال. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
+  "ar": "الإرسال على channel بلا عازِل يحجب حتى يستقبل أحدهم — وفي هذا البرنامج لا يستطيع أحد ذلك أبدًا، فيقتله الـ deadlock detector في الحال. عدِّل الكود حتى يطابق <strong>Run &amp; check</strong>."
  },
  {
   "en": "Next: wait on many channels at once with select.",
@@ -265,7 +265,7 @@
  },
  {
   "en": "The garbage collector",
-  "ar": " <span>جامع المهملات</span> "
+  "ar": " <span>الـ garbage collector</span> "
  },
  {
   "en": "Only the goroutine that owns and writes the channel closes it. Sending on a closed channel panics and closing an already-closed channel panics — both are risks a receiver cannot rule out. Closing is a send-side signal that says 'no more values'.",

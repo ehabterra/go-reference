@@ -5,7 +5,7 @@
  },
  {
   "en": "A kitchen has a few stations (P), a pool of cooks (M), and a stream of orders (G). A cook works one station, pulling tickets from that station’s rail. If a cook’s rail empties, they grab tickets from a busier station (work-stealing). If a cook has to step into the walk-in freezer and wait (a blocking syscall), they hand the station to another cook so it never sits idle. And if one cook keeps hogging a station, the head chef (sysmon) taps them on the shoulder and rotates them out. Master this one picture and the rest of the runtime track falls into place.",
-  "ar": "للمطبخ بضع <strong>محطّات</strong> (P)، ومجمع <strong>طُهاة</strong> (M)، وتيار <strong>طلبات</strong> (G). يعمل الطاهي محطةً واحدة، ساحباً تذاكر من سكّة تلك المحطة. وإن خلت سكّة طاهٍ، أخذ تذاكر من محطة أكثر انشغالاً (سرقة العمل). وإن اضطر الطاهي للدخول إلى المُجمِّد والانتظار (استدعاء نظام حاجب)، سلّم المحطة لطاهٍ آخر كي لا تجلس عاطلة أبداً. وإن ظلّ طاهٍ يحتكر محطة، ربت رئيس الطُهاة (sysmon) على كتفه وناوبه. أتقِن هذه الصورة الواحدة ويستقرّ بقية مسار وقت التشغيل في مكانه."
+  "ar": "للمطبخ بضع <strong>محطّات</strong> (P)، ومجمع <strong>طُهاة</strong> (M)، وتيار <strong>طلبات</strong> (G). يعمل الطاهي محطةً واحدة، ساحباً تذاكر من سكّة تلك المحطة. وإن خلت سكّة طاهٍ، أخذ تذاكر من محطة أكثر انشغالاً (سرقة العمل). وإن اضطر الطاهي للدخول إلى المُجمِّد والانتظار (استدعاء نظام حاجب)، سلّم المحطة لطاهٍ آخر كي لا تجلس عاطلة أبداً. وإن ظلّ طاهٍ يحتكر محطة، ربت رئيس الطُهاة (sysmon) على كتفه وناوبه. أتقِن هذه الصورة الواحدة ويستقرّ بقية مسار الـ runtime في مكانه."
  },
  {
   "en": "The M:N model",
@@ -13,31 +13,31 @@
  },
  {
   "en": "Most languages map one concurrency unit to one OS thread, so 100,000 of them means 100,000 threads — gigabytes of stack and a thrashing kernel scheduler. Go instead multiplexes many goroutines onto few threads — an M:N scheduler — with three actors:",
-  "ar": "معظم اللغات تطابق وحدة تزامن واحدة بخيط نظام تشغيل واحد، فـ 100,000 منها تعني 100,000 خيطاً — غيغابايتات من المكدّس ومجدوِل نواة يتخبّط. أما Go فتُضاعِف <strong>كثيراً من الـ goroutines على قليل من الخيوط</strong> — مجدوِل <strong>M:N</strong> — بثلاثة لاعبين:"
+  "ar": "معظم اللغات تطابق وحدة تزامن واحدة بـ OS thread واحد، فـ 100,000 منها تعني 100,000 thread — غيغابايتات من الـ stack و scheduler نواة يتخبّط. أما Go فتُضاعِف <strong>كثيراً من الـ goroutines على قليل من الـ threads</strong> — scheduler <strong>M:N</strong> — بثلاثة لاعبين:"
  },
  {
   "en": "G — goroutine. Your concurrent function, its stack, and its scheduling state. Cheap: a g struct plus a ~2 KB growable stack. You can have millions.",
-  "ar": "<strong>G — goroutine.</strong> دالتك المتزامنة، ومكدّسها، وحالة جدولتها. رخيصة: struct <code>g</code> مع <a href=\"/concurrency/gc-and-stacks/\">مكدّس ~2 كيلوبايت قابل للنمو</a>. يمكن أن يكون لديك الملايين."
+  "ar": "<strong>G — goroutine.</strong> دالتك المتزامنة، والـ stack الخاص بها، وحالة الـ scheduling الخاصة بها. رخيصة: struct <code>g</code> مع <a href=\"/concurrency/gc-and-stacks/\">stack ~2 كيلوبايت قابل للنمو</a>. يمكن أن يكون لديك الملايين."
  },
  {
   "en": "M — machine. An OS thread, the only thing that actually executes instructions. Expensive: each is a real kernel thread.",
-  "ar": "<strong>M — machine.</strong> خيط نظام تشغيل، الشيء الوحيد الذي ينفّذ التعليمات فعلاً. مكلِّف: كلٌّ منه خيط نواة حقيقي."
+  "ar": "<strong>M — machine.</strong> OS thread، الشيء الوحيد الذي ينفّذ التعليمات فعلاً. مكلِّف: كلٌّ منه thread نواة حقيقي."
  },
  {
   "en": "P — processor. A scheduling context — the permission-to-run-Go-code token. A P owns a local run queue of runnable goroutines and a slice of caches (the mcache for allocation). To run Go code, an M must hold a P.",
-  "ar": "<strong>P — processor.</strong> <em>سياق جدولة</em> — رمز إذن-تشغيل-كود-Go. يملك الـ P <strong>طابور تشغيل محلياً</strong> من goroutines قابلة للتشغيل وشريحة من ذاكرات التخبئة (<a href=\"/concurrency/gc-and-stacks/\">mcache</a> للتخصيص). <strong>لتشغيل كود Go، يجب أن يحمل الـ M معه P.</strong>"
+  "ar": "<strong>P — processor.</strong> <em>سياق scheduling</em> — رمز إذن-تشغيل-كود-Go. يملك الـ P <strong>run queue محلياً</strong> من goroutines قابلة للتشغيل و slice من الـ caches (<a href=\"/concurrency/gc-and-stacks/\">mcache</a> للتخصيص). <strong>لتشغيل كود Go، يجب أن يحمل الـ M معه P.</strong>"
  },
  {
   "en": "The key invariant: you have exactly GOMAXPROCS Ps, so at most GOMAXPROCS goroutines run Go code simultaneously. That is the cap on true parallelism. Threads (Ms) can outnumber Ps — extras exist to absorb blocking syscalls — but only GOMAXPROCS of them hold a P and run Go at any instant.",
-  "ar": "الثابت المفتاحي: <strong>لديك بالضبط <code>GOMAXPROCS</code> من الـ P</strong>، فعلى الأكثر <code>GOMAXPROCS</code> من الـ goroutines تشغّل كود Go <em>بالتزامن</em>. ذلك هو سقف التوازي الحقيقي. الخيوط (Ms) قد تفوق الـ Ps عدداً — الإضافيّة توجد لامتصاص استدعاءات النظام الحاجبة — لكن <code>GOMAXPROCS</code> منها فقط تحمل P وتشغّل Go في أي لحظة."
+  "ar": "الثابت المفتاحي: <strong>لديك بالضبط <code>GOMAXPROCS</code> من الـ P</strong>، فعلى الأكثر <code>GOMAXPROCS</code> من الـ goroutines تشغّل كود Go <em>بالتزامن</em>. ذلك هو سقف التوازي الحقيقي. الـ threads (Ms) قد تفوق الـ Ps عدداً — الإضافيّة توجد لامتصاص استدعاءات النظام الحاجبة — لكن <code>GOMAXPROCS</code> منها فقط تحمل P وتشغّل Go في أي لحظة."
  },
  {
   "en": "Think of it as three layers: G is the work, P is a seat with a to-do list, M is a worker who must sit in a seat to do anything. The scheduler’s whole job is keeping a goroutine on every seat.",
-  "ar": "تخيّلها ثلاث طبقات: <strong>G هي العمل</strong>، <strong>P مقعد بقائمة مهام</strong>، <strong>M عامل يجب أن يجلس في مقعد ليفعل أي شيء</strong>. ومهمة المجدوِل كلها إبقاء goroutine على كل مقعد."
+  "ar": "تخيّلها ثلاث طبقات: <strong>G هي العمل</strong>، <strong>P مقعد بقائمة مهام</strong>، <strong>M عامل يجب أن يجلس في مقعد ليفعل أي شيء</strong>. ومهمة الـ scheduler كلها إبقاء goroutine على كل مقعد."
  },
  {
   "en": "Run queues: local, global, and runnext",
-  "ar": "طوابير التشغيل: محلي، عالمي، و<code>runnext</code>"
+  "ar": "الـ run queues: محلي، عالمي، و<code>runnext</code>"
  },
  {
   "en": "Runnable goroutines live in three places, checked in a deliberate order:",
@@ -45,7 +45,7 @@
  },
  {
   "en": "When a P needs work it looks in this order: runnext → local queue → global queue (occasionally, to avoid starving it) → the netpoller → steal from another P. The local queue being lock-free for its owner is why scheduling is cheap: in the common case a P just pops its own ring buffer with no atomics on the fast path. New goroutines from go f() go onto the current P’s runnext/local queue; if the local queue is full, a batch overflows to the global queue so one busy producer can’t monopolize a single P.",
-  "ar": "حين يحتاج الـ P عملاً ينظر بهذا الترتيب: <strong><code>runnext</code> ← الطابور المحلي ← الطابور العالمي (أحياناً، كي لا يُجوَّع) ← الـ <a href=\"#the-netpoller-parking-on-i-o\">netpoller</a> ← السرقة من P آخر</strong>. وكون الطابور المحلي خالياً من الأقفال لمالكه هو سبب رخص الجدولة: في الحالة الشائعة يُخرِج الـ P من عازِله الحلقي دون ذرّيات على المسار السريع. والـ goroutines الجديدة من <code>go f()</code> تذهب إلى <code>runnext</code>/الطابور المحلي للـ P <em>الحالي</em>؛ وإن امتلأ الطابور المحلي، تفيض دُفعة إلى الطابور العالمي كي لا يحتكر منتِج مشغول P واحداً."
+  "ar": "حين يحتاج الـ P عملاً ينظر بهذا الترتيب: <strong><code>runnext</code> ← الـ queue المحلي ← الـ queue العالمي (أحياناً، كي لا يُجوَّع) ← الـ <a href=\"#the-netpoller-parking-on-i-o\">netpoller</a> ← السرقة من P آخر</strong>. وكون الـ queue المحلي خالياً من الـ locks لمالكه هو سبب رخص الـ scheduling: في الحالة الشائعة يُخرِج الـ P من عازِله الحلقي دون ذرّيات على المسار السريع. والـ goroutines الجديدة من <code>go f()</code> تذهب إلى <code>runnext</code>/الـ queue المحلي للـ P <em>الحالي</em>؛ وإن امتلأ الـ queue المحلي، تفيض دُفعة إلى الـ queue العالمي كي لا يحتكر منتِج مشغول P واحداً."
  },
  {
   "en": "Work-stealing keeps cores busy",
@@ -53,11 +53,11 @@
  },
  {
   "en": "When a P’s local queue and runnext are empty, it does not go idle. It runs the findrunnable loop: peek at the global queue, poll the netpoller, then steal from a peer. Stealing picks a random victim P and takes half of its local queue.",
-  "ar": "حين يخلو الطابور المحلي للـ P <em>و</em><code>runnext</code>، لا يصبح عاطلاً. بل يشغّل حلقة <strong>findrunnable</strong>: اطّلع على الطابور العالمي، استطلِع الـ netpoller، ثم <strong>اسرق</strong> من نظير. السرقة تختار P ضحية عشوائياً وتأخذ <strong>نصف</strong> طابوره المحلي."
+  "ar": "حين يخلو الـ queue المحلي للـ P <em>و</em><code>runnext</code>، لا يصبح عاطلاً. بل يشغّل حلقة <strong>findrunnable</strong>: اطّلع على الـ queue العالمي، استطلِع الـ netpoller، ثم <strong>اسرق</strong> من نظير. السرقة تختار P ضحية عشوائياً وتأخذ <strong>نصف</strong> الـ queue المحلي الخاص به."
  },
  {
   "en": "Why half and not one? Taking half means the victim isn’t drained on the very next steal, and the stealer gets enough work to stay busy for a while — load balances in O(log P) hops instead of one-at-a-time ping-pong. Why random victims? It avoids every idle P piling onto the same unlucky queue. The result is balanced load with no central scheduler on the hot path — the thing that lets Go scale to many cores. If findrunnable finds nothing anywhere, the P is parked on an idle list and its M may sleep, to be woken when work appears.",
-  "ar": "لماذا <strong>النصف</strong> لا واحدة؟ أخذ النصف يعني أن الضحية لا تُستنزف في السرقة التالية مباشرةً، ويحصل السارق على عمل كافٍ ليبقى مشغولاً مدةً — يوازن الحِمل في O(log P) قفزة بدل بنغ-بونغ واحداً-تلو-الآخر. ولماذا ضحايا <strong>عشوائيون</strong>؟ يتجنّب أن تتكدّس كل P عاطلة على الطابور المنحوس نفسه. النتيجة حِمل متوازن <em>بلا مجدوِل مركزي</em> على المسار الساخن — الشيء الذي يتيح لـ Go التوسّع إلى أنوية كثيرة. وإن لم يجد <code>findrunnable</code> شيئاً في أي مكان، يُوقَف الـ P على قائمة خاملة وقد ينام الـ M التابع له، ليُوقَظ حين يظهر عمل."
+  "ar": "لماذا <strong>النصف</strong> لا واحدة؟ أخذ النصف يعني أن الضحية لا تُستنزف في السرقة التالية مباشرةً، ويحصل السارق على عمل كافٍ ليبقى مشغولاً مدةً — يوازن الحِمل في O(log P) قفزة بدل بنغ-بونغ واحداً-تلو-الآخر. ولماذا ضحايا <strong>عشوائيون</strong>؟ يتجنّب أن تتكدّس كل P عاطلة على الـ queue المنحوس نفسه. النتيجة حِمل متوازن <em>بلا scheduler مركزي</em> على المسار الساخن — الشيء الذي يتيح لـ Go التوسّع إلى أنوية كثيرة. وإن لم يجد <code>findrunnable</code> شيئاً في أي مكان، يُوقَف الـ P على قائمة خاملة وقد ينام الـ M التابع له، ليُوقَظ حين يظهر عمل."
  },
  {
   "en": "Blocking syscalls: handing off the P",
@@ -69,7 +69,7 @@
  },
  {
   "en": "On entering a blocking syscall (entersyscall), the runtime marks the P as detachable. The background sysmon thread (or the M itself, on the fast path via entersyscallblock) hands the P to an idle M — or spins up a new one — so the P’s remaining goroutines keep executing. When the syscall returns (exitsyscall), the original M tries to grab a P back; if none is free, it parks its goroutine on the global queue and goes to sleep in the M pool. This is why one slow read() never freezes your whole program — and also why a flood of blocking calls can spawn many Ms (see the gotcha). Non-blocking syscalls that return instantly use a cheaper path that doesn’t hand off the P.",
-  "ar": "عند الدخول إلى استدعاء نظام حاجب (<code>entersyscall</code>)، يُعلِّم وقت التشغيل الـ P قابلاً للفصل. وخيط <strong>sysmon</strong> الخلفي (أو الـ M نفسه، على المسار السريع عبر <code>entersyscallblock</code>) يسلّم الـ P إلى M خامل — أو يُطلق واحداً جديداً — كي تبقى goroutines الـ P المتبقية تنفّذ. وحين يعود استدعاء النظام (<code>exitsyscall</code>)، يحاول الـ M الأصلي اختطاف P ثانيةً؛ وإن لم يكن أيٌّ حرّاً، يُوقِف الـ goroutine التابعة له على الطابور العالمي ويذهب لينام في مجمع الـ M. <strong>لهذا لا يُجمّد <code>read()</code> بطيء واحد برنامجك كله</strong> — ولهذا أيضاً قد يُنشئ طوفان من الاستدعاءات الحاجبة كثيراً من الـ Ms (انظر الفخّ). أما استدعاءات النظام غير الحاجبة التي تعود فوراً فتستخدم مساراً أرخص لا يسلّم الـ P."
+  "ar": "عند الدخول إلى استدعاء نظام حاجب (<code>entersyscall</code>)، يُعلِّم الـ runtime الـ P قابلاً للفصل. و thread <strong>sysmon</strong> الخلفي (أو الـ M نفسه، على المسار السريع عبر <code>entersyscallblock</code>) يسلّم الـ P إلى M خامل — أو يُطلق واحداً جديداً — كي تبقى goroutines الـ P المتبقية تنفّذ. وحين يعود استدعاء النظام (<code>exitsyscall</code>)، يحاول الـ M الأصلي اختطاف P ثانيةً؛ وإن لم يكن أيٌّ حرّاً، يُوقِف الـ goroutine التابعة له على الـ queue العالمي ويذهب لينام في مجمع الـ M. <strong>لهذا لا يُجمّد <code>read()</code> بطيء واحد برنامجك كله</strong> — ولهذا أيضاً قد يُنشئ طوفان من الاستدعاءات الحاجبة كثيراً من الـ Ms (انظر الفخّ). أما استدعاءات النظام غير الحاجبة التي تعود فوراً فتستخدم مساراً أرخص لا يسلّم الـ P."
  },
  {
   "en": "The netpoller: parking on I/O",
@@ -77,15 +77,15 @@
  },
  {
   "en": "Network I/O is special. If every blocked socket read tied up an M, a server with 10,000 idle connections would need 10,000 threads. Instead, Go’s network, timer, and (on some platforms) file primitives are built on the network poller — a thin layer over epoll (Linux), kqueue (BSD/macOS), or IOCP (Windows).",
-  "ar": "I/O الشبكي خاص. لو ربط كل قراءة مقبس محجوبة بـ M، لاحتاج خادم بـ 10,000 اتصال خامل 10,000 خيط. بدلاً من ذلك، بُنيت بِنى Go للشبكة والمؤقتات و(على بعض المنصّات) الملفات الأولية على <strong>مستطلِع الشبكة (network poller)</strong> — طبقة رقيقة فوق <strong>epoll</strong> (لينكس) أو <strong>kqueue</strong> (BSD/macOS) أو <strong>IOCP</strong> (ويندوز)."
+  "ar": "I/O الشبكي خاص. لو ربط كل قراءة مقبس محجوبة بـ M، لاحتاج خادم بـ 10,000 اتصال خامل 10,000 thread. بدلاً من ذلك، بُنيت بِنى Go للشبكة والمؤقتات و(على بعض المنصّات) الملفات الأولية على <strong>مستطلِع الشبكة (network poller)</strong> — طبقة رقيقة فوق <strong>epoll</strong> (لينكس) أو <strong>kqueue</strong> (BSD/macOS) أو <strong>IOCP</strong> (ويندوز)."
  },
  {
   "en": "When a goroutine reads from a socket with no data ready, the runtime parks the goroutine (removes it from any run queue, no M held) and registers the fd with the poller. The M is now free to run other goroutines. A dedicated check of the poller — inside findrunnable and periodically by sysmon — asks the kernel “which fds are ready?” and un-parks the corresponding goroutines back onto a run queue.",
-  "ar": "حين تقرأ goroutine من مقبس بلا بيانات جاهزة، يُوقِف وقت التشغيل الـ goroutine (يزيلها من أي طابور تشغيل، بلا M محتجَز) ويسجّل الـ fd لدى المستطلِع. والـ M الآن حرّ ليشغّل goroutines أخرى. وفحص مخصّص للمستطلِع — داخل <code>findrunnable</code> ودورياً بواسطة sysmon — يسأل النواة «أي fd جاهز؟» و<strong>يُلغي إيقاف</strong> الـ goroutines المقابلة عائدةً إلى طابور تشغيل."
+  "ar": "حين تقرأ goroutine من مقبس بلا بيانات جاهزة، يُوقِف الـ runtime الـ goroutine (يزيلها من أي run queue، بلا M محتجَز) ويسجّل الـ fd لدى المستطلِع. والـ M الآن حرّ ليشغّل goroutines أخرى. وفحص مخصّص للمستطلِع — داخل <code>findrunnable</code> ودورياً بواسطة sysmon — يسأل النواة «أي fd جاهز؟» و<strong>يُلغي إيقاف</strong> الـ goroutines المقابلة عائدةً إلى run queue."
  },
  {
   "en": "The payoff: blocking-style code, non-blocking performance. You write the obvious n, err := conn.Read(buf) and the runtime quietly turns it into an event-loop registration — no callbacks, no async/await. Tens of thousands of idle connections cost a handful of threads, not one each. This is the engine under every Go HTTP server.",
-  "ar": "المردود: <strong>كود بأسلوب حاجب، أداء غير حاجب.</strong> تكتب الواضح <code>n, err := conn.Read(buf)</code> ويحوّله وقت التشغيل بهدوء إلى تسجيل حلقة أحداث — بلا callbacks، بلا <code>async</code>/<code>await</code>. عشرات آلاف الاتصالات الخاملة تكلّف حفنة خيوط، لا خيطاً لكلٍّ. هذا هو المحرك تحت كل خادم HTTP في Go."
+  "ar": "المردود: <strong>كود بأسلوب حاجب، أداء غير حاجب.</strong> تكتب الواضح <code>n, err := conn.Read(buf)</code> ويحوّله الـ runtime بهدوء إلى تسجيل حلقة أحداث — بلا callbacks، بلا <code>async</code>/<code>await</code>. عشرات آلاف الاتصالات الخاملة تكلّف حفنة threads، لا thread لكلٍّ. هذا هو المحرك تحت كل خادم HTTP في Go."
  },
  {
   "en": "Preemption: cooperative, then asynchronous",
@@ -97,7 +97,7 @@
  },
  {
   "en": "Cooperative preemption (always). At function-call prologues the compiler inserts a tiny stack-growth/preempt check. When sysmon flags a goroutine as running too long (~10 ms), that check trips on the next call and the goroutine yields. Cheap, but it only fires at a call.",
-  "ar": "<strong>الاستباق التعاوني (دائماً).</strong> عند <strong>مقدّمات</strong> استدعاء الدالة يُدرِج المترجِم فحص نمو-مكدّس/استباق ضئيلاً. حين يُعلِّم sysmon goroutine بأنها تعمل طويلاً (~10 ميلي ثانية)، يتعثّر ذلك الفحص عند الاستدعاء التالي فتتنازل الـ goroutine. رخيص، لكنه لا يطلق إلا <em>عند استدعاء</em>."
+  "ar": "<strong>الاستباق التعاوني (دائماً).</strong> عند <strong>مقدّمات</strong> استدعاء الدالة يُدرِج الـ compiler فحص نمو-stack/استباق ضئيلاً. حين يُعلِّم sysmon goroutine بأنها تعمل طويلاً (~10 ميلي ثانية)، يتعثّر ذلك الفحص عند الاستدعاء التالي فتتنازل الـ goroutine. رخيص، لكنه لا يطلق إلا <em>عند استدعاء</em>."
  },
  {
   "en": "Asynchronous preemption (Go 1.14+). A goroutine in a tight loop with no calls — for { x++ } — never hits a prologue, so before 1.14 it could hog a P indefinitely, starving every other goroutine on that P and stalling the GC (which needs all goroutines to reach a safe point). Go 1.14 fixed this: sysmon sends the M a signal (SIGURG); the signal handler stops the goroutine at a register-safe instruction, parks it, and frees the P.",
@@ -105,7 +105,7 @@
  },
  {
   "en": "⚠️ A tight loop is no longer a deadlock — but it's still rude",
-  "ar": " <span>⚠️ الحلقة الضيّقة لم تعد جموداً — لكنها لا تزال فظّة</span> "
+  "ar": " <span>⚠️ الحلقة الضيّقة لم تعد deadlock — لكنها لا تزال فظّة</span> "
  },
  {
   "en": "With async preemption, a busy loop won’t freeze the program — sysmon will rotate it out. But it still burns a whole P spinning on nothing, and tight loops in cgo or with the signal masked can still resist preemption. Don’t spin-wait. Block on a channel or sync.Cond, or select on a context, so the goroutine parks (zero CPU) instead of busy-waiting. A spin loop “works” but wastes a core another goroutine could use.",
@@ -113,7 +113,7 @@
  },
  {
   "en": "The runtime also preempts for STW events: when the GC needs every goroutine at a safe point, async preemption is what guarantees even a calls-free loop stops promptly — which is why GC pauses stay sub-millisecond.",
-  "ar": "يستبق وقت التشغيل أيضاً لأحداث <strong>STW</strong>: حين يحتاج الـ GC كل goroutine عند نقطة آمنة، الاستباق اللا-متزامن هو ما يضمن أن حتى حلقة خالية-من-الاستدعاءات تتوقف فوراً — ولهذا <a href=\"/concurrency/gc-and-stacks/\">تبقى توقّفات الـ GC دون الميلي ثانية</a>."
+  "ar": "يستبق الـ runtime أيضاً لأحداث <strong>STW</strong>: حين يحتاج الـ GC كل goroutine عند نقطة آمنة، الاستباق اللا-متزامن هو ما يضمن أن حتى حلقة خالية-من-الاستدعاءات تتوقف فوراً — ولهذا <a href=\"/concurrency/gc-and-stacks/\">تبقى توقّفات الـ GC دون الميلي ثانية</a>."
  },
  {
   "en": "GOMAXPROCS and the container default",
@@ -129,15 +129,15 @@
  },
  {
   "en": "The default — one P per available CPU — is right for nearly everything; pinning it manually usually hurts. The classic trap is containers before Go 1.25: the runtime read the host’s core count, not your cgroup quota, so a 2-CPU-limited pod on a 64-core node spun up 64 Ps. That over-subscription thrashes the OS scheduler, inflates GC assist work, and tanks tail latency. Go 1.25 fixed the default to honor the cgroup limit on Linux. On older runtimes, set GOMAXPROCS explicitly from your limit, or import go.uber.org/automaxprocs to do it for you.",
-  "ar": "الافتراضي — P لكل معالج متاح — صحيح لكل شيء تقريباً؛ وتثبيته يدوياً يضرّ عادةً. الفخّ الكلاسيكي <strong>الحاويات قبل Go 1.25</strong>: كان وقت التشغيل يقرأ عدد أنوية المضيف، لا حصّة cgroup الخاصة بك، فحاوية محدودة بمعالجين على عُقدة بـ 64 نواة أطلقت <strong>64 P</strong>. ذلك الاكتتاب الزائد يُتخبِّط مجدوِل نظام التشغيل، ويُضخّم عمل مساعدة الـ GC، ويُسقِط كُمون الذيل. <strong>أصلحت Go 1.25 الافتراضي</strong> ليحترم حدّ cgroup على لينكس. على أوقات التشغيل الأقدم، اضبط <code>GOMAXPROCS</code> صراحةً من حدّك، أو استورِد <a href=\"https://github.com/uber-go/automaxprocs\"><code>go.uber.org/automaxprocs</code></a> ليفعلها لك."
+  "ar": "الافتراضي — P لكل معالج متاح — صحيح لكل شيء تقريباً؛ وتثبيته يدوياً يضرّ عادةً. الفخّ الكلاسيكي <strong>الحاويات قبل Go 1.25</strong>: كان الـ runtime يقرأ عدد أنوية المضيف، لا حصّة cgroup الخاصة بك، فحاوية محدودة بمعالجين على عُقدة بـ 64 نواة أطلقت <strong>64 P</strong>. ذلك الاكتتاب الزائد يُتخبِّط الـ scheduler الخاص بنظام التشغيل، ويُضخّم عمل مساعدة الـ GC، ويُسقِط كُمون الذيل. <strong>أصلحت Go 1.25 الافتراضي</strong> ليحترم حدّ cgroup على لينكس. على أوقات التشغيل الأقدم، اضبط <code>GOMAXPROCS</code> صراحةً من حدّك، أو استورِد <a href=\"https://github.com/uber-go/automaxprocs\"><code>go.uber.org/automaxprocs</code></a> ليفعلها لك."
  },
  {
   "en": "See the runtime for yourself",
-  "ar": "شاهِد وقت التشغيل بنفسك"
+  "ar": "شاهِد الـ runtime بنفسك"
  },
  {
   "en": "This prints stable facts about the scheduler. A WaitGroup barrier makes the goroutine count deterministic: we hold all 1000 workers at a gate, observe the live count, then release them.",
-  "ar": "هذا يطبع حقائق ثابتة عن المجدوِل. حاجز <code>WaitGroup</code> يجعل عدد الـ goroutines <strong>حتمياً</strong>: نحتجز كل العمال الـ 1000 عند بوابة، نلاحظ العدد الحيّ، ثم نُطلقهم."
+  "ar": "هذا يطبع حقائق ثابتة عن الـ scheduler. حاجز <code>WaitGroup</code> يجعل عدد الـ goroutines <strong>حتمياً</strong>: نحتجز كل العمال الـ 1000 عند بوابة، نلاحظ العدد الحيّ، ثم نُطلقهم."
  },
  {
   "en": "The output is deterministic across machines because we print booleans and counts that don’t depend on core count — NumGoroutine() == N+1 is exact while the workers are parked, since none have returned yet.",
@@ -149,11 +149,11 @@
  },
  {
   "en": "Don’t fear goroutine count. 100,000 goroutines is normal; the scheduler is built for it. The limit is rarely the scheduler — it’s blocking work spawning Ms, or memory.",
-  "ar": "<strong>لا تخَف من عدد الـ goroutines.</strong> 100,000 goroutine طبيعي؛ المجدوِل مبنيّ له. ونادراً ما يكون الحدّ هو المجدوِل — بل العمل الحاجب الذي يُطلق Ms، أو الذاكرة."
+  "ar": "<strong>لا تخَف من عدد الـ goroutines.</strong> 100,000 goroutine طبيعي؛ الـ scheduler مبنيّ له. ونادراً ما يكون الحدّ هو الـ scheduler — بل العمل الحاجب الذي يُطلق Ms، أو الذاكرة."
  },
  {
   "en": "Bound blocking work. Each blocking syscall can park an M; thousands at once means thousands of threads. Cap concurrency with a worker pool or semaphore.",
-  "ar": "<strong>قيّد العمل الحاجب.</strong> كل استدعاء نظام حاجب قد يُوقِف M؛ آلاف دفعةً واحدة تعني آلاف الخيوط. حُدّ التزامن بـ <a href=\"/patterns/worker-pool/\">مجمع عمال</a> أو <a href=\"/patterns/semaphore/\">سيمافور</a>."
+  "ar": "<strong>قيّد العمل الحاجب.</strong> كل استدعاء نظام حاجب قد يُوقِف M؛ آلاف دفعةً واحدة تعني آلاف الـ threads. حُدّ التزامن بـ <a href=\"/patterns/worker-pool/\">مجمع عمال</a> أو <a href=\"/patterns/semaphore/\">سيمافور</a>."
  },
  {
   "en": "Never spin-wait. Park on a channel/context so the goroutine yields its P instead of burning a core (the gotcha above).",
@@ -165,19 +165,19 @@
  },
  {
   "en": "CPU-bound stages scale to GOMAXPROCS, not beyond. More goroutines than Ps on pure CPU work just adds scheduling overhead — see concurrency vs parallelism.",
-  "ar": "<strong>المراحل المُقيَّدة بالمعالج تتوسّع إلى <code>GOMAXPROCS</code>، لا أبعد.</strong> goroutines أكثر من الـ Ps على عمل معالج صرف يضيف عبء جدولة فقط — انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a>."
+  "ar": "<strong>المراحل المُقيَّدة بالمعالج تتوسّع إلى <code>GOMAXPROCS</code>، لا أبعد.</strong> goroutines أكثر من الـ Ps على عمل معالج صرف يضيف عبء scheduling فقط — انظر <a href=\"/concurrency/concurrency-vs-parallelism/\">التزامن مقابل التوازي</a>."
  },
  {
   "en": "✅ Treat goroutines as cheap, threads as precious",
-  "ar": " <span>✅ عامِل الـ goroutines كرخيصة، والخيوط كثمينة</span> "
+  "ar": " <span>✅ عامِل الـ goroutines كرخيصة، والـ threads كثمينة</span> "
  },
  {
   "en": "Goroutines are nearly free (see Goroutines); OS threads are not. The runtime grows the M pool whenever goroutines block in syscalls, and a burst of blocking calls can spawn many threads that linger. Keep blocking work bounded so the thread count stays sane, and prefer the netpoller-backed primitives (net, os pipes) that park goroutines instead of pinning threads.",
-  "ar": "الـ goroutines شبه مجانية (انظر <a href=\"/concurrency/goroutines/\">Goroutines</a>)؛ وخيوط نظام التشغيل ليست كذلك. ينمّي وقت التشغيل مجمع الـ M كلما حجبت goroutines في استدعاءات النظام، ودفقة من الاستدعاءات الحاجبة قد تُطلق كثيراً من الخيوط التي تتلكّأ. أبقِ العمل الحاجب مقيَّداً كي يبقى عدد الخيوط عاقلاً، وفضّل البِنى الأولية المدعومة بالـ netpoller (<code>net</code> و<code>os</code> pipes) التي توقِف الـ goroutines بدل تثبيت الخيوط."
+  "ar": "الـ goroutines شبه مجانية (انظر <a href=\"/concurrency/goroutines/\">Goroutines</a>)؛ و OS threads ليست كذلك. ينمّي الـ runtime مجمع الـ M كلما حجبت goroutines في استدعاءات النظام، ودفقة من الاستدعاءات الحاجبة قد تُطلق كثيراً من الـ threads التي تتلكّأ. أبقِ العمل الحاجب مقيَّداً كي يبقى عدد الـ threads عاقلاً، وفضّل البِنى الأولية المدعومة بالـ netpoller (<code>net</code> و<code>os</code> pipes) التي توقِف الـ goroutines بدل تثبيت الـ threads."
  },
  {
   "en": "Next: why those goroutine stacks are so cheap and the pauses so short — the garbage collector & stacks.",
-  "ar": "التالي: لماذا مكدّسات الـ goroutines تلك رخيصة جداً والتوقّفات قصيرة جداً — <a href=\"/concurrency/gc-and-stacks/\">جامع المهملات والمكدّسات</a>."
+  "ar": "التالي: لماذا stacks الـ goroutines تلك رخيصة جداً والتوقّفات قصيرة جداً — <a href=\"/concurrency/gc-and-stacks/\">الـ garbage collector والـ stacks</a>."
  },
  {
   "en": "Related topics",
@@ -189,15 +189,15 @@
  },
  {
   "en": "1.What do G, M and P stand for in the scheduler?",
-  "ar": " 1.\n<span>ماذا ترمز G وM وP في المجدوِل؟</span> "
+  "ar": " 1.\n<span>ماذا ترمز G وM وP في الـ scheduler؟</span> "
  },
  {
   "en": "G = goroutine, M = OS thread (machine), P = processor (a scheduling context that owns a run queue)",
-  "ar": " <span>G = goroutine، M = خيط نظام التشغيل (machine)، P = معالِج (سياق جدولة يملك طابور تشغيل)</span> "
+  "ar": " <span>G = goroutine، M = OS thread (machine)، P = معالِج (سياق scheduling يملك run queue)</span> "
  },
  {
   "en": "G = global, M = memory, P = pointer",
-  "ar": " <span>G = عالمي، M = ذاكرة، P = مؤشر</span> "
+  "ar": " <span>G = عالمي، M = ذاكرة، P = pointer</span> "
  },
  {
   "en": "G = GC, M = mutex, P = pipe",
@@ -209,7 +209,7 @@
  },
  {
   "en": "The runtime multiplexes many goroutines (G) onto a smaller pool of OS threads (M), coordinated by Ps. A P is the permission-to-run-Go-code token: an M must hold a P to execute Go, and there are exactly GOMAXPROCS of them.",
-  "ar": " <span>يُضاعِف وقت التشغيل كثيراً من الـ goroutines (G) على مجمع أصغر من خيوط نظام التشغيل (M)، مُنسَّقةً بالـ Ps. والـ P رمز إذن-تشغيل-كود-Go: يجب أن يحمل الـ M معه P لتنفيذ Go، وعددها بالضبط GOMAXPROCS.</span> "
+  "ar": " <span>يُضاعِف الـ runtime كثيراً من الـ goroutines (G) على مجمع أصغر من OS threads (M)، مُنسَّقةً بالـ Ps. والـ P رمز إذن-تشغيل-كود-Go: يجب أن يحمل الـ M معه P لتنفيذ Go، وعددها بالضبط GOMAXPROCS.</span> "
  },
  {
   "en": "2.What is work-stealing?",
@@ -217,11 +217,11 @@
  },
  {
   "en": "An idle P takes (steals) half the runnable goroutines from another P's local run queue",
-  "ar": " <span>P خامل يأخذ (يسرق) نصف الـ goroutines القابلة للتشغيل من طابور التشغيل المحلي لـ P آخر</span> "
+  "ar": " <span>P خامل يأخذ (يسرق) نصف الـ goroutines القابلة للتشغيل من الـ run queue المحلي لـ P آخر</span> "
  },
  {
   "en": "A goroutine taking a lock from another",
-  "ar": " <span>goroutine تأخذ قفلاً من أخرى</span> "
+  "ar": " <span>goroutine تأخذ lock من أخرى</span> "
  },
  {
   "en": "The GC reclaiming memory from a blocked goroutine",
@@ -229,11 +229,11 @@
  },
  {
   "en": "Two threads sharing a single stack",
-  "ar": " <span>خيطان يتشاركان مكدّساً واحداً</span> "
+  "ar": " <span>اثنان من الـ threads يتشاركان stack واحداً</span> "
  },
  {
   "en": "To keep every P busy without a central bottleneck, an idle P first checks the global queue and the netpoller, then steals half of a randomly chosen victim P's local queue. Stealing half (not one) spreads the work so the victim isn't drained on the next steal.",
-  "ar": " <span>لإبقاء كل P مشغولاً بلا عنق زجاجة مركزي، يفحص P خامل أولاً الطابور العالمي والـ netpoller، ثم يسرق نصف الطابور المحلي لـ P ضحية مُختارة عشوائياً. سرقة النصف (لا واحدة) تنشر العمل كي لا تُستنزف الضحية في السرقة التالية.</span> "
+  "ar": " <span>لإبقاء كل P مشغولاً بلا عنق زجاجة مركزي، يفحص P خامل أولاً الـ queue العالمي والـ netpoller، ثم يسرق نصف الـ queue المحلي لـ P ضحية مُختارة عشوائياً. سرقة النصف (لا واحدة) تنشر العمل كي لا تُستنزف الضحية في السرقة التالية.</span> "
  },
  {
   "en": "3.A goroutine makes a blocking syscall (e.g. reading a file). What happens to its P?",
@@ -253,19 +253,19 @@
  },
  {
   "en": "The G is moved to the heap",
-  "ar": " <span>يُنقَل الـ G إلى الكومة</span> "
+  "ar": " <span>يُنقَل الـ G إلى الـ heap</span> "
  },
  {
   "en": "On entering a blocking syscall the runtime detaches the P from the blocked M (handoff). An idle or new M picks up that P and runs its remaining goroutines, so one slow syscall never stalls a whole logical CPU. When the syscall returns, the M tries to reacquire a P.",
-  "ar": " <span>عند الدخول إلى استدعاء نظام حاجب يفصل وقت التشغيل الـ P عن الـ M المحجوب (تسليم). ويلتقط M خامل أو جديد ذلك الـ P ويشغّل ما تبقّى من الـ goroutines التابعة له، فلا يُعطِّل استدعاء بطيء واحد معالجاً منطقياً كاملاً. وحين يعود استدعاء النظام، يحاول الـ M إعادة اكتساب P.</span> "
+  "ar": " <span>عند الدخول إلى استدعاء نظام حاجب يفصل الـ runtime الـ P عن الـ M المحجوب (تسليم). ويلتقط M خامل أو جديد ذلك الـ P ويشغّل ما تبقّى من الـ goroutines التابعة له، فلا يُعطِّل استدعاء بطيء واحد معالجاً منطقياً كاملاً. وحين يعود استدعاء النظام، يحاول الـ M إعادة اكتساب P.</span> "
  },
  {
   "en": "4.Since Go 1.14, how can the runtime preempt a goroutine stuck in a tight loop with no function calls?",
-  "ar": " 4.\n<span>منذ Go 1.14، كيف يستطيع وقت التشغيل استباق goroutine عالقة في حلقة ضيّقة بلا استدعاءات دوال؟</span> "
+  "ar": " 4.\n<span>منذ Go 1.14، كيف يستطيع الـ runtime استباق goroutine عالقة في حلقة ضيّقة بلا استدعاءات دوال؟</span> "
  },
  {
   "en": "Asynchronously, by sending the thread a signal (SIGURG) that interrupts the running goroutine at a safe point",
-  "ar": " <span>لا-متزامناً، بإرسال إشارة (SIGURG) للخيط تقاطع الـ goroutine العاملة عند نقطة آمنة</span> "
+  "ar": " <span>لا-متزامناً، بإرسال إشارة (SIGURG) للـ thread تقاطع الـ goroutine العاملة عند نقطة آمنة</span> "
  },
  {
   "en": "It cannot — a `for {}` loop hogs a P forever",
@@ -277,11 +277,11 @@
  },
  {
   "en": "By lowering its OS thread priority",
-  "ar": " <span>بخفض أولوية خيط نظام تشغيلها</span> "
+  "ar": " <span>بخفض أولوية الـ OS thread الخاص بها</span> "
  },
  {
   "en": "Before 1.14 preemption was purely cooperative (only at function-call/stack-growth checkpoints), so a calls-free loop could monopolize a P. Go 1.14 added asynchronous preemption: the sysmon thread signals a long-running goroutine, the signal handler parks it at a safe point, and the P is freed.",
-  "ar": " <span>قبل 1.14 كان الاستباق تعاونياً محضاً (فقط عند نقاط فحص استدعاء-الدالة/نمو-المكدّس)، فحلقة خالية-من-الاستدعاءات كانت تستطيع احتكار P. أضافت Go 1.14 الاستباق اللا-متزامن: يُشير خيط sysmon إلى goroutine طويلة العمل، ويوقِفها معالِج الإشارة عند نقطة آمنة، ويُحرَّر الـ P.</span> "
+  "ar": " <span>قبل 1.14 كان الاستباق تعاونياً محضاً (فقط عند نقاط فحص استدعاء-الدالة/نمو-الـ stack)، فحلقة خالية-من-الاستدعاءات كانت تستطيع احتكار P. أضافت Go 1.14 الاستباق اللا-متزامن: يُشير thread sysmon إلى goroutine طويلة العمل، ويوقِفها معالِج الإشارة عند نقطة آمنة، ويُحرَّر الـ P.</span> "
  },
  {
   "en": "5.What does GOMAXPROCS control, and what is its default on Go 1.25 in a container?",
@@ -297,11 +297,11 @@
  },
  {
   "en": "The size of each goroutine's stack",
-  "ar": " <span>حجم مكدّس كل goroutine</span> "
+  "ar": " <span>حجم stack كل goroutine</span> "
  },
  {
   "en": "How often the garbage collector runs",
-  "ar": " <span>كم مرة يعمل جامع المهملات</span> "
+  "ar": " <span>كم مرة يعمل الـ garbage collector</span> "
  },
  {
   "en": "GOMAXPROCS is the count of Ps, capping true parallelism (you can still have millions of goroutines). Through Go 1.24 the default was runtime.NumCPU() (host cores); Go 1.25 made it cgroup-aware on Linux, rounding the CPU quota up and never going below 2.",
