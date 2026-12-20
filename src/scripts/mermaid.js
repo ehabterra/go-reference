@@ -62,6 +62,9 @@ async function renderMermaid() {
           fontSize: '15px',
         },
   });
+  // Mermaid sizes nodes by measuring label text: wait for the web font, or
+  // boxes are sized for the fallback and labels overflow once it swaps in.
+  try { await document.fonts.load('15px "Atkinson Hyperlegible Next"'); } catch {}
   await mermaid.run({ nodes });
 }
 

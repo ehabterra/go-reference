@@ -112,6 +112,8 @@ function initReset() {
     pushProgress([...learned], false); // clear server copy too, or sync restores it
     learned = new Set(); saveLearned(learned);
     paintCards(); paintBars();
+    // let other widgets (the XP chip, player card, strata rings) re-render
+    window.dispatchEvent(new CustomEvent('dp:progress', { detail: {} }));
   });
 }
 

@@ -121,30 +121,38 @@ function celebrateLevel(s) {
   setTimeout(() => el.remove(), 4400);
 }
 
-function boot() {
-  const first = render();
-  // Record the current level silently on load, so only levels earned from
-  // now on are celebrated.
+// Mark a level as already seen without a banner: for the first visit and for
+// XP that arrived from somewhere other than this tab's own action (a sync
+// merge from another device), so the next local action doesn't celebrate it.
+function markSeen(level) {
   try {
-    if (Number(localStorage.getItem(SEEN_KEY) || 0) < first.level) localStorage.setItem(SEEN_KEY, String(first.level));
+    if (Number(localStorage.getItem(SEEN_KEY) || 0) < level) localStorage.setItem(SEEN_KEY, String(level));
   } catch {}
+}
 
+function boot() {
+  markSeen(render().level);
+
+  // Only events that carry what changed are the user's own action here;
+  // `detail: {}` is a sync merge or a reset — re-render quietly.
   window.addEventListener('dp:progress', (e) => {
     const s = render();
-    if (e.detail?.on) {
+    if (e.detail?.slug && e.detail.on) {
       popXP(XP_PAGE, document.querySelector('[data-dp-learn]'));
       celebrateLevel(s);
-    }
+    } else markSeen(s.level);
   });
-  window.addEventListener('dp:chal', () => {
+  window.addEventListener('dp:chal', (e) => {
     const s = render();
-    popXP(XP_BUG, document.activeElement);
-    celebrateLevel(s);
+    if (e.detail?.id) {
+      popXP(XP_BUG, document.activeElement);
+      celebrateLevel(s);
+    } else markSeen(s.level);
   });
   window.addEventListener('dp:streak', render);
   window.addEventListener('dp:lang', render);
   window.addEventListener('storage', (e) => {
-    if (e.key === 'dp-progress' || e.key === 'dp-chal') render();
+    if (e.key === 'dp-progress' || e.key === 'dp-chal') markSeen(render().level);
   });
 }
 
