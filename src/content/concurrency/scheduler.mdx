@@ -110,7 +110,7 @@ Runnable goroutines live in three places, checked in a deliberate order:
 | Local run queue | per-P | 256 Gs (ring buffer) | The hot path — lock-free for the owning P, so most scheduling needs no contention. |
 | Global run queue | shared | unbounded (linked list) | Overflow from full local queues and goroutines with no obvious home; guarded by a lock. |
 
-When a P needs work it looks in this order: **`runnext` → local queue → global queue (occasionally, to avoid starving it) → the [netpoller](#the-netpoller-parking-on-io) → steal from another P**. The local queue being lock-free for its owner is why scheduling is cheap: in the common case a P just pops its own ring buffer with no atomics on the fast path. New goroutines from `go f()` go onto the *current* P's `runnext`/local queue; if the local queue is full, a batch overflows to the global queue so one busy producer can't monopolize a single P.
+When a P needs work it looks in this order: **`runnext` → local queue → global queue (occasionally, to avoid starving it) → the [netpoller](#the-netpoller-parking-on-i-o) → steal from another P**. The local queue being lock-free for its owner is why scheduling is cheap: in the common case a P just pops its own ring buffer with no atomics on the fast path. New goroutines from `go f()` go onto the *current* P's `runnext`/local queue; if the local queue is full, a batch overflows to the global queue so one busy producer can't monopolize a single P.
 
 ## Work-stealing keeps cores busy
 
