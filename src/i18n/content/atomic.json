@@ -13,7 +13,7 @@
  },
  {
   "en": "sync/atomic performs operations on a single machine word that no other goroutine can observe half-finished. A plain n++ is actually three steps — load n, add one, store it back — and two goroutines can interleave those steps and lose an update; that’s the classic data race. counter.Add(1) collapses those three steps into one hardware instruction that the CPU guarantees is indivisible.",
-  "ar": "<code>sync/atomic</code> يُجري عمليّات على <strong>كلمة آلة واحدة</strong> لا تستطيع goroutine أخرى رؤيتها نصف-منجَزة. فـ <code>n++</code> العاديّ هو فعلًا ثلاث خطوات — حمّل <code>n</code>، أضِف واحدًا، خزّنه — ويمكن أن تتشابك اثنتان من الـ goroutines في تلك الخطوات فتفقدان تحديثًا؛ ذلك هو <a href=\"/concurrency/race-conditions/\">سباق البيانات</a> الكلاسيكيّ. و<code>counter.Add(1)</code> يطوي تلك الخطوات الثلاث في تعليمة عتاد واحدة يضمن المعالج أنها غير قابلة للتجزئة."
+  "ar": "<code>sync/atomic</code> يُجري عمليّات على <strong>كلمة آلة واحدة</strong> لا تستطيع goroutine أخرى رؤيتها نصف-منجَزة. فـ <code>n++</code> العاديّ هو فعلًا ثلاث خطوات — حمّل <code>n</code>، أضِف واحدًا، خزّنه — ويمكن أن تتشابك اثنتان من الـ goroutines في تلك الخطوات فتفقدان تحديثًا؛ ذلك هو <a href=\"/concurrency/race-conditions/\">الـ data race</a> الكلاسيكيّ. و<code>counter.Add(1)</code> يطوي تلك الخطوات الثلاث في تعليمة عتاد واحدة يضمن المعالج أنها غير قابلة للتجزئة."
  },
  {
   "en": "There are two halves to the guarantee, and the second is the one people forget:",
@@ -29,15 +29,15 @@
  },
  {
   "en": "The cost story is why you’d bother. An atomic operation is a single CPU instruction (with a memory barrier) — no goroutine parking, no scheduler involvement, no contention queue. On a hot counter hammered by many cores it can be dramatically faster than a mutex, which under contention forces goroutines to park and wake. The catch: an atomic protects exactly one word. The instant your invariant spans two values, you’re back to a mutex.",
-  "ar": "قصّة الكلفة هي لماذا تتكبّد العناء. العملية الذرّية تعليمة معالج واحدة (بحاجز ذاكرة) — لا ركن goroutine، ولا تدخّل مجدوِل، ولا طابور تنازع. وعلى عدّاد ساخن تطرقه أنوية كثيرة قد تكون أسرع بشكل كبير من mutex، الذي يُجبِر الـ goroutines تحت التنازع على الركن والاستيقاظ. والمأزق: الذرّيّ يحمي <strong>كلمة واحدة</strong> بالضبط. ولحظة تمتدّ ثابتتك عبر قيمتين، تعود إلى <a href=\"/concurrency/sync-package/\">mutex</a>."
+  "ar": "قصّة الكلفة هي لماذا تتكبّد العناء. العملية الذرّية تعليمة معالج واحدة (بحاجز ذاكرة) — لا ركن goroutine، ولا تدخّل scheduler، ولا queue تنازع. وعلى عدّاد ساخن تطرقه أنوية كثيرة قد تكون أسرع بشكل كبير من mutex، الذي يُجبِر الـ goroutines تحت التنازع على الركن والاستيقاظ. والمأزق: الذرّيّ يحمي <strong>كلمة واحدة</strong> بالضبط. ولحظة تمتدّ ثابتتك عبر قيمتين، تعود إلى <a href=\"/concurrency/sync-package/\">mutex</a>."
  },
  {
   "en": "One value, no lock",
-  "ar": "قيمة واحدة، بلا قفل"
+  "ar": "قيمة واحدة، بلا lock"
  },
  {
   "en": "The racy counter from Race Conditions becomes correct — and lock-free. Prefer the typed atomics (Go 1.19+); the field’s type is atomic.Int64, so every access goes through an atomic method and you can’t accidentally read it plainly. Run it:",
-  "ar": "العدّاد المتسابق من <a href=\"/concurrency/race-conditions/\">سباقات البيانات</a> يصير صحيحًا — وخاليًا من الأقفال. فضّل <strong>الذرّيّات المُنمَّطة</strong> (Go 1.19+)؛ فنوع الحقل <em>هو</em> <code>atomic.Int64</code>، فكل وصول يمرّ عبر طريقة ذرّية ولا يمكنك قراءته عاديًّا بالخطأ. <strong>شغّله</strong>:"
+  "ar": "العدّاد المتسابق من <a href=\"/concurrency/race-conditions/\">الـ data races</a> يصير صحيحًا — وخاليًا من الـ locks. فضّل <strong>الذرّيّات المُنمَّطة</strong> (Go 1.19+)؛ فنوع الحقل <em>هو</em> <code>atomic.Int64</code>، فكل وصول يمرّ عبر طريقة ذرّية ولا يمكنك قراءته عاديًّا بالخطأ. <strong>شغّله</strong>:"
  },
  {
   "en": "Compare that to the racy version — var counter int64; go func(){ counter++ }() — which go run -race flags instantly and which prints a number less than 1000 because increments get lost. The atomic costs you nothing in syntax and buys you correctness.",
@@ -57,11 +57,11 @@
  },
  {
   "en": "Compare-and-swap — lock-free updates",
-  "ar": "Compare-and-swap — تحديثات خالية من الأقفال"
+  "ar": "Compare-and-swap — تحديثات خالية من الـ locks"
  },
  {
   "en": "CompareAndSwap is the heart of lock-free algorithms: read the current value, compute a candidate, and commit only if nobody changed it underneath you — otherwise re-read and retry. Here’s an atomic max across 1000 goroutines.",
-  "ar": "<code>CompareAndSwap</code> هو قلب الخوارزميات الخالية من الأقفال: اقرأ القيمة الحالية، احسب مرشّحًا، و<strong>التزِم فقط إن لم يغيّرها أحد تحتك</strong> — وإلا أعِد القراءة وحاول ثانيةً. وإليك أقصى ذرّيّ عبر 1000 goroutine."
+  "ar": "<code>CompareAndSwap</code> هو قلب الخوارزميات الخالية من الـ locks: اقرأ القيمة الحالية، احسب مرشّحًا، و<strong>التزِم فقط إن لم يغيّرها أحد تحتك</strong> — وإلا أعِد القراءة وحاول ثانيةً. وإليك أقصى ذرّيّ عبر 1000 goroutine."
  },
  {
   "en": "The shape — Load, decide, CompareAndSwap, loop on failure — is the universal CAS pattern. Notice the re-read inside the loop: a failed CAS means old is now stale, so you must reload and recompute before retrying. Under heavy contention a CAS loop can spin a few times; that’s fine for short computations but is why CAS isn’t a free lunch when the contended section is expensive.",
@@ -73,11 +73,11 @@
  },
  {
   "en": "atomic.Bool is the clean way to express a flag that many goroutines read and at most one flips. Using CompareAndSwap(false, true) makes the flip itself a race-winning gate — exactly one goroutine succeeds.",
-  "ar": "<code>atomic.Bool</code> هو الطريقة النظيفة للتعبير عن علَم تقرؤه goroutines كثيرة وتقلبه واحدة على الأكثر. واستعمال <code>CompareAndSwap(false, true)</code> يجعل القلب نفسه بوّابة رابحة-السباق — تنجح goroutine واحدة بالضبط."
+  "ar": "<code>atomic.Bool</code> هو الطريقة النظيفة للتعبير عن علَم تقرؤه goroutines كثيرة وتقلبه واحدة على الأكثر. واستعمال <code>CompareAndSwap(false, true)</code> يجعل القلب نفسه بوّابة تحسم الـ race — تنجح goroutine واحدة بالضبط."
  },
  {
   "en": "This is the right tool for “has shutdown started?” or “did we already log this once?” — a single boolean read on a hot path with no lock. (For waiting on a flag rather than just checking it, a closed channel or context composes better with select.)",
-  "ar": "هذه هي الأداة الصحيحة لـ «هل بدأ الإغلاق؟» أو «هل سجّلنا هذا مرّة أصلًا؟» — قراءة منطقية واحدة على مسار ساخن بلا قفل. (وللـ <em>انتظار</em> علَم بدل مجرّد فحصه، قناة مغلقة أو <a href=\"/concurrency/context/\"><code>context</code></a> يتركّب أفضل مع <code>select</code>.)"
+  "ar": "هذه هي الأداة الصحيحة لـ «هل بدأ الإغلاق؟» أو «هل سجّلنا هذا مرّة أصلًا؟» — قراءة منطقية واحدة على مسار ساخن بلا lock. (وللـ <em>انتظار</em> علَم بدل مجرّد فحصه، channel مغلق أو <a href=\"/concurrency/context/\"><code>context</code></a> يتركّب أفضل مع <code>select</code>.)"
  },
  {
   "en": "atomic.Pointer — swap a whole snapshot",
@@ -85,11 +85,11 @@
  },
  {
   "en": "The killer use of atomic.Pointer[T] is hot configuration reload: hold the current config behind an atomic pointer, and to update, build a brand-new immutable snapshot and Store it in one atomic write. Readers do a single Load and get a complete, consistent value — no lock, no torn read, no per-field racing. This is how you dodge the “two values must agree” limitation: you make them one value (a struct) and swap the pointer.",
-  "ar": "الاستعمال القاتل لـ <code>atomic.Pointer[T]</code> هو <strong>إعادة تحميل الإعداد الساخن</strong>: احتفظ بالإعداد الحاليّ خلف مؤشّر ذرّيّ، وللتحديث، ابنِ لقطة ثابتة جديدة تمامًا و<code>Store</code>ها في كتابة ذرّية واحدة. ويُجري القرّاء <code>Load</code> واحدًا فيحصلون على قيمة كاملة متّسقة — بلا قفل، ولا قراءة ممزّقة، ولا تسابق على كل حقل. وهكذا تتفادى قيد «قيمتان يجب أن تتّفقا»: تجعلهما <em>قيمةً</em> واحدة (struct) وتبدّل المؤشّر."
+  "ar": "الاستعمال القاتل لـ <code>atomic.Pointer[T]</code> هو <strong>إعادة تحميل الإعداد الساخن</strong>: احتفظ بالإعداد الحاليّ خلف pointer ذرّيّ، وللتحديث، ابنِ لقطة ثابتة جديدة تمامًا وخزّنها بـ <code>Store</code> في كتابة ذرّية واحدة. ويُجري القرّاء <code>Load</code> واحدًا فيحصلون على قيمة كاملة متّسقة — بلا lock، ولا قراءة ممزّقة، ولا تسابق على كل حقل. وهكذا تتفادى قيد «قيمتان يجب أن تتّفقا»: تجعلهما <em>قيمةً</em> واحدة (struct) وتبدّل الـ pointer."
  },
  {
   "en": "The discipline that makes this safe: the pointed-to Config is never mutated after it’s stored. Writers always allocate a fresh struct and swap the pointer. atomic.Pointer[T] is the type-safe, generics-era replacement for the older atomic.Value (which works too but accepts any and panics if you store two different concrete types).",
-  "ar": "الانضباط الذي يجعل هذا آمنًا: الـ <code>Config</code> المُشار إليه <strong>لا يُطفَر أبدًا بعد تخزينه</strong>. والكُتّاب يخصّصون دائمًا struct جديدًا ويبدّلون المؤشّر. و<code>atomic.Pointer[T]</code> هو البديل الآمن للأنواع، من عصر الـ generics، لـ <code>atomic.Value</code> الأقدم (الذي يعمل أيضًا لكنه يقبل <code>any</code> وينهار إن خزّنت نوعين concrete مختلفين)."
+  "ar": "الانضباط الذي يجعل هذا آمنًا: الـ <code>Config</code> المُشار إليه <strong>لا يُطفَر أبدًا بعد تخزينه</strong>. والكُتّاب يخصّصون دائمًا struct جديدًا ويبدّلون الـ pointer. و<code>atomic.Pointer[T]</code> هو البديل الآمن للأنواع، من عصر الـ generics، لـ <code>atomic.Value</code> الأقدم (الذي يعمل أيضًا لكنه يقبل <code>any</code> وينهار إن خزّنت نوعين concrete مختلفين)."
  },
  {
   "en": "When atomics beat a mutex — and when they don’t",
@@ -109,7 +109,7 @@
  },
  {
   "en": "One counter, flag, or snapshot pointer on a hot path → atomic. A handful of fields that must stay consistent → mutex. Don’t reach for atomics to shave nanoseconds off code that isn’t hot — measure first with go test -race (to prove there’s a race) and pprof (to prove it’s the bottleneck). And remember the deeper guarantee: an atomic Store/Load pair carries the happens-before edge that publishes your data, which is governed by the memory model.",
-  "ar": "عدّاد، أو علَم، أو مؤشّر لقطة واحد على مسار ساخن ← <strong>ذرّيّ</strong>. وحفنة من الحقول يجب أن تبقى متّسقة ← <strong>mutex</strong>. لا تلجأ إلى الذرّيّات لحلق نانوثوانٍ من كود ليس ساخنًا — قِس أولًا بـ <code>go test -race</code> (لإثبات وجود سباق) و<code>pprof</code> (لإثبات أنه عنق الزجاجة). وتذكّر الضمان الأعمق: زوج <code>Store</code>/<code>Load</code> ذرّيّ يحمل حافّة happens-before التي تنشر بياناتك، وهو ما يحكمه <a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a>."
+  "ar": "عدّاد، أو علَم، أو pointer لقطة واحد على مسار ساخن ← <strong>ذرّيّ</strong>. وحفنة من الحقول يجب أن تبقى متّسقة ← <strong>mutex</strong>. لا تلجأ إلى الذرّيّات لحلق نانوثوانٍ من كود ليس ساخنًا — قِس أولًا بـ <code>go test -race</code> (لإثبات وجود race) و<code>pprof</code> (لإثبات أنه عنق الزجاجة). وتذكّر الضمان الأعمق: زوج <code>Store</code>/<code>Load</code> ذرّيّ يحمل حافّة happens-before التي تنشر بياناتك، وهو ما يحكمه <a href=\"/concurrency/memory-model/\">نموذج الذاكرة</a>."
  },
  {
   "en": "Next: the rules that decide when one goroutine is guaranteed to see another’s writes — the Go memory model.",
@@ -125,7 +125,7 @@
  },
  {
   "en": "A single value shared across goroutines — a counter, a flag, a swappable pointer.",
-  "ar": "قيمة واحدة مشتركة عبر الـ goroutines — عدّاد، أو علَم، أو مؤشّر قابل للتبديل."
+  "ar": "قيمة واحدة مشتركة عبر الـ goroutines — عدّاد، أو علَم، أو pointer قابل للتبديل."
  },
  {
   "en": "A hot path where mutex overhead shows up in profiles.",
@@ -133,7 +133,7 @@
  },
  {
   "en": "Building lock-free algorithms with compare-and-swap.",
-  "ar": "بناء خوارزميات خالية من الأقفال بـ compare-and-swap."
+  "ar": "بناء خوارزميات خالية من الـ locks بـ compare-and-swap."
  },
  {
   "en": "⛔ Think twice when",
@@ -161,7 +161,7 @@
  },
  {
   "en": "An indivisible read-modify-write on a single value, lock-free, that other goroutines are guaranteed to see",
-  "ar": " <span>قراءة-تعديل-كتابة غير قابلة للتجزئة على قيمة واحدة، خالية من الأقفال، تُضمَن رؤية الـ goroutines الأخرى لها</span> "
+  "ar": " <span>قراءة-تعديل-كتابة غير قابلة للتجزئة على قيمة واحدة، خالية من الـ locks، تُضمَن رؤية الـ goroutines الأخرى لها</span> "
  },
  {
   "en": "Protection for an entire struct",
@@ -181,7 +181,7 @@
  },
  {
   "en": "2.Which API should you prefer in modern Go (1.19+)?",
-  "ar": " 2.\n<span>أي واجهة ينبغي أن تفضّل في Go الحديثة (1.19+)؟</span> "
+  "ar": " 2.\n<span>أي interface ينبغي أن تفضّل في Go الحديثة (1.19+)؟</span> "
  },
  {
   "en": "The typed atomics — atomic.Int64, atomic.Bool, atomic.Pointer[T] — with methods like .Add and .Load",
@@ -209,7 +209,7 @@
  },
  {
   "en": "Lock-free update loops — commit a new value only if the variable hasn't changed since you read it, else re-read and retry",
-  "ar": " <span>حلقات تحديث خالية من الأقفال — التزِم بقيمة جديدة فقط إن لم يتغيّر المتغيّر منذ قرأته، وإلا أعِد القراءة وحاول</span> "
+  "ar": " <span>حلقات تحديث خالية من الـ locks — التزِم بقيمة جديدة فقط إن لم يتغيّر المتغيّر منذ قرأته، وإلا أعِد القراءة وحاول</span> "
  },
  {
   "en": "Sorting a slice in place",
@@ -225,7 +225,7 @@
  },
  {
   "en": "CAS sets new only if the current value still equals old; on failure you re-read and retry the whole compute. It's the building block of lock-free counters, max-trackers, stacks, and one-shot flags.",
-  "ar": "<span>CAS يضبط الجديد فقط إن كانت القيمة الحالية ما زالت تساوي القديم؛ وعند الإخفاق تعيد القراءة وتعيد الحساب كله. إنه لبنة العدّادات ومتعقّبات الأقصى والمكدّسات وأعلام المرّة-الواحدة الخالية من الأقفال.</span>"
+  "ar": "<span>CAS يضبط الجديد فقط إن كانت القيمة الحالية ما زالت تساوي القديم؛ وعند الإخفاق تعيد القراءة وتعيد الحساب كله. إنه لبنة العدّادات ومتعقّبات الأقصى والـ stacks وأعلام المرّة-الواحدة الخالية من الـ locks.</span>"
  },
  {
   "en": "4.You have an atomic.Int64 balance and a separate atomic.Int64 lastTxn that must always agree. Can atomics keep them consistent?",

@@ -25,7 +25,7 @@
  },
  {
   "en": "A downstream API that allows “100 requests/second” wants a rate limit. A database that falls over past “20 simultaneous connections” wants a concurrency limit. They’re orthogonal: you might start work at 50/sec yet, because each call takes two seconds, have 100 in flight. Real systems often apply both. This page covers rate first, then the channel-semaphore that caps concurrency.",
-  "ar": "واجهة برمجية أمامية تتيح «100 طلب/ثانية» تريد تحديد معدّل. وقاعدة بيانات تنهار بعد «20 اتصالاً متزامناً» تريد تحديد تزامن. إنهما متعامدان: قد تبدأ العمل بـ 50/ثانية، ومع ذلك، لأن كل استدعاء يأخذ ثانيتين، يكون لديك 100 قيد التنفيذ. والأنظمة الحقيقية كثيراً ما تطبّق <strong>كليهما</strong>. تغطي هذه الصفحة المعدّل أولاً، ثم channel-السيمافور الذي يحدّ التزامن."
+  "ar": "API خارجي يتيح «100 طلب/ثانية» تريد تحديد معدّل. وقاعدة بيانات تنهار بعد «20 اتصالاً متزامناً» تريد تحديد تزامن. إنهما متعامدان: قد تبدأ العمل بـ 50/ثانية، ومع ذلك، لأن كل استدعاء يأخذ ثانيتين، يكون لديك 100 قيد التنفيذ. والأنظمة الحقيقية كثيراً ما تطبّق <strong>كليهما</strong>. تغطي هذه الصفحة المعدّل أولاً، ثم channel-السيمافور الذي يحدّ التزامن."
  },
  {
   "en": "The token bucket",
@@ -69,7 +69,7 @@
  },
  {
   "en": "For production, don’t hand-roll: golang.org/x/time/rate gives you a timer-free token bucket with three usage styles. It’s a golang.org/x module (Go-team maintained, outside the std tree), so the runnable Playgrounds above stay stdlib-only and this goes in a fenced block — it compiles and runs on go.dev:",
-  "ar": "للإنتاج، لا تصنع يدوياً: <a href=\"/patterns/worker-pool/\"><code>golang.org/x/time/rate</code></a> يمنحك دلو رموز خالياً من الأقفال والمؤقتات بثلاثة أساليب استخدام. إنه وحدة <code>golang.org/x</code> (يصونها فريق Go، خارج شجرة <code>std</code>)، فتبقى الـ Playgrounds القابلة للتشغيل أعلاه مكتبية-قياسية فقط ويذهب هذا في كتلة مُسيَّجة — تُترجَم وتعمل على go.dev:"
+  "ar": "للإنتاج، لا تصنع يدوياً: <a href=\"/patterns/worker-pool/\"><code>golang.org/x/time/rate</code></a> يمنحك دلو رموز خالياً من الـ locks والمؤقتات بثلاثة أساليب استخدام. إنه وحدة <code>golang.org/x</code> (يصونها فريق Go، خارج شجرة <code>std</code>)، فتبقى الـ Playgrounds القابلة للتشغيل أعلاه مكتبية-قياسية فقط ويذهب هذا في كتلة مُسيَّجة — تُترجَم وتعمل على go.dev:"
  },
  {
   "en": "rate.Limit is tokens-per-second as a float; rate.Every(d) converts a period to a rate (rate.Every(200*time.Millisecond) == 5/sec). Use rate.Inf to disable limiting.",
@@ -93,7 +93,7 @@
  },
  {
   "en": "A limiter slows the exit, but arrivals are out of its control. If callers arrive faster than r forever, whatever sits in front of the limiter grows without bound — blocked goroutines on Wait, items in a queue, memory, latency. Backpressure is the system pushing back instead of silently swallowing that load:",
-  "ar": "يُبطئ المحدِّد <em>الخروج</em>، لكن الوافدين خارج سيطرته. إن وصل المستدعون أسرع من <code>r</code> إلى الأبد، فإن ما يقف أمام المحدِّد ينمو بلا حد — goroutines محجوبة على <code>Wait</code>، عناصر في طابور، ذاكرة، كُمون. الـ <strong>Backpressure</strong> هو دفع النظام للحِمل عكسياً بدل ابتلاعه بصمت:"
+  "ar": "يُبطئ المحدِّد <em>الخروج</em>، لكن الوافدين خارج سيطرته. إن وصل المستدعون أسرع من <code>r</code> إلى الأبد، فإن ما يقف أمام المحدِّد ينمو بلا حد — goroutines محجوبة على <code>Wait</code>، عناصر في queue، ذاكرة، كُمون. الـ <strong>Backpressure</strong> هو دفع النظام للحِمل عكسياً بدل ابتلاعه بصمت:"
  },
  {
   "en": "Reject — use Allow() / Reserve() and return a 429 or drop the event when no token is free. The caller learns it’s overloaded now.",
@@ -101,7 +101,7 @@
  },
  {
   "en": "Bound the queue — a buffered channel of fixed size; when full, producers block (natural backpressure) or you drop.",
-  "ar": "<strong>قيّد الطابور</strong> — channel مخزّن ثابت الحجم؛ حين يمتلئ، يحجب المنتِجون (ضغط عكسي طبيعي) أو تُسقِط."
+  "ar": "<strong>قيّد الـ queue</strong> — channel مخزّن ثابت الحجم؛ حين يمتلئ، يحجب المنتِجون (ضغط عكسي طبيعي) أو تُسقِط."
  },
  {
   "en": "Time out — pass a context with a deadline to Wait, so a request can’t sit blocked forever waiting for a token.",
@@ -109,7 +109,7 @@
  },
  {
   "en": "The anti-pattern is an unbounded queue feeding a limiter: it converts an overload into a slow-motion out-of-memory crash. Always pair “slow it down” with “and what happens when there’s more than we can handle?”",
-  "ar": "النمط المضاد هو طابور <em>غير مقيَّد</em> يُغذّي محدِّداً: فهو يحوّل الإثقال إلى انهيار نفاد-ذاكرة بطيء الحركة. اقرِن دائماً «أبطئه» بـ «وماذا يحدث حين يكون هناك أكثر مما نستطيع التعامل معه؟»."
+  "ar": "النمط المضاد هو queue <em>غير مقيَّد</em> يُغذّي محدِّداً: فهو يحوّل الإثقال إلى انهيار نفاد-ذاكرة بطيء الحركة. اقرِن دائماً «أبطئه» بـ «وماذا يحدث حين يكون هناك أكثر مما نستطيع التعامل معه؟»."
  },
  {
   "en": "🐹 Limit per client, and always pass a context",
@@ -149,7 +149,7 @@
  },
  {
   "en": "Respecting a downstream API's request limit so you don't get throttled or banned.",
-  "ar": "احترام حدّ طلبات واجهة برمجية أمامية كي لا تُخنَق أو تُحظَر."
+  "ar": "احترام حدّ طلبات API خارجي كي لا تُخنَق أو تُحظَر."
  },
  {
   "en": "Protecting your own service or database from overload.",
@@ -281,7 +281,7 @@
  },
  {
   "en": "Backpressure — bound the queue and shed or reject load, or callers will accumulate unbounded blocked goroutines and memory",
-  "ar": " <span>الضغط العكسي — قيّد الطابور وأسقِط أو ارفض الحِمل، وإلا تراكمت لدى المستدعين goroutines محجوبة وذاكرة بلا حد</span> "
+  "ar": " <span>الضغط العكسي — قيّد الـ queue وأسقِط أو ارفض الحِمل، وإلا تراكمت لدى المستدعين goroutines محجوبة وذاكرة بلا حد</span> "
  },
  {
   "en": "Nothing; the limiter handles everything automatically",
@@ -297,6 +297,6 @@
  },
  {
   "en": "A limiter slows the exit, but if arrivals outpace r forever, whatever waits in front of it (blocked goroutines on Wait, items in a channel) grows without bound — memory and latency blow up. The fix is backpressure: a bounded queue plus a policy (reject/Allow()=false, drop oldest, or block the producer) so the system pushes back instead of silently buffering.",
-  "ar": " <span>يُبطئ المحدِّد الخروج، لكن إن سبق الوافدون r إلى الأبد، فإن ما ينتظر أمامه (goroutines محجوبة على Wait، عناصر في channel) ينمو بلا حد — وتنفجر الذاكرة والكُمون. والحل هو الضغط العكسي: طابور مقيَّد مع سياسة (رفض/Allow()=false، إسقاط الأقدم، أو حجب المنتِج) كي يدفع النظام عكسياً بدل التخزين بصمت.</span> "
+  "ar": " <span>يُبطئ المحدِّد الخروج، لكن إن سبق الوافدون r إلى الأبد، فإن ما ينتظر أمامه (goroutines محجوبة على Wait، عناصر في channel) ينمو بلا حد — وتنفجر الذاكرة والكُمون. والحل هو الضغط العكسي: queue مقيَّد مع سياسة (رفض/Allow()=false، إسقاط الأقدم، أو حجب المنتِج) كي يدفع النظام عكسياً بدل التخزين بصمت.</span> "
  }
 ]
