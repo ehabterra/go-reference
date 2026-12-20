@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Gopher from '../components/Gopher.astro';
 
 const patterns = await getCollection('patterns');
 const concurrency = await getCollection('concurrency');
@@ -54,18 +55,85 @@ const resumeManifest = trackList.map((t) => ({
     .sort((a, b) => a.data.order - b.data.order)
     .map((e) => ({ id: e.id, title: e.data.title, ...(e.data.quiz?.length ? { q: 1 } : {}) })),
 }));
+
+// The dig: tracks as strata, shallow → deep. Internals is the bedrock —
+// everything above it runs on the runtime.
+const DESC = {
+  "fundamentals": "The language itself, Go-first — syntax and types, functions and pointers, structs, methods and interfaces, generics, and idiomatic error handling.",
+  "patterns": "All ${gofCount} Gang-of-Four patterns plus ${concPatternCount} Go concurrency patterns — creational, structural, behavioral — each Go-first with diagrams, runnable code and trade-offs.",
+  "concurrency": "A deep, practical guide to Go concurrency — races, goroutines, channels, <code>select</code>, the <code>sync</code> package, the memory model, context, and the runtime scheduler.",
+  "dsa": "Go-first data structures and algorithms — complexity analysis, diagrams and runnable implementations, from Big-O to graphs and dynamic programming.",
+  "stdlib": "The batteries Go includes — fmt and io, encoding/json, files and the CLI, structured logging, plus testing, benchmarks, the race detector and pprof profiling.",
+  "web": "Build services in Go — TCP and UDP sockets, net/http servers and clients, routing and middleware, REST and gRPC, WebSockets, TLS, and database/sql with transactions.",
+  "internals": "How Go runs under the hood — the stack and heap, escape analysis, the allocator and garbage collector, memory layout and unsafe, interfaces' itab, the goroutine scheduler, and the compiler toolchain.",
+  "systems": "Talk to the OS in Go — system calls and file descriptors, files and directories, processes and signals, scheduling and file watching, pipes and Unix sockets for IPC, and memory-mapped files.",
+  "security": "Offensive and defensive security in Go — the hacker mindset and authorized testing, port scanning and recon, fuzzing and packet analysis, cryptography done right, and secure coding from injection defense to supply-chain safety.",
+  "cloud": "Run Go in production — containers and Kubernetes, health probes and graceful shutdown, structured logs, metrics and tracing, message queues and event-driven design, and resilience patterns like retries, circuit breakers and sagas.",
+  "architecture": "Design systems that last — Domain-Driven Design and bounded contexts, aggregates and repositories, hexagonal/clean architecture, an idiomatic Go project layout, and the modular-monolith-vs-microservices decision."
+};
+DESC.patterns = `All ${gofCount} Gang-of-Four patterns plus ${concPatternCount} Go concurrency patterns — creational, structural, behavioral — each Go-first with diagrams, runnable code and trade-offs.`;
+const strata = [
+  { href: '/fundamentals/', icon: '🐹', key: 'fundamentals', name: 'Go Fundamentals', entries: fundamentals },
+  { href: '/stdlib/', icon: '🧰', key: 'stdlib', name: 'Standard Library & Tooling', entries: stdlib },
+  { href: '/dsa/', icon: '🧮', key: 'dsa', name: 'Data Structures & Algorithms', entries: dsa },
+  { href: '/concurrency/', icon: '🔀', key: 'concurrency', name: 'Concurrency', entries: concurrency, html: true },
+  { href: '/patterns/', icon: '🧩', key: 'patterns', name: 'Design Patterns', entries: patterns },
+  { href: '/web/', icon: '🌐', key: 'web', name: 'Networking & Web', entries: web },
+  { href: '/systems/', icon: '🛠️', key: 'systems', name: 'Systems Programming', entries: systems },
+  { href: '/security/', icon: '🛡️', key: 'security', name: 'Security', entries: security },
+  { href: '/cloud/', icon: '☁️', key: 'cloud', name: 'Cloud-Native', entries: cloud },
+  { href: '/architecture/', icon: '🏛️', key: 'architecture', name: 'Architecture', entries: architecture },
+  { href: '/internals/', icon: '⚙️', key: 'internals', name: 'Go Internals', entries: internals },
+];
+const LAYERS = ['Topsoil', 'Loam', 'Clay', 'Gravel', 'Sandstone', 'Shale', 'Limestone', 'Granite', 'Basalt', 'Obsidian', 'Bedrock'];
+const totalPages = allSlugs.split(',').length;
+const pad = (n) => String(n).padStart(2, '0');
+
 ---
 <BaseLayout>
-  <header class="dp-hero">
-    <p class="dp-hero__eyebrow" data-i18n="home.eyebrow">A visual, Go-first reference</p>
-    <h1>The Go Reference</h1>
-    <p class="dp-hero__lede" data-i18n-html="home.lede">
-      Deeply learn the things that make Go engineers great — from the language itself to data structures,
-      concurrency, the standard library, networking, internals, systems programming, security, cloud-native
-      and architecture — with clear diagrams, idiomatic Go you can <strong>run right here</strong>, quizzes,
-      and progress that sticks. Pick a track and start.
-    </p>
-  </header>
+  <section class="dp-site">
+    <div class="dp-site__intro dp-sticker">
+      <Gopher size={150} label="A gopher in a miner's hard hat" />
+      <p class="dp-site__eyebrow"><span data-i18n="home.eyebrow2">A Go-first field guide</span> · {strata.length} <span data-i18n="home.layers">layers</span> · {totalPages} <span data-i18n="home.chambers">chambers</span></p>
+      <h1 data-i18n-html="home.h1">Learn Go by <em>digging deeper</em>.</h1>
+      <p class="dp-site__lede" data-i18n-html="home.lede2">From your first slice down to the scheduler's run queues: diagrams first, Go you can <strong>run right here</strong>, broken code to fix, and a checkpoint quiz in every chamber. Everything you clear earns XP — and it's all saved in your browser.</p>
+      <div class="dp-site__cta">
+        <a class="dp-btn dp-btn--primary" href="/fundamentals/"><span data-i18n="home.ctaStart">Start at the surface</span> ↓</a>
+        <a class="dp-btn" href="/concurrency/challenges/">🐞 <span data-i18n="home.ctaBugs">Hunt concurrency bugs</span></a>
+        <a class="dp-btn dp-btn--ghost" href="/review/" data-i18n="home.ctaReview">Daily review</a>
+      </div>
+    </div>
+
+    <aside class="dp-player dp-sticker" id="player" aria-labelledby="dp-player-title">
+      <div class="dp-player__top">
+        <div class="dp-player__badge" aria-hidden="true"><small data-i18n="game.lvl">Lvl</small><b data-dp-lvl>1</b></div>
+        <div>
+          <p class="dp-player__kicker" id="dp-player-title" data-i18n="home.playerKicker">Your miner</p>
+          <p class="dp-player__rank" data-dp-rank>Hatchling</p>
+        </div>
+      </div>
+      <div>
+        <div class="dp-player__xpbar" data-dp-xpbar role="presentation"><i></i></div>
+        <div class="dp-player__xpmeta"><span data-dp-xp>0 XP</span><span data-dp-xp-next>50 XP to next level</span></div>
+      </div>
+      <div class="dp-player__stats">
+        <div class="dp-stat"><b data-dp-stat-pages>0</b><span data-i18n="home.statPages">chambers cleared</span></div>
+        <div class="dp-stat"><b data-dp-stat-bugs>0</b><span data-i18n="home.statBugs">bugs squashed</span></div>
+        <div class="dp-stat"><b data-dp-stat-streak>0</b><span data-i18n="home.statStreak">day streak</span></div>
+      </div>
+      <div class="dp-overall dp-overall--inset">
+        <div class="dp-overall__top">
+          <strong data-i18n="home.progressTitle2">Whole dig cleared</strong>
+          <button class="dp-btn dp-btn--ghost dp-btn--sm" data-dp-reset data-i18n="home.reset">Reset</button>
+        </div>
+        <div class="dp-progress" data-dp-progress data-slugs={allSlugs}>
+          <div class="dp-progress__track"><div class="dp-progress__fill"></div></div>
+          <span class="dp-progress__label"></span>
+        </div>
+      </div>
+      <p class="dp-player__how" data-i18n-html="home.playerHow">Mark a chamber learned: <b>+10 XP</b>. Fix a bug: <b>+25 XP</b>.</p>
+    </aside>
+  </section>
 
   <section class="dp-resume" data-dp-resume hidden>
     <div class="dp-resume__info">
@@ -97,110 +165,32 @@ const resumeManifest = trackList.map((t) => ({
   </section>
   <script type="application/json" id="dp-resume-manifest" set:html={JSON.stringify(resumeManifest).replace(/</g, '\\u003c')}></script>
 
-  <div class="dp-overall">
-    <div class="dp-overall__top">
-      <strong data-i18n="home.progressTitle">Your overall progress</strong>
-      <button class="dp-btn dp-btn--ghost dp-btn--sm" data-dp-reset data-i18n="home.reset">Reset</button>
+  <div class="dp-dig-head">
+    <div>
+      <h2 data-i18n="home.digTitle">The dig</h2>
+      <p data-i18n="home.digLede">Eleven layers, from the language at the surface to the runtime at bedrock. Start anywhere — the rings fill as you clear chambers.</p>
     </div>
-    <div class="dp-progress" data-dp-progress data-slugs={allSlugs}>
-      <div class="dp-progress__track"><div class="dp-progress__fill"></div></div>
-      <span class="dp-progress__label"></span>
-    </div>
-    <p class="dp-kicker" style="margin:.7rem 0 0;" data-i18n="home.progressNote">
-      Tracked across every track — mark any page “learned” and this fills up. Saved in your browser.
-    </p>
   </div>
-
-  <h2 class="dp-section-head" style="border:0;margin-top:2.4rem;" data-i18n="home.pickTrack">Pick a track</h2>
-  <div class="dp-topics">
-    <a class="dp-topic" data-cat="basics" href="/fundamentals/">
-      <div class="dp-topic__icon">🐹</div>
-      <h3>Go Fundamentals</h3>
-      <p data-i18n="home.fundamentals.desc">The language itself, Go-first — syntax and types, functions and pointers, structs, methods and interfaces, generics, and idiomatic error handling.</p>
-      <span class="dp-topic__stat">{funCount} <span data-i18n="home.fundamentals.stat">topics · syntax → interfaces · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="behavioral" href="/patterns/">
-      <div class="dp-topic__icon">🧩</div>
-      <h3>Design Patterns</h3>
-      <p data-i18n="home.patterns.desc">All {gofCount} Gang-of-Four patterns plus {concPatternCount} Go concurrency patterns — creational, structural, behavioral — each Go-first with diagrams, runnable code and trade-offs.</p>
-      <span class="dp-topic__stat">{gofCount + concPatternCount} <span data-i18n="home.patterns.stat">patterns · diagrams · playground · quizzes</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="building-blocks" href="/concurrency/">
-      <div class="dp-topic__icon">🔀</div>
-      <h3>Concurrency</h3>
-      <p data-i18n-html="home.concurrency.desc">A deep, practical guide to Go concurrency — races, goroutines, channels, <code>select</code>, the <code>sync</code> package, the memory model, context, and the runtime scheduler.</p>
-      <span class="dp-topic__stat">{concTopicCount} <span data-i18n="home.concurrency.stat">topics · foundations → runtime · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="algorithms" href="/dsa/">
-      <div class="dp-topic__icon">🧮</div>
-      <h3>Data Structures &amp; Algorithms</h3>
-      <p data-i18n="home.dsa.desc">Go-first data structures and algorithms — complexity analysis, diagrams and runnable implementations, from Big-O to graphs and dynamic programming.</p>
-      <span class="dp-topic__stat">{dsaCount} <span data-i18n="home.dsa.stat">topics · Big-O → graphs · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="essentials" href="/stdlib/">
-      <div class="dp-topic__icon">🧰</div>
-      <h3>Standard Library &amp; Tooling</h3>
-      <p data-i18n="home.stdlib.desc">The batteries Go includes — fmt and io, encoding/json, files and the CLI, structured logging, plus testing, benchmarks, the race detector and pprof profiling.</p>
-      <span class="dp-topic__stat">{stdlibCount} <span data-i18n="home.stdlib.stat">topics · stdlib → tooling · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="net-basics" href="/web/">
-      <div class="dp-topic__icon">🌐</div>
-      <h3>Networking &amp; Web</h3>
-      <p data-i18n="home.web.desc">Build services in Go — TCP and UDP sockets, net/http servers and clients, routing and middleware, REST and gRPC, WebSockets, TLS, and database/sql with transactions.</p>
-      <span class="dp-topic__stat">{webCount} <span data-i18n="home.web.stat">topics · sockets → databases · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="memory" href="/internals/">
-      <div class="dp-topic__icon">⚙️</div>
-      <h3>Go Internals</h3>
-      <p data-i18n="home.internals.desc">How Go runs under the hood — the stack and heap, escape analysis, the allocator and garbage collector, memory layout and unsafe, interfaces' itab, the goroutine scheduler, and the compiler toolchain.</p>
-      <span class="dp-topic__stat">{internalsCount} <span data-i18n="home.internals.stat">topics · memory → toolchain · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="syscalls" href="/systems/">
-      <div class="dp-topic__icon">🛠️</div>
-      <h3>Systems Programming</h3>
-      <p data-i18n="home.systems.desc">Talk to the OS in Go — system calls and file descriptors, files and directories, processes and signals, scheduling and file watching, pipes and Unix sockets for IPC, and memory-mapped files.</p>
-      <span class="dp-topic__stat">{systemsCount} <span data-i18n="home.systems.stat">topics · syscalls → IPC · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="offensive" href="/security/">
-      <div class="dp-topic__icon">🛡️</div>
-      <h3>Security</h3>
-      <p data-i18n="home.security.desc">Offensive and defensive security in Go — the hacker mindset and authorized testing, port scanning and recon, fuzzing and packet analysis, cryptography done right, and secure coding from injection defense to supply-chain safety.</p>
-      <span class="dp-topic__stat">{securityCount} <span data-i18n="home.security.stat">topics · recon → defense · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="containers" href="/cloud/">
-      <div class="dp-topic__icon">☁️</div>
-      <h3>Cloud-Native</h3>
-      <p data-i18n="home.cloud.desc">Run Go in production — containers and Kubernetes, health probes and graceful shutdown, structured logs, metrics and tracing, message queues and event-driven design, and resilience patterns like retries, circuit breakers and sagas.</p>
-      <span class="dp-topic__stat">{cloudCount} <span data-i18n="home.cloud.stat">topics · containers → resilience · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-
-    <a class="dp-topic" data-cat="arch-principles" href="/architecture/">
-      <div class="dp-topic__icon">🏛️</div>
-      <h3>Architecture</h3>
-      <p data-i18n="home.architecture.desc">Design systems that last — Domain-Driven Design and bounded contexts, aggregates and repositories, hexagonal/clean architecture, an idiomatic Go project layout, and the modular-monolith-vs-microservices decision.</p>
-      <span class="dp-topic__stat">{architectureCount} <span data-i18n="home.architecture.stat">topics · DDD → boundaries · runnable</span></span>
-      <span class="dp-topic__go" data-i18n="home.enter">Enter →</span>
-    </a>
-  </div>
+  <ol class="dp-strata">
+    {strata.map((w, i) => (
+      <li class="dp-stratum" style={`--d:${i}`} data-world-slugs={w.entries.map((p) => p.id).join(',')}>
+        <a href={w.href}>
+          <span class="dp-stratum__node" aria-hidden="true"><span>{w.icon}</span></span>
+          <span>
+            <span class="dp-stratum__depth"><span data-i18n="home.layer">Layer</span> {pad(i + 1)} · <span data-i18n={`home.layer.${i + 1}`}>{LAYERS[i]}</span></span>
+            <h3 data-i18n={`nav.${w.key}.long`}>{w.name}</h3>
+            {w.html
+              ? <p data-i18n-html={`home.${w.key}.desc`} set:html={DESC[w.key]} />
+              : <p data-i18n={`home.${w.key}.desc`}>{DESC[w.key]}</p>}
+          </span>
+          <span class="dp-stratum__meta">
+            <span class="dp-stratum__count"><span data-world-count>0 / {w.entries.length}</span></span>
+            <span class="dp-stratum__go"><span data-i18n="home.dig">Dig in</span> →</span>
+          </span>
+        </a>
+      </li>
+    ))}
+  </ol>
 
   <section data-dp-toplikes hidden>
     <h2 class="dp-section-head" style="border:0;margin-top:2.6rem;" data-i18n="home.topLikes">Most liked pages</h2>
@@ -212,27 +202,31 @@ const resumeManifest = trackList.map((t) => ({
     <div class="dp-toplikes" data-dp-mylikes-grid></div>
   </section>
 
-  <h2 class="dp-section-head" style="border:0;margin-top:2.8rem;" data-i18n="home.how">How it works</h2>
-  <div class="dp-features">
-    <div class="dp-feature">
-      <div class="dp-feature__icon">📊</div>
+  <div class="dp-dig-head">
+    <h2 data-i18n="home.how2">How the dig works</h2>
+  </div>
+  <div class="dp-rules">
+    <div class="dp-rule dp-sticker">
+      <span class="dp-rule__icon" aria-hidden="true">🗺️</span>
       <h3 data-i18n="home.f1.t">See it, then read it</h3>
       <p data-i18n="home.f1.d">Mermaid diagrams make the relationships obvious before you read a line of code.</p>
     </div>
-    <div class="dp-feature">
-      <div class="dp-feature__icon">▶️</div>
+    <div class="dp-rule dp-sticker">
+      <span class="dp-rule__icon" aria-hidden="true">▶️</span>
       <h3 data-i18n="home.f2.t">Run it in place</h3>
       <p data-i18n="home.f2.d">Every example is an editable Go playground that compiles and runs against the real Go toolchain.</p>
     </div>
-    <div class="dp-feature">
-      <div class="dp-feature__icon">🐹</div>
-      <h3 data-i18n="home.f3.t">Go-first, not translated</h3>
-      <p data-i18n="home.f3.d">Idiomatic Go throughout — interfaces, goroutines and channels, not Java in disguise.</p>
+    <div class="dp-rule dp-sticker">
+      <span class="dp-rule__icon" aria-hidden="true">🐞</span>
+      <h3 data-i18n="home.rule.bug.t">Fix the bug</h3>
+      <p data-i18n="home.rule.bug.d">Broken Go with a target output. Edit until Run &amp; check goes green.</p>
+      <span class="dp-rule__xp">+25 XP</span>
     </div>
-    <div class="dp-feature">
-      <div class="dp-feature__icon">🧠</div>
+    <div class="dp-rule dp-sticker">
+      <span class="dp-rule__icon" aria-hidden="true">🧠</span>
       <h3 data-i18n="home.f4.t">Made to remember</h3>
       <p data-i18n="home.f4.d">A quiz on every page and progress tracking turn passive reading into a journey you finish.</p>
+      <span class="dp-rule__xp">+10 XP</span>
     </div>
   </div>
 </BaseLayout>
