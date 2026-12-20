@@ -219,7 +219,7 @@ The building blocks you'll combine: `time.Sleep(d)` pauses the current goroutine
 | Compare instants | `t.Equal(u)` / `t.Before(u)` / `t.After(u)` |
 
 <Callout type="gotcha" title="⚠️ Stop your tickers; don't loop time.After">
-Since Go 1.23 the runtime garbage-collects timers and tickers that nothing references, even unstopped ones, so the old "forgotten ticker leaks forever" rule is gone. What hasn't changed: a ticker whose channel a goroutine is still reading keeps firing, and keeps that goroutine alive, until you call `Stop()` — so `defer ticker.Stop()` is still the habit. Calling `time.After` **inside a hot loop** no longer leaks either, but it allocates a new timer every iteration and restarts the timeout each time. Reuse a `Timer`/`Ticker`, and pair timeouts with [`context`](/concurrency/context/) (`context.WithTimeout`) so cancellation propagates instead of just elapsing.
+Since Go 1.23 the runtime garbage-collects timers and tickers that nothing references, even unstopped ones, so the old "forgotten ticker leaks forever" rule is gone. What hasn't changed: a ticker whose channel a goroutine is still reading keeps firing, and keeps that goroutine alive, until you call `Stop()` — so `defer ticker.Stop()` is still the habit. Calling `time.After` **inside a hot loop** no longer leaks either, but it allocates a new timer every iteration and restarts the timeout each time. Reuse one `Timer` instead — `Reset` it each iteration for an idle timeout, or set it once for an overall deadline — and pair timeouts with [`context`](/concurrency/context/) (`context.WithTimeout`) so cancellation propagates instead of just elapsing.
 </Callout>
 
 ## See also
