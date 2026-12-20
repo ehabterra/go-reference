@@ -309,6 +309,17 @@ The house style keeps Go vocabulary in Latin script and writes Arabic around it.
 1. **Go identifiers, types, package names, pattern names and CLI invocations stay
    in Latin** — `goroutine`, `nil`, `sync.Mutex`, `Singleton`, `go build --static`.
    Do not transliterate them.
+   **Programming concepts stay in Latin too**, not only identifiers: compile /
+   compiler, interface, pointer, slice, map, struct, channel, mutex / lock,
+   stack, heap, queue (priority / message / run queue), thread, data race /
+   race, deadlock, hash / hashing, array, cache, package, module, method,
+   receiver (value / pointer receiver), scheduler / scheduling, runtime,
+   garbage collector, closure, generics. Write `الـ interface`, `الـ compiler`,
+   `ينجح الـ compile` / `يفشل فيه الـ compile` — never `واجهة`, `مُصرِّف`,
+   `يُصرَّف`, `قفل`, `مؤشّر`, `حزمة`, `وقت التشغيل`. Everyday words stay Arabic:
+   function `دالة`, type `نوع`, error `خطأ`, variable `متغيّر`, request `طلب`,
+   server `خادم`, test `اختبار`, tree `شجرة`. Figurative uses stay Arabic too
+   (`خريطة من صفحة واحدة` is a one-page overview, not a Go map).
 2. **Never attach Arabic morphology to a Latin-script word.** `goroutineان`,
    `fieldsه`, `Pها`, `Loadت` are not words in either language. Carry number and
    possession in Arabic words *around* the term:
@@ -325,9 +336,11 @@ The house style keeps Go vocabulary in Latin script and writes Arabic around it.
    `function‏تان` looks fine and is the same error.
 3. **Definite article is `الـ ` + space** before a Latin term: `الـ slice`.
 4. **Gender follows the term's established gender in this content**: `goroutine`,
-   `slice`, `map`, `function` are feminine (`اثنتان`, `تقرأ`, `كلتاهما`);
-   `mutex`, `struct`, `package`, `module`, `interface`, `channel` are masculine
-   (`اثنان`, `يقرأ`, `كلاهما`). Be consistent within a page.
+   `slice`, `map`, `function`, `method`, `closure`, `array` are feminine
+   (`اثنتان`, `تقرأ`, `كلتاهما`); `mutex`, `lock`, `struct`, `package`, `module`,
+   `interface`, `channel`, `pointer`, `compiler`, `scheduler`, `runtime`,
+   `stack`, `heap`, `queue`, `thread`, `cache`, `receiver`, `deadlock`, `race`
+   are masculine (`اثنان`, `يقرأ`, `كلاهما`). Be consistent within a page.
 5. **Keep the question mark**: an English `?` becomes `؟`.
 6. Short Latin-only strings (`SIGKILL`, `404 Not Found`, `nil`, `Singleton`) are
    legitimately left as-is — `check:i18n` only flags a copied English *sentence*
