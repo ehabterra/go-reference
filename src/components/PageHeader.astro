@@ -1,32 +1,64 @@
 ---
-const { data: d, slug, topicLabel = 'Concurrency', minutes } = Astro.props;
+// An entry's header: the title set like a species name, a meta line (where
+// the entry sits in its track), the intent, and the field marks: what the
+// entry holds and what clearing it is worth.
+import { XP_PAGE, XP_BUG } from '../lib/xp.js';
+
+interface Props {
+  data: any; slug: string; minutes?: number;
+  position?: number; total?: number;
+  runs?: number; bugs?: number;
+}
+const { data: d, slug, minutes, position, total, runs = 0, bugs = 0 } = Astro.props;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const catLabel = cap(d.category.replace(/-/g, ' '));
-const eyebrow =
-  d.kind === 'guide'
-    ? `${catLabel} · Guide`
-    : d.kind === 'topic'
-      ? `${catLabel} · ${topicLabel}`
-      : `${catLabel} pattern${d.gof ? ' · Gang of Four' : ''}`;
+const diffKey = d.difficulty ? `diff.${d.difficulty.toLowerCase().replace(/\s+/g, '-')}` : '';
+const quiz = d.quiz?.length ?? 0;
+const xp = XP_PAGE + bugs * XP_BUG;
 ---
 <header class="dp-hero">
-  <p class="dp-hero__eyebrow">{eyebrow}{d.difficulty ? ` · ${d.difficulty}` : ''}</p>
   <h1>{d.title}</h1>
+  <p class="fg-meta">
+    {position && total && <span><b><span data-i18n="fg.entry">Entry</span> {position}</b> <span data-i18n="fg.of">of</span> {total}</span>}
+    <span data-i18n={`cat.${d.category}.title`}>{catLabel}</span>
+    {d.difficulty && <span data-i18n={diffKey}>{d.difficulty}</span>}
+    {minutes && <span>{minutes} <span data-i18n="fg.min">min read</span></span>}
+    {d.status !== 'ready' && <span data-i18n="fg.draft">Draft, more coming</span>}
+  </p>
   {d.intent && <p class="dp-hero__lede" data-i18n-html={`intent.${slug}`}>{d.intent}</p>}
-  {d.aka && <p class="dp-kicker" style="margin-top:.9rem">Also known as — {d.aka}</p>}
-  <div class="dp-badges" style="margin-top:1.1rem">
-    <span class="dp-badge" data-cat={d.category}><span class="dp-dot"></span>{catLabel}</span>
-    {d.difficulty && <span class="dp-badge dp-badge--muted">{d.difficulty}</span>}
-    {minutes && <span class="dp-badge dp-badge--muted">⏱ {minutes} min read</span>}
-    <span class="dp-badge dp-badge--muted">{d.status === 'ready' ? 'Complete' : 'Draft — more coming'}</span>
+  {d.aka && <p class="fg-meta"><span><span data-i18n="fg.aka">Also known as</span> {d.aka}</span></p>}
+
+  <div class="fg-marks" aria-label="What this entry holds">
+    {runs > 0 && (
+      <div class="fg-mark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l10 6.5-10 6.5z" /></svg>
+        <span><b>{runs} <span data-i18n={runs === 1 ? 'fg.run1' : 'fg.runs'}>{runs === 1 ? 'runnable plate' : 'runnable plates'}</span></b><small data-i18n="fg.runs.sub">Run it, then change it</small></span>
+      </div>
+    )}
+    {bugs > 0 && (
+      <a class="fg-mark" href="#fix-the-bug">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="14" rx="5" ry="6" /><path d="M12 8v12M9 6.5L7.5 4.5M15 6.5l1.5-2M7 12H4M20 12h-3M7 17l-2.5 1.5M17 17l2.5 1.5" /></svg>
+        <span><b>{bugs} <span data-i18n={bugs === 1 ? 'fg.bug1' : 'fg.bugs'}>{bugs === 1 ? 'bug to fix' : 'bugs to fix'}</span></b><small>+{bugs * XP_BUG} XP</small></span>
+      </a>
+    )}
+    {quiz > 0 && (
+      <a class="fg-mark" href="#quiz">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>
+        <span><b>{quiz} <span data-i18n="fg.quiz">question checkpoint</span></b><small data-i18n="fg.quiz.sub">Recall, don't recognise</small></span>
+      </a>
+    )}
+    <div class="fg-mark fg-mark--clear" data-fg-clear={slug}>
+      <span><b>+{xp} XP</b><small data-i18n="fg.clear">to clear this entry</small></span>
+    </div>
   </div>
+
   {(d.source || d.playground) && (
     <div class="dp-hero__cta">
       {d.playground && (
-        <a class="dp-btn dp-btn--primary" href={d.playground} target="_blank" rel="noopener">▶ Run in Go Playground</a>
+        <a class="dp-btn dp-btn--primary" href={d.playground} target="_blank" rel="noopener">Run in Go Playground</a>
       )}
       {d.source && (
-        <a class="dp-btn dp-btn--ghost" href={d.source} target="_blank" rel="noopener">⌨ View Go source</a>
+        <a class="dp-btn dp-btn--ghost" href={d.source} target="_blank" rel="noopener">View Go source</a>
       )}
     </div>
   )}

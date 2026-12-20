@@ -259,10 +259,10 @@ function initProgressViews() {
 
 /* --- milestones & streak ------------------------------------------------ */
 const MILESTONES = [
-  { pct: 25, emoji: '🥉', key: 'ms.apprentice', name: 'Apprentice' },
-  { pct: 50, emoji: '🥈', key: 'ms.journeyman', name: 'Journeyman' },
-  { pct: 75, emoji: '🥇', key: 'ms.expert', name: 'Expert' },
-  { pct: 100, emoji: '🏆', key: 'ms.master', name: 'Master Gopher' },
+  { pct: 25, key: 'ms.apprentice', name: 'Apprentice' },
+  { pct: 50, key: 'ms.journeyman', name: 'Journeyman' },
+  { pct: 75, key: 'ms.expert', name: 'Expert' },
+  { pct: 100, key: 'ms.master', name: 'Master Gopher' },
 ];
 const MS_SEEN_KEY = 'dp-ms-seen';
 
@@ -318,7 +318,7 @@ function initMilestoneWatch() {
     seen[info.name] = crossed.pct;
     try { localStorage.setItem(MS_SEEN_KEY, JSON.stringify(seen)); } catch {}
     confettiBurst();
-    showToast(`${crossed.emoji} ${info.name} · ${crossed.pct}% — ${t(crossed.key, crossed.name)}!`);
+    showToast(`${info.name} · ${crossed.pct}% — ${t(crossed.key, crossed.name)}!`);
   });
 }
 
@@ -336,7 +336,8 @@ function initMilestoneChips() {
       for (const m of MILESTONES) {
         const chip = document.createElement('span');
         chip.className = 'dp-ms__chip' + (pct >= m.pct ? ' is-on' : '');
-        chip.textContent = `${m.emoji} ${t(m.key, m.name)}`;
+        chip.textContent = t(m.key, m.name);
+        chip.dataset.pct = `${m.pct}%`;
         chip.title = `${m.pct}%`;
         row.appendChild(chip);
       }
@@ -379,7 +380,7 @@ function initTheme() {
   const root = document.documentElement;
   const btn = document.querySelector('[data-dp-theme]');
   const render = () => {
-    if (btn) btn.textContent = root.dataset.theme === 'light' ? '🌙' : '☀️';
+    if (btn) btn.innerHTML = root.dataset.theme === 'light' ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>';
   };
   btn?.addEventListener('click', () => {
     const light = root.dataset.theme !== 'light';

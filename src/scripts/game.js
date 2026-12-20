@@ -9,8 +9,8 @@ import { t } from '../lib/i18n-client.js';
 import { loadChallenges } from '../lib/challenge-store.js';
 import { currentStreak } from '../lib/streak-store';
 
-export const XP_PAGE = 10;
-export const XP_BUG = 25;
+import { XP_PAGE, XP_BUG } from '../lib/xp.js';
+export { XP_PAGE, XP_BUG };
 const SEEN_KEY = 'dp-lvl-seen';
 
 // Level L starts at 25·L·(L−1) XP: 0, 50, 150, 300, 500, 750, … — early
@@ -80,15 +80,22 @@ function render() {
   setText('[data-dp-stat-streak]', String(s.streak));
   document.querySelectorAll('[data-dp-xpbar]').forEach((el) => el.style.setProperty('--p', s.pct + '%'));
 
-  // strata: each track's ring fills with its share of learned pages
+  // the contents: each track shows one tick per entry, filled when learned
   document.querySelectorAll('[data-world-slugs]').forEach((el) => {
     const slugs = el.getAttribute('data-world-slugs').split(',').filter(Boolean);
     const done = slugs.filter((x) => s.learned.has(x)).length;
-    const p = slugs.length ? Math.round((done / slugs.length) * 100) : 0;
-    el.style.setProperty('--p', String(p));
     el.classList.toggle('is-done', slugs.length > 0 && done === slugs.length);
     const count = el.querySelector('[data-world-count]');
-    if (count) count.textContent = `${done} / ${slugs.length}`;
+    if (count) count.textContent = String(done);
+    const ticks = el.querySelector('[data-world-ticks]');
+    if (ticks) {
+      if (ticks.children.length !== slugs.length) ticks.replaceChildren(...slugs.map(() => document.createElement('i')));
+      slugs.forEach((x, i) => ticks.children[i].classList.toggle('on', s.learned.has(x)));
+    }
+  });
+  // an entry's "to clear" box gets its tick once the entry is learned
+  document.querySelectorAll('[data-fg-clear]').forEach((el) => {
+    el.classList.toggle('is-cleared', s.learned.has(el.getAttribute('data-fg-clear')));
   });
   return s;
 }
@@ -114,7 +121,7 @@ function celebrateLevel(s) {
   const el = document.createElement('div');
   el.className = 'dp-levelup';
   el.setAttribute('role', 'status');
-  el.innerHTML = '<span aria-hidden="true" style="font-size:1.6rem">⛏️</span><div><b class="dp-levelup__title"></b><br><span class="dp-levelup__rank"></span></div>';
+  el.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v17"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg><div><b class="dp-levelup__title"></b><br><span class="dp-levelup__rank"></span></div>';
   el.querySelector('.dp-levelup__title').textContent = `${t('game.levelUp', 'Level up!')} ${t('game.level', 'Level')} ${s.level}`;
   el.querySelector('.dp-levelup__rank').textContent = rankFor(s.level);
   document.body.appendChild(el);
