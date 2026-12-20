@@ -588,7 +588,7 @@ function initResume() {
     card.querySelector('[data-dp-resume-title]').textContent = track.pages[idx].title;
     // track name follows the language toggle like any data-i18n label
     const trackEl = card.querySelector('[data-dp-resume-track]');
-    const trackKey = `nav.${track.base.slice(1)}`;
+    const trackKey = `nav.${track.base.slice(1)}.long`;
     trackEl.dataset.i18n = trackKey;
     trackEl.dataset.en = track.name;
     trackEl.textContent = t(trackKey, track.name);
