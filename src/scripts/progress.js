@@ -94,9 +94,6 @@ function initLearnButton() {
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (label) label.textContent = on ? 'Learned ✓' : 'Mark as learned';
-    btn.style.background = on ? 'linear-gradient(92deg,#34d399,#0f9d6b)' : '';
-    btn.style.color = on ? '#04121a' : '';
-    btn.style.borderColor = on ? 'transparent' : '';
   };
   btn.addEventListener('click', () => { setLearned(slug, !isLearned(slug)); render(); });
   window.addEventListener('dp:progress', render); // re-render after a server merge

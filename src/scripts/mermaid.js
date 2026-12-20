@@ -15,16 +15,50 @@ async function renderMermaid() {
   const light = document.documentElement.dataset.theme === 'light';
   mermaid.initialize({
     startOnLoad: false,
-    theme: light ? 'neutral' : 'dark',
+    // "base" is the one Mermaid theme that takes a full custom palette; these
+    // values are the site's soil (dark) and sand (light) tokens.
+    theme: 'base',
     securityLevel: 'loose',
-    fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+    fontFamily: '"Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif',
     themeVariables: light
-      ? { primaryBorderColor: '#0792b4', lineColor: '#0792b4', fontSize: '15px' }
+      ? {
+          background: '#fffaf1',
+          primaryColor: '#fffaf1',
+          primaryTextColor: '#231b14',
+          primaryBorderColor: '#2a2018',
+          secondaryColor: '#f7eedf',
+          tertiaryColor: '#f4ead9',
+          clusterBkg: '#f7eedf',
+          clusterBorder: '#b9a586',
+          lineColor: '#007a99',
+          edgeLabelBackground: '#fffaf1',
+          noteBkgColor: '#fff3d1',
+          noteBorderColor: '#b86e00',
+          actorBkg: '#fffaf1',
+          actorBorder: '#2a2018',
+          fontSize: '15px',
+        }
       : {
-          primaryColor: '#1a2230',
-          primaryTextColor: '#e7ecf3',
-          primaryBorderColor: '#00add8',
-          lineColor: '#5dc9e2',
+          darkMode: true,
+          background: '#221c17',
+          primaryColor: '#2b241e',
+          primaryTextColor: '#f6eee3',
+          primaryBorderColor: '#5a4c3f',
+          secondaryColor: '#372e26',
+          tertiaryColor: '#1b1713',
+          clusterBkg: '#1b1713',
+          clusterBorder: '#3e352c',
+          lineColor: '#3fc8ea',
+          textColor: '#f6eee3',
+          edgeLabelBackground: '#221c17',
+          noteBkgColor: '#3a2f1c',
+          noteTextColor: '#f6eee3',
+          noteBorderColor: '#ffbe4d',
+          actorBkg: '#2b241e',
+          actorBorder: '#5a4c3f',
+          actorTextColor: '#f6eee3',
+          signalColor: '#bcac9a',
+          signalTextColor: '#f6eee3',
           fontSize: '15px',
         },
   });
