@@ -5,7 +5,7 @@
  },
  {
   "en": "A call center has a fixed number of agents and one queue of waiting callers. No matter how long the queue gets, only as many calls are handled at once as there are agents. Add callers and they wait; the staffing — your concurrency — stays bounded and predictable.",
-  "ar": "يملك مركز اتصال عددًا ثابتًا من الموظفين وطابورًا واحدًا من المتصلين المنتظرين. ومهما طال الطابور، لا يُعالَج في آنٍ واحد إلا من المكالمات بقدر ما يوجد من موظفين. وكلما أضفت متصلين انتظروا؛ أما الكادر — أي مستوى التزامن لديك — فيبقى مقيّدًا وقابلًا للتنبؤ."
+  "ar": "يملك مركز اتصال عددًا ثابتًا من الموظفين و queue واحدًا من المتصلين المنتظرين. ومهما طال الـ queue، لا يُعالَج في آنٍ واحد إلا من المكالمات بقدر ما يوجد من موظفين. وكلما أضفت متصلين انتظروا؛ أما الكادر — أي مستوى التزامن لديك — فيبقى مقيّدًا وقابلًا للتنبؤ."
  },
  {
   "en": "The problem",
@@ -13,7 +13,7 @@
  },
  {
   "en": "The easy move — go process(job) for every job — is unbounded. With a flood of jobs you spawn a flood of goroutines, each maybe opening a DB connection or hitting an API, until something falls over. A worker pool fixes the count: N workers, one queue.",
-  "ar": "الخطوة السهلة — <code>go process(job)</code> لكل مهمة — غير مقيّدة. فمع سيل من المهام تُطلق سيلًا من الـ goroutines، وقد يفتح كل واحد منها اتصال DB أو يستدعي API، حتى ينهار شيء ما. ويثبّت worker pool العدد: <strong>N من العمال، طابور واحد</strong>."
+  "ar": "الخطوة السهلة — <code>go process(job)</code> لكل مهمة — غير مقيّدة. فمع سيل من المهام تُطلق سيلًا من الـ goroutines، وقد يفتح كل واحد منها اتصال DB أو يستدعي API، حتى ينهار شيء ما. ويثبّت worker pool العدد: <strong>N من العمال، queue واحد</strong>."
  },
  {
   "en": "Structure",
@@ -25,7 +25,7 @@
  },
  {
   "en": "A fixed set of workers range the jobs channel; a WaitGroup closes results once they’ve all finished. Edit and Run:",
-  "ar": "تستخدم مجموعة ثابتة من العمال <code>range</code> على قناة المهام؛ ويغلق <code>WaitGroup</code> قناة <code>results</code> بمجرد أن ينتهوا جميعًا. عدّل ثم <strong>Run</strong>:"
+  "ar": "تستخدم مجموعة ثابتة من العمال <code>range</code> على channel المهام؛ ويغلق <code>WaitGroup</code> channel <code>results</code> بمجرد أن ينتهوا جميعًا. عدّل ثم <strong>Run</strong>:"
  },
  {
   "en": "🐹 The shape to memorize",
@@ -33,7 +33,7 @@
  },
  {
   "en": "Close jobs to tell workers the work is done. WaitGroup-then-close results so the consumer’s range terminates. This same skeleton — bounded workers over a channel — is how you turn the unbounded Fan-out into something safe for production. For a one-liner bound, errgroup.Group.SetLimit(n) gives you a pool with built-in error propagation.",
-  "ar": "<strong>أغلِق <code>jobs</code></strong> لإخبار العمال بأن العمل قد انتهى. <strong>WaitGroup ثم أغلِق <code>results</code></strong> كي تنتهي حلقة range لدى المستهلك. وهذا الهيكل نفسه — عمال مقيّدون على قناة — هو كيف تحوّل <a href=\"/patterns/fan-in-fan-out/\">Fan-out</a> غير المقيّد إلى شيء آمن للإنتاج. ولأجل تقييد بسطر واحد، يمنحك <code>errgroup.Group.SetLimit(n)</code> مجمّعًا بنشر أخطاء مدمج."
+  "ar": "<strong>أغلِق <code>jobs</code></strong> لإخبار العمال بأن العمل قد انتهى. <strong>WaitGroup ثم أغلِق <code>results</code></strong> كي تنتهي حلقة range لدى المستهلك. وهذا الهيكل نفسه — عمال مقيّدون على channel — هو كيف تحوّل <a href=\"/patterns/fan-in-fan-out/\">Fan-out</a> غير المقيّد إلى شيء آمن للإنتاج. ولأجل تقييد بسطر واحد، يمنحك <code>errgroup.Group.SetLimit(n)</code> مجمّعًا بنشر أخطاء مدمج."
  },
  {
   "en": "Bounded concurrency: three tools",
@@ -53,7 +53,7 @@
  },
  {
   "en": "A fixed pool processing an HTTP request queue or a batch of files.",
-  "ar": "مجمّع ثابت يعالج طابور طلبات HTTP أو دفعة من الملفات."
+  "ar": "مجمّع ثابت يعالج queue طلبات HTTP أو دفعة من الملفات."
  },
  {
   "en": "Capping concurrent outbound calls so you don’t overwhelm a downstream service.",
@@ -69,11 +69,11 @@
  },
  {
   "en": "⚠️ Deadlock from closing in the wrong place",
-  "ar": " <span>⚠️ جمود بسبب الإغلاق في المكان الخطأ</span> "
+  "ar": " <span>⚠️ deadlock بسبب الإغلاق في المكان الخطأ</span> "
  },
  {
   "en": "If you close results right after sending the last job (instead of after the workers finish), a worker still writing will panic on a closed channel — or the consumer ranges a channel that never closes and the program hangs. The ordering is the whole trick: close jobs from the producer; close results only after wg.Wait().",
-  "ar": "إن أغلقت <code>results</code> مباشرةً بعد إرسال آخر مهمة (بدلًا من بعد انتهاء العمال)، فإن عاملًا لا يزال يكتب سيُحدِث panic على قناة مغلقة — أو يدور المستهلك على range على قناة لا تُغلق أبدًا فيتجمّد البرنامج. والترتيب هو الحيلة كلها: أغلِق <code>jobs</code> من المنتِج؛ وأغلِق <code>results</code> فقط بعد <code>wg.Wait()</code>."
+  "ar": "إن أغلقت <code>results</code> مباشرةً بعد إرسال آخر مهمة (بدلًا من بعد انتهاء العمال)، فإن عاملًا لا يزال يكتب سيُحدِث panic على channel مغلق — أو يدور المستهلك على range على channel لا يُغلق أبدًا فيتجمّد البرنامج. والترتيب هو الحيلة كلها: أغلِق <code>jobs</code> من المنتِج؛ وأغلِق <code>results</code> فقط بعد <code>wg.Wait()</code>."
  },
  {
   "en": "When to use it — and when not",
@@ -85,7 +85,7 @@
  },
  {
   "en": "You have a stream/queue of jobs and want to cap how many run at once.",
-  "ar": "لديك دفق/طابور من المهام وتريد تحديد سقف لعدد ما يعمل منها في آنٍ واحد."
+  "ar": "لديك دفق/queue من المهام وتريد تحديد سقف لعدد ما يعمل منها في آنٍ واحد."
  },
  {
   "en": "Unbounded 'one goroutine per job' would exhaust memory, connections, or a rate limit.",
@@ -137,7 +137,7 @@
  },
  {
   "en": "A fixed set of N workers pull from a shared jobs channel, so at most N jobs run at once regardless of how many are queued — predictable resource use.",
-  "ar": " <span>تسحب مجموعة ثابتة من N عاملًا من قناة jobs مشتركة، فلا يعمل في آنٍ واحد أكثر من N مهمة مهما بلغ عدد المنتظرين في الطابور — استهلاك موارد قابل للتنبؤ.</span> "
+  "ar": " <span>تسحب مجموعة ثابتة من N عاملًا من channel jobs مشترك، فلا يعمل في آنٍ واحد أكثر من N مهمة مهما بلغ عدد المنتظرين في الـ queue — استهلاك موارد قابل للتنبؤ.</span> "
  },
  {
   "en": "2.How do workers know there are no more jobs?",
@@ -145,7 +145,7 @@
  },
  {
   "en": "The producer closes the jobs channel; each worker's range ends",
-  "ar": " <span>يغلق المنتِج قناة jobs؛ فتنتهي حلقة range لكل عامل</span> "
+  "ar": " <span>يغلق المنتِج channel jobs؛ فتنتهي حلقة range لكل عامل</span> "
  },
  {
   "en": "They poll a boolean",
@@ -161,11 +161,11 @@
  },
  {
   "en": "Closing the jobs channel makes every worker's `for j := range jobs` loop finish naturally — the idiomatic 'no more work' signal.",
-  "ar": " <span>إغلاق قناة jobs يجعل حلقة `for j := range jobs` لكل عامل تنتهي طبيعيًا — وهي الإشارة المثالية لـ 'لا مزيد من العمل'.</span> "
+  "ar": " <span>إغلاق channel jobs يجعل حلقة `for j := range jobs` لكل عامل تنتهي طبيعيًا — وهي الإشارة المثالية لـ 'لا مزيد من العمل'.</span> "
  },
  {
   "en": "3.When is the results channel safe to close?",
-  "ar": " 3.\n<span>متى يكون من الآمن إغلاق قناة results؟</span> "
+  "ar": " 3.\n<span>متى يكون من الآمن إغلاق channel results؟</span> "
  },
  {
   "en": "After all workers finish — a WaitGroup gates the close",
@@ -193,7 +193,7 @@
  },
  {
   "en": "A pool keeps N long-lived workers pulling from a queue; a semaphore spawns a goroutine per job but blocks until a token (one of N) is free",
-  "ar": " <span>المجمّع يُبقي N عامِلًا طويل العمر يسحبون من طابور؛ والـ semaphore يُطلق goroutine لكل مهمّة لكنه يحجب حتى يتحرّر رمز (واحد من N)</span> "
+  "ar": " <span>المجمّع يُبقي N عامِلًا طويل العمر يسحبون من queue؛ والـ semaphore يُطلق goroutine لكل مهمّة لكنه يحجب حتى يتحرّر رمز (واحد من N)</span> "
  },
  {
   "en": "They are identical",
@@ -217,7 +217,7 @@
  },
  {
   "en": "Pass a context.Context and select on ctx.Done() alongside the jobs channel",
-  "ar": " <span>مرّر context.Context وانتظر على ctx.Done() جنبًا إلى جنب مع قناة الوظائف بـ select</span> "
+  "ar": " <span>مرّر context.Context وانتظر على ctx.Done() جنبًا إلى جنب مع channel الوظائف بـ select</span> "
  },
  {
   "en": "Call os.Exit from a worker",
@@ -225,7 +225,7 @@
  },
  {
   "en": "Close the results channel from a worker",
-  "ar": " <span>أغلق قناة النتائج من عامِل</span> "
+  "ar": " <span>أغلق channel النتائج من عامِل</span> "
  },
  {
   "en": "Panic and recover",
@@ -233,6 +233,6 @@
  },
  {
   "en": "Thread a context through the workers; each does `select { case j := <-jobs: ...; case <-ctx.Done(): return }`. On cancellation workers drain and exit instead of finishing the whole queue — see [context cancellation](/patterns/context-cancellation/).",
-  "ar": " <span>مرّر context عبر العمّال؛ ويُجري كلٌّ select { case j := <-jobs: ...; case <-ctx.Done(): return }. وعند الإلغاء يصرّف العمّال ويخرجون بدل إنهاء الطابور كله — راجع <a href=\"/patterns/context-cancellation/\">إلغاء context</a>.</span> "
+  "ar": " <span>مرّر context عبر العمّال؛ ويُجري كلٌّ select { case j := <-jobs: ...; case <-ctx.Done(): return }. وعند الإلغاء يصرّف العمّال ويخرجون بدل إنهاء الـ queue كله — راجع <a href=\"/patterns/context-cancellation/\">إلغاء context</a>.</span> "
  }
 ]
