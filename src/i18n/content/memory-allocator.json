@@ -5,7 +5,7 @@
  },
  {
   "en": "Picture a busy coffee shop that never wants to run to the warehouse mid-rush. Each barista keeps a small tray of pre-sorted cup sizes at their own station (the per-P mcache) — grabbing one needs no coordination with anyone. When a barista’s tray runs low on a size, they refill from the back-counter stock for that size (the mcentral, shared, so they briefly take a lock). When the back counter is empty, someone finally walks to the warehouse for a fresh case (the mheap, which gets pallets from the supplier — the OS). Cups come in standard sizes, not custom — so there’s never a search for “the right cup,” just grab the next one.",
-  "ar": "تخيّل مقهًى مزدحمًا لا يريد أبدًا الركض إلى المستودع في وسط الزحمة. يحتفظ كل باريستا بصينية صغيرة من أحجام الأكواب المفروزة مسبقًا عند محطّته (الـ <strong>mcache لكل P</strong>) — أخذ واحد لا يحتاج تنسيقًا مع أحد. وحين تشحّ صينية باريستا من حجم ما، يعيد الملء من مخزون الكاونتر الخلفيّ لذلك الحجم (الـ <strong>mcentral</strong>، مشترك، فيأخذ قفلًا لوهلة). وحين يفرغ الكاونتر الخلفيّ، يمشي أحدهم أخيرًا إلى المستودع لجلب صندوق جديد (الـ <strong>mheap</strong>، الذي يحصل على منصّات من المورّد — نظام التشغيل). الأكواب بأحجام قياسية لا مخصّصة — فلا بحث أبدًا عن «الكوب المناسب»، فقط خذ التالي."
+  "ar": "تخيّل مقهًى مزدحمًا لا يريد أبدًا الركض إلى المستودع في وسط الزحمة. يحتفظ كل باريستا بصينية صغيرة من أحجام الأكواب المفروزة مسبقًا عند محطّته (الـ <strong>mcache لكل P</strong>) — أخذ واحد لا يحتاج تنسيقًا مع أحد. وحين تشحّ صينية باريستا من حجم ما، يعيد الملء من مخزون الكاونتر الخلفيّ لذلك الحجم (الـ <strong>mcentral</strong>، مشترك، فيأخذ lock لوهلة). وحين يفرغ الكاونتر الخلفيّ، يمشي أحدهم أخيرًا إلى المستودع لجلب صندوق جديد (الـ <strong>mheap</strong>، الذي يحصل على منصّات من المورّد — نظام التشغيل). الأكواب بأحجام قياسية لا مخصّصة — فلا بحث أبدًا عن «الكوب المناسب»، فقط خذ التالي."
  },
  {
   "en": "Why not just call the OS?",
@@ -13,7 +13,7 @@
  },
  {
   "en": "Asking the operating system for memory on every new would be catastrophically slow — a syscall, a lock, and kernel bookkeeping per allocation. Instead Go (like other modern runtimes, drawing on TCMalloc) keeps its own allocator that requests big chunks from the OS rarely and hands out small pieces constantly. Two ideas make the common path nearly free: size classes and a tiered, mostly-lock-free cache.",
-  "ar": "طلب الذاكرة من نظام التشغيل عند كل <code>new</code> سيكون بطيئًا بشكل كارثيّ — syscall وقفل ومسك دفاتر نواة لكل تخصيص. بدلًا من ذلك تحتفظ Go (كغيرها من الـ runtimes الحديثة، مستلهِمةً TCMalloc) بمُخصِّصها الخاصّ الذي يطلب قطعًا كبيرة من نظام التشغيل نادرًا ويوزّع قطعًا صغيرة باستمرار. فكرتان تجعلان المسار الشائع شبه مجّانيّ: <strong>فئات الحجم</strong> و<strong>مخبأ متعدّد الطبقات وخالٍ من الأقفال غالبًا</strong>."
+  "ar": "طلب الذاكرة من نظام التشغيل عند كل <code>new</code> سيكون بطيئًا بشكل كارثيّ — syscall و lock ومسك دفاتر نواة لكل تخصيص. بدلًا من ذلك تحتفظ Go (كغيرها من الـ runtimes الحديثة، مستلهِمةً TCMalloc) بمُخصِّصها الخاصّ الذي يطلب قطعًا كبيرة من نظام التشغيل نادرًا ويوزّع قطعًا صغيرة باستمرار. فكرتان تجعلان المسار الشائع شبه مجّانيّ: <strong>فئات الحجم</strong> و<strong>cache متعدّد الطبقات وخالٍ من الـ locks غالبًا</strong>."
  },
  {
   "en": "Size classes: ~70 standard sizes",
@@ -33,11 +33,11 @@
  },
  {
   "en": "A heap allocation walks a hierarchy, stopping as soon as it finds free space. The first tier is per-P and needs no lock; only misses pay for synchronization.",
-  "ar": "تخصيص الـ heap يمشي هرمًا، متوقّفًا حالما يجد فضاءً حرًّا. والطبقة الأولى لكل P ولا تحتاج قفلًا؛ والإخفاقات وحدها تدفع ثمن المزامنة."
+  "ar": "تخصيص الـ heap يمشي هرمًا، متوقّفًا حالما يجد فضاءً حرًّا. والطبقة الأولى لكل P ولا تحتاج lock؛ والإخفاقات وحدها تدفع ثمن المزامنة."
  },
  {
   "en": "mcache — each P (scheduler processor) owns one. It holds a span per size class. Allocation pops a free slot with no lock, because only the owning P touches it. This is the overwhelmingly common path.",
-  "ar": "<strong>mcache</strong> — كل <a href=\"/internals/scheduler-internals/\">P (معالج المجدوِل)</a> يملك واحدًا. يحمل span لكل فئة حجم. والتخصيص ينتزع فتحة حرّة <strong>بلا قفل</strong>، لأن الـ P المالك وحده يلمسه. وهذا المسار الشائع بأكثرية ساحقة."
+  "ar": "<strong>mcache</strong> — كل <a href=\"/internals/scheduler-internals/\">P (معالج الـ scheduler)</a> يملك واحدًا. يحمل span لكل فئة حجم. والتخصيص ينتزع فتحة حرّة <strong>بلا lock</strong>، لأن الـ P المالك وحده يلمسه. وهذا المسار الشائع بأكثرية ساحقة."
  },
  {
   "en": "mcentral — one per size class, shared across all Ps. When an mcache runs out of a class, it grabs a fresh span here (briefly locked).",
@@ -53,7 +53,7 @@
  },
  {
   "en": "Many programs allocate swarms of tiny, pointer-free values — a one-character string, a boxed int, a small []byte. Giving each its own 8- or 16-byte slot wastes space and slot count. The tiny allocator packs several such sub-16-byte, pointer-free objects into a single block, bumping a small offset within it. They must be pointer-free so the GC can scan the shared block as one unit.",
-  "ar": "برامج كثيرة تخصّص أسرابًا من القيم <em>الصغيرة</em> الخالية من المؤشّرات — سلسلة بحرف واحد، أو <code>int</code> معلَّب، أو <code>[]byte</code> صغير. وإعطاء كلٍّ فتحته الخاصّة من 8 أو 16 بايت يهدر الفضاء وعدد الفتحات. والـ <strong>tiny allocator</strong> يحزم عدّة من هذه الكائنات دون 16 بايت الخالية من المؤشّرات في كتلة <strong>واحدة</strong>، دافعًا إزاحة صغيرة داخلها. ويجب أن تكون خالية من المؤشّرات كي يستطيع الـ GC مسح الكتلة المشتركة كوحدة واحدة."
+  "ar": "برامج كثيرة تخصّص أسرابًا من القيم <em>الصغيرة</em> الخالية من الـ pointers — سلسلة بحرف واحد، أو <code>int</code> معلَّب، أو <code>[]byte</code> صغير. وإعطاء كلٍّ فتحته الخاصّة من 8 أو 16 بايت يهدر الفضاء وعدد الفتحات. والـ <strong>tiny allocator</strong> يحزم عدّة من هذه الكائنات دون 16 بايت الخالية من الـ pointers في كتلة <strong>واحدة</strong>، دافعًا إزاحة صغيرة داخلها. ويجب أن تكون خالية من الـ pointers كي يستطيع الـ GC مسح الكتلة المشتركة كوحدة واحدة."
  },
  {
   "en": "Watching the allocator work",
@@ -65,7 +65,7 @@
  },
  {
   "en": "Mallocs jumps by ~50,000 during the loop; after dropping the slice and running the GC, Frees catches up and HeapObjects/HeapAlloc fall. Each of those allocations took the lock-free mcache path the vast majority of the time.",
-  "ar": "<code>Mallocs</code> يقفز بنحو 50,000 أثناء الحلقة؛ وبعد إسقاط الـ slice وتشغيل الـ GC، يلحق <code>Frees</code> وتهبط <code>HeapObjects</code>/<code>HeapAlloc</code>. وكل تلك التخصيصات سلكت مسار mcache الخالي من الأقفال في الأغلبية الساحقة."
+  "ar": "<code>Mallocs</code> يقفز بنحو 50,000 أثناء الحلقة؛ وبعد إسقاط الـ slice وتشغيل الـ GC، يلحق <code>Frees</code> وتهبط <code>HeapObjects</code>/<code>HeapAlloc</code>. وكل تلك التخصيصات سلكت مسار mcache الخالي من الـ locks في الأغلبية الساحقة."
  },
  {
   "en": "Reference",
@@ -77,7 +77,7 @@
  },
  {
   "en": "The allocator is fast, but the fastest allocation is the one you don’t make. When you churn through short-lived objects of the same type in a hot path (buffers, parsers, request scratch space), sync.Pool lets you recycle them, cutting allocator traffic and GC work. It’s per-P internally — mirroring the mcache design — so Get/Put are cheap and mostly lock-free. Don’t reach for it by default (it complicates lifetimes), but it’s the standard answer when pprof shows allocation in a tight loop.",
-  "ar": "المُخصِّص سريع، لكن أسرع تخصيص هو الذي لا تُجريه. حين تطحن عبر كائنات قصيرة العمر من النوع نفسه في مسار ساخن (مخازن، محلّلات، فضاء طلب مؤقّت)، يتيح لك <a href=\"/concurrency/sync-package/\"><code>sync.Pool</code></a> إعادة تدويرها، قاطعًا حركة المُخصِّص <em>وعمل</em> الـ GC. وهو لكل P داخليًا — مرآةً لتصميم الـ mcache — فـ <code>Get</code>/<code>Put</code> رخيصان وخاليان من الأقفال غالبًا. لا تلجأ إليه افتراضيًا (يعقّد مدد الحياة)، لكنه الجواب القياسيّ حين يُظهر pprof تخصيصًا في حلقة ضيّقة."
+  "ar": "المُخصِّص سريع، لكن أسرع تخصيص هو الذي لا تُجريه. حين تطحن عبر كائنات قصيرة العمر من النوع نفسه في مسار ساخن (مخازن، محلّلات، فضاء طلب مؤقّت)، يتيح لك <a href=\"/concurrency/sync-package/\"><code>sync.Pool</code></a> إعادة تدويرها، قاطعًا حركة المُخصِّص <em>وعمل</em> الـ GC. وهو لكل P داخليًا — مرآةً لتصميم الـ mcache — فـ <code>Get</code>/<code>Put</code> رخيصان وخاليان من الـ locks غالبًا. لا تلجأ إليه افتراضيًا (يعقّد مدد الحياة)، لكنه الجواب القياسيّ حين يُظهر pprof تخصيصًا في حلقة ضيّقة."
  },
  {
   "en": "⚠️ Internal fragmentation and large objects",
@@ -101,7 +101,7 @@
  },
  {
   "en": "the garbage collector — reclaims the spans this allocator hands out.",
-  "ar": "<a href=\"/internals/garbage-collector/\">جامع المهملات</a> — يستردّ الـ spans التي يوزّعها هذا المُخصِّص."
+  "ar": "<a href=\"/internals/garbage-collector/\">الـ garbage collector</a> — يستردّ الـ spans التي يوزّعها هذا المُخصِّص."
  },
  {
   "en": "memory layout & alignment — shrink types to land in smaller size classes.",
@@ -109,7 +109,7 @@
  },
  {
   "en": "Next: how all this heap memory gets reclaimed — the garbage collector.",
-  "ar": "التالي: كيف تُستردّ كل ذاكرة الـ heap هذه — <a href=\"/internals/garbage-collector/\">جامع المهملات</a>."
+  "ar": "التالي: كيف تُستردّ كل ذاكرة الـ heap هذه — <a href=\"/internals/garbage-collector/\">الـ garbage collector</a>."
  },
  {
   "en": "Related topics",
@@ -145,27 +145,27 @@
  },
  {
   "en": "2.What is the mcache, and why does it make allocation fast and lock-free?",
-  "ar": " 2.\n<span>ما هو الـ mcache، ولماذا يجعل التخصيص سريعًا وخاليًا من الأقفال؟</span> "
+  "ar": " 2.\n<span>ما هو الـ mcache، ولماذا يجعل التخصيص سريعًا وخاليًا من الـ locks؟</span> "
  },
  {
   "en": "A per-P cache of free spans, so most allocations need no lock — only the owning P touches it",
-  "ar": " <span>مخبأ لكل P من الـ spans الحرّة، فمعظم التخصيصات لا تحتاج قفلًا — الـ P المالك وحده يلمسه</span> "
+  "ar": " <span>cache لكل P من الـ spans الحرّة، فمعظم التخصيصات لا تحتاج lock — الـ P المالك وحده يلمسه</span> "
  },
  {
   "en": "A global cache shared by all goroutines behind a mutex",
-  "ar": " <span>مخبأ عالميّ يتشاركه كل الـ goroutines خلف mutex</span> "
+  "ar": " <span>cache عالميّ يتشاركه كل الـ goroutines خلف mutex</span> "
  },
  {
   "en": "The CPU's L1 cache",
-  "ar": " <span>مخبأ L1 في المعالج</span> "
+  "ar": " <span>cache L1 في المعالج</span> "
  },
  {
   "en": "A cache of garbage-collected objects",
-  "ar": " <span>مخبأ للكائنات المجموعة مهملاتها</span> "
+  "ar": " <span>cache للكائنات المجموعة مهملاتها</span> "
  },
  {
   "en": "Each P (scheduler processor) owns an mcache holding spans for each size class. Because only that P allocates from its mcache, the common path needs no locking. It refills from the (locked) mcentral, which in turn gets memory from the mheap.",
-  "ar": "<span>كل P (معالج المجدوِل) يملك mcache يحمل spans لكل فئة حجم. ولأن ذلك الـ P وحده يخصّص من mcache الخاصّ به، فالمسار الشائع لا يحتاج قفلًا. ويعيد الملء من الـ mcentral (المقفول)، الذي يحصل بدوره على الذاكرة من الـ mheap.</span>"
+  "ar": "<span>كل P (معالج الـ scheduler) يملك mcache يحمل spans لكل فئة حجم. ولأن ذلك الـ P وحده يخصّص من mcache الخاصّ به، فالمسار الشائع لا يحتاج lock. ويعيد الملء من الـ mcentral (المقفول)، الذي يحصل بدوره على الذاكرة من الـ mheap.</span>"
  },
  {
   "en": "3.Put the allocator tiers in order from fastest/most-local to slowest/most-global.",
@@ -173,7 +173,7 @@
  },
  {
   "en": "mcache (per-P, lock-free) → mcentral (per size class, locked) → mheap (global, manages pages from the OS)",
-  "ar": " <span>‏mcache (لكل P، خالٍ من الأقفال) ← mcentral (لكل فئة حجم، مقفول) ← mheap (عالميّ، يدير الصفحات من نظام التشغيل)</span> "
+  "ar": " <span>‏mcache (لكل P، خالٍ من الـ locks) ← mcentral (لكل فئة حجم، مقفول) ← mheap (عالميّ، يدير الصفحات من نظام التشغيل)</span> "
  },
  {
   "en": "mheap → mcentral → mcache",
@@ -185,11 +185,11 @@
  },
  {
   "en": "L1 → L2 → L3 cache",
-  "ar": " <span>مخبأ L1 ← L2 ← L3</span> "
+  "ar": " <span>cache L1 ← L2 ← L3</span> "
  },
  {
   "en": "The fast path hits the per-P mcache with no lock. A miss falls to the mcentral for that size class (locked, shared). A miss there goes to the mheap, the global heap that requests memory pages from the OS and carves them into spans.",
-  "ar": "<span>المسار السريع يصيب mcache لكل P بلا قفل. والإخفاق يسقط إلى الـ mcentral لتلك الفئة (مقفول، مشترك). والإخفاق هناك يذهب إلى الـ mheap، الـ heap العالميّ الذي يطلب صفحات ذاكرة من نظام التشغيل ويقطّعها إلى spans.</span>"
+  "ar": "<span>المسار السريع يصيب mcache لكل P بلا lock. والإخفاق يسقط إلى الـ mcentral لتلك الفئة (مقفول، مشترك). والإخفاق هناك يذهب إلى الـ mheap، الـ heap العالميّ الذي يطلب صفحات ذاكرة من نظام التشغيل ويقطّعها إلى spans.</span>"
  },
  {
   "en": "4.What does the 'tiny allocator' optimize?",
@@ -197,11 +197,11 @@
  },
  {
   "en": "Many small, pointer-free objects (< 16 bytes) packed into a single block to cut overhead",
-  "ar": " <span>كثيرٌ من الكائنات الصغيرة الخالية من المؤشّرات (&lt; 16 بايت) محزومة في كتلة واحدة لقطع الكلفة العامّة</span> "
+  "ar": " <span>كثيرٌ من الكائنات الصغيرة الخالية من الـ pointers (&lt; 16 بايت) محزومة في كتلة واحدة لقطع الكلفة العامّة</span> "
  },
  {
   "en": "Large arrays",
-  "ar": " <span>المصفوفات الكبيرة</span> "
+  "ar": " <span>الـ arrays الكبيرة</span> "
  },
  {
   "en": "Goroutine stacks",
@@ -209,11 +209,11 @@
  },
  {
   "en": "Pointers only",
-  "ar": " <span>المؤشّرات فقط</span> "
+  "ar": " <span>الـ pointers فقط</span> "
  },
  {
   "en": "Tiny, non-pointer allocations (like small strings or boxed integers under 16 bytes) are sub-allocated from a shared block by the tiny allocator, so dozens of them share one size-class slot instead of each wasting a full slot. They must be pointer-free so the GC can treat the combined block uniformly.",
-  "ar": "<span>التخصيصات الصغيرة غير المؤشّرة (كالسلاسل الصغيرة أو الأعداد الصحيحة المعلَّبة دون 16 بايت) تُخصَّص فرعيًا من كتلة مشتركة عبر الـ tiny allocator، فتتشارك عشرات منها فتحة فئة-حجم واحدة بدل أن يهدر كلٌّ فتحة كاملة. ويجب أن تكون خالية من المؤشّرات كي يعامل الـ GC الكتلة المدموجة بشكل موحّد.</span>"
+  "ar": "<span>التخصيصات الصغيرة الخالية من الـ pointers (كالسلاسل الصغيرة أو الأعداد الصحيحة المعلَّبة دون 16 بايت) تُخصَّص فرعيًا من كتلة مشتركة عبر الـ tiny allocator، فتتشارك عشرات منها فتحة فئة-حجم واحدة بدل أن يهدر كلٌّ فتحة كاملة. ويجب أن تكون خالية من الـ pointers كي يعامل الـ GC الكتلة المدموجة بشكل موحّد.</span>"
  },
  {
   "en": "5.A 'span' in the Go allocator is…",

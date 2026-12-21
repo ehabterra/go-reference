@@ -17,7 +17,7 @@
  },
  {
   "en": "A modular monolith keeps the operational simplicity of one deployable while enforcing clean internal boundaries: modules talk through explicit interfaces, never by reaching into each other’s internals (Go’s internal/ and package encapsulation enforce this). It’s the right default for most systems.",
-  "ar": "<strong>الوحدة المتراصّة المعيارية</strong> تُبقي البساطة التشغيلية لقابلِ-نشرٍ واحد مع فرض حدودٍ داخلية نظيفة: الوحدات تتكلّم عبر <strong>واجهات صريحة</strong>، لا بمدّ اليد إلى دواخل بعضها (<a href=\"/architecture/project-layout/\"><code>internal/</code> وتغليف الحِزَم في Go</a> يفرضان هذا). وهي <em>الافتراض</em> الصحيح لمعظم الأنظمة."
+  "ar": "<strong>الوحدة المتراصّة المعيارية</strong> تُبقي البساطة التشغيلية لقابلِ-نشرٍ واحد مع فرض حدودٍ داخلية نظيفة: الوحدات تتكلّم عبر <strong>interfaces صريحة</strong>، لا بمدّ اليد إلى دواخل بعضها (<a href=\"/architecture/project-layout/\"><code>internal/</code> وتغليف الـ packages في Go</a> يفرضان هذا). وهي <em>الافتراض</em> الصحيح لمعظم الأنظمة."
  },
  {
   "en": "When to actually split",
@@ -49,15 +49,15 @@
  },
  {
   "en": "See it: modules talk through an interface (split-ready)",
-  "ar": "شاهِده: الوحدات تتكلّم عبر واجهة (جاهزةٌ للقسمة)"
+  "ar": "شاهِده: الوحدات تتكلّم عبر interface (جاهزٌ للقسمة)"
  },
  {
   "en": "If modules already communicate through a small interface — not by importing each other’s internals — extracting one into a service later is a swap of the implementation, not a rewrite. Here order depends on a Billing port; today it’s an in-process module, tomorrow an HTTP client. The order code doesn’t change:",
-  "ar": "إن كانت الوحدات تتواصل أصلًا عبر واجهةٍ صغيرة — لا باستيراد دواخل بعضها — فاستخراجُ واحدةٍ إلى خدمةٍ لاحقًا تبديلُ تنفيذٍ، لا إعادةُ كتابة. هنا <code>order</code> يعتمد على منفذ <code>Billing</code>؛ اليوم وحدةٌ داخل-العملية، وغدًا عميل HTTP. وكود <code>order</code> لا يتغيّر:"
+  "ar": "إن كانت الوحدات تتواصل أصلًا عبر interface صغير — لا باستيراد دواخل بعضها — فاستخراجُ واحدةٍ إلى خدمةٍ لاحقًا تبديلُ تنفيذٍ، لا إعادةُ كتابة. هنا <code>order</code> يعتمد على منفذ <code>Billing</code>؛ اليوم وحدةٌ داخل-العملية، وغدًا عميل HTTP. وكود <code>order</code> لا يتغيّر:"
  },
  {
   "en": "The lesson: clean module seams make extraction cheap. The boundary you’d cut for a service is the same interface you’d define in a monolith — so design the boundary first, deploy it separately only when justified.",
-  "ar": "الدرس: <strong>فواصل الوحدات النظيفة تجعل الاستخراج رخيصًا</strong>. الحدّ الذي ستقطعه لخدمةٍ هو نفسه الواجهة التي ستعرّفها في وحدةٍ متراصّة — فصمِّم الحدّ أولًا، وانشُره منفصلًا فقط حين يُبرَّر ذلك."
+  "ar": "الدرس: <strong>فواصل الوحدات النظيفة تجعل الاستخراج رخيصًا</strong>. الحدّ الذي ستقطعه لخدمةٍ هو نفسه الـ interface الذي ستعرّفه في وحدةٍ متراصّة — فصمِّم الحدّ أولًا، وانشُره منفصلًا فقط حين يُبرَّر ذلك."
  },
  {
   "en": "🐹 Start as a modular monolith — Go makes it natural",
@@ -65,7 +65,7 @@
  },
  {
   "en": "Go is unusually good at the modular-monolith sweet spot: internal/ and package encapsulation give you compiler-enforced module walls inside one binary, fast in-process calls, and a single deploy — without a service mesh, distributed tracing, or sagas to operate. Build feature packages (one per bounded context) that communicate through interfaces, give each its own data ownership, and you have a system that’s simple to run today and shaped to extract tomorrow. When a real force appears, lift that package out behind the same interface as an HTTP/gRPC client. Don’t pay the distributed-systems tax before you have to.",
-  "ar": "‏Go جيّدةٌ بشكلٍ غير عاديّ في نقطة الوحدة-المتراصّة-المعيارية الحلوة: <a href=\"/architecture/project-layout/\"><code>internal/</code> وتغليف الحِزَم</a> يعطيانك جدران وحداتٍ يفرضها المترجِم داخل ثنائيٍّ واحد، ونداءاتٍ سريعة داخل-العملية، ونشرًا واحدًا — بلا شبكة خدمات، ولا تتبّع موزَّع، ولا حكايات (sagas) لتشغيلها. ابنِ حِزَم ميزاتٍ (<a href=\"/architecture/domain-driven-design/\">واحدةً لكل سياق محدود</a>) تتواصل عبر الواجهات، وأعطِ كلًّا ملكيّة بياناته، فيكون لديك نظامٌ بسيط التشغيل <em>اليوم</em> ومشكَّلٌ للاستخراج <em>غدًا</em>. وحين تظهر قوّةٌ حقيقية، ارفع تلك الحزمة خلف الواجهة نفسها كعميل HTTP/<a href=\"/web/grpc/\">gRPC</a>. لا تدفع ضريبة الأنظمة الموزَّعة قبل أن تضطرّ."
+  "ar": "‏Go جيّدةٌ بشكلٍ غير عاديّ في نقطة الوحدة-المتراصّة-المعيارية الحلوة: <a href=\"/architecture/project-layout/\"><code>internal/</code> وتغليف الـ packages</a> يعطيانك جدران وحداتٍ يفرضها الـ compiler داخل ثنائيٍّ واحد، ونداءاتٍ سريعة داخل-العملية، ونشرًا واحدًا — بلا شبكة خدمات، ولا تتبّع موزَّع، ولا حكايات (sagas) لتشغيلها. ابنِ packages ميزاتٍ (<a href=\"/architecture/domain-driven-design/\">واحدةً لكل سياق محدود</a>) تتواصل عبر الـ interfaces، وأعطِ كلًّا ملكيّة بياناته، فيكون لديك نظامٌ بسيط التشغيل <em>اليوم</em> ومشكَّلٌ للاستخراج <em>غدًا</em>. وحين تظهر قوّةٌ حقيقية، ارفع ذلك الـ package خلف الـ interface نفسه كعميل HTTP/<a href=\"/web/grpc/\">gRPC</a>. لا تدفع ضريبة الأنظمة الموزَّعة قبل أن تضطرّ."
  },
  {
   "en": "⚠️ Beware the distributed monolith",
@@ -81,7 +81,7 @@
  },
  {
   "en": "Project layout — module boundaries with internal/ and packages.",
-  "ar": "<a href=\"/architecture/project-layout/\">تخطيط المشروع</a> — حدود الوحدات بـ <code>internal/</code> والحِزَم."
+  "ar": "<a href=\"/architecture/project-layout/\">تخطيط المشروع</a> — حدود الوحدات بـ <code>internal/</code> والـ packages."
  },
  {
   "en": "Microservices basics (cloud) — what a service looks like once extracted.",
@@ -129,7 +129,7 @@
  },
  {
   "en": "A modular monolith keeps the operational simplicity of one deployable (one process, one build, in-process calls, easy transactions) while enforcing clean module boundaries inside — modules communicate through explicit interfaces, not by reaching into each other's internals. It's often the best default: you get most of the design benefits of microservices (clear boundaries, separation of concerns) without the distributed-systems tax. And it keeps a future split tractable.",
-  "ar": "<span>الوحدة المتراصّة المعيارية تُبقي البساطة التشغيلية لقابلِ-نشرٍ واحد (عمليّة واحدة، بناءٌ واحد، نداءاتٌ داخل-العملية، معاملاتٌ سهلة) مع فرض حدود وحداتٍ نظيفة في الداخل — الوحدات تتواصل عبر واجهاتٍ صريحة، لا بمدّ اليد إلى دواخل بعضها. وهي غالبًا أفضل افتراض: تنال معظم مزايا تصميم الخدمات المصغّرة (حدودٌ واضحة، فصلُ الشواغل) بلا ضريبة الأنظمة الموزَّعة. وتُبقي قسمةً مستقبلية ممكنة.</span>"
+  "ar": "<span>الوحدة المتراصّة المعيارية تُبقي البساطة التشغيلية لقابلِ-نشرٍ واحد (عمليّة واحدة، بناءٌ واحد، نداءاتٌ داخل-العملية، معاملاتٌ سهلة) مع فرض حدود وحداتٍ نظيفة في الداخل — الوحدات تتواصل عبر interfaces صريحة، لا بمدّ اليد إلى دواخل بعضها. وهي غالبًا أفضل افتراض: تنال معظم مزايا تصميم الخدمات المصغّرة (حدودٌ واضحة، فصلُ الشواغل) بلا ضريبة الأنظمة الموزَّعة. وتُبقي قسمةً مستقبلية ممكنة.</span>"
  },
  {
   "en": "2.Which is a genuine reason to split a module into a separate service?",
@@ -149,7 +149,7 @@
  },
  {
   "en": "To use more interfaces",
-  "ar": " <span>لاستعمال واجهاتٍ أكثر</span> "
+  "ar": " <span>لاستعمال interfaces أكثر</span> "
  },
  {
   "en": "Splitting buys *independent* deployment, scaling, failure isolation, and tech choice — at the cost of network calls, distributed transactions, eventual consistency, and operational overhead. So the justification should be a real force: this part must scale separately, a separate team must ship on its own cadence, it needs a different runtime, or its failures must be isolated. 'It's modern' and raw line count are not reasons. Conway's Law matters: service boundaries tend to mirror team boundaries.",
@@ -209,7 +209,7 @@
  },
  {
   "en": "Boundaries are cheap to move while in one process; clean module seams (clear interfaces, no shared internals) make a later extraction into services straightforward",
-  "ar": " <span>الحدود رخيصةُ النقل وأنت في عمليّةٍ واحدة؛ وفواصل الوحدات النظيفة (واجهاتٌ واضحة، لا دواخل مشتركة) تجعل استخراجًا لاحقًا إلى خدماتٍ مباشِرًا</span> "
+  "ar": " <span>الحدود رخيصةُ النقل وأنت في عمليّةٍ واحدة؛ وفواصل الوحدات النظيفة (interfaces واضحة، لا دواخل مشتركة) تجعل استخراجًا لاحقًا إلى خدماتٍ مباشِرًا</span> "
  },
  {
   "en": "Monoliths can never be split",
@@ -217,7 +217,7 @@
  },
  {
   "en": "It avoids ever writing interfaces",
-  "ar": " <span>يتجنّب كتابة الواجهات إطلاقًا</span> "
+  "ar": " <span>يتجنّب كتابة الـ interfaces إطلاقًا</span> "
  },
  {
   "en": "Services are always slower",
@@ -225,6 +225,6 @@
  },
  {
   "en": "Early on you don't yet know the correct boundaries — splitting prematurely freezes guesses into expensive-to-change network APIs. In a monolith, moving a boundary is a refactor, not a cross-service migration. If you keep modules cleanly separated (communicate via interfaces, no reaching into another module's internals, ideally separate schemas), each module is already shaped like a service and can be lifted out when a real force demands it. 'Modular monolith first, extract when justified' is the low-regret path.",
-  "ar": "<span>في البداية لا تعرف الحدود الصحيحة بعد — والقسمة المبكّرة تجمّد التخمينات في واجهات شبكةٍ غالية التغيير. في وحدةٍ متراصّة، نقلُ حدٍّ إعادةُ هيكلة، لا هجرةٌ عبر-خدمات. وإن أبقيتَ الوحدات منفصلة بنظافة (تتواصل عبر الواجهات، بلا مدّ يدٍ إلى دواخل وحدةٍ أخرى، ويُفضَّل مخطّطاتٌ منفصلة)، فكل وحدةٍ مشكَّلةٌ أصلًا كخدمة ويمكن رفعها حين تطلب قوّةٌ حقيقية ذلك. «وحدةٌ متراصّة معيارية أولًا، استخرِج حين يُبرَّر» هو المسار الأقلّ ندمًا.</span>"
+  "ar": "<span>في البداية لا تعرف الحدود الصحيحة بعد — والقسمة المبكّرة تجمّد التخمينات في interfaces شبكةٍ غالية التغيير. في وحدةٍ متراصّة، نقلُ حدٍّ إعادةُ هيكلة، لا هجرةٌ عبر-خدمات. وإن أبقيتَ الوحدات منفصلة بنظافة (تتواصل عبر الـ interfaces، بلا مدّ يدٍ إلى دواخل وحدةٍ أخرى، ويُفضَّل مخطّطاتٌ منفصلة)، فكل وحدةٍ مشكَّلةٌ أصلًا كخدمة ويمكن رفعها حين تطلب قوّةٌ حقيقية ذلك. «وحدةٌ متراصّة معيارية أولًا، استخرِج حين يُبرَّر» هو المسار الأقلّ ندمًا.</span>"
  }
 ]

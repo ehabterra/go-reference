@@ -17,7 +17,7 @@
  },
  {
   "en": "Readiness — “can I serve traffic right now?” Fails → Kubernetes removes the Pod from the Service but leaves it running. Put dependency checks (DB reachable, caches warm) here.",
-  "ar": "<strong>الجاهزية</strong> — «هل أستطيع خدمة الحركة الآن؟» تفشل ← Kubernetes <strong>يزيل الـ Pod من الـ Service</strong> لكن يتركه يعمل. ضع فحوص الاعتماديات (قاعدة البيانات قابلة للبلوغ، ذاكرات التخبئة دافئة) هنا."
+  "ar": "<strong>الجاهزية</strong> — «هل أستطيع خدمة الحركة الآن؟» تفشل ← Kubernetes <strong>يزيل الـ Pod من الـ Service</strong> لكن يتركه يعمل. ضع فحوص الاعتماديات (قاعدة البيانات قابلة للبلوغ، الـ caches دافئة) هنا."
  },
  {
   "en": "Startup — for slow boots: gives the app time to initialize before liveness/readiness apply, so a long startup isn’t mistaken for a hang.",
@@ -53,7 +53,7 @@
  },
  {
   "en": "A probe is hit every few seconds on every replica, so keep it fast and side-effect-free — no heavy queries, no writes. Make readiness honest: report not-ready while caches warm, during shutdown, or when a critical dependency is unreachable, so the load balancer routes around you. But don’t over-couple — if readiness flips off every time a non-critical downstream hiccups, you’ll yo-yo Pods out of rotation. Check only what you truly need to serve a request, and set probe periodSeconds/failureThreshold so a single blip doesn’t trigger action.",
-  "ar": "الفحص يُطرَق كل بضع ثوانٍ على كل نسخة، فأبقِه <strong>سريعًا وخاليًا من الآثار الجانبية</strong> — لا استعلامات ثقيلة، لا كتابات. واجعل الجاهزية <em>صادقة</em>: أبلِغ غير-جاهز أثناء تدفئة ذاكرات التخبئة، أو أثناء الإغلاق، أو حين لا يمكن بلوغ اعتمادية حرِجة، كي يوجّه موازِن الحِمل حولك. لكن لا تُفرِط في الاقتران — إن انقلبت الجاهزية مُطفأة كلما تعثّر تابع غير حرِج، تأرجحت الـ Pods خارج الدوران. افحص فقط ما تحتاجه فعلًا لخدمة طلب، واضبط <code>periodSeconds</code>/<code>failureThreshold</code> للفحص كي لا يُطلِق وميض واحد فعلًا."
+  "ar": "الفحص يُطرَق كل بضع ثوانٍ على كل نسخة، فأبقِه <strong>سريعًا وخاليًا من الآثار الجانبية</strong> — لا استعلامات ثقيلة، لا كتابات. واجعل الجاهزية <em>صادقة</em>: أبلِغ غير-جاهز أثناء تدفئة الـ caches، أو أثناء الإغلاق، أو حين لا يمكن بلوغ اعتمادية حرِجة، كي يوجّه موازِن الحِمل حولك. لكن لا تُفرِط في الاقتران — إن انقلبت الجاهزية مُطفأة كلما تعثّر تابع غير حرِج، تأرجحت الـ Pods خارج الدوران. افحص فقط ما تحتاجه فعلًا لخدمة طلب، واضبط <code>periodSeconds</code>/<code>failureThreshold</code> للفحص كي لا يُطلِق وميض واحد فعلًا."
  },
  {
   "en": "⚠️ Don't put dependency checks in the liveness probe",
@@ -61,7 +61,7 @@
  },
  {
   "en": "The classic outage amplifier: a liveness probe that checks the database. The DB has a 30-second blip → every replica fails liveness simultaneously → Kubernetes restarts them all at once → the restart storm and cold caches turn a minor blip into a major outage, and the restarts may even prevent recovery. Liveness answers only “is this process stuck?” (it should almost never fail). Dependency health belongs in readiness, which removes the Pod from the load balancer without the nuclear option of a restart.",
-  "ar": "مُضخِّم الانقطاع الكلاسيكيّ: فحص حياة يفحص قاعدة البيانات. لقاعدة البيانات وميض 30 ثانية ← <em>كل</em> نسخة تفشل الحياة بالتزامن ← Kubernetes يعيد تشغيلها كلها دفعةً واحدة ← عاصفة إعادة التشغيل وذاكرات التخبئة الباردة تحوّلان وميضًا طفيفًا إلى انقطاع كبير، وقد تمنع إعادات التشغيل التعافي. الحياة تجيب فقط «هل <em>هذه العملية</em> عالقة؟» (ينبغي ألّا تفشل تقريبًا أبدًا). وصحّة الاعتماديات تنتمي إلى <strong>الجاهزية</strong>، التي تزيل الـ Pod من موازِن الحِمل دون الخيار النوويّ لإعادة التشغيل."
+  "ar": "مُضخِّم الانقطاع الكلاسيكيّ: فحص حياة يفحص قاعدة البيانات. لقاعدة البيانات وميض 30 ثانية ← <em>كل</em> نسخة تفشل الحياة بالتزامن ← Kubernetes يعيد تشغيلها كلها دفعةً واحدة ← عاصفة إعادة التشغيل والـ caches الباردة تحوّلان وميضًا طفيفًا إلى انقطاع كبير، وقد تمنع إعادات التشغيل التعافي. الحياة تجيب فقط «هل <em>هذه العملية</em> عالقة؟» (ينبغي ألّا تفشل تقريبًا أبدًا). وصحّة الاعتماديات تنتمي إلى <strong>الجاهزية</strong>، التي تزيل الـ Pod من موازِن الحِمل دون الخيار النوويّ لإعادة التشغيل."
  },
  {
   "en": "See also",
@@ -129,7 +129,7 @@
  },
  {
   "en": "That the database, cache, and all downstreams are up",
-  "ar": " <span>أن قاعدة البيانات وذاكرة التخبئة وكل التوابع تعمل</span> "
+  "ar": " <span>أن قاعدة البيانات والـ cache وكل التوابع تعمل</span> "
  },
  {
   "en": "That the CPU is below 50%",
@@ -165,7 +165,7 @@
  },
  {
   "en": "An app with a long initialization (warming caches, loading models) could fail an aggressive liveness probe during boot and be killed in a loop. A startup probe runs first with a generous timeout; only once it passes do liveness/readiness begin. This lets you keep liveness/readiness tight for the running state without punishing a slow start.",
-  "ar": " <span>تطبيق بتهيئة طويلة (تدفئة ذاكرات تخبئة، تحميل نماذج) قد يفشل فحص حياة عدوانيًّا أثناء البدء فيُقتَل في حلقة. فحص البدء يعمل أولًا بمهلة سخيّة؛ وفقط حين يجتاز تبدأ الحياة/الجاهزية. هذا يتيح لك إبقاء الحياة/الجاهزية محكمتين لحالة التشغيل دون معاقبة بدء بطيء.</span> "
+  "ar": " <span>تطبيق بتهيئة طويلة (تدفئة caches، تحميل نماذج) قد يفشل فحص حياة عدوانيًّا أثناء البدء فيُقتَل في حلقة. فحص البدء يعمل أولًا بمهلة سخيّة؛ وفقط حين يجتاز تبدأ الحياة/الجاهزية. هذا يتيح لك إبقاء الحياة/الجاهزية محكمتين لحالة التشغيل دون معاقبة بدء بطيء.</span> "
  },
  {
   "en": "4.What does graceful shutdown accomplish on a deploy or scale-down?",
@@ -197,7 +197,7 @@
  },
  {
   "en": "So Kubernetes removes the Pod from the load balancer first, letting traffic drain to other replicas before this one stops accepting — avoiding a race where new requests arrive mid-shutdown",
-  "ar": " <span>كي يزيل Kubernetes الـ Pod من موازِن الحِمل أولًا، فتُستنزَف الحركة إلى نُسَخ أخرى قبل أن يتوقّف هذا عن القبول — متجنّبًا سباقًا تصل فيه طلبات جديدة في منتصف الإغلاق</span> "
+  "ar": " <span>كي يزيل Kubernetes الـ Pod من موازِن الحِمل أولًا، فتُستنزَف الحركة إلى نُسَخ أخرى قبل أن يتوقّف هذا عن القبول — متجنّبًا race تصل فيه طلبات جديدة في منتصف الإغلاق</span> "
  },
  {
   "en": "Readiness has no role in shutdown",
@@ -213,6 +213,6 @@
  },
  {
   "en": "There's a propagation delay between SIGTERM and the load balancer noticing the Pod is gone. If you stop accepting immediately, requests routed in that window get refused. The robust sequence: on SIGTERM, flip readiness to failing (LB stops sending new traffic), wait a moment, then Shutdown() to drain the rest. This eliminates the shutdown-race 502s.",
-  "ar": " <span>ثمّة تأخير انتشار بين SIGTERM وملاحظة موازِن الحِمل أن الـ Pod ذهب. إن توقّفت عن القبول فورًا، تُرفَض الطلبات المُوجَّهة في تلك النافذة. التسلسل المتين: على SIGTERM، اقلِب الجاهزية إلى فاشلة (يتوقّف موازِن الحِمل عن إرسال حركة جديدة)، انتظر لحظة، ثم Shutdown() لاستنزاف الباقي. هذا يُزيل أخطاء 502 لسباق الإغلاق.</span> "
+  "ar": " <span>ثمّة تأخير انتشار بين SIGTERM وملاحظة موازِن الحِمل أن الـ Pod ذهب. إن توقّفت عن القبول فورًا، تُرفَض الطلبات المُوجَّهة في تلك النافذة. التسلسل المتين: على SIGTERM، اقلِب الجاهزية إلى فاشلة (يتوقّف موازِن الحِمل عن إرسال حركة جديدة)، انتظر لحظة، ثم Shutdown() لاستنزاف الباقي. هذا يُزيل أخطاء 502 لـ race الإغلاق.</span> "
  }
 ]

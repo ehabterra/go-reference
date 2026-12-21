@@ -41,7 +41,7 @@
  },
  {
   "en": "That’s the whole secure-token recipe: crypto/rand for unpredictability, hash-at-rest so a leaked database can’t be replayed, and subtle.ConstantTimeCompare so an attacker can’t recover the token byte-by-byte through timing. Password login follows the same shape but verifies against a bcrypt/argon2 hash.",
-  "ar": "ذلك وصفة الرمز الآمن كلها: <code>crypto/rand</code> لعدم القابلية للتنبّؤ، والتجزئة-أثناء-السكون كي لا يُعاد تشغيل قاعدة بيانات مسرَّبة، و<code>subtle.ConstantTimeCompare</code> كي لا يستطيع مهاجم استعادة الرمز بايتًا بايتًا عبر التوقيت. ودخول كلمة المرور يتبع الشكل نفسه لكنه يتحقّق مقابل <a href=\"/security/hashing-and-passwords/\">تجزئة bcrypt/argon2</a>."
+  "ar": "ذلك وصفة الرمز الآمن كلها: <code>crypto/rand</code> لعدم القابلية للتنبّؤ، والـ hashing-أثناء-السكون كي لا يُعاد تشغيل قاعدة بيانات مسرَّبة، و<code>subtle.ConstantTimeCompare</code> كي لا يستطيع مهاجم استعادة الرمز بايتًا بايتًا عبر التوقيت. ودخول كلمة المرور يتبع الشكل نفسه لكنه يتحقّق مقابل <a href=\"/security/hashing-and-passwords/\">hash bcrypt/argon2</a>."
  },
  {
   "en": "See it: authorization with least privilege",
@@ -49,7 +49,7 @@
  },
  {
   "en": "Authentication tells you who; authorization checks may they. A small role→permission map, checked per action, with deny-by-default:",
-  "ar": "المصادقة تخبرك <em>من</em>؛ والتفويض يفحص <em>هل يجوز له</em>. خريطة دور←صلاحية صغيرة، تُفحَص لكل فعل، بالرفض-افتراضيًّا:"
+  "ar": "المصادقة تخبرك <em>من</em>؛ والتفويض يفحص <em>هل يجوز له</em>. map دور←صلاحية صغيرة، تُفحَص لكل فعل، بالرفض-افتراضيًّا:"
  },
  {
   "en": "viewer can’t delete; an unknown intruder role gets nothing — deny by default. Beyond role checks, also verify ownership: a logged-in user requesting /orders/123 must own order 123. Skipping that is IDOR (insecure direct object reference), a top web bug.",
@@ -61,7 +61,7 @@
  },
  {
   "en": "Use vetted libraries for the hard cryptographic parts — password hashing (argon2/bcrypt), JWT signing/verification, OAuth/OIDC flows. But authorization logic is your domain: deny by default, check permission on every sensitive action, verify object ownership (not just login), and centralize the checks (middleware) so you can’t forget one. Most breaches aren’t broken crypto — they’re a missing access-control check on one endpoint.",
-  "ar": "استخدم مكتبات مُدقَّقة للأجزاء التعموية الصعبة — تجزئة كلمات المرور (<a href=\"/security/hashing-and-passwords/\">argon2/bcrypt</a>)، وتوقيع/تحقّق JWT، وتدفّقات OAuth/OIDC. لكن <strong>منطق التفويض مجالك</strong>: ارفض افتراضيًّا، افحص الصلاحية على كل فعل حسّاس، تحقّق من ملكية الكائن (لا مجرّد الدخول)، ومركِز الفحوص (middleware) كي لا تنسى واحدًا. معظم الاختراقات ليست تعمية مكسورة — بل فحص تحكّم بالوصول مفقود على نقطة نهاية واحدة."
+  "ar": "استخدم مكتبات مُدقَّقة للأجزاء التعموية الصعبة — hash كلمات المرور (<a href=\"/security/hashing-and-passwords/\">argon2/bcrypt</a>)، وتوقيع/تحقّق JWT، وتدفّقات OAuth/OIDC. لكن <strong>منطق التفويض مجالك</strong>: ارفض افتراضيًّا، افحص الصلاحية على كل فعل حسّاس، تحقّق من ملكية الكائن (لا مجرّد الدخول)، ومركِز الفحوص (middleware) كي لا تنسى واحدًا. معظم الاختراقات ليست تعمية مكسورة — بل فحص تحكّم بالوصول مفقود على نقطة نهاية واحدة."
  },
  {
   "en": "⚠️ Authenticated is not authorized (and trust the server, not the client)",
@@ -69,7 +69,7 @@
  },
  {
   "en": "Two recurring disasters. First, broken access control: verifying a user is logged in but not that they’re allowed to touch this resource — so user A reads user B’s data by changing an ID. Always check ownership/permission, not just authentication. Second, client-side trust: hiding an admin button in the UI while leaving the endpoint open, or trusting a role claim the client can edit. Every authorization decision must happen on the server against state the client can’t forge. For JWTs specifically, pin the expected alg and validate exp/iss/aud — never let the token choose its own verification.",
-  "ar": "كارثتان متكرّرتان. أولًا، <strong>التحكّم المكسور بالوصول</strong>: التحقّق أن مستخدمًا مُسجَّل لكن ليس أنه مسموح له لمس <em>هذا</em> المورد — فيقرأ المستخدم A بيانات المستخدم B بتغيير معرّف. تحقّق دائمًا من الملكية/الصلاحية، لا مجرّد المصادقة. ثانيًا، <strong>الثقة من جانب العميل</strong>: إخفاء زر مدير في الواجهة مع ترك النقطة مفتوحة، أو الثقة بادعاء دور يستطيع العميل تعديله. كل قرار تفويض يجب أن يحدث على الخادم مقابل حالة لا يستطيع العميل تزويرها. وللـ JWTs تحديدًا، ثبّت الـ <code>alg</code> المتوقّع وتحقّق من <code>exp</code>/<code>iss</code>/<code>aud</code> — لا تدع الرمز يختار تحقّقه أبدًا."
+  "ar": "كارثتان متكرّرتان. أولًا، <strong>التحكّم المكسور بالوصول</strong>: التحقّق أن مستخدمًا مُسجَّل لكن ليس أنه مسموح له لمس <em>هذا</em> المورد — فيقرأ المستخدم A بيانات المستخدم B بتغيير معرّف. تحقّق دائمًا من الملكية/الصلاحية، لا مجرّد المصادقة. ثانيًا، <strong>الثقة من جانب العميل</strong>: إخفاء زر مدير في الـ UI مع ترك النقطة مفتوحة، أو الثقة بادعاء دور يستطيع العميل تعديله. كل قرار تفويض يجب أن يحدث على الخادم مقابل حالة لا يستطيع العميل تزويرها. وللـ JWTs تحديدًا، ثبّت الـ <code>alg</code> المتوقّع وتحقّق من <code>exp</code>/<code>iss</code>/<code>aud</code> — لا تدع الرمز يختار تحقّقه أبدًا."
  },
  {
   "en": "See also",
@@ -77,7 +77,7 @@
  },
  {
   "en": "Hashing & passwords — verifying credentials at login.",
-  "ar": "<a href=\"/security/hashing-and-passwords/\">التجزئة وكلمات المرور</a> — التحقّق من بيانات الاعتماد عند الدخول."
+  "ar": "<a href=\"/security/hashing-and-passwords/\">الـ hashing وكلمات المرور</a> — التحقّق من بيانات الاعتماد عند الدخول."
  },
  {
   "en": "Secrets management — where signing keys and session secrets live.",
@@ -129,11 +129,11 @@
  },
  {
   "en": "2.How should a session token (or API key) be generated and compared?",
-  "ar": " 2.\n<span>كيف ينبغي توليد رمز جلسة (أو مفتاح واجهة) ومقارنته؟</span> "
+  "ar": " 2.\n<span>كيف ينبغي توليد رمز جلسة (أو مفتاح API) ومقارنته؟</span> "
  },
  {
   "en": "Generate it from crypto/rand (unguessable), store only its hash, and compare with subtle.ConstantTimeCompare",
-  "ar": " <span>ولّده من crypto/rand (غير قابل للتخمين)، خزّن تجزئته فقط، وقارِن بـ subtle.ConstantTimeCompare</span> "
+  "ar": " <span>ولّده من crypto/rand (غير قابل للتخمين)، خزّن الـ hash الخاص به فقط، وقارِن بـ subtle.ConstantTimeCompare</span> "
  },
  {
   "en": "Use a sequential integer ID",
@@ -149,7 +149,7 @@
  },
  {
   "en": "A token must be unpredictable (crypto/rand, ≥128 bits), stored as a hash so a DB leak doesn't expose live sessions, and compared in constant time (subtle.ConstantTimeCompare) to avoid timing attacks. Sequential IDs are guessable, math/rand is predictable, and == leaks the matching prefix through timing.",
-  "ar": " <span>الرمز يجب أن يكون غير قابل للتنبّؤ (crypto/rand، ≥128 بت)، مُخزَّنًا كتجزئة كي لا يكشف تسريب قاعدة بيانات الجلسات الحيّة، ومُقارَنًا بزمن ثابت (subtle.ConstantTimeCompare) لتجنّب هجمات التوقيت. والمعرّفات المتسلسلة قابلة للتخمين، وmath/rand قابل للتنبّؤ، و== يسرّب البادئة المطابقة عبر التوقيت.</span> "
+  "ar": " <span>الرمز يجب أن يكون غير قابل للتنبّؤ (crypto/rand، ≥128 بت)، مُخزَّنًا كـ hash كي لا يكشف تسريب قاعدة بيانات الجلسات الحيّة، ومُقارَنًا بزمن ثابت (subtle.ConstantTimeCompare) لتجنّب هجمات التوقيت. والمعرّفات المتسلسلة قابلة للتخمين، وmath/rand قابل للتنبّؤ، و== يسرّب البادئة المطابقة عبر التوقيت.</span> "
  },
  {
   "en": "3.What is a key trade-off between server-side sessions and stateless JWTs?",
