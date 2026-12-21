@@ -17,7 +17,7 @@
  },
  {
   "en": "Load shedding — self-preservation: when the server is at capacity right now, reject excess (fast 429/503) based on live signals (in-flight count, latency, queue depth).",
-  "ar": "<strong>إسقاط الحِمل</strong> — <em>حفظ ذاتيّ</em>: حين يكون الخادم عند السعة <em>الآن</em>، ارفض الفائض (429/503 سريع) بناءً على إشارات حيّة (عدد قيد التنفيذ، كُمون، عمق طابور)."
+  "ar": "<strong>إسقاط الحِمل</strong> — <em>حفظ ذاتيّ</em>: حين يكون الخادم عند السعة <em>الآن</em>، ارفض الفائض (429/503 سريع) بناءً على إشارات حيّة (عدد قيد التنفيذ، كُمون، عمق queue)."
  },
  {
   "en": "Backpressure — a signal upstream: tell producers to slow down rather than buffering unbounded work.",
@@ -49,7 +49,7 @@
  },
  {
   "en": "Degrade gracefully. Don’t fail everything equally; shed non-critical work first. Serve a stale cache instead of recomputing, skip recommendations to keep checkout alive, drop low-priority background jobs before user-facing ones. The user gets a reduced-but-working service.",
-  "ar": "<strong>تدهور برشاقة.</strong> لا تُفشِل كل شيء بالتساوي؛ أسقِط العمل <em>غير الحرِج</em> أولًا. اخدِم <a href=\"/cloud/caching-with-redis/\">ذاكرة تخبئة</a> قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع حيًّا، أسقِط المهام الخلفية منخفضة الأولوية قبل المواجهة للمستخدم. يحصل المستخدم على خدمة مُقلَّصة-لكن-عاملة."
+  "ar": "<strong>تدهور برشاقة.</strong> لا تُفشِل كل شيء بالتساوي؛ أسقِط العمل <em>غير الحرِج</em> أولًا. اخدِم <a href=\"/cloud/caching-with-redis/\">cache</a> قديمًا بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع حيًّا، أسقِط المهام الخلفية منخفضة الأولوية قبل المواجهة للمستخدم. يحصل المستخدم على خدمة مُقلَّصة-لكن-عاملة."
  },
  {
   "en": "In Go, a bounded channel is natural backpressure — a full jobs channel blocks the producer, throttling the whole pipeline instead of buffering unboundedly.",
@@ -61,15 +61,15 @@
  },
  {
   "en": "The robust setup uses both axes: rate-limit per client (a token bucket keyed by API key/IP) so no single caller is unfair, and shed globally when total load exceeds capacity so a legitimate surge across many clients can’t sink you. Express capacity with a bounded semaphore/worker pool, set a hard cap on in-flight requests, return 429 with Retry-After so well-behaved clients back off, and classify requests by priority so degradation sheds the least-important work first. See rate limiting for the token-bucket and semaphore mechanics.",
-  "ar": "الإعداد المتين يستخدم المحورين: <strong>حُدّ المعدّل لكل عميل</strong> (دلو رموز مُفتاح بمفتاح واجهة/IP) كي لا يكون مستدعٍ واحد غير منصف، <em>و</em><strong>أسقِط عالميًّا</strong> حين يتجاوز الحِمل الكلّيّ السعة كي لا تُغرِقك قفزة مشروعة عبر عملاء كثيرين. عبّر عن السعة بـ <a href=\"/concurrency/rate-limiting/\">سيمافور/مجمع عمال</a> مقيَّد، اضبط سقفًا صارمًا للطلبات قيد التنفيذ، أعِد <code>429</code> مع <code>Retry-After</code> كي يتراجع العملاء حسنو السلوك، وصنّف الطلبات بالأولوية كي يُسقِط التدهور الأقلّ أهميةً أولًا. انظر <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> لآليّتَي دلو الرموز والسيمافور."
+  "ar": "الإعداد المتين يستخدم المحورين: <strong>حُدّ المعدّل لكل عميل</strong> (دلو رموز مُفتاح بمفتاح API/IP) كي لا يكون مستدعٍ واحد غير منصف، <em>و</em><strong>أسقِط عالميًّا</strong> حين يتجاوز الحِمل الكلّيّ السعة كي لا تُغرِقك قفزة مشروعة عبر عملاء كثيرين. عبّر عن السعة بـ <a href=\"/concurrency/rate-limiting/\">سيمافور/مجمع عمال</a> مقيَّد، اضبط سقفًا صارمًا للطلبات قيد التنفيذ، أعِد <code>429</code> مع <code>Retry-After</code> كي يتراجع العملاء حسنو السلوك، وصنّف الطلبات بالأولوية كي يُسقِط التدهور الأقلّ أهميةً أولًا. انظر <a href=\"/concurrency/rate-limiting/\">تحديد المعدّل</a> لآليّتَي دلو الرموز والسيمافور."
  },
  {
   "en": "⚠️ Unbounded queues turn overload into collapse",
-  "ar": "<span>⚠️ الطوابير غير المقيَّدة تحوّل الإثقال إلى انهيار</span>"
+  "ar": "<span>⚠️ الـ queues غير المقيَّدة تحوّل الإثقال إلى انهيار</span>"
  },
  {
   "en": "The instinct to ‘just queue the extra requests’ is how overload becomes catastrophe. An unbounded queue under sustained overload grows without limit — latency climbs until every queued request has already timed out by the time it’s served (you do all the work for nothing), memory fills, and the process dies. This is congestion collapse. Bound every queue, and when it’s full, shed (reject) rather than accept — a fast failure the client can retry beats a slow failure that takes the whole service down. A queue is a shock absorber, not infinite storage; past its bound, the only safe answer is ‘no’.",
-  "ar": "غريزة 'فقط اصطفّ الطلبات الزائدة' هي كيف يصير الإثقال كارثةً. طابور غير مقيَّد تحت إثقال مستمرّ ينمو بلا حدّ — يصعد الكُمون حتى يكون كل طلب مُصطَفّ قد انتهت مهلته بحلول وقت خدمته (تفعل كل العمل بلا فائدة)، تمتلئ الذاكرة، وتموت العملية. هذا انهيار الازدحام. <strong>قيّد كل طابور</strong>، وحين يمتلئ، أسقِط (ارفض) بدل القبول — فشل سريع يستطيع العميل إعادة محاولته يتفوّق على فشل بطيء يُسقِط الخدمة كلها. الطابور ماصّ صدمات، لا تخزين لانهائيّ؛ وبعد حدّه، الجواب الآمن الوحيد 'لا'."
+  "ar": "غريزة 'فقط اصطفّ الطلبات الزائدة' هي كيف يصير الإثقال كارثةً. queue غير مقيَّد تحت إثقال مستمرّ ينمو بلا حدّ — يصعد الكُمون حتى يكون كل طلب مُصطَفّ قد انتهت مهلته بحلول وقت خدمته (تفعل كل العمل بلا فائدة)، تمتلئ الذاكرة، وتموت العملية. هذا انهيار الازدحام. <strong>قيّد كل queue</strong>، وحين يمتلئ، أسقِط (ارفض) بدل القبول — فشل سريع يستطيع العميل إعادة محاولته يتفوّق على فشل بطيء يُسقِط الخدمة كلها. الـ queue ماصّ صدمات، لا تخزين لانهائيّ؛ وبعد حدّه، الجواب الآمن الوحيد 'لا'."
  },
  {
   "en": "See also",
@@ -85,7 +85,7 @@
  },
  {
   "en": "Message queues — backpressure and bounded queues in messaging.",
-  "ar": "<a href=\"/cloud/message-queues/\">طوابير الرسائل</a> — الضغط العكسيّ والطوابير المقيَّدة في المراسلة."
+  "ar": "<a href=\"/cloud/message-queues/\">الـ message queues</a> — الضغط العكسيّ والـ queues المقيَّدة في المراسلة."
  },
  {
   "en": "Pipeline (patterns) — bounded channels as natural backpressure.",
@@ -125,7 +125,7 @@
  },
  {
   "en": "Rate limiting is a proactive policy — 'each client gets N req/sec' — enforced regardless of current load (the token bucket). Load shedding is reactive self-preservation — 'I'm at capacity, so reject excess now' — based on real-time signals (in-flight count, queue depth, latency). You use both: rate-limit per client for fairness, and shed load globally to survive a surge that slips past the limits.",
-  "ar": " <span>تحديد المعدّل سياسة استباقية — 'كل عميل يحصل على N طلب/ثانية' — مفروضة بصرف النظر عن الحِمل الحاليّ (دلو الرموز). وإسقاط الحِمل حفظ ذاتيّ تفاعليّ — 'أنا عند السعة، فارفض الفائض الآن' — بناءً على إشارات لحظية (عدد قيد التنفيذ، عمق طابور، كُمون). تستخدم كليهما: حُدّ المعدّل لكل عميل للإنصاف، وأسقِط الحِمل عالميًّا للنجاة من قفزة تتسلّل عبر الحدود.</span> "
+  "ar": " <span>تحديد المعدّل سياسة استباقية — 'كل عميل يحصل على N طلب/ثانية' — مفروضة بصرف النظر عن الحِمل الحاليّ (دلو الرموز). وإسقاط الحِمل حفظ ذاتيّ تفاعليّ — 'أنا عند السعة، فارفض الفائض الآن' — بناءً على إشارات لحظية (عدد قيد التنفيذ، عمق queue، كُمون). تستخدم كليهما: حُدّ المعدّل لكل عميل للإنصاف، وأسقِط الحِمل عالميًّا للنجاة من قفزة تتسلّل عبر الحدود.</span> "
  },
  {
   "en": "2.Why is shedding (rejecting) some requests better than accepting all of them under overload?",
@@ -149,7 +149,7 @@
  },
  {
   "en": "Past a server's capacity, accepting more work doesn't do more work — queues grow, latency explodes, memory fills, and eventually everything times out or the process dies (congestion collapse). Shedding the excess (fast 429/503) keeps the accepted requests within capacity and succeeding. Serving 80% well beats serving 100% so badly that all of it fails.",
-  "ar": " <span>بعد سعة خادم، قبول عمل أكثر لا يُنجِز عملًا أكثر — تنمو الطوابير، ينفجر الكُمون، تمتلئ الذاكرة، وفي النهاية تنتهي مهلة كل شيء أو تموت العملية (انهيار ازدحام). وإسقاط الفائض (429/503 سريع) يُبقي الطلبات المقبولة ضمن السعة وناجحة. خدمة 80% جيدًا يتفوّق على خدمة 100% بسوء يجعلها كلها تفشل.</span> "
+  "ar": " <span>بعد سعة خادم، قبول عمل أكثر لا يُنجِز عملًا أكثر — تنمو الـ queues، ينفجر الكُمون، تمتلئ الذاكرة، وفي النهاية تنتهي مهلة كل شيء أو تموت العملية (انهيار ازدحام). وإسقاط الفائض (429/503 سريع) يُبقي الطلبات المقبولة ضمن السعة وناجحة. خدمة 80% جيدًا يتفوّق على خدمة 100% بسوء يجعلها كلها تفشل.</span> "
  },
  {
   "en": "3.What is backpressure?",
@@ -173,7 +173,7 @@
  },
  {
   "en": "Backpressure propagates 'slow down' from an overloaded component back to its callers, so the system as a whole throttles instead of one stage buffering unboundedly until it bursts. In Go a bounded channel is natural backpressure (a full channel blocks the sender); at an API boundary it's a 429 with Retry-After; in messaging it's bounded queues and consumer lag signals. The opposite — unbounded buffering — just delays and worsens the collapse.",
-  "ar": " <span>الضغط العكسيّ ينشر 'أبطئ' من مكوّن مُثقَل عائدًا لمُستدعِيه، فيخنق النظام ككلّ بدل أن تخزّن مرحلة واحدة بلا حدّ حتى تنفجر. في Go، channel مقيَّد ضغط عكسيّ طبيعيّ (channel ممتلئ يحجب المُرسِل)؛ وعند حدّ واجهة برمجية إنه 429 مع Retry-After؛ وفي المراسلة إنه طوابير مقيَّدة وإشارات تأخّر مستهلِك. والعكس — التخزين غير المقيَّد — يؤخّر الانهيار ويُسوِّئه فقط.</span> "
+  "ar": " <span>الضغط العكسيّ ينشر 'أبطئ' من مكوّن مُثقَل عائدًا لمُستدعِيه، فيخنق النظام ككلّ بدل أن تخزّن مرحلة واحدة بلا حدّ حتى تنفجر. في Go، channel مقيَّد ضغط عكسيّ طبيعيّ (channel ممتلئ يحجب المُرسِل)؛ وعند حدّ API إنه 429 مع Retry-After؛ وفي المراسلة إنه queues مقيَّدة وإشارات تأخّر مستهلِك. والعكس — التخزين غير المقيَّد — يؤخّر الانهيار ويُسوِّئه فقط.</span> "
  },
  {
   "en": "4.What does graceful degradation mean under overload?",
@@ -197,11 +197,11 @@
  },
  {
   "en": "Graceful degradation prioritizes: when overloaded, protect core functionality by shedding or simplifying non-essential work — serve stale cache instead of recomputing, skip recommendations to keep checkout working, drop low-priority background jobs first. The user gets a degraded but working service instead of a uniform outage. It requires classifying requests by importance ahead of time.",
-  "ar": " <span>التدهور الرشيق يرتّب الأولويات: حين تُثقَل، احمِ الوظيفة الأساسية بإسقاط أو تبسيط العمل غير الجوهريّ — اخدِم ذاكرة تخبئة قديمة بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع عاملًا، أسقِط المهام الخلفية منخفضة الأولوية أولًا. يحصل المستخدم على خدمة مُدهورة لكن عاملة بدل انقطاع موحّد. ويتطلّب تصنيف الطلبات بالأهمية مقدّمًا.</span> "
+  "ar": " <span>التدهور الرشيق يرتّب الأولويات: حين تُثقَل، احمِ الوظيفة الأساسية بإسقاط أو تبسيط العمل غير الجوهريّ — اخدِم cache قديمًا بدل إعادة الحساب، تخطّ التوصيات لإبقاء الدفع عاملًا، أسقِط المهام الخلفية منخفضة الأولوية أولًا. يحصل المستخدم على خدمة مُدهورة لكن عاملة بدل انقطاع موحّد. ويتطلّب تصنيف الطلبات بالأهمية مقدّمًا.</span> "
  },
  {
   "en": "5.Where should you reject excess load — early or deep in the stack?",
-  "ar": " 5.\n<span>أين ينبغي أن ترفض الحِمل الفائض — مبكرًا أم عميقًا في المكدّس؟</span> "
+  "ar": " 5.\n<span>أين ينبغي أن ترفض الحِمل الفائض — مبكرًا أم عميقًا في الـ stack؟</span> "
  },
  {
   "en": "As EARLY as possible (at the edge/admission) — rejecting a request after it's consumed CPU, a DB connection, and downstream calls wastes the very resources you're trying to protect",

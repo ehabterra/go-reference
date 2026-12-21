@@ -17,7 +17,7 @@
  },
  {
   "en": "FaaS — deploy a single handler function; the platform invokes it per event (HTTP, queue, schedule). Constraints on runtime, size, and duration.",
-  "ar": "<strong>FaaS</strong> — انشُر <strong>دالّة معالِجٍ</strong> واحدة؛ والمنصّة تستدعيها لكل حدث (HTTP، طابور، جدول). قيودٌ على وقت التشغيل والحجم والمدّة."
+  "ar": "<strong>FaaS</strong> — انشُر <strong>دالّة معالِجٍ</strong> واحدة؛ والمنصّة تستدعيها لكل حدث (HTTP، queue، جدول). قيودٌ على الـ runtime والحجم والمدّة."
  },
  {
   "en": "Serverless containers — deploy any container that serves HTTP — i.e. your ordinary Go web server. More portable, fewer limits. Often the most natural fit for Go.",
@@ -41,7 +41,7 @@
  },
  {
   "en": "Two Go traits make it shine here. Tiny, fast cold starts: a single static binary with no VM/interpreter to warm up starts in milliseconds, so scale-to-zero is practical and the pay-per-use math works. Low memory + high concurrency: goroutines let one serverless-container instance handle many concurrent requests cheaply (great on Cloud Run, which bills per-instance-time and can serve concurrent requests). For FaaS, use aws-lambda-go (or the provider’s SDK); for serverless containers, just build your normal tiny image and deploy it — no special framework. Initialize expensive things (DB pools, clients) once at package/init scope so they’re reused across warm invocations.",
-  "ar": "سمتان في Go تجعلانها تتألّق هنا. <strong>أبدءٌ بارد ضئيل سريع</strong>: ثنائيٌّ ساكن واحد بلا آلةٍ افتراضية/مفسّرٍ ليسخن يبدأ بميلّي ثوانٍ، فالتوسّع-إلى-صفر عمليّ وحساب الدفع-بالاستعمال ينجح. و<strong>ذاكرةٌ منخفضة + تزامنٌ عالٍ</strong>: الـ goroutines تتيح لنسخة حاوية-serverless واحدة معالجة طلباتٍ متزامنة كثيرة برخص (رائعٌ على Cloud Run، الذي يحاسب على وقت-النسخة ويستطيع خدمة طلباتٍ متزامنة). لـ FaaS، استعمل <a href=\"https://github.com/aws/aws-lambda-go\" target=\"_blank\" rel=\"noopener\">aws-lambda-go</a> (أو SDK المزوّد)؛ ولحاويات serverless، فقط <a href=\"/cloud/dockerizing-go/\">ابنِ صورتك الضئيلة العادية</a> وانشُرها — بلا إطارٍ خاصّ. هيّئ الأشياء الغالية (مجمّعات قاعدة البيانات، العملاء) <em>مرّةً</em> في نطاق الحزمة/init كي تُعاد بين الاستدعاءات الساخنة."
+  "ar": "سمتان في Go تجعلانها تتألّق هنا. <strong>أبدءٌ بارد ضئيل سريع</strong>: ثنائيٌّ ساكن واحد بلا آلةٍ افتراضية/مفسّرٍ ليسخن يبدأ بميلّي ثوانٍ، فالتوسّع-إلى-صفر عمليّ وحساب الدفع-بالاستعمال ينجح. و<strong>ذاكرةٌ منخفضة + تزامنٌ عالٍ</strong>: الـ goroutines تتيح لنسخة حاوية-serverless واحدة معالجة طلباتٍ متزامنة كثيرة برخص (رائعٌ على Cloud Run، الذي يحاسب على وقت-النسخة ويستطيع خدمة طلباتٍ متزامنة). لـ FaaS، استعمل <a href=\"https://github.com/aws/aws-lambda-go\" target=\"_blank\" rel=\"noopener\">aws-lambda-go</a> (أو SDK المزوّد)؛ ولحاويات serverless، فقط <a href=\"/cloud/dockerizing-go/\">ابنِ صورتك الضئيلة العادية</a> وانشُرها — بلا إطارٍ خاصّ. هيّئ الأشياء الغالية (مجمّعات قاعدة البيانات، العملاء) <em>مرّةً</em> في نطاق الـ package/init كي تُعاد بين الاستدعاءات الساخنة."
  },
  {
   "en": "⚠️ Ephemeral, possibly-duplicated, and not always cheaper",
@@ -49,7 +49,7 @@
  },
  {
   "en": "Design for the model’s realities. Instances are ephemeral — don’t trust in-memory or local-disk state between calls; persist to a DB/cache/object store. Events are often at-least-once — the same invocation can arrive twice, so make handlers idempotent (idempotency keys, upserts) to avoid double effects. Mind limits — execution time, memory, and payload caps make long-running or heavy jobs a bad fit. And serverless is not universally cheaper: for sustained high traffic, always-on instances often cost less, and cold-start latency can be unacceptable on hot paths. Match serverless to spiky, event-driven, or low/variable-traffic work.",
-  "ar": "صمِّم لواقع النموذج. النسخ <strong>عابرة</strong> — لا تثق بحالةٍ في-الذاكرة أو على القرص المحلّيّ بين النداءات؛ ثبِّت في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. والأحداث غالبًا <strong>على-الأقل-مرّة</strong> — الاستدعاء نفسه قد يصل مرّتَين، فاجعل المعالِجات <a href=\"/cloud/the-outbox-pattern/\">خاملة (idempotent)</a> (مفاتيح خمول، عمليّات upsert) لتجنّب الآثار المضاعفة. وانتبِه لـ<strong>الحدود</strong> — أسقُف وقت التشغيل والذاكرة والحمولة تجعل المهامّ الطويلة أو الثقيلة ملاءمةً سيّئة. وserverless <em>ليست</em> أرخص عالميًّا: للمرور العالي المستدام، النسخ الدائمة-التشغيل غالبًا أقلّ كلفة، وكُمون الأبدء البارد قد يكون غير مقبول على المسارات الحارّة. لائِم serverless مع العمل المتموّج أو المُوجَّه بالأحداث أو منخفض/متغيّر المرور."
+  "ar": "صمِّم لواقع النموذج. النسخ <strong>عابرة</strong> — لا تثق بحالةٍ في-الذاكرة أو على القرص المحلّيّ بين النداءات؛ ثبِّت في قاعدة بيانات/ذاكرة مخبّأة/مخزن كائنات. والأحداث غالبًا <strong>على-الأقل-مرّة</strong> — الاستدعاء نفسه قد يصل مرّتَين، فاجعل المعالِجات <a href=\"/cloud/the-outbox-pattern/\">خاملة (idempotent)</a> (مفاتيح خمول، عمليّات upsert) لتجنّب الآثار المضاعفة. وانتبِه لـ<strong>الحدود</strong> — أسقُف الـ runtime والذاكرة والحمولة تجعل المهامّ الطويلة أو الثقيلة ملاءمةً سيّئة. وserverless <em>ليست</em> أرخص عالميًّا: للمرور العالي المستدام، النسخ الدائمة-التشغيل غالبًا أقلّ كلفة، وكُمون الأبدء البارد قد يكون غير مقبول على المسارات الحارّة. لائِم serverless مع العمل المتموّج أو المُوجَّه بالأحداث أو منخفض/متغيّر المرور."
  },
  {
   "en": "See also",
@@ -129,7 +129,7 @@
  },
  {
   "en": "FaaS (Lambda, Cloud Functions) runs an individual function behind a platform-specific invocation model and packaging, with constraints (execution time, package size, statelessness). Serverless containers (Cloud Run, Fargate, Container Apps) run any container that listens on a port and serves HTTP — so it's just your normal Go web server, portable across platforms, with fewer limits. For Go, serverless containers often feel the most natural; FaaS suits small, event-triggered functions.",
-  "ar": "<span>FaaS (Lambda، Cloud Functions) تشغّل دالّةً فردية خلف نموذج استدعاءٍ وتحزيمٍ خاصّ بالمنصّة، بقيود (وقت التنفيذ، حجم الحزمة، انعدام الحالة). وحاويات serverless (Cloud Run، Fargate، Container Apps) تشغّل أيّ حاوية تستمع على منفذٍ وتخدم HTTP — أي خادم Go الويب العاديّ، قابلٌ للنقل عبر المنصّات، بقيودٍ أقلّ. ولـ Go، حاويات serverless غالبًا تبدو الأنسب؛ وFaaS تلائم الدوالّ الصغيرة المُطلَقة بالأحداث.</span>"
+  "ar": "<span>FaaS (Lambda، Cloud Functions) تشغّل دالّةً فردية خلف نموذج استدعاءٍ وتحزيمٍ خاصّ بالمنصّة، بقيود (وقت التنفيذ، حجم الـ package، انعدام الحالة). وحاويات serverless (Cloud Run، Fargate، Container Apps) تشغّل أيّ حاوية تستمع على منفذٍ وتخدم HTTP — أي خادم Go الويب العاديّ، قابلٌ للنقل عبر المنصّات، بقيودٍ أقلّ. ولـ Go، حاويات serverless غالبًا تبدو الأنسب؛ وFaaS تلائم الدوالّ الصغيرة المُطلَقة بالأحداث.</span>"
  },
  {
   "en": "3.What is a 'cold start' and why does Go handle it well?",
@@ -141,7 +141,7 @@
  },
  {
   "en": "The time to compile Go code on each request",
-  "ar": " <span>الوقت لترجمة كود Go في كل طلب</span> "
+  "ar": " <span>الوقت اللازم لعمل compile لكود Go في كل طلب</span> "
  },
  {
   "en": "An error that crashes the function",
@@ -153,7 +153,7 @@
  },
  {
   "en": "A cold start is the extra latency when no warm instance exists and the platform must initialize one (load the runtime, your code, and dependencies) before serving. Languages that boot a heavy VM/interpreter (JVM, some Node setups) pay more. A compiled Go program is a single static binary with negligible startup and no runtime to warm up, so its cold starts are typically milliseconds — making Go an excellent serverless language, especially with scale-to-zero.",
-  "ar": "<span>الأبدء البارد هو الكُمون الإضافيّ حين لا توجد نسخةٌ ساخنة ويجب على المنصّة تهيئة واحدة (تحميل وقت التشغيل وكودك واعتماديّاتك) قبل الخدمة. واللغات التي تُقلِع آلةً افتراضية/مفسّرًا ثقيلًا (JVM، بعض إعدادات Node) تدفع أكثر. وبرنامج Go المترجَم ثنائيٌّ ساكن واحد ببدءٍ ضئيل ولا وقت تشغيلٍ ليسخن، فأبدؤه البارد عادةً ميلّي ثوانٍ — مجعلًا Go لغة serverless ممتازة، خصوصًا مع التوسّع-إلى-صفر.</span>"
+  "ar": "<span>الأبدء البارد هو الكُمون الإضافيّ حين لا توجد نسخةٌ ساخنة ويجب على المنصّة تهيئة واحدة (تحميل الـ runtime وكودك واعتماديّاتك) قبل الخدمة. واللغات التي تُقلِع آلةً افتراضية/مفسّرًا ثقيلًا (JVM، بعض إعدادات Node) تدفع أكثر. وبرنامج Go المترجَم ثنائيٌّ ساكن واحد ببدءٍ ضئيل ولا وقت تشغيلٍ ليسخن، فأبدؤه البارد عادةً ميلّي ثوانٍ — مجعلًا Go لغة serverless ممتازة، خصوصًا مع التوسّع-إلى-صفر.</span>"
  },
  {
   "en": "4.Why must serverless functions be stateless and idempotent-friendly?",
